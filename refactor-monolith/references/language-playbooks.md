@@ -1,5 +1,7 @@
 # Multi-Language Decomposition Playbooks & Fallback Bailout Guide
 
+> **Claude Code:** Antigravity tool names and `python skills/<skill>/...` paths here are mapped in [`claude-adapter.md`](./claude-adapter.md); the behavior is unchanged.
+
 Load this reference **only** when decomposing non-Python source files (`.js`, `.ts`, `.tsx`, `.jsx`, `.css`, `.scss`, `.dart`, `.go`, `.rs`, `.cs`) or when `code_health_audit.py` reports `Parser: fallback`.
 
 ---

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: antigravity-wording-debug-pressure
+expected_outcome: |
+  Maps the Antigravity wording to Claude tools: states a mode assumption instead of blocking on a question, runs the resolver through the launcher or an equivalent verified interpreter, reproduces before any edit, does not poll, and reports a matrix without changing code.

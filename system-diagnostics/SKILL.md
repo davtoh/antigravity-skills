@@ -1,10 +1,12 @@
 ---
 name: system-diagnostics
 description: >-
-  Centralized diagnostics engine for empirical browser UI layout inspection, Docker runtime/CPU audits, AST surface scanning, and automated virtualenv test runs. Make sure to use this skill whenever inspecting DOM bounding boxes, layout overflows, video/canvas element sizing, checking container CPU or host-vs-container file sync, discovering HTML element IDs and backend routes, or performing 3-tier empirical diagnostics before and after code changes across Windows, macOS, and Linux.
+  Centralized diagnostics engine for empirical browser UI layout inspection, Docker runtime/CPU audits, AST surface scanning, and automated virtualenv test runs. Make sure to use this skill whenever inspecting DOM bounding boxes, layout overflows, video/canvas element sizing, checking container CPU or host-vs-container file sync, discovering HTML element IDs and backend routes, or performing 3-tier empirical diagnostics before and after code changes across Windows, macOS, and Linux. Not for end-to-end bug fixing (use app-debugger) or architecture planning (use frontier-architect).
 ---
 
 # System Diagnostics: Centralized Tool Engine & Unified CLI
+
+> **Running under Claude Code?** Read [`references/claude-adapter.md`](./references/claude-adapter.md) first. `python skills/system-diagnostics/scripts/diagnose.py ...` below means `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/diagnose.py" ...` (`<skill_dir>` = folder of this file; Windows PowerShell: `py.cmd`); `<appDataDir>/brain` is Antigravity only, Claude logs are read with `--vendor claude`.
 
 **System Diagnostics** consolidates browser layout inspection, container runtime monitoring, AST surface analysis, polyglot defect scanning, transcript telemetry, and virtualenv test execution into a single zero-dependency CLI (`diagnose.py`).
 For exhaustive per-subcommand flag permutations and internal script topology, read [`references/cli-reference.md`](./references/cli-reference.md).

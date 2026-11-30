@@ -52,3 +52,12 @@ Process proven on `frontier-architect`. Apply it to `app-debugger`, `system-diag
 - Count tool-output markers (CDP fallback) only for the command that produces them, never for `Read`/heredoc results that quote the strings.
 - Treat `failures` as a floor when commands are piped to `head`/`tail`; surface `masked_failures` instead of guessing.
 - Verify a session's attribution by its first user message and plan-name mentions before logging it against a plan.
+
+## 8. Applied to the other three skills (learned)
+
+- **Banner, not per-line gating.** Gemini terms stay verbatim; one banner line in the first 16 lines of `SKILL.md` maps them (`ask_question`→`AskUserQuestion`, ...). `test_adapter_gating.py` fails when a term used in the router is missing from the banner or the adapter. Gemini runs never open `claude-adapter.md`, so nothing is added to their token cost; Claude pays for one extra file only when it needs the mapping.
+- **Do not rewrite command strings** such as `python skills/<skill>/...` across references: evals and tests grep them. Map them once (banner + adapter) to `sh "<skill_dir>/scripts/py.sh" ...`.
+- **Ratchet instead of big-bang trimming.** `ROUTER_MAX_BYTES` is pinned at today's size and may only go down (targets still 12 KB router, ~700-char description). Description cap 1000 chars; the exclusion check must require `do not use|don't use|not for`, because "do not explicitly" matched a weaker regex.
+- **Path discovery is additive:** add `.claude` candidates before the legacy `.gemini` ones, never remove `.gemini`. Test with a fake `HOME` (`patch.object(Path, "home", ...)`), and run shims from an isolated folder so the sibling `system-diagnostics` cannot satisfy the lookup.
+- **Adding a Claude lookup can expose a latent bug:** finding Claude's `skill-creator` made `package-skill` call `package_skill.py`, which imports `scripts.quick_validate` and crashed. The invocation now sets `PYTHONPATH` and cwd to the skill-creator root and falls back to the built-in zip. Always run the newly reachable code path for real.
+- `quick_validate.py` needs PyYAML: use a throwaway venv, not the global Python.

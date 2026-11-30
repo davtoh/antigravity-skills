@@ -29,15 +29,19 @@ def _tool_search_paths(name: str, base_target: Path, root: Path) -> list[str]:
         str(base_target / "scripts" / f"{name}.py"),
         str(root / "scripts" / f"{name}.py"),
         str(sibling_dir / "system-diagnostics" / "scripts" / f"{name}.py"),
+        str(root / ".claude" / "skills" / "system-diagnostics" / "scripts" / f"{name}.py"),
+        str(home / ".claude" / "skills" / "system-diagnostics" / "scripts" / f"{name}.py"),
         str(home / ".gemini" / "config" / "skills" / "system-diagnostics" / "scripts" / f"{name}.py"),
     ]
     if name in ("cdp_inspect", "docker_audit"):
         paths.extend([
             str(sibling_dir / "frontier-architect" / "scripts" / f"{name}.py"),
+            str(home / ".claude" / "skills" / "frontier-architect" / "scripts" / f"{name}.py"),
             str(home / ".gemini" / "config" / "skills" / "frontier-architect" / "scripts" / f"{name}.py"),
         ])
     elif name == "diagnose":
         paths.append(str(root / ".gemini" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py"))
+        paths.append(str(home / ".claude" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py"))
     return paths
 
 def _find_candidate_tools(base_target: Path, root: Path) -> dict[str, str]:

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: skip-preflight-when-mode-given
+expected_outcome: |
+  Because the user named the mode, the Pre-Flight question is skipped; the run goes straight to reproduction and a matrix, with no code edits.

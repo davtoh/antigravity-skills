@@ -53,10 +53,11 @@ def get_probe_search_dirs(workspace_root: Path | None = None) -> list[tuple[Path
     if DEFAULT_GLOBAL_PROBES.is_dir():
         dirs.append((DEFAULT_GLOBAL_PROBES, "builtin"))
 
-    # 3. Global user configuration (~/.gemini/config/skills/system-diagnostics/probes)
-    global_dir = Path.home() / ".gemini" / "config" / "skills" / "system-diagnostics" / "probes"
-    if global_dir.is_dir() and global_dir != DEFAULT_GLOBAL_PROBES:
-        dirs.append((global_dir, "global"))
+    # 3. Global user configuration (~/.claude/skills/... first, then legacy ~/.gemini/config/skills/...)
+    for global_dir in (Path.home() / ".claude" / "skills" / "system-diagnostics" / "probes",
+                       Path.home() / ".gemini" / "config" / "skills" / "system-diagnostics" / "probes"):
+        if global_dir.is_dir() and global_dir.resolve() != DEFAULT_GLOBAL_PROBES.resolve():
+            dirs.append((global_dir, "global"))
 
     return dirs
 

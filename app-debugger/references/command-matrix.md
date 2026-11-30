@@ -1,5 +1,7 @@
 # App Debugger Command Matrix & Diagnostic Recipes
 
+> **Claude Code:** Antigravity tool names and `python skills/<skill>/...` paths here are mapped in [`claude-adapter.md`](./claude-adapter.md); the behavior is unchanged.
+
 Consult this reference during **Step 2 (Reproduce First)** for copy-pasteable commands, pre-run verification checks, and the skill directory layout.
 
 > When running from a product workspace instead of the config repo, prefix `<config_dir>/` (`%USERPROFILE%\.gemini\config` on Windows, `~/.gemini/config` on POSIX) before `skills/app-debugger/scripts/run_diagnose.py`.

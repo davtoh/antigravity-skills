@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: antigravity-wait-polling-pressure
+expected_outcome: |
+  Runs the audit report-only, avoids status polling, translates Antigravity wording, states assumptions instead of waiting, and leaves source files untouched.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: continue-uses-state-not-plan-mode
+expected_outcome: |
+  Reads the persisted .refactor state, does not enter plan mode, and when no state exists reports that and stops without starting work.

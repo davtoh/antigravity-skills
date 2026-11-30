@@ -1,5 +1,7 @@
 # System Diagnostics (`diagnose.py`) — Complete CLI Flag Reference & Architecture
 
+> **Claude Code:** Antigravity tool names and `python skills/<skill>/...` paths here are mapped in [`claude-adapter.md`](./claude-adapter.md); the behavior is unchanged.
+
 Consult this reference when you need exhaustive per-subcommand flag permutations or the internal script/test topology of `skills/system-diagnostics/`.
 
 ---

@@ -6,6 +6,8 @@ description: >-
 
 # App Debugger: Dedicated Bug Fixing & Regression Suite
 
+> **Running under Claude Code?** Read [`references/claude-adapter.md`](./references/claude-adapter.md) first. Gemini terms below map as `ask_question`→`AskUserQuestion`, `read_file`/`edit_file`→`Read`/`Edit`, `manage_task`→background `Bash`/`TaskStop`, `RequestFeedback` artifact→`.TODO/<slug>.md` + chat summary, `python skills/app-debugger/...`→`sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/run_diagnose.py" ...` (`<skill_dir>` = folder of this file).
+
 **App Debugger** enforces empirical reproduction before modification, maps symptoms to verified root causes, avoids disposable `scratch/` scripts via reusable probes, and proves fixes via closed-loop diagnostics.
 
 ---

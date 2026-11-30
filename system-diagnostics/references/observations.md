@@ -1,5 +1,7 @@
 # Debug Observations: Workflow, Audit Hand-off & Privacy
 
+> **Claude Code:** Antigravity names and `python skills/system-diagnostics/...` paths here are mapped in [`claude-adapter.md`](./claude-adapter.md); the behavior is unchanged.
+
 Observations are what a human sees while testing an app (picked elements, recorded sessions, errors, ideas), logged through the DevTools HUD and stored in `.diagnostics/`. Wire format and routes: [`observation-connector-contract.md`](./observation-connector-contract.md). Flags: [`cli-reference.md`](./cli-reference.md).
 
 Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir>` is the `system-diagnostics` folder.

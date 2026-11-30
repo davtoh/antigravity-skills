@@ -1,5 +1,7 @@
 # Environment Safety, Windows Resilience & Dual Output Rules
 
+> **Claude Code:** Antigravity tool names and `python skills/<skill>/...` paths here are mapped in [`claude-adapter.md`](./claude-adapter.md); the behavior is unchanged.
+
 Consult this reference for **dev server reload safety**, **Windows PowerShell/CRLF hygiene**, **Dual Output formatting**, and **post-session retrospective ordering**.
 
 ---
