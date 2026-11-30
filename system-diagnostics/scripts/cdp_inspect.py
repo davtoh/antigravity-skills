@@ -40,8 +40,10 @@ try:
         urls_match,
     )
     from cdp_viewport import build_generic_audit_js, execute_layout_audit, parse_viewport  # noqa: F401
+    from cdp_navigation import evaluate_with_retry, wait_for_load
 except ImportError:
     from scripts.cdp_transport import CDPSession, connect_ws  # type: ignore[no-redef]
+    from scripts.cdp_navigation import evaluate_with_retry, wait_for_load  # type: ignore[no-redef]
     from scripts.cdp_runtime import (  # type: ignore[no-redef]
         collect_runtime_report,
         enable_runtime_capture,
@@ -136,6 +138,8 @@ async def run_against_target(cdp: CDPSession, session_id: str | None, args) -> i
         await enable_runtime_capture(cdp, session_id)
     if args.navigate and args.target_url:
         await cdp.send("Page.navigate", {"url": args.target_url}, session_id=session_id)
+    if getattr(args, "target_url", None):
+        await wait_for_load(cdp, session_id, args.target_url)
     if args.wait > 0:
         await asyncio.sleep(args.wait)
     exit_code = 0
@@ -143,7 +147,7 @@ async def run_against_target(cdp: CDPSession, session_id: str | None, args) -> i
         await _click_selector(cdp, session_id, args.click)
     exit_code = max(exit_code, await execute_layout_audit(cdp, session_id, evaluate, args))
     if args.eval:
-        eval_result = await evaluate(cdp, session_id, args.eval)
+        eval_result = await evaluate_with_retry(evaluate, cdp, session_id, args.eval)
         print(json.dumps(eval_result, indent=2, ensure_ascii=False))
         if isinstance(eval_result, dict) and "jsException" in eval_result:
             exit_code = 3  # Non-zero so agents/CI can't mistake a thrown error for a pass
