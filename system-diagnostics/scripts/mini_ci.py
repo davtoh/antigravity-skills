@@ -15,6 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Iterable, Mapping
+import mini_ci_flake
 
 DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
 PY_TOKEN = "__MINI_CI_PYTHON__"
@@ -233,14 +234,20 @@ def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace)
     py_bin = _resolve_host_python(work_root)
     steps = build_ci_steps(work_root, py_bin, config=config, tests=args.tests, skip_lint=args.skip_lint)
     env = build_fast_env(config=config, simulate_ci_chrome=getattr(args, "simulate_ci_chrome", False))
+    stress = getattr(args, "stress", False)
+    env = mini_ci_flake.stress_env(env) if stress else env
+    burners = mini_ci_flake.start_cpu_burner() if stress and not args.dry_run else []
     print(f"=== Mini-CI [fast] ({detect_layout(work_root)} @ {work_root}) ===")
-    for idx, step in enumerate(steps, 1):
-        print(f"  [{idx}/{len(steps)}] {' '.join(step)}")
-        if not args.dry_run:
-            res = subprocess.run(step, cwd=str(work_root), env=env)
-            if res.returncode != 0:
-                return res.returncode
-    return 0
+    try:
+        for idx, step in enumerate(steps, 1):
+            print(f"  [{idx}/{len(steps)}] {' '.join(step)}")
+            if not args.dry_run:
+                res = subprocess.run(step, cwd=str(work_root), env=env)
+                if res.returncode != 0:
+                    return res.returncode
+        return 0
+    finally:
+        mini_ci_flake.stop_cpu_burner(burners)
 
 
 def _docker_image_tag(dockerfile: str, req_file: Path | None) -> str:
@@ -313,8 +320,10 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--docker-image", dest="docker_image", default=None, help=f"Docker image (default: {DEFAULT_DOCKER_IMAGE})")
     p.add_argument("--tests", nargs="+", default=None, help="Targeted test files/dirs to run")
     p.add_argument("--skip-lint", dest="skip_lint", action="store_true", help="Skip ruff lint step")
-    p.add_argument("--clean-snapshot", dest="clean_snapshot", action="store_true", help="Run against an isolated temp copy")
+    p.add_argument("--clean-snapshot", dest="clean_snapshot", action="store_true", help="Run against a temp copy")
     p.add_argument("--simulate-ci-chrome", dest="simulate_ci_chrome", action="store_true", help="Set headless CI Chrome env vars")
+    p.add_argument("--repeat", type=int, default=1, help="Repeat the run N times, stop on first failure")
+    p.add_argument("--stress", action="store_true", help="Stress mode: slow Chrome start + CPU burner")
     p.add_argument("--dry-run", dest="dry_run", action="store_true", help="Print planned commands/script without executing")
 
 
@@ -329,11 +338,12 @@ def cmd_ci(args: argparse.Namespace) -> int:
     except (ValueError, json.JSONDecodeError) as exc:
         print(f"[diagnose ci] Error: Invalid .diagnostics/mini_ci.json: {exc}", file=sys.stderr)
         return 2
-    snap_dir: Path | None = None
+    snap_dir = create_clean_snapshot(root, exclude_dirs=config.get("exclude_dirs")) if args.clean_snapshot else None
     try:
-        work_root = create_clean_snapshot(root, exclude_dirs=config.get("exclude_dirs")) if args.clean_snapshot else root
-        snap_dir = work_root if args.clean_snapshot else None
-        return _run_linux(work_root, config, args) if args.linux else _run_fast(work_root, config, args)
+        work_root = snap_dir or root
+        mini_ci_flake.print_gap_warning(root, select_linux_backend(args.backend) if args.linux else None)
+        run_once = (lambda: _run_linux(work_root, config, args)) if args.linux else (lambda: _run_fast(work_root, config, args))
+        return mini_ci_flake.run_repeat(run_once, getattr(args, "repeat", 1))
     except (ValueError, RuntimeError) as exc:
         print(f"[diagnose ci] Error: {exc}", file=sys.stderr)
         return 2

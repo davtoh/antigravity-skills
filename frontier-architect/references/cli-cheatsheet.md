@@ -45,7 +45,7 @@ python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retrospec
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" tests <modules...>
 
 # Project-agnostic Mini-CI parity runner (host --fast or isolated Linux --linux via WSL/Docker; respects .diagnostics/mini_ci.json)
-python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --fast [--tests <targets...>] [--skip-lint] [--dry-run]
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --fast [--tests <targets...>] [--skip-lint] [--repeat N] [--stress] [--dry-run]  # --repeat stops on first failure; --stress = slow Chrome start + CPU burner; warns if host OS not in workflow os: matrix
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --linux [--backend auto|wsl|docker] [--clean-snapshot] [--dry-run]
 
 # Follow-up /app-debugger escalation linked to an active plan (auto-records followup_cids & refreshes LEARNING_SCAFFOLD.md; run transcript-audit last)

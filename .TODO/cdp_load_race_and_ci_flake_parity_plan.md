@@ -27,14 +27,14 @@ CI (`windows-latest`) failed `test_observation_hud_e2e.HudSpikeTests.test_spike_
   - [x] `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
 
 ## Milestone 2: Mini-CI Flake Detection & CI-Matrix Gap Warning *(Deferred to Next Turn / Milestone 2)*
-- [ ] **`system-diagnostics/scripts/mini_ci_flake.py`**: `parse_workflow_matrix(root)` (stdlib regex over `.github/workflows/*.yml` for `os: [..]`) and `matrix_gap_warning(host_os, backend, matrix)`; `stress_env(base)` that makes `--simulate-ci-chrome` effective (`CI_SIMULATE_CHROME` read by `cdp_inspect.find`/launch to add `--disable-extensions`, slow-start delay) and optional CPU-burner subprocess.
-- [ ] **`system-diagnostics/scripts/mini_ci.py`**: add `--repeat N` and `--stress` flags (wiring only) and print the matrix-gap line before running.
-- [ ] **`system-diagnostics/tests/test_mini_ci_flake.py`**: tests for matrix parsing, gap warning text (macOS host vs `[ubuntu, windows]`), `--repeat` loop stops on first failure, `--stress` env.
-- [ ] **Docs**: `system-diagnostics/SKILL.md` + `frontier-architect/references/cli-cheatsheet.md` document `--repeat`, `--stress`, matrix warning.
-- [ ] **Verification**:
-  - [ ] `python -m unittest discover -s system-diagnostics/tests -p "test_mini_ci*.py" -v`
-  - [ ] `python system-diagnostics/scripts/diagnose.py ci --path . --fast --dry-run --repeat 2`
-  - [ ] Full suites: system-diagnostics, frontier-architect, refactor-monolith, app-debugger.
+- [x] **`system-diagnostics/scripts/mini_ci_flake.py`**: `parse_workflow_matrix(root)` (stdlib regex over `.github/workflows/*.yml` for `os: [..]`) and `matrix_gap_warning(host_os, backend, matrix)`; `stress_env(base)` that makes `--simulate-ci-chrome` effective (`CI_SIMULATE_CHROME` read by `cdp_inspect.find`/launch to add `--disable-extensions`, slow-start delay) and optional CPU-burner subprocess.
+- [x] **`system-diagnostics/scripts/mini_ci.py`**: add `--repeat N` and `--stress` flags (wiring only) and print the matrix-gap line before running.
+- [x] **`system-diagnostics/tests/test_mini_ci_flake.py`**: tests for matrix parsing, gap warning text (macOS host vs `[ubuntu, windows]`), `--repeat` loop stops on first failure, `--stress` env.
+- [x] **Docs**: `system-diagnostics/SKILL.md` + `frontier-architect/references/cli-cheatsheet.md` document `--repeat`, `--stress`, matrix warning.
+- [x] **Verification**:
+  - [x] `python -m unittest discover -s system-diagnostics/tests -p "test_mini_ci*.py" -v`
+  - [x] `python system-diagnostics/scripts/diagnose.py ci --path . --fast --dry-run --repeat 2`
+  - [x] Full suites: system-diagnostics, frontier-architect, refactor-monolith, app-debugger.
 
 ---
 

@@ -266,6 +266,9 @@ async def run_headless(args) -> int:
             "--autoplay-policy=no-user-gesture-required", "--disable-gpu", "--disable-dev-shm-usage", "--no-sandbox",
             "--no-first-run", "--no-default-browser-check", "about:blank",
         ]
+        if os.environ.get("CI_SIMULATE_CHROME"):
+            cmd.insert(2, "--disable-extensions")
+            await asyncio.sleep(float(os.environ.get("CI_SIMULATE_CHROME_DELAY", "0") or 0))
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             active = await read_port_file(Path(tmp_profile))
