@@ -281,6 +281,39 @@ class TestMiniCiCliExecution(unittest.TestCase):
             ):
                 self.assertIn(token, out)
 
+    def test_cmd_ci_init_dry_run_write_and_force_guard(self) -> None:
+        parser = diagnose.build_parser()
+        cfg_file = self.root / ".diagnostics" / "mini_ci.json"
+
+        # --init --dry-run prints JSON without writing
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = mini_ci.cmd_ci(parser.parse_args(["ci", "--path", str(self.root), "--init", "--dry-run"]))
+        self.assertEqual(rc, 0)
+        self.assertFalse(cfg_file.exists())
+        self.assertIn("steps", json.loads(buf.getvalue()))
+
+        # --init writes .diagnostics/mini_ci.json with LF endings
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = mini_ci.cmd_ci(parser.parse_args(["ci", "--path", str(self.root), "--init"]))
+        self.assertEqual(rc, 0)
+        self.assertTrue(cfg_file.is_file())
+        self.assertNotIn(b"\r\n", cfg_file.read_bytes())
+
+        # Second --init without --force refuses with exit 2
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = mini_ci.cmd_ci(parser.parse_args(["ci", "--path", str(self.root), "--init"]))
+        self.assertEqual(rc, 2)
+        self.assertIn("--force", err.getvalue())
+
+        # --init --force overwrites cleanly
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = mini_ci.cmd_ci(parser.parse_args(["ci", "--path", str(self.root), "--init", "--force"]))
+        self.assertEqual(rc, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

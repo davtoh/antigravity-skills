@@ -28,9 +28,9 @@ Make `diagnose.py ci` (`system-diagnostics/scripts/mini_ci.py`) genuinely projec
   - [x] `python system-diagnostics/scripts/diagnose.py ci --path . --fast --dry-run`
 
 ## Milestone 2: `diagnose.py ci --init` Workflow Scaffolder, Docs & Multi-Repo Verification *(Deferred to Next Turn / Milestone 2)*
-- [ ] **`system-diagnostics/scripts/mini_ci_detect.py`** & **`system-diagnostics/scripts/mini_ci.py`**: Add `--init` flag to `diagnose.py ci` to inspect `.github/workflows/*.yml` and repo markers and write `.diagnostics/mini_ci.json` (refusing to overwrite without `--force`).
-- [ ] **`system-diagnostics/SKILL.md`** & **`frontier-architect/references/cli-cheatsheet.md`**: Document `--init`, `requirements_files`, `editable_install`, `--root`, and multi-stack auto-detection + Scenario Combinations Matrix.
-- [ ] **Multi-Repo Parity Verification**: Verify `diagnose.py ci --fast --dry-run` and `--linux --dry-run` across `skills`, `intelligent_tracker`, and `enterprise_website`, plus run full `system-diagnostics`, `frontier-architect`, `refactor-monolith`, and `app-debugger` regression suites.
+- [x] **`system-diagnostics/scripts/mini_ci_detect.py`** & **`system-diagnostics/scripts/mini_ci.py`**: Add `--init` flag to `diagnose.py ci` to inspect `.github/workflows/*.yml` and repo markers and write `.diagnostics/mini_ci.json` (refusing to overwrite without `--force`).
+- [x] **`system-diagnostics/SKILL.md`** & **`frontier-architect/references/cli-cheatsheet.md`**: Document `--init`, `requirements_files`, `editable_install`, `--root`, and multi-stack auto-detection + Scenario Combinations Matrix.
+- [x] **Multi-Repo Parity Verification**: Verify `diagnose.py ci --fast --dry-run` and `--linux --dry-run` across `skills`, `intelligent_tracker`, and `enterprise_website`, plus run full `system-diagnostics`, `frontier-architect`, `refactor-monolith`, and `app-debugger` regression suites.
 
 ---
 

@@ -19,7 +19,7 @@ from typing import Any, Iterable, Mapping
 import mini_ci_flake
 from mini_ci_detect import (
     DEFAULT_EXCLUDES, PY_TOKEN, build_ci_steps, detect_layout,
-    discover_skill_test_dirs, effective_pip_packages, load_config, resolve_requirements_files,
+    discover_skill_test_dirs, effective_pip_packages, load_config, resolve_requirements_files, write_init_config,
 )
 
 DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
@@ -313,6 +313,8 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--repeat", type=int, default=1, help="Repeat the run N times, stop on first failure")
     p.add_argument("--stress", action="store_true", help="Stress mode: slow Chrome start + CPU burner")
     p.add_argument("--dry-run", dest="dry_run", action="store_true", help="Print planned commands/script without executing")
+    p.add_argument("--init", action="store_true", help="Scaffold .diagnostics/mini_ci.json from workflows/markers")
+    p.add_argument("--force", action="store_true", help="Overwrite existing .diagnostics/mini_ci.json with --init")
 
 
 def cmd_ci(args: argparse.Namespace) -> int:
@@ -321,6 +323,8 @@ def cmd_ci(args: argparse.Namespace) -> int:
     if not root.is_dir():
         print(f"[diagnose ci] Error: Directory not found: {root}", file=sys.stderr)
         return 2
+    if getattr(args, "init", False):
+        return write_init_config(root, force=getattr(args, "force", False), dry_run=getattr(args, "dry_run", False))
     try:
         config = load_config(root)
     except (ValueError, json.JSONDecodeError) as exc:

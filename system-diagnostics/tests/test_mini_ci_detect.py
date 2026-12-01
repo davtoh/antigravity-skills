@@ -103,6 +103,34 @@ class TestMiniCiDetectToolsAndStacks(unittest.TestCase):
         self.assertEqual(entries_cfg, ["requirements/base.txt"])
         self.assertEqual(staged_cfg, ["requirements/base.txt", "requirements/local.txt"])
 
+    def test_scaffold_config_from_workflow_and_markers(self) -> None:
+        wf_dir = self.root / ".github" / "workflows"
+        wf_dir.mkdir(parents=True)
+        (self.root / "requirements").mkdir()
+        (self.root / "requirements" / "local.txt").write_text("pytest\n", encoding="utf-8")
+        (self.root / "manage.py").write_text("", encoding="utf-8")
+        (self.root / "pyproject.toml").write_text("[tool.pytest.ini_options]\n[tool.ruff]\n", encoding="utf-8")
+        (wf_dir / "ci.yml").write_text(
+            "jobs:\n  test:\n    steps:\n"
+            "      - uses: actions/setup-python@v5\n"
+            "        with:\n"
+            "          python-version: '3.11'\n"
+            "      - run: sudo apt-get install -y --no-install-recommends libgl1 ffmpeg\n"
+            "      - run: pip install --upgrade pip setuptools wheel && pip install -r requirements/local.txt -e . ruff\n",
+            encoding="utf-8",
+        )
+        cfg = detect.scaffold_config(self.root)
+        self.assertEqual(cfg["docker_image"], "python:3.11-slim")
+        self.assertEqual(cfg["apt_packages"], ["libgl1", "ffmpeg"])
+        self.assertEqual(cfg["requirements_files"], ["requirements/local.txt"])
+        self.assertTrue(cfg["editable_install"])
+        self.assertEqual(cfg["pip_packages"], ["ruff"])
+        self.assertEqual(cfg["steps"], [
+            ["{python}", "-m", "ruff", "check", "."],
+            ["{python}", "manage.py", "check"],
+            ["{python}", "-m", "pytest"],
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

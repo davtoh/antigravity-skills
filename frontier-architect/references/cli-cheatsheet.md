@@ -44,9 +44,10 @@ python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retrospec
 # Targeted Python unittest execution (enforces 180s --timeout guard against deadlocks/hangs)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" tests <modules...>
 
-# Project-agnostic Mini-CI parity runner (host --fast or isolated Linux --linux via WSL/Docker; respects .diagnostics/mini_ci.json)
+# Project-agnostic Mini-CI parity runner (auto-detects skills_monorepo, Python/Django, Node/Go/Rust/Flutter; respects .diagnostics/mini_ci.json: steps, requirements_files, editable_install, apt_packages, pip_packages, env, docker_image)
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --init [--force] [--dry-run]  # Scaffold .diagnostics/mini_ci.json from .github/workflows/*.yml & repo markers (--root aliases --path)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --fast [--tests <targets...>] [--skip-lint] [--repeat N] [--stress] [--dry-run]  # --repeat stops on first failure; --stress = slow Chrome start + CPU burner; warns if host OS not in workflow os: matrix
-python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --linux [--backend auto|wsl|docker] [--clean-snapshot] [--dry-run]
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" ci --path . --linux [--backend auto|wsl|docker] [--clean-snapshot] [--simulate-ci-chrome] [--stress] [--dry-run]
 
 # Follow-up /app-debugger escalation linked to an active plan (auto-records followup_cids & refreshes LEARNING_SCAFFOLD.md; run transcript-audit last)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" debug-retro --plan <slug> --cid <conv_id> --symptom "<symptom>" --cause "<cause>" --status <verified|unconfirmed>
