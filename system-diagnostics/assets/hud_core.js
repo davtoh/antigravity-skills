@@ -248,8 +248,8 @@ H.buildPanel = function () {
   css += '.fh-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;}.fh-item{background:#1f2937;border:1px solid #374151;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;font-size:11px;}';
   css += '.fh-item-head{display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;}.fh-muted{color:#9ca3af;font-size:10px;word-break:break-word;}.fh-dot{width:8px;height:8px;border-radius:999px;background:#ef4444;display:inline-block;}.fh-dirty{background:#78350f;border:1px solid #f59e0b;color:#fde68a;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:600;}';
   var html = '<style>' + css + '</style><div class="fh-card" data-a="card" hidden>';
-  html += '<div class="fh-row fh-drag" data-a="card-head"><strong class="fh-drag" style="font-size:12px;color:#fbbf24" data-a="title">Debug Observation</strong><select class="fh-select" data-a="kind" style="width:auto;padding:3px 6px"><option value="note">note</option><option value="element">element</option><option value="idea">idea</option><option value="error">error</option><option value="network">network</option></select></div>';
-  html += '<div class="fh-row"><button type="button" class="fh-btn" data-a="pick">Pick</button><button type="button" class="fh-btn" data-a="rec">Record</button><button type="button" class="fh-btn" data-a="stop">Stop</button><button type="button" class="fh-btn" data-a="drawer">History <span data-a="count"></span></button></div>';
+  html += '<div class="fh-row fh-drag" data-a="card-head"><strong class="fh-drag" style="font-size:12px;color:#fbbf24" data-a="title">Debug Observation</strong><select class="fh-select" data-a="kind" title="Observation kind: pick what you are logging" style="width:auto;padding:3px 6px"><option value="note" title="note: a general remark about this page">note</option><option value="element" title="element: a problem with a specific element (use Pick)">element</option><option value="idea" title="idea: a UX or feature suggestion">idea</option><option value="error" title="error: something broken, crashing or throwing">error</option><option value="network" title="network: a failed or slow request or API response">network</option></select></div>';
+  html += '<div class="fh-row"><button type="button" class="fh-btn" data-a="pick" title="Pick: click any page element to attach it (click again or Esc to cancel)">Pick</button><button type="button" class="fh-btn" data-a="rec" title="Record: capture clicks and page activity as a trace (click again to stop)">Record</button><button type="button" class="fh-btn" data-a="drawer" title="History: review, edit and export logged observations">History <span data-a="count"></span></button></div>';
   html += '<div class="fh-chips" data-a="chips"></div><textarea class="fh-input" data-a="msg" placeholder="Describe bug or idea (or attach Pick/Trace)..."></textarea>';
   html += '<div class="fh-row"><span class="fh-status" data-a="status">Ready</span><div class="fh-bar"><button type="button" class="fh-btn" data-a="cancel-edit" hidden>Cancel</button><button type="button" class="fh-pill" data-a="log">Log</button></div></div></div>';
   html += '<div class="fh-bar"><button type="button" class="fh-btn" data-a="drawer-quick">Observations <span data-a="qcount"></span></button><button type="button" class="fh-pill" data-a="toggle">Log Observation</button></div>';
@@ -260,7 +260,7 @@ H.buildPanel = function () {
     var titleEl = p.querySelector('[data-a=title]'), logBtn = p.querySelector('[data-a=log]'), cancelBtn = p.querySelector('[data-a=cancel-edit]');
     if (st && statusText !== undefined) { st.textContent = statusText; st.className = isErr ? 'fh-status err' : 'fh-status'; }
     if (pickBtn) pickBtn.className = (H.isPicking && H.isPicking()) ? 'fh-btn active' : 'fh-btn';
-    if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Recording (' + H.timeline.length + ')') : 'Record'; }
+    if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Stop (' + H.timeline.length + ')') : 'Record'; }
     if (titleEl) titleEl.textContent = H.editingId ? ('Editing ' + H.editingId) : 'Debug Observation';
     if (logBtn) logBtn.textContent = H.editingId ? 'Save' : 'Log';
     if (cancelBtn) cancelBtn.hidden = !H.editingId;
@@ -278,10 +278,9 @@ H.buildPanel = function () {
     var target = e.target, btn = target && target.closest ? target.closest('[data-a]') : target, a = btn && btn.getAttribute ? btn.getAttribute('data-a') : null;
     if (!a) return;
     var msg = p.querySelector('[data-a=msg]'), card = p.querySelector('[data-a=card]'), kindEl = p.querySelector('[data-a=kind]');
-    if (a === 'toggle') { H.panelOpen = !H.panelOpen; if (card) card.hidden = !H.panelOpen; if (H.panelOpen && msg && msg.focus) msg.focus(); }
-    else if (a === 'pick') H.pick();
-    else if (a === 'rec') H.record();
-    else if (a === 'stop') H.stop();
+    if (a === 'toggle') { H.anchorPill(p, function () { H.panelOpen = !H.panelOpen; if (card) card.hidden = !H.panelOpen; }); if (H.panelOpen && msg && msg.focus) msg.focus(); }
+    else if (a === 'pick') { if (H.isPicking && H.isPicking()) { H.exitPick(); H.updateUi('Pick cancelled'); } else H.pick(); }
+    else if (a === 'rec') { if (H.isRecording && H.isRecording()) H.stop(); else H.record(); }
     else if (a === 'cancel-edit') H.cancelEdit();
     else if (a === 'remove-pick') { H.removePick(parseInt(btn.getAttribute('data-idx'), 10)); H.updateUi('Removed picked element'); }
     else if (a === 'clear-pick') { H.clearPicks(); H.updateUi('Cleared picked elements'); }

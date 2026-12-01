@@ -95,3 +95,13 @@ H.exitPick = function () {
 };
 H.isPicking = function () { return pickState.active; };
 H.onRoot = function (r) { if (pickState.active) toggle(r, true); if (H.onRecordRoot) H.onRecordRoot(r); };
+/* OBS-051: run `change` (open/close the card) while keeping the dragged "Log Observation" pill at the same screen position. */
+H.anchorPill = function (p, change) {
+  var pill = p.querySelector('[data-a=toggle]'), b = pill && pill.getBoundingClientRect ? pill.getBoundingClientRect() : null, a, r, vw, vh;
+  change();
+  if (!b || !p.style.left || !p.getBoundingClientRect) return;
+  a = pill.getBoundingClientRect(); r = p.getBoundingClientRect();
+  vw = win.innerWidth || 1280; vh = win.innerHeight || 720;
+  p.style.left = Math.round(Math.min(Math.max(0, vw - r.width), Math.max(0, r.left + (b.left - a.left)))) + 'px';
+  p.style.top = Math.round(Math.min(Math.max(0, vh - r.height), Math.max(0, r.top + (b.top - a.top)))) + 'px';
+};
