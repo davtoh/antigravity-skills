@@ -11,10 +11,13 @@
 | `OBS-053` | note | `/#videos` | **Toggle-Off Element Picker**: Allow clicking the active `"Pick"` button a second time to cancel element selection mode cleanly. |
 | `OBS-054` | note | `/#videos` | **Action & Observation-Kind Tooltips**: Add descriptive hover tooltips on HUD controls (`Pick`, `Record`) and observation kinds (`note`, `element`, `idea`, `error`, `network`) so users understand their distinctions before logging. |
 
-## Status (2026-12-01)
+## Milestone 1: Land OBS-051..054 HUD UX Controls
 
-- [x] `OBS-051` pill stays put on open/close (`H.anchorPill` in `assets/hud_picker.js`, called from `hud_core.js` toggle).
-- [x] `OBS-052` single `Record` <-> `Stop (n)` button (`data-a="rec"`; separate `stop` button removed).
-- [x] `OBS-053` clicking active `Pick` cancels pick mode.
-- [x] `OBS-054` `title` tooltips on `Pick`, `Record`, `History`, kind select and each kind option.
-- Verified: `system-diagnostics/tests` 527 passed (new `TestObservationHudControlsUx` + `fixtures/hud/ux_controls_driver.js`). Live Chrome check on the Windows host: UNVERIFIED.
+- [x] **system-diagnostics/assets/hud_picker.js**: `H.anchorPill` keeps the pill coordinates on open/close (`OBS-051`); toggle-off `Pick` (`OBS-053`).
+- [x] **system-diagnostics/assets/hud_core.js**: single `Record` <-> `Stop (n)` button (`OBS-052`); `title` tooltips on `Pick`, `Record`, `History`, kind select and options (`OBS-054`).
+- [x] **system-diagnostics/tests/fixtures/hud/ux_controls_driver.js**: node driver for the HUD controls.
+- [x] **system-diagnostics/tests/test_observation_hud_ux.py**: `TestObservationHudControlsUx` covering OBS-051..054.
+
+Verifier: `python -m unittest discover -s system-diagnostics/tests -p "test_observation_hud_ux.py"`
+
+Notes: OBS-051..054 were logged on the Windows host; resolve them there after landing (`diagnose.py observations resolve`). Live Chrome check on the Windows host: UNVERIFIED.

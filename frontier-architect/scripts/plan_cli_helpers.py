@@ -50,6 +50,12 @@ def resolve_commit_hint(
 def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: str | None) -> str | None:
     """Recommend Master Plan hierarchy when a flat roadmap spans >=4 milestones or >=3 subsystems."""
     milestones = parsed.get("milestones", [])
+    if not milestones:
+        return (
+            f"[plan_engine] BACKLOG WARNING: '{ps['slug']}' has 0 milestones, so verify/advance cannot mark it done and no "
+            "Suggested Commit is emitted.\n  Add '## Milestone 1: <title>' with '- [ ] **<path>**: <action>' tasks and a "
+            "verifier, then re-run init. Never hand-write [x] status blocks."
+        )
     total_tasks = sum(len(m.get("tasks", [])) for m in milestones)
     unique_files = {
         path for ms in milestones for t in ms.get("tasks", [])
