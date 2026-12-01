@@ -226,6 +226,61 @@ class TestMiniCiCliExecution(unittest.TestCase):
         self.assertNotIn(b"\r\n", payload)
         self.assertIn(b"set -euo pipefail\n", payload)
 
+    def test_nested_requirements_docker_staging_and_tag_hash(self) -> None:
+        from unittest import mock
+
+        req_dir = self.root / "requirements"
+        req_dir.mkdir()
+        (req_dir / "base.txt").write_text("django==5.0\n", encoding="utf-8")
+        (req_dir / "local.txt").write_text("-r base.txt\npytest==8.0\n", encoding="utf-8")
+        entries, staged = mini_ci.resolve_requirements_files(self.root, {})
+        df = mini_ci.build_dockerfile(requirements_files=entries, staged_files=staged)
+        self.assertIn("COPY requirements/local.txt ./requirements/local.txt", df)
+        self.assertIn("COPY requirements/base.txt ./requirements/base.txt", df)
+        self.assertIn("-r requirements/local.txt", df)
+        tag_a = mini_ci._docker_image_tag(df, [self.root / r for r in staged])
+        (req_dir / "base.txt").write_text("django==5.1\n", encoding="utf-8")
+        tag_b = mini_ci._docker_image_tag(df, [self.root / r for r in staged])
+        self.assertNotEqual(tag_a, tag_b)
+
+        staged_seen: list[bool] = []
+
+        def fake_run(cmd, **_kwargs):
+            if cmd[:3] == ["docker", "image", "inspect"]:
+                return mock.Mock(returncode=1)
+            if cmd[:2] == ["docker", "build"]:
+                ctx = Path(cmd[-1])
+                staged_seen.append((ctx / "requirements" / "local.txt").is_file() and (ctx / "requirements" / "base.txt").is_file())
+                return mock.Mock(returncode=0)
+            return mock.Mock(returncode=0)
+
+        with mock.patch("mini_ci.subprocess.run", side_effect=fake_run):
+            rc = mini_ci._ensure_docker_image(tag_b, df, self.root, staged)
+        self.assertEqual(rc, 0)
+        self.assertEqual(staged_seen, [True])
+
+    def test_linux_simulate_ci_chrome_stress_and_editable_install(self) -> None:
+        cfg_file = self.root / ".diagnostics" / "mini_ci.json"
+        cfg_file.parent.mkdir(parents=True)
+        cfg_file.write_text(json.dumps({"editable_install": True}), encoding="utf-8")
+        parser = diagnose.build_parser()
+        for backend in ("wsl", "docker"):
+            args = parser.parse_args([
+                "ci", "--path", str(self.root), "--linux", "--backend", backend,
+                "--simulate-ci-chrome", "--stress", "--dry-run",
+            ])
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = mini_ci.cmd_ci(args)
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            for token in (
+                "CI_SIMULATE_CHROME=1", "CI_SIMULATE_CHROME_DELAY=1.0",
+                "CHROME_NO_SANDBOX=1", "HEADLESS=1", "CI_STRESS=1",
+                "pip install -q --no-build-isolation --no-deps -e .",
+            ):
+                self.assertIn(token, out)
+
 
 if __name__ == "__main__":
     unittest.main()

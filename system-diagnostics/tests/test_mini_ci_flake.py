@@ -31,6 +31,21 @@ class TestMatrix(unittest.TestCase):
         self.assertIn("macos", warn)
         self.assertIn("ubuntu-latest, windows-latest", warn)
 
+    def test_parse_multiline_yaml_os_list_and_gap_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            wf = root / ".github" / "workflows"
+            wf.mkdir(parents=True)
+            (wf / "ci.yml").write_text(
+                "strategy:\n  matrix:\n    os:\n      - ubuntu-latest # linux\n      - 'windows-latest'\n    python-version:\n      - '3.12'\n",
+                encoding="utf-8",
+            )
+            matrix = mini_ci_flake.parse_workflow_matrix(root)
+            self.assertEqual(matrix, ["ubuntu-latest", "windows-latest"])
+            warn = mini_ci_flake.matrix_gap_warning("Darwin", None, matrix)
+            self.assertIn("macos", warn)
+            self.assertIsNone(mini_ci_flake.matrix_gap_warning("Darwin", "docker", matrix))
+
     def test_no_warning_when_covered_or_empty(self) -> None:
         self.assertIsNone(mini_ci_flake.matrix_gap_warning("Linux", None, ["ubuntu-latest"]))
         self.assertIsNone(mini_ci_flake.matrix_gap_warning("Darwin", "docker", ["ubuntu-latest"]))

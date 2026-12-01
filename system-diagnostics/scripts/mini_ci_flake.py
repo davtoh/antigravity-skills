@@ -11,11 +11,40 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 _OS_LIST_RE = re.compile(r"^\s*os\s*:\s*\[([^\]]*)\]", re.MULTILINE)
+_OS_BLOCK_RE = re.compile(r"^(\s*)os\s*:\s*(?:#.*)?$")
+_YAML_ITEM_RE = re.compile(r"^(\s*)-\s+(.+?)\s*$")
 _HOST_TO_RUNNER = {"darwin": "macos", "windows": "windows", "linux": "ubuntu"}
 
 
+def _parse_block_os_lists(text: str) -> set[str]:
+    """Extract multi-line YAML `os:\\n  - ubuntu-latest` runner entries."""
+    found: set[str] = set()
+    lines = text.splitlines()
+    idx = 0
+    while idx < len(lines):
+        header = _OS_BLOCK_RE.match(lines[idx])
+        if not header:
+            idx += 1
+            continue
+        base_indent = len(header.group(1))
+        idx += 1
+        while idx < len(lines):
+            stripped = lines[idx].strip()
+            if not stripped or stripped.startswith("#"):
+                idx += 1
+                continue
+            item = _YAML_ITEM_RE.match(lines[idx])
+            if not item or len(item.group(1)) < base_indent:
+                break
+            val = item.group(2).split("#", 1)[0].strip().strip("'\"")
+            if val:
+                found.add(val)
+            idx += 1
+    return found
+
+
 def parse_workflow_matrix(root: Path) -> list[str]:
-    """Return sorted unique `os: [..]` matrix entries from `.github/workflows/*.yml`."""
+    """Return sorted unique `os:` matrix entries (inline or multi-line) from `.github/workflows/*.yml`."""
     found: set[str] = set()
     wf_dir = root / ".github" / "workflows"
     if not wf_dir.is_dir():
@@ -24,6 +53,7 @@ def parse_workflow_matrix(root: Path) -> list[str]:
         text = wf.read_text(encoding="utf-8", errors="replace")
         for match in _OS_LIST_RE.finditer(text):
             found.update(t.strip().strip("'\"") for t in match.group(1).split(",") if t.strip())
+        found.update(_parse_block_os_lists(text))
     return sorted(found)
 
 
