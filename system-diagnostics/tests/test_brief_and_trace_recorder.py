@@ -116,6 +116,33 @@ class TestBriefTracesAndStaleness(unittest.TestCase):
         self.assertIn("stale: last updated", d_res["lines"][0])
         self.assertIn("predates latest commit", d_res["lines"][0])
 
+    def test_paused_clean_git_repo_is_not_flagged_stale_even_after_30_days(self):
+        subprocess.run(["git", "init"], cwd=str(self.ws), check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=str(self.ws), check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=str(self.ws), check=True, capture_output=True)
+        (self.ws / "app.py").write_text("print('ok')\n", encoding="utf-8")
+        subprocess.run(["git", "add", "app.py"], cwd=str(self.ws), check=True, capture_output=True)
+        old_commit_date = (datetime.now(timezone.utc) - timedelta(days=35)).isoformat()
+        env = dict(os.environ, GIT_AUTHOR_DATE=old_commit_date, GIT_COMMITTER_DATE=old_commit_date)
+        subprocess.run(["git", "commit", "-m", "old commit"], cwd=str(self.ws), env=env, check=True, capture_output=True)
+
+        # Catalog was generated 30 days ago (AFTER the 35-day-old commit) and tree is clean
+        cat_ts = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        _write_json(
+            self.ws / ".diagnostics" / "defect_catalog.json",
+            {"updated_at": cat_ts, "defects": []},
+        )
+
+        d_res = sec.defects(self.ws, {})
+        self.assertFalse(d_res["data"]["stale"])
+        self.assertEqual(d_res["lines"][0], "0 open defect(s)")
+
+        # Now modify a tracked file -> should immediately flag stale due to uncommitted changes
+        (self.ws / "app.py").write_text("print('changed')\n", encoding="utf-8")
+        dirty_res = sec.defects(self.ws, {})
+        self.assertTrue(dirty_res["data"]["stale"])
+        self.assertIn("uncommitted changes", dirty_res["lines"][0])
+
     def test_brief_traces_excludes_test_origin_from_live_issues(self):
         now = datetime.now(timezone.utc).isoformat()
         issues = [

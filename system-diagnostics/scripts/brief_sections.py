@@ -115,14 +115,32 @@ def _catalog_timestamp(path: Path, payload: dict[str, Any]) -> datetime:
     return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
 
 
-def _latest_commit_ts(ws: Path) -> datetime | None:
+_DIAG_PREFIXES = (".diagnostics/", ".frontier/")
+
+
+def _git_change_state(ws: Path) -> tuple[datetime | None, bool] | None:
+    """Return (latest_commit_ts, has_dirty_non_diag_files), or None if not a git repo."""
     try:
-        res = _run(["git", "log", "-1", "--format=%ct"], ws, timeout=5.0)
+        top = _run(["git", "rev-parse", "--is-inside-work-tree"], ws, timeout=5.0)
+        if top.returncode != 0 or top.stdout.strip().lower() != "true":
+            return None
+        log = _run(["git", "log", "-1", "--format=%ct"], ws, timeout=5.0)
+        commit_ts = (
+            datetime.fromtimestamp(int(log.stdout.strip()), tz=timezone.utc)
+            if log.returncode == 0 and log.stdout.strip().isdigit()
+            else None
+        )
+        st = _run(["git", "status", "--porcelain"], ws, timeout=5.0)
     except Exception:
         return None
-    if res.returncode != 0 or not res.stdout.strip().isdigit():
-        return None
-    return datetime.fromtimestamp(int(res.stdout.strip()), tz=timezone.utc)
+    dirty = False
+    if st.returncode == 0:
+        for ln in st.stdout.splitlines():
+            rel = ln[3:].strip().replace("\\", "/")
+            if rel and not rel.startswith(_DIAG_PREFIXES):
+                dirty = True
+                break
+    return commit_ts, dirty
 
 
 def _catalog_staleness(ws: Path, path: Path, payload: dict[str, Any], max_age_days: int = DEFAULT_STALE_DAYS) -> str | None:
@@ -130,13 +148,15 @@ def _catalog_staleness(ws: Path, path: Path, payload: dict[str, Any], max_age_da
     cat_ts = _catalog_timestamp(path, payload)
     age_secs = max(0.0, (now - cat_ts).total_seconds())
     age_str = probe_history.age(cat_ts.isoformat(), now=now)
-    too_old = age_secs >= max_age_days * 86400
-    commit_ts = _latest_commit_ts(ws)
+    git_state = _git_change_state(ws)
+    if git_state is None:
+        return f"stale: last updated {age_str} ago" if age_secs >= max_age_days * 86400 else None
+    commit_ts, dirty = git_state
     predates_commit = commit_ts is not None and (commit_ts - cat_ts).total_seconds() > _COMMIT_GRACE_SECONDS
-    if not too_old and not predates_commit:
+    if not predates_commit and not dirty:
         return None
-    suffix = "; predates latest commit" if predates_commit else ""
-    return f"stale: last updated {age_str} ago{suffix}"
+    reason = "predates latest commit" if predates_commit else "uncommitted changes"
+    return f"stale: last updated {age_str} ago; {reason}"
 
 
 def _trace_message(issue: dict[str, Any]) -> str:

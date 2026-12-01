@@ -1,8 +1,9 @@
 # Diagnostics, Runtime Tracing & `brief` Hardening Plan
 
-> **Target Scope**: `system-diagnostics`, `frontier-architect`, and app diagnostic bridges (`intelligent_tracker` bridge follow-up in Milestone 2).
-> **Placement Convention**: Plans targeting skills improvements (`system-diagnostics`, `frontier-architect`, `app-debugger`, etc.) live in `<skills_root>/.TODO/` alongside `<skills_root>/.TODO/debug_hud_ux_refinements_backlog.md` (`OBS-051`–`054`), never inside the audited product repository's `.TODO/`.
-> **Goal**: Restore high-signal runtime exception tracing and `diagnose.py brief` reporting so `defect_catalog.json`, `trace_catalog.json`, and `.diagnostics/traces/` surface actionable runtime bugs alongside HUD observations.
+> **Target Scope**: `system-diagnostics` and `frontier-architect` (skills repository only).
+> **Related Product Plan**: `diagnostic_bridge_restoration_plan` (lives in the `intelligent_tracker` repository's `.TODO/`; zero cross-repo paths).
+> **Placement Convention**: Strict 1-Repo-Per-Plan Rule — plans targeting skills (`system-diagnostics`, `frontier-architect`, `app-debugger`, etc.) live in `<skills_root>/.TODO/`, while product-repo plans live in `<product_repo>/.TODO/`, linked only by slug name.
+> **Goal**: Restore high-signal runtime exception tracing, change-aware `diagnose.py brief` reporting, and reusable Session 3 bug-class guards in `system-diagnostics`.
 
 ---
 
@@ -11,9 +12,9 @@
 | Scenario | Trigger | Expected Outcome | Verification |
 | :--- | :--- | :--- | :--- |
 | **`brief` Trace Rendering** | Run `diagnose.py brief` with active entries in `trace_catalog.json` | Prints non-empty exception location, message/summary, occurrence count, `last_seen`, and `+N more` indicator when > 5 active traces exist | `test_brief_and_trace_recorder.py` |
-| **Stale Catalog Warning** | `defect_catalog.json` or `trace_catalog.json` predates recent workspace commits / threshold | `brief` explicitly flags `(stale: last updated Xd ago)` instead of implying `0 open defects` is current | `test_brief_and_trace_recorder.py` |
+| **Stale Catalog Warning** | `defect_catalog.json` or `trace_catalog.json` predates latest commit / uncommitted changes in Git repos (or `>= 7d` in non-Git workspaces); paused clean Git repos stay fresh | `brief` explicitly flags `(stale: last updated ...)` on real drift and stays quiet on paused clean repos | `test_brief_and_trace_recorder.py` |
 | **Test vs. Live Trace Isolation** | Run `unittest` / `pytest` generating mock exceptions or `tempfile` `WinError 32` | Test exceptions are skipped or tagged `origin: "test"` so they never pollute live runtime `trace_catalog.json` | `test_brief_and_trace_recorder.py` |
-| **Live Bridge Emission (`M2`)** | Run `intelligent_tracker` with `--debug-observations` (`FRONTIER_DEBUG_OBSERVATIONS=1`) and trigger `5xx`, `ERROR+` log, or WS exception | `.diagnostics/traces/trace_YYYYMMDD.jsonl` and `trace_catalog.json` record correlated trace entry | `intelligent_tracker` bridge probe / test |
+| **Session 3 Bug-Class Guards (`M2`)** | Run `diagnose.py scan` / workspace probes against code with broken image/thumb decode, seek-after-load regressions, or DirectShow/Registry camera parity gaps | Static rules / reusable probes flag these defect classes automatically | `system-diagnostics/tests/` |
 
 ---
 
@@ -29,10 +30,9 @@
 
 ---
 
-## Milestone 2: Target App Bridge Restoration (`intelligent_tracker`) & Session 3 Guard Promotion *(Deferred to Next Turn / Milestone)*
+## Milestone 2: Session 3 Bug-Class Guard Promotion (`system-diagnostics`) *(Deferred to Next Turn / Milestone)*
 
 - [ ] **Scope**:
-  - Investigate why `intelligent_tracker/.diagnostics/traces/` stopped receiving events after `2026-11-21` (`dashboard/services/diagnostic_bridge.py`, `dashboard/services/diagnostic_log_handler.py`, `--local --debug --debug-observations` startup wiring).
-  - Ensure handled `5xx` responses, logged `ERROR+` records, and WebSocket handler exceptions record correlated traces when `FRONTIER_DEBUG_OBSERVATIONS=1`.
-  - Promote Session 3 bug-class guards (broken image/thumb decode, seek-after-load contract, Windows DirectShow vs. Registry camera enumeration parity check) into `system-diagnostics` rules or workspace probes once `intelligent_tracker` Steps 1–3 fixes land.
-- [ ] **Target Files**: `intelligent_tracker/dashboard/services/diagnostic_bridge.py`, `intelligent_tracker/dashboard/services/diagnostic_log_handler.py`, `intelligent_tracker/dashboard/app.py`, `system-diagnostics/scripts/`.
+  - Promote Session 3 bug-class guards (broken image/thumb decode, seek-after-load contract, Windows DirectShow vs. Registry camera enumeration parity check) into `system-diagnostics` rules or reusable workspace probes.
+  - Product-repo bridge restoration (`dashboard/services/diagnostic_bridge.py`, `diagnostic_log_handler.py`, `dashboard/app.py`) was split into its own repo-local plan (`diagnostic_bridge_restoration_plan`) under the 1-Repo-Per-Plan Rule.
+- [ ] **Target Files**: `system-diagnostics/scripts/`, `system-diagnostics/tests/`.
