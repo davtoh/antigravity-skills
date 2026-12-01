@@ -33,11 +33,41 @@ _WORKSPACE_ROOT: Path | None = None
 _LOCK = threading.RLock()
 
 
+def _is_truthy_env(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
 def _is_test_runner_active() -> bool:
     """Return True when running under unittest/pytest unless DIAGNOSTICS_TRACE_IN_TESTS=1."""
     if os.environ.get("DIAGNOSTICS_TRACE_IN_TESTS") == "1":
         return False
-    return "unittest" in sys.modules or "pytest" in sys.modules
+    return (
+        "unittest" in sys.modules
+        or "pytest" in sys.modules
+        or bool(os.environ.get("PYTEST_CURRENT_TEST"))
+        or _is_truthy_env("IT_TRACE_TEST_MODE")
+    )
+
+
+_TEST_PATH_RE = re.compile(r"(?:^|/|['\"])(?:tests/|test_[^/'\"]*\.py|[^/'\"]*_test\.py|tempfile\.py)(?:$|['\",:\s])")
+
+
+def _is_test_culprit(culprit_file: str, frames: list[str] | None = None) -> bool:
+    """Return True when culprit or traceback points to synthetic test or tempfile cleanup frames."""
+    for item in [culprit_file or ""] + list(frames or []):
+        norm = item.replace("\\", "/").lower()
+        if _TEST_PATH_RE.search(norm):
+            return True
+    return False
+
+
+def detect_trace_origin(culprit_file: str = "", frames: list[str] | None = None) -> str:
+    """Classify a trace event as 'test' or 'live' so test exceptions stay isolated."""
+    if _is_test_runner_active() or _is_truthy_env("IT_TRACE_TEST_MODE"):
+        return "test"
+    if _is_test_culprit(culprit_file, frames):
+        return "test"
+    return "live"
 
 
 def _sanitize_message(msg: str) -> str:
@@ -105,6 +135,7 @@ def extract_trace_event(
         "fingerprint": generate_trace_fingerprint(type_name, culprit_file, culprit_func, msg_str),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "severity": "ERROR",
+        "origin": detect_trace_origin(culprit_file, frames),
         "exception_type": type_name,
         "message": msg_str,
         "culprit_file": culprit_file,
@@ -172,6 +203,7 @@ class TraceCatalogManager:
         issue_count = len(catalog.get("issues", [])) + 1
         issue = {
             "id": f"TRC-{issue_count:03d}", "fingerprint": fp, "exception_type": event["exception_type"],
+            "origin": event.get("origin", "live"),
             "culprit_file": event["culprit_file"], "culprit_line": event["culprit_line"],
             "culprit_func": event["culprit_func"], "first_seen": event["timestamp"],
             "last_seen": event["timestamp"], "occurrence_count": 1, "status": "active",
@@ -214,6 +246,8 @@ def record_exception(
 
 
 def _record_hook_event(exc_type: Any, exc_value: Any, exc_tb: Any, ctx: dict[str, Any] | None = None) -> None:
+    if _is_test_runner_active():
+        return
     try:
         with _LOCK:
             event = extract_trace_event(exc_type, exc_value, exc_tb, context=ctx, workspace_root=_WORKSPACE_ROOT)
