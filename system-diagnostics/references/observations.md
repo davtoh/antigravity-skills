@@ -31,3 +31,4 @@ Under Claude Code, `ask_question` is `AskUserQuestion` and `Model: 'flash'` rese
 ## Privacy
 
 Observations stay in `.diagnostics/` (gitignored) and never leave the machine. The server drops `value`, `password`, `authorization` and `cookie` fields and stores no request or response bodies. `pull` refuses non-loopback URLs unless `--allow-remote`, and then warns. Never enable the flag outside local development, and do not paste raw observation data into external services.
+7. **Logged on another host**: OBS recorded on a different machine (e.g. the Windows host) are absent from this repo's git-ignored `.diagnostics/` store, so `observations resolve` cannot run locally. Track them as "resolve-on-host" in the plan's notes, never claim them resolved, and resolve them where they were logged after landing.

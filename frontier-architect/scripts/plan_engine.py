@@ -26,6 +26,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from plan_backlog import add_backlog_args, init_backlog
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
     print_advance_summary, print_master_gate, print_milestone_body, resolve_commit_hint,
@@ -77,12 +78,12 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     if not target:
         print(f"[plan_engine] Error: Plan '{args.plan or ''}' could not be resolved.")
         return 1
+    if not init_backlog(args, target, root):
+        return 1
     _ws, ps = bootstrap_plan(root, target)
     parent_arg = getattr(args, "parent", None)
-    if parent_arg:
-        parent_ps = link_child_plan(root, ps, parent_arg, getattr(args, "milestone", None))
-        if not parent_ps:
-            print(f"[plan_engine] Warning: Parent plan '{parent_arg}' could not be linked.")
+    if parent_arg and not link_child_plan(root, ps, parent_arg, getattr(args, "milestone", None)):
+        print(f"[plan_engine] Warning: Parent plan '{parent_arg}' could not be linked.")
     print(f"[plan_engine] Initialized plan: {ps['title']}")
     print(f"  Slug: {ps['slug']} | Active Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
     print(f"  Status: {ps['status']} | Path: {ps['plan_path']}")
@@ -294,6 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("plan", nargs="?", help="Path or slug of plan")
     p_init.add_argument("--parent", default=None, help="Optional parent master plan path or slug")
     p_init.add_argument("--milestone", type=int, default=None, help="Parent milestone/step index for child plan")
+    add_backlog_args(p_init)
     plan_parent = argparse.ArgumentParser(add_help=False, parents=[root_parent])
     plan_parent.add_argument("plan", nargs="?", help="Optional plan target")
     plan_parent.add_argument("--slug", dest="slug", default=None, help="Alias for positional plan target")
