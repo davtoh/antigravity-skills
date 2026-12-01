@@ -57,50 +57,52 @@ For the HUD observation workflow (`observations`, `brief`, audit hand-off, priva
 python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 ```
 
+*Commands below abbreviate `python skills/system-diagnostics/scripts/diagnose.py` as `diagnose.py`.*
+
 | Real-World Scenario / Objective | Mode / Inputs | Key Parameters | Exact Runnable Command |
 | :--- | :--- | :--- | :--- |
-| **Quick 3-Tier Health Audit** | Dev server / repo | Auto-probes ports & containers | `python skills/system-diagnostics/scripts/diagnose.py all` |
-| **Inspect Active Buggy Chrome Tab** | Live visible tab | Brings tab to front; fails loud unless fallback allowed | `python skills/system-diagnostics/scripts/diagnose.py ui --live --capture-runtime --audit-layout` |
-| **Log Debug Retrospective** | Post-fix debug session | Records `DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, & `--- Turn-End Echo ---` (`--plan`, `--learn`, `--skill-learn`) | `python skills/system-diagnostics/scripts/diagnose.py debug-retro --symptom "..." --cause "..." --status verified --cid <cid>` |
-| **Capture Headless Visual Proof** | Headless sandbox | Viewport render to file | `python skills/system-diagnostics/scripts/diagnose.py ui --screenshot scratch/bug.jpg` |
-| **Inspect Target Selectors** | Specific elements | Measures bounding box & styles | `python skills/system-diagnostics/scripts/diagnose.py ui --selectors "#app,#main-canvas,video"` |
-| **Hard Reload & Verify Post-Fix** | Fresh assets reload | Forces page refresh before audit | `python skills/system-diagnostics/scripts/diagnose.py ui --navigate --audit-layout` |
-| **Verify Docker Container Sync** | Docker service | Compares host vs container MD5s | `python skills/system-diagnostics/scripts/diagnose.py container --sync-check app.py static/app.js` |
-| **Scan Recent Container Tracebacks** | Docker service | Scans recent log lines for panic | `python skills/system-diagnostics/scripts/diagnose.py container --lines 100` |
-| **Scan Surface for Broken IDs/Routes** | Source repository | Static AST scan without server | `python skills/system-diagnostics/scripts/diagnose.py surface --show-ids --show-routes` |
-| **Verify Cross-Contract Surface Parity** | HTML/JS/Python repo | Fetch vs routes, `window.*`, IDs | `python skills/system-diagnostics/scripts/diagnose.py surface --verify --strict` |
-| **Export Full Surface Inventory JSON** | Source repository | JSON contract baseline | `python skills/system-diagnostics/scripts/diagnose.py surface --json` |
-| **Run Test Suite with Virtualenv** | Test suite | Auto-detects `.venv` & `180s --timeout` | `python skills/system-diagnostics/scripts/diagnose.py tests` |
-| **Run Host Mini-CI Parity (`--fast`)** | Any repo / monorepo | Auto-detects layout or `.diagnostics/mini_ci.json` | `python skills/system-diagnostics/scripts/diagnose.py ci --path . --fast` |
-| **Run Isolated Linux Mini-CI (`WSL`)** | Windows + WSL2 | Isolated `CLEAN_HOME`, `/mnt/...` path, hash-keyed venv | `python skills/system-diagnostics/scripts/diagnose.py ci --path . --linux` |
-| **Run Isolated Linux Mini-CI (`Docker`)** | Docker / `--clean-snapshot` | Ephemeral container (`HOME=/tmp/mini_ci_home`) & clean copy | `python skills/system-diagnostics/scripts/diagnose.py ci --path . --linux --backend docker --clean-snapshot` |
-| **List Registered Probes** | Probe registry | Discovers global & workspace probes | `python skills/system-diagnostics/scripts/diagnose.py probe list` |
-| **Probe Camera Hardware & Locks** | Physical/virtual video | Probes backends, decoding & locks | `python skills/system-diagnostics/scripts/diagnose.py probe run camera_hardware` |
-| **Scaffold New Domain Probe** | Missing domain | Generates protocol boilerplate | `python skills/system-diagnostics/scripts/diagnose.py probe new db_pool --domain database` |
-| **Promote Scratch Script to Probe** | Verified scratch | Saves script to reusable registry | `python skills/system-diagnostics/scripts/diagnose.py probe save scratch/check_db.py db_pool` |
-| **Static Defect & Type Audit** | Source repository | Runs venv ruff/mypy (top-5 capped) | `python skills/system-diagnostics/scripts/diagnose.py audit --path src/` |
-| **Detect Platform Import Smells** | Source repository | Flags dynamic try..except ladders | `python skills/system-diagnostics/scripts/diagnose.py audit --smells` |
-| **Callable Smoke & Init Check** | Source repository | Checks signatures & constructor TypeErrors | `python skills/system-diagnostics/scripts/diagnose.py audit --callable-smoke` |
-| **Export Static Defect JSON** | Source repository | Full machine-readable audit report | `python skills/system-diagnostics/scripts/diagnose.py audit --json` |
-| **Polyglot Latent Defect Scan** | Source repository | Scans Py, JS/TS, CSS, Dart across 1+ paths | `python skills/system-diagnostics/scripts/diagnose.py scan --path src/ tests/` |
-| **Deep Scan with CSS & Extended AST** | Source repository | Full polyglot rules + specificity leaks | `python skills/system-diagnostics/scripts/diagnose.py scan --path src/ --deep` |
-| **Audit Conversation Transcripts** | Brain logs | Steps, failures, parallel edits & subagent dupes | `python skills/system-diagnostics/scripts/diagnose.py transcript-audit --latest 1` |
-| **Strict CI Defect Gate** | CI / Pre-commit | Returncode 1 if any defects found | `python skills/system-diagnostics/scripts/diagnose.py scan --strict` |
-| **Unlock Tactical Defect (Test Synthesis)** | Quarantined defect | Generates Red repro in tests/quarantine/ | `python skills/system-diagnostics/scripts/diagnose.py scaffold-defect --id DEFECT-001` |
-| **Unlock Tactical Defect + Micro-Branch** | Quarantined defect | Clean git checkout + Red repro test | `python skills/system-diagnostics/scripts/diagnose.py scaffold-defect --id DEFECT-001 --branch` |
-| **Elevate Structural Defect to Architecture**| Quarantined defect | Emits brief for /frontier-architect | `python skills/system-diagnostics/scripts/diagnose.py scaffold-defect --id DEFECT-002 --elevate` |
-| **Mark Defect Resolved in Catalog** | Verified fix | Updates status & resolution audit note | `python skills/system-diagnostics/scripts/diagnose.py resolve-defect --id DEFECT-001 --note "Fixed"` |
-| **Dismiss False Positive or Risk** | Non-actionable item | Excludes from active count & strict gate | `python skills/system-diagnostics/scripts/diagnose.py dismiss-defect --id DEFECT-002 --reason "False positive"` |
-| **Rescan & Prune Closed/Vanished Items** | Catalog cleanup | Drops closed/obsolete entries on scan | `python skills/system-diagnostics/scripts/diagnose.py scan --deep --prune` |
-| **Record Milestone & Emit Commit Snippet** | Any repo (auto-migrates legacy log) | `--title --type --summary --verify` | `python skills/system-diagnostics/scripts/diagnose.py changelog add --title "Worker Split" --type refactor --summary "SRP decomposition" --verify "pytest (45 passed)"` |
-| **Auto-Migrate Oversized MIGRATION_LOG.md** | Legacy repo migration | `--path --max-lines 150` | `python skills/system-diagnostics/scripts/diagnose.py changelog migrate --path . --max-lines 150` |
-| **Custom Source/Target Log Names** | Custom file override | `--source-log --target-log` | `python skills/system-diagnostics/scripts/diagnose.py changelog migrate --source-log HISTORY.md --target-log CHANGELOG.md` |
-| **Check Changelog & Archive Health** | Status inspection | `--path` | `python skills/system-diagnostics/scripts/diagnose.py changelog status --path .` |
-| **Read Recent 3 Milestones (On Demand)** | Bounded context lookup | `--recent 3` | `python skills/system-diagnostics/scripts/diagnose.py changelog show --recent 3` |
-| **Generate PR Description** | Changelog, plans & git | `--base --plan --recent` | `python skills/system-diagnostics/scripts/diagnose.py changelog pr-description --base main --recent 5` |
-| **Evaluate Multi-Statement JS in Page** | Live or headless CDP | `--eval-file <js_path>` | `python skills/system-diagnostics/scripts/diagnose.py ui --live --eval-file scratch/check_dom.js` |
-| **Package Standalone `.skill` Bundle** | Distribution / `/skill-creator` | Resolves SSOT shims & strips `tests/` | `python skills/system-diagnostics/scripts/diagnose.py package-skill all --out dist/` |
-| **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --json --full --include-tests --out` | `python skills/system-diagnostics/scripts/diagnose.py arch-map --path . --json` |
+| **Quick 3-Tier Health Audit** | Dev server / repo | Auto-probes ports & containers | `diagnose.py all` |
+| **Inspect Active Buggy Chrome Tab** | Live visible tab | Brings tab to front; fails loud unless fallback allowed | `diagnose.py ui --live --capture-runtime --audit-layout` |
+| **Log Debug Retrospective** | Post-fix debug session | Records `DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, & `--- Turn-End Echo ---` (`--plan`, `--learn`, `--skill-learn`) | `diagnose.py debug-retro --symptom "..." --cause "..." --status verified --cid <cid>` |
+| **Capture Headless Visual Proof** | Headless sandbox | Viewport render to file | `diagnose.py ui --screenshot scratch/bug.jpg` |
+| **Inspect Target Selectors** | Specific elements | Measures bounding box & styles | `diagnose.py ui --selectors "#app,#main-canvas,video"` |
+| **Hard Reload & Verify Post-Fix** | Fresh assets reload | Forces page refresh before audit | `diagnose.py ui --navigate --audit-layout` |
+| **Verify Docker Container Sync** | Docker service | Compares host vs container MD5s | `diagnose.py container --sync-check app.py static/app.js` |
+| **Scan Recent Container Tracebacks** | Docker service | Scans recent log lines for panic | `diagnose.py container --lines 100` |
+| **Scan Surface for Broken IDs/Routes** | Source repository | Static AST scan without server | `diagnose.py surface --show-ids --show-routes` |
+| **Verify Cross-Contract Surface Parity** | HTML/JS/Python repo | Fetch vs routes, `window.*`, IDs | `diagnose.py surface --verify --strict` |
+| **Export Full Surface Inventory JSON** | Source repository | JSON contract baseline | `diagnose.py surface --json` |
+| **Run Test Suite with Virtualenv** | Test suite | Auto-detects `.venv` & `180s --timeout` | `diagnose.py tests` |
+| **Run Host Mini-CI Parity (`--fast`)** | Any repo / monorepo | Auto-detects layout or `.diagnostics/mini_ci.json` | `diagnose.py ci --path . --fast` |
+| **Run Isolated Linux Mini-CI (`WSL`)** | Windows + WSL2 | Isolated `CLEAN_HOME`, `/mnt/...` path, hash-keyed venv | `diagnose.py ci --path . --linux` |
+| **Run Isolated Linux Mini-CI (`Docker`)** | Docker / `--clean-snapshot` | Ephemeral container (`HOME=/tmp/mini_ci_home`) & clean copy | `diagnose.py ci --path . --linux --backend docker --clean-snapshot` |
+| **List Registered Probes** | Probe registry | Discovers global & workspace probes | `diagnose.py probe list` |
+| **Probe Camera Hardware & Locks** | Physical/virtual video | Probes backends, decoding & locks | `diagnose.py probe run camera_hardware` |
+| **Scaffold New Domain Probe** | Missing domain | Generates protocol boilerplate | `diagnose.py probe new db_pool --domain database` |
+| **Promote Scratch Script to Probe** | Verified scratch | Saves script to reusable registry | `diagnose.py probe save scratch/check_db.py db_pool` |
+| **Static Defect & Type Audit** | Source repository | Runs venv ruff/mypy (top-5 capped) | `diagnose.py audit --path src/` |
+| **Detect Platform Import Smells** | Source repository | Flags dynamic try..except ladders | `diagnose.py audit --smells` |
+| **Callable Smoke & Init Check** | Source repository | Checks signatures & constructor TypeErrors | `diagnose.py audit --callable-smoke` |
+| **Export Static Defect JSON** | Source repository | Full machine-readable audit report | `diagnose.py audit --json` |
+| **Polyglot Latent Defect Scan** | Source repository | Scans Py, JS/TS, CSS, Dart across 1+ paths | `diagnose.py scan --path src/ tests/` |
+| **Deep Scan with CSS & Extended AST** | Source repository | Full polyglot rules + specificity leaks | `diagnose.py scan --path src/ --deep` |
+| **Audit Conversation Transcripts** | Brain logs | Steps, failures, parallel edits & subagent dupes | `diagnose.py transcript-audit --latest 1` |
+| **Strict CI Defect Gate** | CI / Pre-commit | Returncode 1 if any defects found | `diagnose.py scan --strict` |
+| **Unlock Tactical Defect (Test Synthesis)** | Quarantined defect | Generates Red repro in tests/quarantine/ | `diagnose.py scaffold-defect --id DEFECT-001` |
+| **Unlock Tactical Defect + Micro-Branch** | Quarantined defect | Clean git checkout + Red repro test | `diagnose.py scaffold-defect --id DEFECT-001 --branch` |
+| **Elevate Structural Defect to Architecture**| Quarantined defect | Emits brief for /frontier-architect | `diagnose.py scaffold-defect --id DEFECT-002 --elevate` |
+| **Mark Defect Resolved in Catalog** | Verified fix | Updates status & resolution audit note | `diagnose.py resolve-defect --id DEFECT-001 --note "Fixed"` |
+| **Dismiss False Positive or Risk** | Non-actionable item | Excludes from active count & strict gate | `diagnose.py dismiss-defect --id DEFECT-002 --reason "False positive"` |
+| **Rescan & Prune Closed/Vanished Items** | Catalog cleanup | Drops closed/obsolete entries on scan | `diagnose.py scan --deep --prune` |
+| **Record Milestone & Emit Commit Snippet** | Any repo (auto-migrates legacy log) | `--title --type --summary --verify` | `diagnose.py changelog add --title "Worker Split" --type refactor --summary "SRP decomposition" --verify "pytest (45 passed)"` |
+| **Auto-Migrate Oversized MIGRATION_LOG.md** | Legacy repo migration | `--path --max-lines 150` | `diagnose.py changelog migrate --path . --max-lines 150` |
+| **Custom Source/Target Log Names** | Custom file override | `--source-log --target-log` | `diagnose.py changelog migrate --source-log HISTORY.md --target-log CHANGELOG.md` |
+| **Check Changelog & Archive Health** | Status inspection | `--path` | `diagnose.py changelog status --path .` |
+| **Read Recent 3 Milestones (On Demand)** | Bounded context lookup | `--recent 3` | `diagnose.py changelog show --recent 3` |
+| **Generate PR Description** | Changelog, plans & git | `--base --plan --recent` | `diagnose.py changelog pr-description --base main --recent 5` |
+| **Evaluate Multi-Statement JS in Page** | Live or headless CDP | `--eval-file <js_path>` | `diagnose.py ui --live --eval-file scratch/check_dom.js` |
+| **Package Standalone `.skill` Bundle** | Distribution / `/skill-creator` | Resolves SSOT shims & strips `tests/` | `diagnose.py package-skill all --out dist/` |
+| **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --json --full --include-tests --out` | `diagnose.py arch-map --path . --json` |
 
 ---
 

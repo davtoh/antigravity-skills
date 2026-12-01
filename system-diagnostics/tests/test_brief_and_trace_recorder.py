@@ -203,6 +203,17 @@ class TestTraceTestIsolation(unittest.TestCase):
         cat = trace_recorder.TraceCatalogManager(self.ws).load_catalog()
         self.assertEqual(cat["issues"][0]["origin"], "test")
 
+    def test_numpy_importing_unittest_does_not_suppress_live_traces(self):
+        fake_main = type(sys)("__main__")
+        fake_main.__file__ = "dashboard/app.py"
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("PYTEST_CURRENT_TEST", "IT_TRACE_TEST_MODE", "DIAGNOSTICS_TRACE_IN_TESTS")}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(sys, "argv", ["dashboard/app.py"]), \
+                mock.patch.dict(sys.modules, {"__main__": fake_main, "unittest": unittest}):
+            self.assertFalse(trace_recorder._is_test_runner_active())
+            self.assertEqual(trace_recorder.detect_trace_origin("dashboard/app.py"), "live")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -105,6 +105,25 @@ class CliTests(unittest.TestCase):
         self.assertIn("resolved_plan: demo_plan", text_show)
         self.assertIn("confirmed_note: verified live", text_show)
 
+    def test_obs_alias_and_multi_id_batch_actions(self):
+        self.add("First bug")
+        self.add("Second bug")
+        p = subprocess.run([sys.executable, DIAGNOSE, "obs", "list"], cwd=self.ws,
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("OBS-001", p.stdout)
+        self.assertIn("OBS-002", p.stdout)
+
+        code, out = self.run_cli("resolve", "OBS-001", "OBS-002", "--resolution", "batch fixed", "--commit", "abc999")
+        self.assertEqual(code, 0)
+        self.assertIn("OBS-001 -> resolved", out)
+        self.assertIn("OBS-002 -> resolved", out)
+
+        code2, out2 = self.run_cli("confirm", "--id", "OBS-001", "--id", "OBS-002", "--note", "verified batch")
+        self.assertEqual(code2, 0)
+        self.assertIn("OBS-001 -> confirmed", out2)
+        self.assertIn("OBS-002 -> confirmed", out2)
+
 
 if __name__ == "__main__":
     unittest.main()

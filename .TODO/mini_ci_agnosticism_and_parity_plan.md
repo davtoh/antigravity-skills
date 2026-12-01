@@ -6,7 +6,7 @@ Make `diagnose.py ci` (`system-diagnostics/scripts/mini_ci.py`) genuinely projec
 ## Architectural Pre-Flight
 - **Invariants**:
   - Zero external Python dependencies (Python 3.10+ stdlib only).
-  - Split-Before-You-Grow: `mini_ci.py` is currently ~342 lines (near the 350L soft limit); extract detection, stack presets, requirements resolution, and `--init` scaffolding into `system-diagnostics/scripts/mini_ci_detect.py` (`<= 220` lines) so both modules stay well under 350 lines.
+  - Split-Before-You-Grow: `mini_ci.py` is currently **352 lines** (2 L over the 350 L soft ceiling); extract detection, stack presets, requirements resolution, and `--init` scaffolding into `system-diagnostics/scripts/mini_ci_detect.py` (`<= 220` lines) so both modules stay well under 350 lines.
   - Never leak Windows host `PATH` (`shutil.which("pytest"|"ruff")`) into target `.venv` decisions or `--linux` (`PY_TOKEN`) command construction.
   - Note on `.gitignore`: `skills/.gitignore` ignores `/*/` (including `.diagnostics/`), so `skills_monorepo` must default `pyyaml` automatically in code rather than relying on a tracked `.diagnostics/mini_ci.json`.
   - Cross-platform `pathlib.Path` + POSIX relative paths, UTF-8 LF normalized, isolated `CLEAN_HOME` / `HOME=/tmp/mini_ci_home` in `--linux`.
@@ -19,11 +19,12 @@ Make `diagnose.py ci` (`system-diagnostics/scripts/mini_ci.py`) genuinely projec
   - [ ] Exclude `*-workspace` directories in `discover_skill_test_dirs()` and default `pip_packages` to `["pyyaml"]` for `skills_monorepo` when not overridden.
   - [ ] Auto-detect Django (`manage.py` -> `{python} manage.py check`) and non-Python stacks (`package.json`, `go.mod`, `Cargo.toml`, `pubspec.yaml`) when no Python test layout applies.
   - [ ] Recursively resolve `requirements_files` + `-r <subfile>` includes (e.g., `requirements/base.txt`, `requirements/local.txt`, `requirements/production.txt`) and optional `editable_install: true` (`pip install --no-build-isolation --no-deps -e .`).
-- [ ] **`system-diagnostics/scripts/mini_ci.py`**: Wire `mini_ci_detect.py` helpers, fix `--linux` host `PATH` leak (`PY_TOKEN` path checks target manifests instead of host `which`), stage recursive requirements files into Docker build context + content-addressed tag hash, and propagate `--simulate-ci-chrome` env vars into `build_wsl_script()` and `build_docker_run_command()`.
-- [ ] **`system-diagnostics/tests/test_mini_ci_detect.py`** & **`system-diagnostics/tests/test_mini_ci.py`**: Add unit tests for target `.venv` `pytest`/`ruff` resolution (host `PATH` isolated), `pyproject.toml`, Django `manage.py check`, non-Python stack presets, `*-workspace` exclusion, recursive `-r` requirements + Docker context staging, and `--linux --simulate-ci-chrome`.
+- [ ] **`system-diagnostics/scripts/mini_ci.py`**: Wire `mini_ci_detect.py` helpers, fix `--linux` host `PATH` leak (`PY_TOKEN` path checks target manifests instead of host `which`), stage recursive requirements files into Docker build context + content-addressed tag hash, and propagate **both** `--simulate-ci-chrome` (`CI_SIMULATE_CHROME`, `CI_SIMULATE_CHROME_DELAY`, `CHROME_NO_SANDBOX`, `HEADLESS`) and `--stress` into `build_wsl_script()` and `build_docker_run_command()` in `_run_linux()`.
+- [ ] **`system-diagnostics/scripts/mini_ci_flake.py`**: Extend `_OS_LIST_RE` / matrix parser to support multi-line YAML `os:` lists (`os:\n  - ubuntu-latest`) in addition to inline `os: [...]`.
+- [ ] **`system-diagnostics/tests/test_mini_ci_detect.py`**, **`system-diagnostics/tests/test_mini_ci.py`** & **`system-diagnostics/tests/test_mini_ci_flake.py`**: Add unit tests for target `.venv` `pytest`/`ruff` resolution (host `PATH` isolated), `pyproject.toml`, Django `manage.py check`, non-Python stack presets, `*-workspace` exclusion, recursive `-r` requirements + Docker context staging, `--linux --simulate-ci-chrome`, `--linux --stress`, and multi-line YAML `os:` list matrix gap warnings.
 - [ ] **Verification**:
   - [ ] `python -m unittest discover -s system-diagnostics/tests -p "test_mini_ci*.py" -v`
-  - [ ] `python system-diagnostics/scripts/diagnose.py audit --path system-diagnostics/scripts/mini_ci.py system-diagnostics/scripts/mini_ci_detect.py`
+  - [ ] `python system-diagnostics/scripts/diagnose.py audit --path system-diagnostics/scripts/mini_ci.py system-diagnostics/scripts/mini_ci_detect.py system-diagnostics/scripts/mini_ci_flake.py`
   - [ ] `python system-diagnostics/scripts/diagnose.py ci --path . --fast --dry-run`
 
 ## Milestone 2: `diagnose.py ci --init` Workflow Scaffolder, Docs & Multi-Repo Verification *(Deferred to Next Turn / Milestone 2)*
@@ -41,5 +42,6 @@ Make `diagnose.py ci` (`system-diagnostics/scripts/mini_ci.py`) genuinely projec
 | Django repo (`manage.py` + `pytest.ini`) | `diagnose.py ci --path <repo> --fast --dry-run` | Includes `{python} manage.py check` + `{python} -m pytest` |
 | Nested `-r requirements/base.txt` in Docker | `diagnose.py ci --path <repo> --linux --backend docker --dry-run` | Stages all referenced requirements files & hashes all into image tag |
 | Skills monorepo in Docker | `diagnose.py ci --path . --linux --backend docker --dry-run` | Skips `*-workspace` dirs and includes `pyyaml` install |
-| Linux Chrome simulation | `diagnose.py ci --path <repo> --linux --simulate-ci-chrome --dry-run` | Exports `CI_SIMULATE_CHROME=1`, `CHROME_NO_SANDBOX=1`, `HEADLESS=1` |
+| Linux Chrome simulation & stress | `diagnose.py ci --path <repo> --linux --simulate-ci-chrome --stress --dry-run` | Exports `CI_SIMULATE_CHROME=1`, `CI_SIMULATE_CHROME_DELAY`, `CHROME_NO_SANDBOX=1`, `HEADLESS=1` |
+| Multi-line YAML `os:` workflow matrix | `diagnose.py ci --path <repo> --fast --dry-run` | Parses `os:\n  - ubuntu-latest` and warns if host/backend omits Linux |
 | Scaffold project config | `diagnose.py ci --path <repo> --init` | Generates `.diagnostics/mini_ci.json` from workflow/repo markers |

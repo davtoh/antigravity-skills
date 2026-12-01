@@ -10,7 +10,7 @@ This document serves as persistent operational memory across conversations for A
 
 - **`frontier-architect/`**: SOTA system architecture, SPIKE protocols, cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
-  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `changelog`, `traces`, `run`, `package-skill`).
+  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations`, `brief`, `ci`, `package-skill`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.
   - `scripts/skill_packager.py`: Standalone `/skill-creator`-compliant bundler (`diagnose.py package-skill`) that temp-stages skills, materializes SSOT shims into full scripts, and strips `tests/` & `evals/`.
   - `scripts/static_auditor.py` & `scripts/shadow_prober.py`: Virtualenv typecheckers (`ruff`/`mypy`), platform import smells, callable smoke checks, and polyglot AST/lexer scanner.
@@ -23,7 +23,7 @@ This document serves as persistent operational memory across conversations for A
 
 ---
 
-## 2. Active Implementation Plan: Latent Defect & Smell Protocol
+## 2. Completed Protocol: Latent Defect & Smell Protocol
 
 Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/latent_defect_and_smell_protocol_plan.md)
 
@@ -71,6 +71,9 @@ python -m unittest discover -s refactor-monolith/tests -p "test_*.py"
 
 # App Debugger Suite
 python -m unittest discover -s app-debugger/tests -p "test_*.py"
+
+# Frontier Architect Suite
+python -m unittest discover -s frontier-architect/tests -p "test_*.py"
 ```
 
 ---
@@ -88,6 +91,3 @@ Plan: .TODO/<plan_file>.md#<section>
 Milestone Status: <Slice X of Y / Status>
 Verification: <exact command run>
 ```
-
-# Frontier Architect Suite (also run before committing skill edits)
-python -m unittest discover -s frontier-architect/tests -p "test_*.py"

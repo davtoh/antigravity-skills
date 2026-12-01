@@ -41,12 +41,16 @@ def _is_test_runner_active() -> bool:
     """Return True when running under unittest/pytest unless DIAGNOSTICS_TRACE_IN_TESTS=1."""
     if os.environ.get("DIAGNOSTICS_TRACE_IN_TESTS") == "1":
         return False
-    return (
-        "unittest" in sys.modules
-        or "pytest" in sys.modules
-        or bool(os.environ.get("PYTEST_CURRENT_TEST"))
-        or _is_truthy_env("IT_TRACE_TEST_MODE")
-    )
+    if os.environ.get("PYTEST_CURRENT_TEST") or _is_truthy_env("IT_TRACE_TEST_MODE"):
+        return True
+    argv0 = (sys.argv[0] if sys.argv else "").replace("\\", "/").lower()
+    if any(tok in argv0 for tok in ("pytest", "unittest", "/tests/", "test_")):
+        return True
+    main_mod = sys.modules.get("__main__")
+    main_file = str(getattr(main_mod, "__file__", "") or "").replace("\\", "/").lower()
+    if any(tok in main_file for tok in ("unittest", "pytest", "/tests/", "test_")):
+        return True
+    return "pytest" in sys.modules
 
 
 _TEST_PATH_RE = re.compile(r"(?:^|/|['\"])(?:tests/|test_[^/'\"]*\.py|[^/'\"]*_test\.py|tempfile\.py)(?:$|['\",:\s])")

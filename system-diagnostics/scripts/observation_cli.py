@@ -22,11 +22,13 @@ COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector"
 
 def register_parser(sub: Any) -> None:
     """Register the 'observations' subparser."""
-    p = sub.add_parser("observations", help="Capture, triage and resolve debug observations (HUD findings and ideas)")
+    p = sub.add_parser("observations", aliases=["obs"], help="Capture, triage and resolve debug observations (HUD findings and ideas)")
+    p.set_defaults(subcommand="observations")
     p.add_argument("action", nargs="?", choices=ACTIONS, default="list")
+    p.add_argument("obs_ids", nargs="*", help="Optional positional OBS-NNN IDs for batch actions")
     p.add_argument("--path", "--root", dest="path", default=None, help="Workspace root (default: current directory)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
-    p.add_argument("--id", dest="obs_id", default=None, help="OBS-NNN or fingerprint")
+    p.add_argument("--id", dest="obs_id", action="append", default=None, help="OBS-NNN or fingerprint (repeatable)")
     p.add_argument("--status", default=None, help="list: active|all|<status>; triage: triaged|in_progress")
     p.add_argument("--kind", default=None, choices=list(store.KINDS))
     p.add_argument("--limit", type=int, default=20)
@@ -105,16 +107,22 @@ def _refresh_correlation(ws: Path, entry: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-def _show(ws: Path, a: Any) -> int:
-    if not a.obs_id:
-        return _err("show", "--id is required", 2)
-    entry = store.get_observation(ws, a.obs_id)
-    if entry is None:
-        return _err("show", f"'{a.obs_id}' not found", 1)
-    entry = _refresh_correlation(ws, entry)
-    if a.json:
-        print(json.dumps(entry, indent=2, ensure_ascii=False))
-        return 0
+def _collect_ids(a: Any) -> list[str]:
+    """Merge repeatable --id flags and positional obs_ids (comma-separated allowed), preserving order."""
+    raw = list(getattr(a, "obs_id", None) or []) if isinstance(getattr(a, "obs_id", None), list) else ([a.obs_id] if getattr(a, "obs_id", None) else [])
+    raw.extend(getattr(a, "obs_ids", None) or [])
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in raw:
+        for tok in str(item).split(","):
+            val = tok.strip()
+            if val and val not in seen:
+                seen.add(val)
+                out.append(val)
+    return out
+
+
+def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
     print(format_line(entry))
     for key in ("rect", "attrs", "recording_id", "window", "root_cause", "missed_by", "proposed_guard",
                 "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone",
@@ -126,8 +134,27 @@ def _show(ws: Path, a: Any) -> int:
     for fp in entry.get("correlated_traces", []):
         print(f"  trace: {_trace_summary(ws, fp)}")
     hist = entry.get("history", [])
-    for h in (hist if a.full else hist[-3:]):
+    for h in (hist if full else hist[-3:]):
         print(f'  history: {h.get("ts")} {h.get("from")} -> {h.get("to")} {h.get("note", "")}')
+
+
+def _show(ws: Path, a: Any) -> int:
+    ids = _collect_ids(a)
+    if not ids:
+        return _err("show", "--id is required", 2)
+    entries: list[dict[str, Any]] = []
+    for oid in ids:
+        entry = store.get_observation(ws, oid)
+        if entry is None:
+            return _err("show", f"'{oid}' not found", 1)
+        entries.append(_refresh_correlation(ws, entry))
+    if a.json:
+        print(json.dumps(entries[0] if len(entries) == 1 else entries, indent=2, ensure_ascii=False))
+        return 0
+    for idx, entry in enumerate(entries):
+        if idx:
+            print("")
+        _show_one(ws, entry, a.full)
     return 0
 
 
@@ -145,25 +172,38 @@ def _add(ws: Path, a: Any) -> int:
     return 0
 
 
-def _transition(ws: Path, a: Any, action: str, status: str, note: str, meta: dict[str, Any]) -> int:
-    try:
-        entry = store.update_status(ws, a.obs_id, status, note=note, **meta)
-    except KeyError:
-        return _err(action, f"'{a.obs_id}' not found", 1)
-    except ValueError as exc:
-        return _err(action, str(exc), 2)
-    print(json.dumps(_compact(entry)) if a.json else f'{entry["id"]} -> {entry["status"]}')
-    return 0
+def _transition(ws: Path, a: Any, ids: list[str], action: str, status: str, note: str, meta: dict[str, Any]) -> int:
+    results: list[dict[str, Any]] = []
+    rc = 0
+    for oid in ids:
+        try:
+            entry = store.update_status(ws, oid, status, note=note, **meta)
+        except KeyError:
+            err_rc = _err(action, f"'{oid}' not found", 1)
+            rc = rc or err_rc
+            continue
+        except ValueError as exc:
+            err_rc = _err(action, str(exc), 2)
+            rc = rc or err_rc
+            continue
+        results.append(entry)
+        if not a.json:
+            print(f'{entry["id"]} -> {entry["status"]}')
+    if a.json and results:
+        payload = _compact(results[0]) if len(ids) == 1 else [_compact(e) for e in results]
+        print(json.dumps(payload))
+    return rc
 
 
 def _triage(ws: Path, a: Any) -> int:
-    if not a.obs_id or not a.root_cause:
+    ids = _collect_ids(a)
+    if not ids or not a.root_cause:
         return _err("triage", "--id and --root-cause are required", 2)
     status = a.status or "triaged"
     if status not in ("triaged", "in_progress"):
         return _err("triage", "--status must be triaged or in_progress", 2)
     meta = {"root_cause": a.root_cause, "linked_plan": a.plan, "missed_by": a.missed_by, "proposed_guard": a.guard}
-    return _transition(ws, a, "triage", status, a.root_cause, meta)
+    return _transition(ws, a, ids, "triage", status, a.root_cause, meta)
 
 
 def _git_short_head(ws: Path) -> str:
@@ -177,7 +217,8 @@ def _git_short_head(ws: Path) -> str:
 
 
 def _resolve(ws: Path, a: Any) -> int:
-    if not a.obs_id or not a.resolution:
+    ids = _collect_ids(a)
+    if not ids or not a.resolution:
         return _err("resolve", "--id and --resolution are required", 2)
     base_commit = a.base_commit
     if not base_commit and not a.commit:
@@ -187,20 +228,22 @@ def _resolve(ws: Path, a: Any) -> int:
         "resolution": a.resolution, "linked_commit": a.commit, "resolved_plan": a.plan,
         "resolved_milestone": a.milestone, "resolved_task": a.task, "base_commit": base_commit,
     }
-    return _transition(ws, a, "resolve", "resolved", a.resolution, meta)
+    return _transition(ws, a, ids, "resolve", "resolved", a.resolution, meta)
 
 
 def _confirm(ws: Path, a: Any) -> int:
-    if not a.obs_id:
+    ids = _collect_ids(a)
+    if not ids:
         return _err("confirm", "--id is required", 2)
     note = a.note or ""
-    return _transition(ws, a, "confirm", "confirmed", note, {"confirmed_note": note})
+    return _transition(ws, a, ids, "confirm", "confirmed", note, {"confirmed_note": note})
 
 
 def _dismiss(ws: Path, a: Any) -> int:
-    if not a.obs_id or not a.reason:
+    ids = _collect_ids(a)
+    if not ids or not a.reason:
         return _err("dismiss", "--id and --reason are required", 2)
-    return _transition(ws, a, "dismiss", "dismissed", a.reason, {"resolution": a.reason})
+    return _transition(ws, a, ids, "dismiss", "dismissed", a.reason, {"resolution": a.reason})
 
 
 def cmd_observations(args: Any) -> int:
