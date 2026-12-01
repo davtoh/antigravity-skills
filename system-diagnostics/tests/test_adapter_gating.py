@@ -88,7 +88,7 @@ class TestRegressionGuards(unittest.TestCase):
         self.assertTrue(raw.startswith(b"#!/bin/sh\n"))
 
     def test_router_does_not_grow_past_ratchet(self):
-        size = SKILL_MD.stat().st_size
+        size = len(SKILL_MD.read_bytes().replace(b"\r\n", b"\n"))  # LF-normalized: Windows checkouts use CRLF
         self.assertLessEqual(size, ROUTER_MAX_BYTES, f"SKILL.md is {size} B (ratchet {ROUTER_MAX_BYTES}); move detail to references/")
 
     def test_description_stays_a_trigger_with_exclusions(self):
