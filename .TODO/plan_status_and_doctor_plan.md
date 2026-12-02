@@ -25,10 +25,10 @@
 | No `.frontier/` directory | Fresh workspace | Runs, creates nothing | `frontier-architect/tests/test_plan_status.py` |
 
 ## Milestone 1: `plan-status` Read-Only Portfolio Overview *(Active)*
-- [ ] **frontier-architect/scripts/plan_status.py**: Collect signals per plan (ledger, header, checkboxes, kind), derive state and drift reasons, render a grouped table, `--json`, `--state`, `--all`, `--strict` (exit 1 on drift).
-- [ ] **frontier-architect/scripts/plan_engine.py**: Register `plan-status` without growing the file past 349 lines.
-- [ ] **frontier-architect/tests/test_plan_status.py**: Cover every row of the scenario matrix using `Path(tempfile.mkdtemp()).resolve()` workspaces.
-- [ ] **frontier-architect/references/cli-cheatsheet.md**: Document `plan-status` and its JSON shape.
+- [x] **frontier-architect/scripts/plan_status.py**: Collect signals per plan (ledger, header, checkboxes, kind), derive state and drift reasons, render a grouped table, `--json`, `--state`, `--all`, `--strict` (exit 1 on drift).
+- [x] **frontier-architect/scripts/plan_engine.py**: Register `plan-status` without growing the file past 349 lines.
+- [x] **frontier-architect/tests/test_plan_status.py**: Cover every row of the scenario matrix using `Path(tempfile.mkdtemp()).resolve()` workspaces.
+- [x] **frontier-architect/references/cli-cheatsheet.md**: Document `plan-status` and its JSON shape.
 
 ## Milestone 2: `plan-doctor` Drift Repair *(Deferred to Next Turn / Milestone)*
 - [ ] **frontier-architect/scripts/plan_doctor.py**: Dry-run report of problems with proposed fixes; `--fix header-sync|classify|stale-ledger|checkbox|all` with undo records in `.frontier/doctor_backup/`; `reconcile` stays as an alias.

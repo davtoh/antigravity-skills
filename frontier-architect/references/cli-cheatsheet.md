@@ -76,6 +76,10 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" transcript-a
 # Reconcile stale in_progress states, duplicate milestones, and uncheckboxed bullets
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" reconcile --root . [--apply]
 
+# Read-only portfolio overview: which plans are not_started / in_progress / completed (+ drift between ledger, **Status:** header and checkboxes)
+# States: not_started, in_progress, completed, stale, unknown, artifact. JSON: {total, counts, drifted, plans:[{slug, kind, state, ledger, header, done, total, drift[], path}]}
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-status --root . [--state in_progress] [--all] [--json] [--strict]
+
 # Lookup historical plans, commit SHAs, and retrospective lessons
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" lookup "<keyword_or_sha>" --root .
 ```
