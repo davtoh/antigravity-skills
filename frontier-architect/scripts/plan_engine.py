@@ -34,6 +34,7 @@ from plan_cli_helpers import (
 from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
+from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
 from plan_status import cmd_plan_status, register_plan_status_parser
 from plan_state import (
     bootstrap_plan, get_frontier_dir, get_git_sha, get_repo_root,
@@ -317,8 +318,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
     p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
     register_digest_parser(sub, plan_parent)
-    register_reconcile_parser(sub, root_parent)
-    register_plan_status_parser(sub, root_parent)
+    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser):
+        register(sub, root_parent)
     return parser
 
 
@@ -333,10 +334,9 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     cmd = args.subcommand or "status"
 
     handlers = {
-        "discover": cmd_discover, "init": cmd_init, "status": cmd_status,
-        "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
+        "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
         "retrospective": cmd_retrospective, "lookup": cmd_lookup, "verify": cmd_verify,
-        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status,
+        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor,
     }
     handler = handlers.get(cmd)
     if not handler:

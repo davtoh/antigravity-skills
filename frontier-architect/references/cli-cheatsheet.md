@@ -80,6 +80,10 @@ python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" reconcile
 # States: not_started, in_progress, completed, stale, unknown, artifact. JSON: {total, counts, drifted, plans:[{slug, kind, state, ledger, header, done, total, drift[], path}]}
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-status --root . [--state in_progress] [--all] [--json] [--strict]
 
+# Repair plan drift. Dry run by default; --fix applies one category (header-sync | classify | stale-ledger | checkbox | all) and writes an undo record to .frontier/doctor_backup/<run_id>/
+# header-sync: **Status:** header (and in_progress ledger) follow the derived state · classify: artifact-named plans get kind=artifact and are closed · stale-ledger: ledger without plan file is closed · checkbox: unchecked boxes of completed plans are checked
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-doctor --root . [--fix <category|all>] [--undo <run_id|latest>] [--json]
+
 # Lookup historical plans, commit SHAs, and retrospective lessons
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" lookup "<keyword_or_sha>" --root .
 ```

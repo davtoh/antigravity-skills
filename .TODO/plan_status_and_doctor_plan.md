@@ -30,8 +30,8 @@
 - [x] **frontier-architect/tests/test_plan_status.py**: Cover every row of the scenario matrix using `Path(tempfile.mkdtemp()).resolve()` workspaces.
 - [x] **frontier-architect/references/cli-cheatsheet.md**: Document `plan-status` and its JSON shape.
 
-## Milestone 2: `plan-doctor` Drift Repair *(Deferred to Next Turn / Milestone)*
-- [ ] **frontier-architect/scripts/plan_doctor.py**: Dry-run report of problems with proposed fixes; `--fix header-sync|classify|stale-ledger|checkbox|all` with undo records in `.frontier/doctor_backup/`; `reconcile` stays as an alias.
-- [ ] **frontier-architect/scripts/plan_engine.py**: Register `plan-doctor` within the line budget.
-- [ ] **frontier-architect/tests/test_plan_doctor.py**: Dry-run changes nothing, each fix is idempotent and undoable.
-- [ ] **frontier-architect/SKILL.md & references/cli-cheatsheet.md**: Document both commands for agents.
+## Milestone 2: `plan-doctor` Drift Repair
+- [x] **frontier-architect/scripts/plan_doctor.py**: Dry-run report of problems with proposed fixes; `--fix header-sync|classify|stale-ledger|checkbox|all` with undo records in `.frontier/doctor_backup/`; `reconcile` stays as an alias.
+- [x] **frontier-architect/scripts/plan_engine.py**: Register `plan-doctor` within the line budget.
+- [x] **frontier-architect/tests/test_plan_doctor.py**: Dry-run changes nothing, each fix is idempotent and undoable.
+- [x] **frontier-architect/SKILL.md & references/cli-cheatsheet.md**: Document both commands for agents.

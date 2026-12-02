@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Repair drift found by ``plan-status``: dry run by default, ``--fix`` applies with undo records.
+
+Fix categories: ``header-sync`` (plan header and in-progress ledger follow the derived state),
+``classify`` (artifact-named plans get ``kind`` in the ledger and are closed), ``stale-ledger``
+(ledger without plan file is closed) and ``checkbox`` (unchecked boxes of completed plans are
+checked). Every applied run stores original file contents in ``.frontier/doctor_backup/<id>/``.
+"""
+
+import argparse
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from plan_status import HEADER_LINE, collect_rows, _load_ledgers
+
+FIXES = ("header-sync", "classify", "stale-ledger", "checkbox")
+HEADER_TEXT = {"completed": "COMPLETED", "in_progress": "IN PROGRESS", "not_started": "NOT STARTED"}
+UNCHECKED = re.compile(r"^(\s*[-*]\s*)\[ \]", re.MULTILINE)
+Action = dict[str, Any]
+
+
+def _ledger_path(root: Path, slug: str) -> Path:
+    return root / ".frontier" / "plans" / slug / "state.json"
+
+
+def _ledger_edit(root: Path, slug: str, **changes: Any) -> tuple[Path, str]:
+    sp = _ledger_path(root, slug)
+    ps = json.loads(sp.read_text(encoding="utf-8"))
+    ps.update(changes)
+    return sp, json.dumps(ps, indent=2)
+
+
+def _fix_header(root: Path, row: Action) -> list[Action]:
+    """Rewrite the head ``Status`` line to the derived state; close an in-progress ledger when derived is completed."""
+    acts: list[Action] = []
+    state, plan_p = row["state"], root / row["path"]
+    if row["kind"] == "artifact" or state not in HEADER_TEXT:
+        return acts
+    if row["header"] and row["header"] != state and plan_p.is_file():
+        lines = plan_p.read_text(encoding="utf-8").split("\n")
+        for i, line in enumerate(lines[:12]):
+            if HEADER_LINE.match(line):
+                prefix = "> " if line.lstrip().startswith(">") else ""
+                lines[i] = f"{prefix}**Status:** {HEADER_TEXT[state]}"
+                acts.append({"fix": "header-sync", "slug": row["slug"], "target": plan_p, "new": "\n".join(lines), "desc": f"header '{row['header']}' -> '{state}'"})
+                break
+    if state == "completed" and row["ledger"] == "in_progress":
+        sp, new = _ledger_edit(root, row["slug"], status="completed")
+        acts.append({"fix": "header-sync", "slug": row["slug"], "target": sp, "new": new, "desc": "ledger in_progress -> completed"})
+    return acts
+
+
+def _fix_classify(root: Path, row: Action) -> list[Action]:
+    """Artifact-named plans: stamp ``kind`` and close an in-progress ledger."""
+    if row["kind"] != "artifact" or row["ledger"] == "untracked" or not _ledger_path(root, row["slug"]).is_file():
+        return []
+    ps = _load_ledgers(root).get(row["slug"], {})
+    if ps.get("kind") == "artifact" and ps.get("status") != "in_progress":
+        return []
+    sp, new = _ledger_edit(root, row["slug"], kind="artifact", status="completed" if ps.get("status") == "in_progress" else ps.get("status", "completed"))
+    return [{"fix": "classify", "slug": row["slug"], "target": sp, "new": new, "desc": "ledger kind=artifact, closed"}]
+
+
+def _fix_stale(root: Path, row: Action) -> list[Action]:
+    """Ledger without plan file that is still in progress becomes completed."""
+    if row["state"] != "stale" or row["ledger"] != "in_progress":
+        return []
+    sp, new = _ledger_edit(root, row["slug"], status="completed")
+    return [{"fix": "stale-ledger", "slug": row["slug"], "target": sp, "new": new, "desc": "stale ledger in_progress -> completed"}]
+
+
+def _fix_checkbox(root: Path, row: Action) -> list[Action]:
+    """Check unchecked boxes in plans that a deliberate signal already declares completed."""
+    plan_p = root / row["path"]
+    if row["state"] != "completed" or row["kind"] == "artifact" or not plan_p.is_file():
+        return []
+    text = plan_p.read_text(encoding="utf-8")
+    new, n = UNCHECKED.subn(r"\1[x]", text)
+    if not n:
+        return []
+    return [{"fix": "checkbox", "slug": row["slug"], "target": plan_p, "new": new, "desc": f"check {n} unchecked box(es)"}]
+
+
+FIXERS: dict[str, Callable[[Path, Action], list[Action]]] = {
+    "header-sync": _fix_header, "classify": _fix_classify, "stale-ledger": _fix_stale, "checkbox": _fix_checkbox,
+}
+
+
+def plan_actions(root: Path, fixes: tuple[str, ...]) -> list[Action]:
+    """Compute proposed actions for one set of fix categories against current disk state."""
+    rows = collect_rows(root)
+    return [a for fx in fixes for r in rows for a in FIXERS[fx](root, r)]
+
+
+def _backup_dir(root: Path) -> Path:
+    return root / ".frontier" / "doctor_backup"
+
+
+def apply_actions(root: Path, fixes: tuple[str, ...]) -> tuple[str | None, list[Action]]:
+    """Apply fixes category by category (re-deriving between), storing originals for undo."""
+    run_id = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1000000:06d}"
+    bdir = _backup_dir(root) / run_id
+    saved: dict[str, str] = {}
+    applied: list[Action] = []
+    for fx in fixes:
+        for act in plan_actions(root, (fx,)):
+            tgt: Path = act["target"]
+            rel = tgt.relative_to(root).as_posix()
+            if rel not in saved:
+                bdir.mkdir(parents=True, exist_ok=True)
+                saved[rel] = f"{len(saved)}.bak"
+                (bdir / saved[rel]).write_bytes(tgt.read_bytes())
+            tgt.write_text(act["new"], encoding="utf-8", newline="\n")
+            applied.append(act)
+    if not applied:
+        return None, []
+    (bdir / "manifest.json").write_text(json.dumps({"id": run_id, "files": saved, "applied": [f"{a['fix']}:{a['slug']}" for a in applied]}, indent=2), encoding="utf-8")
+    return run_id, applied
+
+
+def undo_run(root: Path, run_id: str) -> list[str]:
+    """Restore files saved by a previous apply run; ``latest`` picks the newest not-yet-undone run."""
+    base = _backup_dir(root)
+    runs = sorted(p for p in base.glob("*/manifest.json") if not json.loads(p.read_text(encoding="utf-8")).get("undone")) if base.is_dir() else []
+    if run_id == "latest":
+        mf = runs[-1] if runs else None
+    else:
+        mf = base / run_id / "manifest.json"
+        mf = mf if mf.is_file() else None
+    if not mf:
+        return []
+    data = json.loads(mf.read_text(encoding="utf-8"))
+    restored = []
+    for rel, name in data["files"].items():
+        (root / rel).write_bytes((mf.parent / name).read_bytes())
+        restored.append(rel)
+    data["undone"] = True
+    mf.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return restored
+
+
+def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
+    """CLI handler for ``plan_engine.py plan-doctor``."""
+    if args.undo:
+        restored = undo_run(root, args.undo)
+        print(f"[plan-doctor] Restored {len(restored)} file(s): {', '.join(restored)}" if restored else f"[plan-doctor] No undoable run found for '{args.undo}'.")
+        return 0 if restored else 1
+    fixes = FIXES if args.fix in (None, "all") else (args.fix,)
+    if args.fix is None:
+        acts = plan_actions(root, fixes)
+        run_id, applied = None, []
+    else:
+        run_id, applied = apply_actions(root, fixes)
+        acts = applied
+    if args.json:
+        print(json.dumps({"mode": "apply" if args.fix else "dry-run", "run_id": run_id, "actions": [{k: str(v) for k, v in a.items() if k != "new"} for a in acts]}, indent=2))
+        return 0
+    print(f"=== plan-doctor ({'apply' if args.fix else 'dry run'}) ===")
+    for a in acts:
+        print(f"  [{a['fix']}] {a['slug']}: {a['desc']}")
+    print(f"\n{len(acts)} proposed change(s)." if not args.fix else f"\nApplied {len(acts)} change(s)." + (f" Undo: plan-doctor --undo {run_id}" if run_id else ""))
+    if acts and not args.fix:
+        print("Re-run with `--fix <header-sync|classify|stale-ledger|checkbox|all>` to apply.")
+    return 0
+
+
+def register_plan_doctor_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
+    """Register the ``plan-doctor`` subcommand on plan_engine."""
+    p = sub.add_parser("plan-doctor", parents=[root_parent], help="Dry-run report of plan drift; --fix applies with undo records")
+    p.add_argument("--fix", choices=(*FIXES, "all"), default=None, help="Apply this fix category (omit for dry run)")
+    p.add_argument("--undo", metavar="RUN_ID", default=None, help="Restore a previous run ('latest' for newest)")
+    p.add_argument("--json", action="store_true", help="Output JSON")
