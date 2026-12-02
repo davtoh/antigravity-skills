@@ -3,6 +3,7 @@
 
 import argparse
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -80,7 +81,8 @@ class ExposeCliTest(unittest.TestCase):
         first = expose_cli.install(self.bin, windows=False)
         self.assertEqual(first["diagnose"], "written")
         shim = self.bin / "diagnose"
-        self.assertTrue(shim.stat().st_mode & 0o100)
+        if os.name != "nt":
+            self.assertTrue(shim.stat().st_mode & 0o100)
         second = expose_cli.install(self.bin, windows=False)
         self.assertEqual(second["diagnose"], "skipped (installed)")
 
