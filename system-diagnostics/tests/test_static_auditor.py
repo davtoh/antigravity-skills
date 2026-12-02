@@ -269,6 +269,17 @@ class TestStaticAuditor(unittest.TestCase):
             issues = static_auditor.audit_modularity_budgets(p, max_fn_lines=10)
             self.assertEqual(issues, [])
 
+    def test_audit_modularity_budgets_counts_physical_lines_for_file_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "physical_budget.py"
+            # 25 physical lines (>= max_lines=20), but only 5 non-blank/non-comment lines
+            lines = ["# comment"] * 12 + [""] * 8 + ["x = 1"] * 5
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            issues = static_auditor.audit_modularity_budgets(p, max_lines=20)
+            file_issues = [i for i in issues if i["type"] == "file_budget_overrun"]
+            self.assertEqual(len(file_issues), 1)
+            self.assertIn("25 lines", file_issues[0]["message"])
+
     def test_static_typecheckers_walks_above_package_and_sets_safepath(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

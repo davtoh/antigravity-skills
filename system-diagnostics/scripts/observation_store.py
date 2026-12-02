@@ -17,11 +17,13 @@ from typing import Any
 try:
     import defect_catalog
     import observation_fields
+    import observation_queries
 except ImportError:  # pragma: no cover - package-style import
     import importlib
 
     defect_catalog = importlib.import_module(".defect_catalog", __package__)
     observation_fields = importlib.import_module(".observation_fields", __package__)
+    observation_queries = importlib.import_module(".observation_queries", __package__)
 
 SCHEMA_VERSION = "1.0"
 ACTIVE_STATUSES = ("open", "triaged", "in_progress")
@@ -68,11 +70,7 @@ def make_fingerprint(kind: str, page_path: str, target: str, message: str) -> st
 
 
 def _strip_forbidden(node: Any) -> Any:
-    if isinstance(node, dict):
-        return {k: _strip_forbidden(v) for k, v in node.items() if str(k).lower() not in FORBIDDEN_KEYS}
-    if isinstance(node, list):
-        return [_strip_forbidden(v) for v in node]
-    return node
+    return observation_queries.strip_forbidden(node, FORBIDDEN_KEYS)
 
 
 def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
@@ -140,10 +138,7 @@ def iter_raw(workspace: Path) -> tuple[list[dict[str, Any]], int]:
 
 
 def summarize(catalog: dict[str, Any]) -> dict[str, int]:
-    entries = catalog.get("observations", [])
-    out = {"total": len(entries)}
-    out.update({s: sum(1 for e in entries if e.get("status") == s) for s in ACTIVE_STATUSES + CLOSED_STATUSES})
-    return out
+    return observation_queries.summarize_entries(catalog, ACTIVE_STATUSES + CLOSED_STATUSES)
 
 
 def load_catalog(workspace: Path) -> dict[str, Any]:
@@ -168,11 +163,6 @@ def save_catalog(workspace: Path, catalog: dict[str, Any]) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(catalog, f, indent=2, ensure_ascii=False)
     os.replace(tmp, path)
-
-
-def _next_id(entries: list[dict[str, Any]]) -> str:
-    nums = [int(m.group(1)) for e in entries if (m := re.fullmatch(r"OBS-(\d+)", e.get("id", "")))]
-    return f"OBS-{(max(nums) if nums else 0) + 1:03d}"
 
 
 def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
@@ -224,8 +214,7 @@ def add_observation(workspace: Path, raw: dict[str, Any]) -> tuple[dict[str, Any
 
 
 def _find(catalog: dict[str, Any], id_or_fp: str) -> dict[str, Any] | None:
-    key = (id_or_fp or "").strip().upper()
-    return next((e for e in catalog["observations"] if key in (e["id"].upper(), e["fingerprint"].upper())), None)
+    return observation_queries.find_entry(catalog, id_or_fp)
 
 
 def get_observation(workspace: Path, id_or_fp: str) -> dict[str, Any] | None:
@@ -233,12 +222,7 @@ def get_observation(workspace: Path, id_or_fp: str) -> dict[str, Any] | None:
 
 
 def _parse_missed_by(value: Any) -> list[str]:
-    items = value.split(",") if isinstance(value, str) else list(value or [])
-    items = [str(i).strip().lower() for i in items if str(i).strip()]
-    bad = [i for i in items if i not in MISSED_BY]
-    if bad:
-        raise ValueError(f"unknown missed_by tool(s): {', '.join(bad)}; expected {', '.join(MISSED_BY)}")
-    return items
+    return observation_queries.parse_missed_by(value, MISSED_BY)
 
 
 def update_status(workspace: Path, id_or_fp: str, new_status: str, note: str = "", **meta: Any) -> dict[str, Any]:
@@ -267,31 +251,18 @@ def update_status(workspace: Path, id_or_fp: str, new_status: str, note: str = "
     return entry
 
 
-def _id_num(entry: dict[str, Any]) -> int:
-    m = re.fullmatch(r"OBS-(\d+)", str(entry.get("id") or ""))
-    return int(m.group(1)) if m else 0
+_id_num = observation_queries.id_num
+_next_id = observation_queries.next_id
 
 
 def list_observations(
     workspace: Path, status: str = "active", limit: int = 20, kind: str | None = None, sort: str = "recent",
 ) -> list[dict[str, Any]]:
     """Listing sorted by `recent` (default), `id_desc`, or `id_asc`; `status` is active, all, or one status."""
-    entries = load_catalog(workspace)["observations"]
-    if status == "active":
-        entries = [e for e in entries if e["status"] in ACTIVE_STATUSES]
-    elif status != "all":
-        entries = [e for e in entries if e["status"] == status]
-    if kind:
-        entries = [e for e in entries if e["kind"] == kind]
-    if sort == "id_asc":
-        entries = sorted(entries, key=_id_num)
-    elif sort == "id_desc":
-        entries = sorted(entries, key=_id_num, reverse=True)
-    elif sort == "recent":
-        entries = sorted(entries, key=lambda e: (e.get("last_seen", ""), _id_num(e)), reverse=True)
-    else:
-        raise ValueError(f"unknown sort {sort!r}; expected recent, id_asc, or id_desc")
-    return entries[:limit] if limit and limit > 0 else entries
+    return observation_queries.filter_and_sort(
+        load_catalog(workspace)["observations"],
+        active_statuses=ACTIVE_STATUSES, status=status, limit=limit, kind=kind, sort=sort,
+    )
 
 
 def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -> dict[str, Any]:

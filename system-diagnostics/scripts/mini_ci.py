@@ -19,7 +19,7 @@ from typing import Any, Iterable, Mapping
 import mini_ci_flake
 from mini_ci_detect import (
     DEFAULT_EXCLUDES, PY_TOKEN, build_ci_steps, detect_layout,
-    discover_skill_test_dirs, effective_pip_packages, load_config, resolve_requirements_files, write_init_config,
+    effective_pip_packages, load_config, resolve_requirements_files, write_init_config,
 )
 
 DEFAULT_DOCKER_IMAGE = "python:3.12-slim"

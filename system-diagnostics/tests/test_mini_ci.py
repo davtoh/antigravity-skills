@@ -15,8 +15,10 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import arch_mapper
 import diagnose
 import mini_ci
+import mini_ci_detect
 
 
 class TestMiniCiLayoutAndConfig(unittest.TestCase):
@@ -37,7 +39,11 @@ class TestMiniCiLayoutAndConfig(unittest.TestCase):
             tdir.mkdir(parents=True)
             (tdir / "test_ok.py").write_text("", encoding="utf-8")
         self.assertEqual(mini_ci.detect_layout(self.root), "skills_monorepo")
-        self.assertEqual(mini_ci.discover_skill_test_dirs(self.root), ["skill-a/tests", "skill-b/tests"])
+        self.assertEqual(mini_ci_detect.discover_skill_test_dirs(self.root), ["skill-a/tests", "skill-b/tests"])
+
+    def test_mini_ci_has_no_unused_internal_imports(self) -> None:
+        report = arch_mapper.scan_architecture(SCRIPTS_DIR / "mini_ci.py")
+        self.assertEqual(report["unused_internal_or_module_imports"], [])
 
     def test_detect_standard_python_repo(self) -> None:
         tdir = self.root / "tests"

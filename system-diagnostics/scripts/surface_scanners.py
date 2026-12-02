@@ -238,69 +238,40 @@ def _extract_decorator_methods(dec: ast.Call, attr_name: str) -> list[str]:
     return methods or ["GET"]
 
 def _parse_route_decorator(
-    dec: ast.expr,
-    node: ast.FunctionDef | ast.AsyncFunctionDef | None = None,
-    rel_path: str = "",
+    dec: ast.expr, node: ast.FunctionDef | ast.AsyncFunctionDef | None = None, rel_path: str = "",
 ) -> list[dict[str, Any]]:
     """Detect FastAPI / Flask route decorators like @router.get('/path') with line locations."""
     if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)):
         return []
-
     attr_name = dec.func.attr.lower()
     if attr_name not in _HTTP_METHODS or not dec.args:
         return []
-
     first_arg = dec.args[0]
     if not (isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str)):
         return []
-
-    path_str = first_arg.value
     line_no = getattr(dec, "lineno", None)
     end_line_no = getattr(node, "end_lineno", line_no) if node else line_no
-    handler_name = node.name if node else ""
-    methods = _extract_decorator_methods(dec, attr_name)
-
-    results: list[dict[str, Any]] = []
-    for m in methods:
-        info: dict[str, Any] = {"method": m, "path": path_str}
-        if line_no is not None:
-            info["line"] = line_no
-        if end_line_no is not None:
-            info["end_line"] = end_line_no
-        if handler_name:
-            info["handler"] = handler_name
-        if rel_path:
-            info["file"] = rel_path
-        results.append(info)
-
-    return results
+    base = {
+        k: v for k, v in (("line", line_no), ("end_line", end_line_no), ("handler", node.name if node else ""), ("file", rel_path))
+        if v is not None and v != ""
+    }
+    return [{"method": m, "path": first_arg.value, **base} for m in _extract_decorator_methods(dec, attr_name)]
 
 _CSS_VAR_RE = re.compile(r'(--[a-zA-Z0-9_\-]+)\s*:')
 _CSS_IMPORTANT_RE = re.compile(r'!important\b', re.IGNORECASE)
 _CSS_KEYFRAME_RE = re.compile(r'@keyframes\s+([a-zA-Z0-9_\-]+)', re.IGNORECASE)
 _CSS_FULLSCREEN_RE = re.compile(r'([^{]*:fullscreen[^{]*)', re.IGNORECASE)
 _CSS_IMPORT_RE = re.compile(r'@import\s+(?:url\s*\(\s*["\']?([^"\')]+)["\']?\s*\)|["\']([^"\']+)["\'])')
-
 _CSS_BANNER_RE = re.compile(
     r'^\s*/\*+\s*(?:[=\-_*#~]{3,}\s*)?([A-Za-z0-9][A-Za-z0-9\s.,&/\(\)\'\"\-]{2,60}?)(?:\s*[=\-_*#~]{3,})?\*+/\s*$'
 )
 
+
 def scan_css_surface(text: str) -> CssSurface:
     """Extract custom properties, keyframes, fullscreen rules, and count !important."""
-    vars_found = sorted(set(_CSS_VAR_RE.findall(text)))
-    keyframes = sorted(set(_CSS_KEYFRAME_RE.findall(text)))
-    fullscreen = [m.strip() for m in _CSS_FULLSCREEN_RE.findall(text)]
-    imports: list[str] = []
-    for m in _CSS_IMPORT_RE.findall(text):
-        imports.append(m[0] or m[1])
-
-    has_crlf = "\r\n" in text
-    lines = text.splitlines()
-
     important_occurrences: list[dict[str, Any]] = []
     section_banners: list[dict[str, Any]] = []
-
-    for idx, line in enumerate(lines, start=1):
+    for idx, line in enumerate(text.splitlines(), start=1):
         if _CSS_IMPORTANT_RE.search(line):
             important_occurrences.append({"line": idx, "content": line.strip()})
         m_banner = _CSS_BANNER_RE.match(line)
@@ -308,18 +279,15 @@ def scan_css_surface(text: str) -> CssSurface:
             title = m_banner.group(1).strip()
             if not title.startswith(("!", "TODO", "FIXME", "eslint", "stylelint", "http")):
                 section_banners.append({"line": idx, "title": title})
-
-    important_cnt = len(_CSS_IMPORTANT_RE.findall(text))
-
     return CssSurface(
-        custom_properties=vars_found,
-        important_count=important_cnt,
-        keyframes=keyframes,
-        fullscreen_rules=fullscreen,
-        import_urls=imports,
+        custom_properties=sorted(set(_CSS_VAR_RE.findall(text))),
+        important_count=len(_CSS_IMPORTANT_RE.findall(text)),
+        keyframes=sorted(set(_CSS_KEYFRAME_RE.findall(text))),
+        fullscreen_rules=[m.strip() for m in _CSS_FULLSCREEN_RE.findall(text)],
+        import_urls=[m[0] or m[1] for m in _CSS_IMPORT_RE.findall(text)],
         important_occurrences=important_occurrences,
         section_banners=section_banners,
-        has_crlf=has_crlf,
+        has_crlf="\r\n" in text,
     )
 
 
@@ -349,11 +317,6 @@ def cmd_surface(args: argparse.Namespace) -> int:
         from .surface_contracts import run_surface_cli  # type: ignore[no-redef]
         from .surface_verifier import verify_surface_contracts  # type: ignore[no-redef]
     return run_surface_cli(
-        args,
-        walk_source_files,
-        scan_html_surface,
-        scan_js_surface,
-        scan_python_surface,
-        scan_css_surface,
-        verify_surface_contracts,
+        args, walk_source_files, scan_html_surface, scan_js_surface,
+        scan_python_surface, scan_css_surface, verify_surface_contracts,
     )
