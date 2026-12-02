@@ -189,6 +189,18 @@ class TestPlanEngineFixes(unittest.TestCase):
         two_m = {"milestones": [{"index": 1, "tasks": [{"text": "**pkg/f1.py**: a"}]}, {"index": 2, "tasks": [{"text": "**pkg/f2.py**: b"}]}]}
         self.assertIsNone(assess_plan_scope(two_m, ps, parent_arg="demo_master"))
 
+        overloaded_two_m = {
+            "milestones": [
+                {"index": 1, "tasks": [{"text": f"**pkg/f{i}.py**: a"} for i in range(10)]},
+                {"index": 2, "tasks": [{"text": "**pkg/f11.py**: b"}]},
+            ]
+        }
+        overload_warn = assess_plan_scope(overloaded_two_m, ps, parent_arg="demo_master")
+        self.assertIsNotNone(overload_warn)
+        self.assertIn("GRANULARITY WARNING (MILESTONE OVERLOAD)", overload_warn)
+        master_ps = {"slug": "demo_master_roadmap", "title": "Demo Master", "child_plans": {}}
+        self.assertIsNone(assess_plan_scope(overloaded_two_m, master_ps, parent_arg=None))
+
     def test_advance_warns_on_unresolved_observations_in_milestone_and_plan(self):
         import io
         import json

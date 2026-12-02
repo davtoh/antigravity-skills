@@ -187,7 +187,7 @@ def _run_debug_retro(args: argparse.Namespace) -> int:
 def register_parser(subparsers: Any) -> None:
     """Register the `debug-retro` subcommand in diagnose.py."""
     p = subparsers.add_parser("debug-retro", help="Log a bounded /app-debugger retrospective entry")
-    p.add_argument("--path", default=None, help="Workspace root (default: cwd)")
+    p.add_argument("--path", "--root", dest="path", default=None, help="Workspace root (default: cwd)")
     p.add_argument("--symptom", required=True, help="Concise bug symptom")
     p.add_argument("--cause", required=True, help="Verified root cause")
     p.add_argument("--status", choices=("verified", "unconfirmed", "escalated"), default="verified")

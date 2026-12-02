@@ -47,6 +47,16 @@ def resolve_commit_hint(
     return build_commit_suggestion(ps, target_idx), True
 
 
+def _milestone_overload_warning(slug: str, milestones: list[dict[str, Any]]) -> str | None:
+    overloaded = [f"M{m['index']} ({len(m.get('tasks', []))} tasks)" for m in milestones if len(m.get("tasks", [])) > 8]
+    if not overloaded:
+        return None
+    return (
+        f"[plan_engine] GRANULARITY WARNING (MILESTONE OVERLOAD): '{slug}' has milestone(s) with >8 tasks ({', '.join(overloaded)}).\n"
+        "  Target <=6 tasks per milestone (~40-90 steps) to avoid repeated reads and thrash."
+    )
+
+
 def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: str | None) -> str | None:
     """Recommend Master Plan hierarchy when a flat roadmap spans >=4 milestones or >=3 subsystems."""
     milestones = parsed.get("milestones", [])
@@ -57,14 +67,9 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
             "'## Milestone 1' tasks and a verifier by hand. Never hand-write [x] status blocks."
         )
     total_tasks = sum(len(m.get("tasks", [])) for m in milestones)
-    unique_files = {
-        path for ms in milestones for t in ms.get("tasks", [])
-        for path in _TASK_PATH_RE.findall(t.get("text", ""))
-    }
-    is_master = (
-        bool(ps.get("child_plans"))
-        or any(k in ps.get("slug", "").lower() for k in ("master", "roadmap"))
-        or any(k in ps.get("title", "").lower() for k in ("master", "roadmap"))
+    unique_files = {p for ms in milestones for t in ms.get("tasks", []) for p in _TASK_PATH_RE.findall(t.get("text", ""))}
+    is_master = bool(ps.get("child_plans")) or any(
+        k in (ps.get("slug", "") + " " + ps.get("title", "")).lower() for k in ("master", "roadmap")
     )
     if parent_arg or ps.get("parent_plan") or is_master:
         if (parent_arg or ps.get("parent_plan")) and len(milestones) == 1 and (len(unique_files) > 6 or total_tasks >= 10):
@@ -73,7 +78,7 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
                 f"with {total_tasks} tasks and {len(unique_files)} files (>6 files / >=10 tasks).\n"
                 "  Split into 2-3 cohesive milestones (~40-70 steps, <=6-8 files each) before execution."
             )
-        return None
+        return None if is_master else _milestone_overload_warning(ps["slug"], milestones)
     dirs = {path.split("/", 1)[0] for path in unique_files}
     if len(milestones) >= 4 or (len(dirs) >= 3 and total_tasks >= 10):
         return (
@@ -81,7 +86,7 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
             f"{total_tasks} tasks, and {len(dirs)} subsystem prefixes ({', '.join(sorted(dirs)[:4]) or 'multi-area'}).\n"
             f"  Promote to Master Roadmap + Step 1 child plan: plan_engine.py init .TODO/step_1_<slug>.md --parent {ps['slug']} --milestone 1"
         )
-    return None
+    return _milestone_overload_warning(ps["slug"], milestones)
 
 
 def _suggest_slice_tools(target_m: dict[str, Any]) -> list[str]:

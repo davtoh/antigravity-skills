@@ -21,7 +21,7 @@ SECTIONS = (
 
 def register_parser(sub: Any) -> None:
     p = sub.add_parser("brief", help="One-shot state-of-project digest (git, plans, observations, defects, traces, probes, architecture)")
-    p.add_argument("--path", default=None, help="Workspace root (default: current directory)")
+    p.add_argument("--path", "--root", dest="path", default=None, help="Workspace root (default: current directory)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
     p.add_argument("--run-probes", dest="run_probes", action="store_true", help="Run every workspace probe fresh (60s each)")
     p.add_argument("--pull", default=None, metavar="URL", help="Pull remote observations before collecting")

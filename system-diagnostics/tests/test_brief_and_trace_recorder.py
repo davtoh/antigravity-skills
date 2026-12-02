@@ -214,6 +214,25 @@ class TestTraceTestIsolation(unittest.TestCase):
             self.assertFalse(trace_recorder._is_test_runner_active())
             self.assertEqual(trace_recorder.detect_trace_origin("dashboard/app.py"), "live")
 
+    def test_test_underscore_boundary_does_not_suppress_live_scripts(self):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("PYTEST_CURRENT_TEST", "IT_TRACE_TEST_MODE", "DIAGNOSTICS_TRACE_IN_TESTS")}
+        for live_path in ("services/latest_app.py", "workers/contest_worker.py"):
+            fake_main = type(sys)("__main__")
+            fake_main.__file__ = live_path
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(sys, "argv", [live_path]), \
+                    mock.patch.dict(sys.modules, {"__main__": fake_main}):
+                self.assertFalse(trace_recorder._is_test_runner_active(), live_path)
+                self.assertEqual(trace_recorder.detect_trace_origin(live_path), "live")
+        fake_test = type(sys)("__main__")
+        fake_test.__file__ = "test_foo.py"
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(sys, "argv", ["test_foo.py"]), \
+                mock.patch.dict(sys.modules, {"__main__": fake_test}):
+            self.assertTrue(trace_recorder._is_test_runner_active())
+            self.assertEqual(trace_recorder.detect_trace_origin("test_foo.py"), "test")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -44,11 +44,11 @@ def _is_test_runner_active() -> bool:
     if os.environ.get("PYTEST_CURRENT_TEST") or _is_truthy_env("IT_TRACE_TEST_MODE"):
         return True
     argv0 = (sys.argv[0] if sys.argv else "").replace("\\", "/").lower()
-    if any(tok in argv0 for tok in ("pytest", "unittest", "/tests/", "test_")):
+    if any(tok in argv0 for tok in ("pytest", "unittest", "/tests/", "/test_")) or os.path.basename(argv0).startswith("test_"):
         return True
     main_mod = sys.modules.get("__main__")
     main_file = str(getattr(main_mod, "__file__", "") or "").replace("\\", "/").lower()
-    if any(tok in main_file for tok in ("unittest", "pytest", "/tests/", "test_")):
+    if any(tok in main_file for tok in ("unittest", "pytest", "/tests/", "/test_")) or os.path.basename(main_file).startswith("test_"):
         return True
     return "pytest" in sys.modules
 
