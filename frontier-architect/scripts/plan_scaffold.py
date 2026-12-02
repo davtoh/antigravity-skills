@@ -232,7 +232,8 @@ def _discover_workspace_plan_paths(root: Path) -> list[Path]:
         if rel_p and (rp := (root / rel_p).resolve()).is_file() and rp not in seen_paths:
             seen_paths.add(rp)
             candidates.append(rp)
-    return candidates
+    from plan_status import classify_kind  # learning_proposal*/ *_report notes are not plans
+    return [p for p in candidates if classify_kind(p.stem) != "artifact"]
 
 
 def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bool, build_digest_fn: Any) -> dict[str, Any]:

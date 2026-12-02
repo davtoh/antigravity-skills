@@ -129,6 +129,12 @@ class TestTranscriptAuditorCore(_TranscriptTestBase):
         resolved = ta._resolve_cids(self.brain, ["20aa8189,7dba2e24"], None)
         self.assertEqual(resolved, ["20aa8189-94b2-4ab5", "7dba2e24-97af-455c"])
 
+    def test_whitespace_joined_cids_are_split(self) -> None:
+        _write(self.brain, "20aa8189-94b2-4ab5", [_planner()])
+        _write(self.brain, "7dba2e24-97af-455c", [_planner()])
+        resolved = ta._resolve_cids(self.brain, ["20aa8189 7dba2e24, 20aa8189"], None)
+        self.assertEqual(resolved, ["20aa8189-94b2-4ab5", "7dba2e24-97af-455c", "20aa8189-94b2-4ab5"])
+
     def test_latest_prefers_substantive_conversations(self) -> None:
         import os
         import time

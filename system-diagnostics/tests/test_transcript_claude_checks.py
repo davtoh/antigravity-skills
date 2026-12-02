@@ -182,6 +182,18 @@ class TestPlanModeAndMarkers(_Base):
         self.assertTrue(row["has_commit_hint"])
         self.assertFalse(self.row([rec("user", text("Suggested Commit please"))])["has_commit_hint"])
 
+    def test_tool_printed_commit_hint_is_credited_but_not_echoed(self) -> None:
+        row = self.row([
+            rec("assistant", bash("1", "sh py.sh plan_engine.py advance plan")),
+            rec("user", result("1", "Commit: N/A\n  Suggested Commit: feat(x): [P - M1] do it")),
+        ])
+        self.assertTrue(row["has_commit_hint"])
+        self.assertFalse(row["commit_hint_echoed"])
+        quoted = self.row([rec("assistant", use("1", "Read", file_path="/p/a.md")), rec("user", result("1", "Suggested Commit: x"))])
+        self.assertFalse(quoted["has_commit_hint"])
+        echoed = self.row([rec("assistant", text("Suggested Commit: feat(x): y"))])
+        self.assertTrue(echoed["commit_hint_echoed"])
+
     def test_changelog_add_counts_successes_and_skips_help(self) -> None:
         row = self.row([
             rec("assistant", bash("1", "diagnose.py changelog add --x"), bash("2", "diagnose.py changelog add --help"), bash("3", "diagnose.py changelog add --y")),
@@ -239,7 +251,7 @@ class TestCuesAndShape(_Base):
     def test_row_shape_is_antigravity_row_plus_documented_keys(self) -> None:
         row = self.row([rec("user", text("go")), rec("assistant", text("done"), model="m", usage={"input_tokens": 1, "output_tokens": 2})])
         self.assertEqual([k for k in GEMINI_KEYS if k not in row], [])
-        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["masked_failures", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
 
     def test_heavy_token_totals_add_a_note_but_never_change_the_grade(self) -> None:
         row = self.row([rec("assistant", text("x"), usage={"cache_read_input_tokens": 6_000_000, "output_tokens": 300_000})])

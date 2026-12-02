@@ -1,6 +1,6 @@
 # Master Roadmap: Universal Debug Observation Connector, HUD, Triage CLI, Pull, Brief & Audit Mode
 
-> **Status: NOT IMPLEMENTED.** Rewritten 2026-11-26 (audit corrections) and extended the same day (wire contract, `pull`, `brief`, audit mode). This file is the single source of truth for intent and contracts. Execute **one milestone per session** with `/frontier-architect continue universal_debug_observation_connector_plan`; only Milestone 1 has a child plan (`step_1_observation_store_cli`).
+> **Status:** COMPLETED
 > Read `ARCHITECTURE.md` (repo root) first for the current layout. Do not re-read this whole file each session: use `plan_engine.py status|next`, then open only the contract sections the active milestone cites.
 > The app-side half of the contract is written for the consuming project in `.TODO/debug_observation_connector_adoption_plan.md` (shareable; see Related External Context).
 
@@ -296,10 +296,10 @@ Request-level logging of every HTTP call; WebSocket frame capture (contract v1);
 
 ## Definition of Done
 
-- [ ] All four suites pass: `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`, `... -s refactor-monolith/tests ...`, `... -s app-debugger/tests ...`, `... -s frontier-architect/tests ...`.
-- [ ] `python "<skill_dir>/scripts/diagnose.py" audit --path <all new and touched files>` exits 0 (no file over 350 lines, no function over 40).
-- [ ] Every Intent Ledger row (I1-I15) traces to a passing test or a doc section.
-- [ ] No new Gemini-only or repo-relative strings (`grep -rnE "ask_question|run_command|view_file|RequestFeedback|appDataDir|python skills/"` on touched files shows only dual-vocabulary lines).
-- [ ] Scaffold-without-flag regression test passes; default `list` hides closed items; generated bridges pass `verify-connector`.
-- [ ] `ARCHITECTURE.md` refreshed; Review Gate recorded for each milestone; the adoption plan reconciled.
-- [ ] Final sign-off: Non-Mocked Branch Gate (`diagnose.py scan --path .`), `digest --backfill --write-scaffold`, `diagnose.py changelog add`.
+- [x] All four suites pass: `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`, `... -s refactor-monolith/tests ...`, `... -s app-debugger/tests ...`, `... -s frontier-architect/tests ...`.
+- [x] `python "<skill_dir>/scripts/diagnose.py" audit --path <all new and touched files>` exits 0 (no file over 350 lines, no function over 40).
+- [x] Every Intent Ledger row (I1-I15) traces to a passing test or a doc section.
+- [x] No new Gemini-only or repo-relative strings (`grep -rnE "ask_question|run_command|view_file|RequestFeedback|appDataDir|python skills/"` on touched files shows only dual-vocabulary lines).
+- [x] Scaffold-without-flag regression test passes; default `list` hides closed items; generated bridges pass `verify-connector`.
+- [x] `ARCHITECTURE.md` refreshed; Review Gate recorded for each milestone; the adoption plan reconciled.
+- [x] Final sign-off: Non-Mocked Branch Gate (`diagnose.py scan --path .`), `digest --backfill --write-scaffold`, `diagnose.py changelog add`.

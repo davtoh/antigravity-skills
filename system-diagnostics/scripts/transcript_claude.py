@@ -116,6 +116,8 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("changelog_add")
     if tool == "run_command" and not fail and _PIPE_TRIM_RE.search(cmd) and _FAIL_TEXT_RE.search(text):
         marks.append("masked_failure")
+    if tool == "run_command" and "plan_engine.py" in cmd and "<<" not in cmd and "Suggested Commit" in text:
+        marks.append("commit_hint_tool")  # advance/retrospective printed the hint (credited; echo tracked separately)
     if is_bg and not fail:
         marks.append("bg_launch")
     if fail and is_user_rejected(text):

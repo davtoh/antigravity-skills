@@ -300,7 +300,7 @@ def _resolve_cids(brain_dir: Path, cids: list[str] | None, latest: int | None, m
     except (PermissionError, OSError):
         pass
     if cids:
-        tokens = [tok.strip() for raw in cids for tok in raw.split(",") if tok.strip()]
+        tokens = [tok for raw in cids for tok in raw.replace(",", " ").split()]
         return [t if (brain_dir / t / _LOG_REL).is_file() else _resolve_cid_token(brain_dir, t, dirs) for t in tokens]
     if workspace:
         needle = workspace.replace("\\", "/").rstrip("/").lower()
