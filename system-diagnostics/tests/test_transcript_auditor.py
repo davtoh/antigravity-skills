@@ -513,6 +513,29 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertEqual(row2["last_tool"], "write_file")
         self.assertNotIn("PAUSED ", ta.format_markdown([row2]))
 
+    def test_parallel_write_and_edit_windows_path_normalization(self) -> None:
+        _write(self.brain, "win-par", [
+            _planner(
+                ("write_file", {"Path": r"C:\Repo\Sub\File.py"}),
+                ("edit_file", {"Path": "c:/repo/sub/file.py"}),
+                ("write_file", {"Path": "C:/Repo/Sub/Other.py"}),
+            ),
+        ])
+        edits = ta.audit_conversation(self.brain, "win-par")["parallel_same_file_edits"]
+        self.assertEqual(edits, [{"step": 0, "path": r"C:\Repo\Sub\File.py", "calls": 2}])
+
+    def test_schedule_while_non_research_subagent_flagged(self) -> None:
+        _write(self.brain, "browser-sub", [
+            _planner(("invoke_subagent", {"TypeName": "browser", "Model": "inherit"})),
+            {"type": "GENERIC", "content": '{"conversationId": "sub-b"}', "status": "DONE"},
+            _planner(("read_file", {"Path": "local.py"}), ("schedule", {"DurationSeconds": 30, "Prompt": "poll"})),
+            {"type": "SYSTEM_MESSAGE", "content": "[Message] sender=sub-b content=done", "status": "DONE"},
+            _planner(("schedule", {"DurationSeconds": 30, "Prompt": "after"})),
+        ])
+        row = ta.audit_conversation(self.brain, "browser-sub")
+        self.assertEqual(row["schedule_while_subagent"], 1)
+        self.assertEqual(row["reads_while_pending"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -146,6 +146,21 @@ class TestSubagentMetrics(_Base):
         row = self.row([rec("assistant", use("1", "ScheduleWakeup", delaySeconds="60"))])
         self.assertEqual(row["schedule_while_subagent"], 0)
 
+    def test_foreground_agent_mentioning_background_not_flagged_as_bg_launch(self) -> None:
+        row = self.row([
+            rec("assistant", use("1", "Agent", prompt="inspect worker")),
+            rec("user", result("1", "Inspected the background worker and found no issues.")),
+            rec("assistant", use("2", "Read", file_path="/p/a.py"), use("3", "ScheduleWakeup", delaySeconds="60")),
+        ])
+        self.assertEqual((row["reads_while_pending"], row["schedule_while_subagent"]), (0, 0))
+
+        bg_row = self.row([
+            rec("assistant", use("1", "Agent", prompt="x", run_in_background=True)),
+            rec("user", result("1", "Started agent.")),
+            rec("assistant", use("2", "ScheduleWakeup", delaySeconds="60")),
+        ])
+        self.assertEqual(bg_row["schedule_while_subagent"], 1)
+
 
 class TestPlanModeAndMarkers(_Base):
     def test_plan_mode_allowance_one_enter_two_exits(self) -> None:

@@ -27,9 +27,9 @@
 
 ---
 
-## Milestone 2: Transcript Auditor & Observation CLI Hardening *(Deferred to Next Turn / Milestone)*
+## Milestone 2: Transcript Auditor & Observation CLI Hardening
 
-- [ ] **system-diagnostics/scripts/transcript_auditor.py**: Include `write_file` + normalized Windows paths in `parallel_same_file_edits`, and track all subagent types in `schedule_while_subagent` (staying `< 350` lines).
-- [ ] **system-diagnostics/scripts/transcript_claude.py**: Remove `"background" in text[:300]` substring heuristic (`line 114`) so foreground subagents mentioning `"background"` do not trigger false `bg_launch` flags.
-- [ ] **system-diagnostics/scripts/observation_cli.py**: Make multi-ID batch error handling consistent between `_show` and `_transition`.
-- [ ] **system-diagnostics/tests/**: Add unit tests covering parallel `write_file`+`edit_file` Windows path normalization, non-`research` subagent schedule flags, Claude foreground `"background"` text, and batch `obs show` missing IDs.
+- [x] **system-diagnostics/scripts/transcript_auditor.py**: Include `write_file` + normalized Windows paths in `parallel_same_file_edits`, and track all subagent types in `schedule_while_subagent` (staying `< 350` lines).
+- [x] **system-diagnostics/scripts/transcript_claude.py**: Remove `"background" in text[:300]` substring heuristic (`line 114`) so foreground subagents mentioning `"background"` do not trigger false `bg_launch` flags.
+- [x] **system-diagnostics/scripts/observation_cli.py**: Make multi-ID batch error handling consistent between `_show` and `_transition`.
+- [x] **system-diagnostics/tests/**: Add unit tests covering parallel `write_file`+`edit_file` Windows path normalization, non-`research` subagent schedule flags, Claude foreground `"background"` text, and batch `obs show` missing IDs.

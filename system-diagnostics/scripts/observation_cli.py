@@ -143,19 +143,23 @@ def _show(ws: Path, a: Any) -> int:
     if not ids:
         return _err("show", "--id is required", 2)
     entries: list[dict[str, Any]] = []
+    rc = 0
     for oid in ids:
         entry = store.get_observation(ws, oid)
         if entry is None:
-            return _err("show", f"'{oid}' not found", 1)
+            rc = rc or _err("show", f"'{oid}' not found", 1)
+            continue
         entries.append(_refresh_correlation(ws, entry))
     if a.json:
-        print(json.dumps(entries[0] if len(entries) == 1 else entries, indent=2, ensure_ascii=False))
-        return 0
+        if entries:
+            payload = entries[0] if len(ids) == 1 else entries
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return rc
     for idx, entry in enumerate(entries):
         if idx:
             print("")
         _show_one(ws, entry, a.full)
-    return 0
+    return rc
 
 
 def _add(ws: Path, a: Any) -> int:
