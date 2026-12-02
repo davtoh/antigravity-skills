@@ -116,6 +116,9 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog ad
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog pr-description --base main --recent 5 --path .
 #   Describe another ref and copy to clipboard: add `--branch <ref> --copy` (OS-agnostic; exit 1 if no clipboard tool)
 
+# Suggested Commit for edits made outside `plan_engine advance` (retrospective follow-ups, unregistered work); read-only, never commits
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" commit-hint --root . --title "<imperative>" --verify "<cmd you ran>" [--plan .TODO/<file>.md] [--json]
+
 # Expose CLIs on user PATH (inspect-only by default; never edits repo files or shell rc files)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose            # inspect shims + PATH status
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --install [--bin-dir DIR] [--git-alias]

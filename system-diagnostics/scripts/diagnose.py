@@ -36,6 +36,7 @@ import observation_cli
 import brief
 import mini_ci
 import expose_cli
+import commit_hint
 import diagnose_cli
 
 # Configure UTF-8 stdout/stderr across all platforms
@@ -283,7 +284,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -319,6 +320,7 @@ def main() -> int:
         "brief": brief.cmd_brief,
         "ci": mini_ci.cmd_ci,
         "expose": expose_cli.cmd_expose,
+        "commit-hint": commit_hint.cmd_commit_hint,
     }
     handler = dispatch.get(args.subcommand)
     if not handler:

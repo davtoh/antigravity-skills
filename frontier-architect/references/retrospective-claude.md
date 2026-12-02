@@ -23,3 +23,5 @@ Were milestones right-sized (`~40–90` steps) or overloaded (`> 120` steps), an
 ## Part 5. Deliverable
 
 Write `.TODO/learning_proposal.md`; if it exists, write `.TODO/learning_proposal_<scope>.md` (never overwrite). Surface the proposal path/link plus a 2–3 line summary in visible chat (or `ExitPlanMode`) before/alongside `AskUserQuestion` (naming the proposal file in the first question). Then ask each decision with `AskUserQuestion`, **one decision at a time, recommended option first** (Zero-Dangling-Question Invariant applies), and **always end with a final open-review question** asking for any additional observations, corrections to the learning proposal, or extra requests. **No edits to skills, rules, `AGENTS.md`, `CLAUDE.md` or the repo before the user decides.**
+
+**Final step after applying the decisions:** run `diagnose.py commit-hint --root . --title "<imperative>" --verify "<command you ran>"` (never commits) and paste its `Suggested Commit` block into your closing reply. No `plan_engine advance` runs for retrospective follow-ups, so this is the only producer; do not rely on remembering to write one.
