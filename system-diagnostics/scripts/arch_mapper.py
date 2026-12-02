@@ -311,11 +311,19 @@ def register_parser(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("--json", action="store_true", help="Output structured JSON instead of Markdown")
     p.add_argument("--full", action="store_true", help="Include full route and symbol lists without truncation")
     p.add_argument("--out", default=None, help="Optional output file path (.md or .json)")
+    p.add_argument("--symbol", default=None, help="Quick lookup: exact file:line, signature and direct callers of a symbol")
+    p.add_argument("--dependents", default=None, help="Quick lookup: files that import this repo-relative file")
 
 
 def cmd_arch_map(args: argparse.Namespace) -> int:
     """Execute the arch-map diagnostic command."""
     raw = getattr(args, "path", None)
+    if getattr(args, "symbol", None) or getattr(args, "dependents", None):
+        try:
+            from arch_graph import run_lookup
+        except ImportError:
+            from .arch_graph import run_lookup  # type: ignore[no-redef]
+        return run_lookup(args, Path(raw[0] if isinstance(raw, (list, tuple)) and raw else raw or Path.cwd()))
     target: Path | list[Path] = [Path(p) for p in raw] if isinstance(raw, (list, tuple)) and raw else Path(raw or Path.cwd())
     report = scan_architecture(target, include_tests=getattr(args, "include_tests", False))
     output = json.dumps(report, indent=2) if getattr(args, "json", False) else format_markdown(report, full=getattr(args, "full", False))

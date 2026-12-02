@@ -19,6 +19,7 @@ This document serves as persistent operational memory across conversations for A
 - **In-Flight Tool Elevation Rule (SSOT)**: Always fix shared diagnostic bugs in `system-diagnostics/scripts/` and run `system-diagnostics/tests/`—never overwrite thin delegating shims with forked code copies.
 - **Transcript audit (Claude + Antigravity)**: `diagnose.py transcript-audit --vendor claude` reads `~/.claude/projects/`; cue calibration lives in `system-diagnostics/scripts/transcript_cues.py` / `transcript_checks.py` (questions and pasted content are not corrections; `fails` is a floor, see `masked_failures`).
 - **Debug observation connector**: HUD observations (`diagnose.py observations`, `brief`), wire contract v1 in `system-diagnostics/references/observation-connector-contract.md`, workflow in `references/observations.md`; `/frontier-architect audit` follows `frontier-architect/references/audit-recipe.md`. Default-off (`FRONTIER_DEBUG_OBSERVATIONS=1`), loopback only, never commit `.diagnostics/`.
+- **Code-graph quick lookups (use before guessing paths/signatures)**: `diagnose.py arch-map --path . --symbol <name>` → exact `file:line`, signature, direct callers; `diagnose.py arch-map --path . --dependents <repo/relative/file>` → reverse imports. Backed by `system-diagnostics/scripts/arch_graph.py` (Python `ast` + JS/TS regex scanner, cached in `.diagnostics/code_graph.json`, mtime incremental; add `--json` for structured output; exit 1 when nothing found).
 - **`.TODO/`**: Active implementation plans and architectural roadmaps.
 
 ---

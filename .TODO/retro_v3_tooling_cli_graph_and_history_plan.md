@@ -28,11 +28,11 @@
 - [x] **system-diagnostics/tests/**: Add unit tests for `pr_description` `--branch`/`--copy` and `expose_cli` shim generation in a temporary directory.
 - [x] **frontier-architect/SKILL.md & references/cli-cheatsheet.md**: Document `diagnose.py expose` and direct `pr-desc` invocation, instructing agents to offer PATH setup when users ask for `pr-description`.
 
-## Milestone 3: P3 Tier 1 Native `arch_graph.py` Inside `system-diagnostics` *(Deferred to Next Turn / Milestone)*
-- [ ] **system-diagnostics/scripts/arch_graph.py**: Build zero-dependency code graph (Python `ast` + lightweight JS/TS import/export/function/class scanner) cached in `.diagnostics/code_graph.json` with mtime incremental refresh.
-- [ ] **system-diagnostics/scripts/arch_mapper.py & diagnose.py**: Wire `--symbol <name>` (exact `file:line`, signature, direct callers) and `--dependents <file>` (reverse imports) while keeping all scripts `< 350 L`.
-- [ ] **system-diagnostics/tests/**: Add unit tests for Python + JS symbol lookup, caller edges, reverse dependents, and incremental cache refresh.
-- [ ] **skills/AGENTS.md**: Document `--symbol` and `--dependents` quick-lookup commands so `research` subagents and planners use them before guessing paths/signatures.
+## Milestone 3: P3 Tier 1 Native `arch_graph.py` Inside `system-diagnostics`
+- [x] **system-diagnostics/scripts/arch_graph.py**: Build zero-dependency code graph (Python `ast` + lightweight JS/TS import/export/function/class scanner) cached in `.diagnostics/code_graph.json` with mtime incremental refresh.
+- [x] **system-diagnostics/scripts/arch_mapper.py & diagnose.py**: Wire `--symbol <name>` (exact `file:line`, signature, direct callers) and `--dependents <file>` (reverse imports) while keeping all scripts `< 350 L`.
+- [x] **system-diagnostics/tests/**: Add unit tests for Python + JS symbol lookup, caller edges, reverse dependents, and incremental cache refresh.
+- [x] **skills/AGENTS.md**: Document `--symbol` and `--dependents` quick-lookup commands so `research` subagents and planners use them before guessing paths/signatures.
 
 ## Milestone 4: A5 Continuous Retrospective History & Recipe Evolution *(Deferred to Next Turn / Milestone)*
 - [ ] **frontier-architect/scripts/retro_history.py**: Implement append-only `.frontier/retro_history.jsonl` ledger (`record`, `show`, `trend`) tracking retro baseline CIDs, metrics, proposed vs landed fixes, and `>= 2` recurrence escalation.
