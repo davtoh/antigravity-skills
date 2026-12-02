@@ -1,5 +1,7 @@
 # Refactor-Monolith CLI & Tooling Reference
 
+> **Claude Code:** Antigravity tool names and `python skills/<skill>/...` paths here are mapped in [`claude-adapter.md`](./claude-adapter.md); the behavior is unchanged.
+
 Complete reference for all built-in CLI commands, subcommands, flag permutations, template injection recipes, and the full Scenario Combinations Matrix.
 
 ---

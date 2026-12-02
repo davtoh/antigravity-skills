@@ -28,11 +28,13 @@ def _get_candidate_paths(base_dir: Path | None = None) -> list[Path]:
     cwd = base_dir.resolve() if base_dir else Path.cwd().resolve()
     for root in [cwd, *cwd.parents[:3]]:
         candidates.append(root / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
+        candidates.append(root / ".claude" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
         candidates.append(root / ".gemini" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
         candidates.append(root / ".gemini" / "config" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
 
     # User home global configuration
     home = Path.home()
+    candidates.append(home / ".claude" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
     candidates.append(home / ".gemini" / "config" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
     candidates.append(home / ".gemini" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py")
     return candidates

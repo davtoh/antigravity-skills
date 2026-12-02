@@ -40,8 +40,10 @@ try:
         urls_match,
     )
     from cdp_viewport import build_generic_audit_js, execute_layout_audit, parse_viewport  # noqa: F401
+    from cdp_navigation import evaluate_with_retry, wait_for_load
 except ImportError:
     from scripts.cdp_transport import CDPSession, connect_ws  # type: ignore[no-redef]
+    from scripts.cdp_navigation import evaluate_with_retry, wait_for_load  # type: ignore[no-redef]
     from scripts.cdp_runtime import (  # type: ignore[no-redef]
         collect_runtime_report,
         enable_runtime_capture,
@@ -136,6 +138,8 @@ async def run_against_target(cdp: CDPSession, session_id: str | None, args) -> i
         await enable_runtime_capture(cdp, session_id)
     if args.navigate and args.target_url:
         await cdp.send("Page.navigate", {"url": args.target_url}, session_id=session_id)
+    if getattr(args, "target_url", None):
+        await wait_for_load(cdp, session_id, args.target_url)
     if args.wait > 0:
         await asyncio.sleep(args.wait)
     exit_code = 0
@@ -143,7 +147,7 @@ async def run_against_target(cdp: CDPSession, session_id: str | None, args) -> i
         await _click_selector(cdp, session_id, args.click)
     exit_code = max(exit_code, await execute_layout_audit(cdp, session_id, evaluate, args))
     if args.eval:
-        eval_result = await evaluate(cdp, session_id, args.eval)
+        eval_result = await evaluate_with_retry(evaluate, cdp, session_id, args.eval)
         print(json.dumps(eval_result, indent=2, ensure_ascii=False))
         if isinstance(eval_result, dict) and "jsException" in eval_result:
             exit_code = 3  # Non-zero so agents/CI can't mistake a thrown error for a pass
@@ -202,7 +206,7 @@ async def attach_and_run(browser_ws_url: str, args, viewport: tuple[int, int] | 
                     pass
         return await run_against_target(cdp, session_id, args)
 
-async def read_port_file(profile_dir: Path, timeout_s: float = 10.0) -> tuple[int, str] | None:
+async def read_port_file(profile_dir: Path, timeout_s: float = 25.0) -> tuple[int, str] | None:
     """Wait for Chrome to write DevToolsActivePort into an isolated profile dir."""
     port_file = profile_dir / "DevToolsActivePort"
     deadline = asyncio.get_running_loop().time() + timeout_s
@@ -259,9 +263,12 @@ async def run_headless(args) -> int:
             # Port 0 = OS picks a free port (avoids clashing with Node's 9229 or a user's 9222).
             f"--remote-debugging-port={args.port}",
             f"--user-data-dir={tmp_profile}", f"--window-size={width},{height}",
-            "--autoplay-policy=no-user-gesture-required", "--disable-gpu", "--no-sandbox",
+            "--autoplay-policy=no-user-gesture-required", "--disable-gpu", "--disable-dev-shm-usage", "--no-sandbox",
             "--no-first-run", "--no-default-browser-check", "about:blank",
         ]
+        if os.environ.get("CI_SIMULATE_CHROME"):
+            cmd.insert(2, "--disable-extensions")
+            await asyncio.sleep(float(os.environ.get("CI_SIMULATE_CHROME_DELAY", "0") or 0))
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             active = await read_port_file(Path(tmp_profile))

@@ -2,7 +2,7 @@
 
 This document serves as persistent operational memory across conversations for AI agents working in `skills/`.
 
-> **Start here:** [`ARCHITECTURE.md`](ARCHITECTURE.md) maps every skill, script, CLI subcommand, test suite and known gap (including what works under Claude). Read it before sweeping the repo.
+> **Start here:** [`ARCHITECTURE.md`](ARCHITECTURE.md) maps every skill, script, CLI subcommand, test suite and known gap (including what works under Claude; updated periodically—verify live CLI flags via `diagnose.py --help`). Read it before sweeping the repo.
 
 ---
 
@@ -10,7 +10,7 @@ This document serves as persistent operational memory across conversations for A
 
 - **`frontier-architect/`**: SOTA system architecture, SPIKE protocols, cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
-  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `changelog`, `traces`, `run`, `package-skill`).
+  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `package-skill`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.
   - `scripts/skill_packager.py`: Standalone `/skill-creator`-compliant bundler (`diagnose.py package-skill`) that temp-stages skills, materializes SSOT shims into full scripts, and strips `tests/` & `evals/`.
   - `scripts/static_auditor.py` & `scripts/shadow_prober.py`: Virtualenv typecheckers (`ruff`/`mypy`), platform import smells, callable smoke checks, and polyglot AST/lexer scanner.
@@ -23,7 +23,7 @@ This document serves as persistent operational memory across conversations for A
 
 ---
 
-## 2. Active Implementation Plan: Latent Defect & Smell Protocol
+## 2. Completed Protocol: Latent Defect & Smell Protocol
 
 Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/latent_defect_and_smell_protocol_plan.md)
 
@@ -32,10 +32,10 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
   - Quarantines in-flight bugs during decomposition without altering observable behavior.
   - Expanded `smoke_test_generator.py` with callable smoke tests.
 - [x] **Tier 2: Centralized Static Defect & Quality Audit Engine** *(Commit `3e8d2e0`)*
-  - Added `diagnose.py audit` (`static_auditor.py`, 240L).
+  - Added `diagnose.py audit` (`static_auditor.py`).
   - Virtualenv linter integration and dynamic platform import ladder checks.
 - [x] **Tier 3: Polyglot Shadow Prober, Unified SSOT & Dual-Track Remediation**
-  - [x] **Slice 1 (COMPLETED):** Polyglot `shadow_prober.py` core engine (307L), `DefectFinding` dataclass with `track` classification, Dual-Key addressing (`DEFECT-001` + `DEF-<RULE>-<6HEX>`), two-pass AST + polyglot lexer (Python, JS/TS, CSS, Dart), and opt-in 2s PEP 578 sandbox. Covered by `11/11` unit tests (`test_shadow_prober.py`).
+  - [x] **Slice 1 (COMPLETED):** Polyglot `shadow_prober.py` core engine, `DefectFinding` dataclass with `track` classification, Dual-Key addressing (`DEFECT-001` + `DEF-<RULE>-<6HEX>`), two-pass AST + polyglot lexer (Python, JS/TS, CSS, Dart), and opt-in 2s PEP 578 sandbox. Covered by `11/11` unit tests (`test_shadow_prober.py`).
   - [x] **Slice 2 (COMPLETED):** `.diagnostics/` SSOT catalog persistence (`defect_catalog.json` + `DEFECT_CATALOG.md`), dirty-tree git pre-flight check, and JIT defect scaffolder (`diagnose.py scaffold-defect`).
   - [x] **Slice 3 (COMPLETED):** Subparser delegation from `diagnose.py` (keeping `diagnose.py` under the 350L ceiling) and campaign hook integration in `campaign_manager.py`.
   - [x] **Slice 4 (COMPLETED):** End-to-end integration test suite and SKILL.md documentation synchronization across all three skills.
@@ -55,21 +55,22 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
 8. **zsh globs:** quote glob patterns (`--include='*.py'`) or use `Glob`; unquoted globs abort with `no matches found` on POSIX zsh.
 9. **No sleep-waits:** never `sleep N; cat <log>` or `Start-Sleep`; use reactive background execution (`WaitMsBeforeAsync` in Antigravity; `run_in_background` or `Monitor` in Claude) and read on completion.
 10. **Python launcher:** in repos with `.venv`, prefer `.venv\Scripts\python.exe` (Windows) / `.venv/bin/python` (POSIX); run skill CLI scripts via `sh "<skill_dir>/scripts/py.sh"` (POSIX) or `& "<skill_dir>/scripts/py.cmd"` (Windows PowerShell), never an unverified bare `python` or `python3`.
+11. **Backlogs & commit hints:** register any `.TODO/*.md` backlog with `plan_engine.py init <path> --backlog --verify "<cmd>"` before working it (never hand-write `[x]` status blocks); when code changed and no `advance` ran, still echo a structured `Suggested Commit` (§5) and never commit without consent.
 
 ---
 
 ## 4. Verification Commands
 
-Always run the full test suites before committing changes:
+Always run the full test suites before committing changes (or `diagnose.py ci --root . --fast` via `py.cmd`/`py.sh` per Rule 10):
 ```bash
-# System Diagnostics Suite
-python -m unittest discover -s system-diagnostics/tests -p "test_*.py"
+# Unified Fast Mini-CI (runs validate_skills.py + all 4 test suites via discovered Python)
+sh system-diagnostics/scripts/diagnose.py ci --root . --fast  # or py.cmd / py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
 
-# Refactor Monolith Suite
-python -m unittest discover -s refactor-monolith/tests -p "test_*.py"
-
-# App Debugger Suite
-python -m unittest discover -s app-debugger/tests -p "test_*.py"
+# Individual suites (via py.sh on POSIX / py.cmd on Windows PowerShell)
+sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"
+sh frontier-architect/scripts/py.sh -m unittest discover -s refactor-monolith/tests -p "test_*.py"
+sh frontier-architect/scripts/py.sh -m unittest discover -s app-debugger/tests -p "test_*.py"
+sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"
 ```
 
 ---
@@ -87,6 +88,3 @@ Plan: .TODO/<plan_file>.md#<section>
 Milestone Status: <Slice X of Y / Status>
 Verification: <exact command run>
 ```
-
-# Frontier Architect Suite (also run before committing skill edits)
-python -m unittest discover -s frontier-architect/tests -p "test_*.py"

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Console rendering and parser helpers extracted from plan_engine (keeps plan_engine within budget)."""
 
+from pathlib import Path
 from typing import Any
 import argparse
+import json
 import re
 
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
+_OBS_ID_RE = re.compile(r"\bOBS-\d+\b", re.IGNORECASE)
+_OBS_ACTIVE_STATUSES = ("open", "triaged", "in_progress")
+_MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 
 
 def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
@@ -42,18 +47,29 @@ def resolve_commit_hint(
     return build_commit_suggestion(ps, target_idx), True
 
 
+def _milestone_overload_warning(slug: str, milestones: list[dict[str, Any]]) -> str | None:
+    overloaded = [f"M{m['index']} ({len(m.get('tasks', []))} tasks)" for m in milestones if len(m.get("tasks", [])) > 8]
+    if not overloaded:
+        return None
+    return (
+        f"[plan_engine] GRANULARITY WARNING (MILESTONE OVERLOAD): '{slug}' has milestone(s) with >8 tasks ({', '.join(overloaded)}).\n"
+        "  Target <=6 tasks per milestone (~40-90 steps) to avoid repeated reads and thrash."
+    )
+
+
 def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: str | None) -> str | None:
     """Recommend Master Plan hierarchy when a flat roadmap spans >=4 milestones or >=3 subsystems."""
     milestones = parsed.get("milestones", [])
+    if not milestones:
+        return (
+            f"[plan_engine] BACKLOG WARNING: '{ps['slug']}' has 0 milestones, so verify/advance cannot mark it done and no "
+            "Suggested Commit is emitted.\n  Run 'init <path> --backlog --verify \"<cmd>\"' to wrap it, or add "
+            "'## Milestone 1' tasks and a verifier by hand. Never hand-write [x] status blocks."
+        )
     total_tasks = sum(len(m.get("tasks", [])) for m in milestones)
-    unique_files = {
-        path for ms in milestones for t in ms.get("tasks", [])
-        for path in _TASK_PATH_RE.findall(t.get("text", ""))
-    }
-    is_master = (
-        bool(ps.get("child_plans"))
-        or any(k in ps.get("slug", "").lower() for k in ("master", "roadmap"))
-        or any(k in ps.get("title", "").lower() for k in ("master", "roadmap"))
+    unique_files = {p for ms in milestones for t in ms.get("tasks", []) for p in _TASK_PATH_RE.findall(t.get("text", ""))}
+    is_master = bool(ps.get("child_plans")) or any(
+        k in (ps.get("slug", "") + " " + ps.get("title", "")).lower() for k in ("master", "roadmap")
     )
     if parent_arg or ps.get("parent_plan") or is_master:
         if (parent_arg or ps.get("parent_plan")) and len(milestones) == 1 and (len(unique_files) > 6 or total_tasks >= 10):
@@ -62,7 +78,7 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
                 f"with {total_tasks} tasks and {len(unique_files)} files (>6 files / >=10 tasks).\n"
                 "  Split into 2-3 cohesive milestones (~40-70 steps, <=6-8 files each) before execution."
             )
-        return None
+        return None if is_master else _milestone_overload_warning(ps["slug"], milestones)
     dirs = {path.split("/", 1)[0] for path in unique_files}
     if len(milestones) >= 4 or (len(dirs) >= 3 and total_tasks >= 10):
         return (
@@ -70,7 +86,7 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
             f"{total_tasks} tasks, and {len(dirs)} subsystem prefixes ({', '.join(sorted(dirs)[:4]) or 'multi-area'}).\n"
             f"  Promote to Master Roadmap + Step 1 child plan: plan_engine.py init .TODO/step_1_<slug>.md --parent {ps['slug']} --milestone 1"
         )
-    return None
+    return _milestone_overload_warning(ps["slug"], milestones)
 
 
 def _suggest_slice_tools(target_m: dict[str, Any]) -> list[str]:
@@ -173,16 +189,69 @@ def print_milestone_body(
     print("  3. Modularity Line Budgets: Target < 350 lines; hard split ceiling at 500 lines.")
 
 
+def _extract_milestone_text(raw_text: str, target_idx: int) -> str:
+    """Return raw markdown lines belonging to *target_idx* (or full text if headers absent)."""
+    lines, capturing, out = raw_text.splitlines(), False, []
+    for line in lines:
+        m = _MILESTONE_HDR_RE.match(line.strip())
+        if m:
+            capturing = int(m.group(1)) == target_idx
+        if capturing:
+            out.append(line)
+    return "\n".join(out) if out else raw_text
+
+
+def find_unresolved_observations(
+    root: Path, plan_path: Path, target_idx: int, is_plan_completed: bool = False,
+) -> list[str]:
+    """Return sorted active OBS-NNN IDs referenced in the milestone/plan and still active in catalog."""
+    catalog_path = Path(root) / ".diagnostics" / "observation_catalog.json"
+    if not catalog_path.is_file() or not Path(plan_path).is_file():
+        return []
+    try:
+        raw_plan = Path(plan_path).read_text(encoding="utf-8")
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    scope_text = raw_plan if is_plan_completed else _extract_milestone_text(raw_plan, target_idx)
+    refs = {m.upper() for m in _OBS_ID_RE.findall(scope_text)}
+    if not refs or not isinstance(catalog, dict):
+        return []
+    entries = catalog.get("observations", [])
+    if not isinstance(entries, list):
+        return []
+    active = {
+        str(e.get("id") or "").upper()
+        for e in entries
+        if isinstance(e, dict) and e.get("status") in _OBS_ACTIVE_STATUSES
+    }
+    return sorted(refs & active)
+
+
+def _print_observation_warning(unresolved_obs: list[str] | None, slug: str, target_idx: int) -> None:
+    """Emit OBSERVATION WARNING banner when referenced observations remain active."""
+    if not unresolved_obs:
+        return
+    print("=" * 72)
+    print(f"[plan_engine] OBSERVATION WARNING: Unresolved active observation(s): {', '.join(unresolved_obs)}")
+    print("  Close each verified observation before sign-off:")
+    for obs_id in unresolved_obs[:5]:
+        print(f'    diagnose.py observations resolve --id {obs_id} --resolution "<summary>" --plan {slug} --milestone M{target_idx} --path .')
+    if len(unresolved_obs) > 5:
+        print(f"    ... and {len(unresolved_obs) - 5} more (run `diagnose.py observations list --path .`).")
+    print("=" * 72)
+
+
 def print_advance_summary(
-    ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str,
-    has_code_diff: bool, patched: int, missing_prior_retro: int | None = None,
-    scaffold_rel: str | None = None, parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None,
+    ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
+    missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
+    parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, unresolved_obs: list[str] | None = None,
 ) -> None:
     """Print the milestone-advance result, turn gate, and user-selectable introspective commands."""
     plan_ref = ps.get("plan_path") or ps.get("slug", "plan")
     print(f"[plan_engine] Advanced Milestone {target_idx} (checked {patched} tasks in {plan_ref}).")
-    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}")
-    print(f"  Suggested Commit: {commit_hint}")
+    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {commit_hint}")
+    _print_observation_warning(unresolved_obs, ps["slug"], target_idx)
     if missing_prior_retro is not None:
         print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")
     if ps["status"] == "completed":

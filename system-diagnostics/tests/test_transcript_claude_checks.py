@@ -162,6 +162,11 @@ class TestPlanModeAndMarkers(_Base):
         self.assertTrue(cmd["has_debug_retro"])
         self.assertEqual(self.row([rec("assistant", text("hello"))])["has_debug_retro"], False)
 
+    def test_suggested_commit_wording_counts_as_commit_hint(self) -> None:
+        row = self.row([rec("assistant", text("Suggested Commit: feat(x): [Plan - M1] do it"))])
+        self.assertTrue(row["has_commit_hint"])
+        self.assertFalse(self.row([rec("user", text("Suggested Commit please"))])["has_commit_hint"])
+
     def test_changelog_add_counts_successes_and_skips_help(self) -> None:
         row = self.row([
             rec("assistant", bash("1", "diagnose.py changelog add --x"), bash("2", "diagnose.py changelog add --help"), bash("3", "diagnose.py changelog add --y")),

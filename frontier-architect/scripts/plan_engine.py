@@ -26,7 +26,11 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-from plan_cli_helpers import add_retrospective_parser, assess_plan_scope, print_advance_summary, print_master_gate, print_milestone_body, resolve_commit_hint
+from plan_backlog import add_backlog_args, init_backlog
+from plan_cli_helpers import (
+    add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
+    print_advance_summary, print_master_gate, print_milestone_body, resolve_commit_hint,
+)
 from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
@@ -74,12 +78,12 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     if not target:
         print(f"[plan_engine] Error: Plan '{args.plan or ''}' could not be resolved.")
         return 1
+    if not init_backlog(args, target, root):
+        return 1
     _ws, ps = bootstrap_plan(root, target)
     parent_arg = getattr(args, "parent", None)
-    if parent_arg:
-        parent_ps = link_child_plan(root, ps, parent_arg, getattr(args, "milestone", None))
-        if not parent_ps:
-            print(f"[plan_engine] Warning: Parent plan '{parent_arg}' could not be linked.")
+    if parent_arg and not link_child_plan(root, ps, parent_arg, getattr(args, "milestone", None)):
+        print(f"[plan_engine] Warning: Parent plan '{parent_arg}' could not be linked.")
     print(f"[plan_engine] Initialized plan: {ps['title']}")
     print(f"  Slug: {ps['slug']} | Active Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
     print(f"  Status: {ps['status']} | Path: {ps['plan_path']}")
@@ -273,7 +277,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     if ps["status"] == "completed":
         from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced)
+    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
 
@@ -291,6 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("plan", nargs="?", help="Path or slug of plan")
     p_init.add_argument("--parent", default=None, help="Optional parent master plan path or slug")
     p_init.add_argument("--milestone", type=int, default=None, help="Parent milestone/step index for child plan")
+    add_backlog_args(p_init)
     plan_parent = argparse.ArgumentParser(add_help=False, parents=[root_parent])
     plan_parent.add_argument("plan", nargs="?", help="Optional plan target")
     plan_parent.add_argument("--slug", dest="slug", default=None, help="Alias for positional plan target")

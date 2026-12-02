@@ -135,7 +135,8 @@ def _base(rec: dict[str, Any], role: str, kind: str, agent: str | None) -> dict[
 
 
 def _text_markers(role: str, raw: str) -> list[str]:
-    marks = [name for name, needle in (("commit_hint", "git commit"), ("learning_block", "Continuous Learning & Introspective Options")) if role == "assistant" and needle in raw]
+    marks = [name for name, needle in (("commit_hint", "git commit"), ("commit_hint", "Suggested Commit"), ("learning_block", "Continuous Learning & Introspective Options")) if role == "assistant" and needle in raw]
+    marks = list(dict.fromkeys(marks))
     if role == "user" and "/app-debugger" in raw.lower():
         marks.append("debug_retro")
     if role == "user" and "<task-notification" in raw:

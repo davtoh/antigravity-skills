@@ -116,6 +116,38 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
             self.assertTrue(pr.sync_pending_commit_shas(root, st_pending))
             self.assertEqual([m["commit_sha"] for m in st_pending["milestones"]], [c1, c2])
 
+    def test_reconcile_pending_commits_reconciles_child_before_master(self) -> None:
+        from plan_state import load_json, reconcile_pending_commits, save_json
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Tester"], cwd=root, check=True, capture_output=True)
+            (root / "app.py").write_bytes(b"v = 1\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "m1"], cwd=root, check=True, capture_output=True)
+            m1_sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+            fdir = root / ".frontier" / "plans"
+            save_json(fdir / "child_p" / "state.json", {
+                "slug": "child_p", "status": "completed",
+                "milestones": [{"index": 1, "status": "completed", "commit_sha": m1_sha}, {"index": 2, "status": "completed", "commit_sha": f"pending:{m1_sha}"}],
+            })
+            master_ps = {
+                "slug": "master_p", "status": "in_progress",
+                "child_plans": {"1": {"slug": "child_p", "status": "completed"}},
+                "milestones": [{"index": 1, "status": "completed", "commit_sha": f"pending:{m1_sha}"}],
+            }
+            save_json(fdir / "master_p" / "state.json", master_ps)
+            self.assertFalse(reconcile_pending_commits(root, master_ps))
+            self.assertEqual(master_ps["milestones"][0]["commit_sha"], f"pending:{m1_sha}")
+            (root / "app.py").write_bytes(b"v = 2\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "m2"], cwd=root, check=True, capture_output=True)
+            m2_sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+            self.assertTrue(reconcile_pending_commits(root, master_ps))
+            self.assertEqual(master_ps["milestones"][0]["commit_sha"], m2_sha)
+            self.assertEqual(load_json(fdir / "child_p" / "state.json")["milestones"][1]["commit_sha"], m2_sha)
+
     def test_workspace_digest_sorts_completed_by_latest_retro_at(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

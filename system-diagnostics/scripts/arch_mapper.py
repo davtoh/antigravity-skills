@@ -306,7 +306,7 @@ def format_markdown(report: dict[str, Any], full: bool = False) -> str:
 def register_parser(subparsers: argparse._SubParsersAction) -> None:
     """Register the 'arch-map' subcommand in diagnose.py."""
     p = subparsers.add_parser("arch-map", help="Generate compact architecture, modularity, route, and coupling map")
-    p.add_argument("--path", nargs="+", default=None, help="Root directory (or multiple subpaths) to scan (default: cwd)")
+    p.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Root directory (or multiple subpaths) to scan (default: cwd)")
     p.add_argument("--include-tests", action="store_true", help="Include test directories in scan")
     p.add_argument("--json", action="store_true", help="Output structured JSON instead of Markdown")
     p.add_argument("--full", action="store_true", help="Include full route and symbol lists without truncation")

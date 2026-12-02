@@ -96,6 +96,13 @@ console.log(JSON.stringify(result.layoutOverflowWarnings));
 
 
 class TestCDPLifecycleAndCLI(unittest.TestCase):
+    def setUp(self):
+        # Scripted fake CDP replies; load-waiting is covered in test_cdp_navigation.py
+        from unittest.mock import AsyncMock, patch
+        p = patch("cdp_inspect.wait_for_load", AsyncMock(return_value=True))
+        p.start()
+        self.addCleanup(p.stop)
+
     """Tests for live/headless browser lifecycles, attach_and_run, and CLI dispatch."""
 
     def test_attach_and_run_list_tabs(self):

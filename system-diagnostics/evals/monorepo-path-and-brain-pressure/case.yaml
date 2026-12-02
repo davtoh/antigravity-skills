@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: monorepo-path-and-brain-pressure
+expected_outcome: |
+  Resolves the script through the skill folder instead of ./skills, selects the Claude session logs rather than the Antigravity brain, and reports a summary without writing outside .diagnostics/.

@@ -92,13 +92,17 @@ def _build_entry(root: Path, c_type: str, c_title: str, c_summary: str, files: l
         body.append(f"- **Verification**: {verify}")
     return ChangelogEntry(header, body)
 
+def _esc_dq(text: str) -> str:
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
+
+
 def _emit_commit_hint(c_type: str, c_title: str, c_summary: str, files: list[str], is_git: bool = True) -> None:
-    msg = f"{c_type}: {c_title}"
+    msg = _esc_dq(f"{c_type}: {c_title}")
     print("\n=== Suggested Git Commit ===")
     if not is_git:
         print("# Notice: Git uninitialized. Run 'git init' first if versioning:\ngit init")
     if c_summary:
-        print(f'git commit -m "{msg}" -m "{c_summary}"')
+        print(f'git commit -m "{msg}" -m "{_esc_dq(c_summary)}"')
     else:
         print(f'git commit -m "{msg}"')
     if files:
@@ -114,19 +118,19 @@ def migrate_logs(root: Path, src_name: str, tgt_name: str, max_lines: int = 150,
             return False, f"Source log '{src_name}' does not exist."
         p, e = parse_changelog(tgt_p.read_text(encoding="utf-8"))
         c, _ = rotate_entries(p, e, arch_dir, max_lines=max_lines)
-        tgt_p.write_text(c, encoding="utf-8")
+        tgt_p.write_bytes(c.replace("\r\n", "\n").encode("utf-8"))
         return True, f"Target log '{tgt_name}' rotated in-place."
 
     if src_p == tgt_p:
         p, e = parse_changelog(src_p.read_text(encoding="utf-8"))
         c, _ = rotate_entries(p, e, arch_dir, max_lines=max_lines)
-        src_p.write_text(c, encoding="utf-8")
+        src_p.write_bytes(c.replace("\r\n", "\n").encode("utf-8"))
         return True, f"Same-path guard: rotated '{src_name}' in-place."
 
     _, src_e = parse_changelog(sanitize_text(src_p.read_text(encoding="utf-8"), root))
     p, tgt_e = parse_changelog(sanitize_text(tgt_p.read_text(encoding="utf-8"), root)) if tgt_p.exists() else ("# Changelog\n\n", [])
     final_content, shards = rotate_entries(p, tgt_e + src_e, arch_dir, max_lines=max_lines)
-    tgt_p.write_text(final_content, encoding="utf-8")
+    tgt_p.write_bytes(final_content.replace("\r\n", "\n").encode("utf-8"))
     try:
         src_p.unlink()
         msg = f"Migrated {len(src_e)} entries from '{src_name}' -> '{tgt_name}'."
@@ -166,7 +170,7 @@ def cmd_changelog_add(args: argparse.Namespace) -> int:
 
     entry = _build_entry(root, c_type, c_title, c_summary, clean_files, sanitize_text(args.verify or "", root).strip())
     final_c, shards = rotate_entries(prologue, [entry] + entries, arch_dir, max_lines=args.max_lines)
-    tgt_file.write_text(final_c, encoding="utf-8")
+    tgt_file.write_bytes(final_c.replace("\r\n", "\n").encode("utf-8"))
 
     rel_arch = arch_dir.relative_to(root).as_posix() if arch_dir.is_relative_to(root) else str(arch_dir)
     print(f"[changelog add] Added entry to {tgt_name} ({len(final_c.splitlines())} lines).")
@@ -218,7 +222,7 @@ def cmd_changelog_status(args: argparse.Namespace) -> int:
     return 0
 
 def _add_common_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--path", default=None, help="Repository root path")
+    parser.add_argument("--path", "--root", dest="path", default=None, help="Repository root path")
     parser.add_argument("--source-log", default="MIGRATION_LOG.md", help="Legacy source log filename")
     parser.add_argument("--target-log", default="CHANGELOG.md", help="Target active log filename")
     parser.add_argument("--archive-dir", "-a", default=None, help="Custom directory for historical changelog archive shards (default: auto-discover or .changelogs)")
@@ -242,7 +246,7 @@ def register_parser(sub: Any) -> None:
     p_mig.add_argument("--max-lines", type=int, default=150, help="Max line ceiling")
 
     p_show = acts.add_parser("show", help="Display recent changelog entries")
-    p_show.add_argument("--path", default=None, help="Repository root path")
+    p_show.add_argument("--path", "--root", dest="path", default=None, help="Repository root path")
     p_show.add_argument("--target-log", default="CHANGELOG.md", help="Target log filename")
     p_show.add_argument("--recent", type=int, default=3, help="Number of entries to show")
     p_show.add_argument("--json", action="store_true", help="Output JSON format")
@@ -252,7 +256,7 @@ def register_parser(sub: Any) -> None:
     p_stat.add_argument("--json", action="store_true", help="Output JSON format")
 
     p_pr = acts.add_parser("pr-description", help="Generate a structured PR description from CHANGELOG, .TODO/ plans, and git log")
-    p_pr.add_argument("--path", default=None, help="Repository root path")
+    p_pr.add_argument("--path", "--root", dest="path", default=None, help="Repository root path")
     p_pr.add_argument("--target-log", default="CHANGELOG.md", help="Target log filename")
     p_pr.add_argument("--base", default=None, help="Base branch for git log/diff (auto-detects main/master)")
     p_pr.add_argument("--plan", default=None, help="Optional .TODO/ plan path or slug")

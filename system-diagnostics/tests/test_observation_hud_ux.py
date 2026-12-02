@@ -19,6 +19,7 @@ ENV_ON = {"FRONTIER_DEBUG_OBSERVATIONS": "1"}
 JSON_H = {"Content-Type": "application/json"}
 LOCAL = "127.0.0.1"
 UX_TRACE_DRIVER = ROOT / "tests" / "fixtures" / "hud" / "ux_trace_export_driver.js"
+UX_CONTROLS_DRIVER = ROOT / "tests" / "fixtures" / "hud" / "ux_controls_driver.js"
 
 
 class TestObservationTraceAndExportBackend(unittest.TestCase):
@@ -143,6 +144,29 @@ class TestObservationHudTraceExportDirtyUx(unittest.TestCase):
         self.assertEqual(out["importStatus"], "Imported 1, updated 0, skipped 1")
         self.assertEqual(out["postCallsAfterGood"], 1)
         self.assertEqual(out["drawerCountAfterImport"], 3)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js required")
+class TestObservationHudControlsUx(unittest.TestCase):
+    """OBS-051..054: pill anchoring, Record/Stop toggle, Pick toggle-off, tooltips."""
+
+    def test_pill_anchor_record_toggle_pick_toggle_and_tooltips(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bundle_path = Path(td).resolve() / "bundle.js"
+            bundle_path.write_text(observation_assets.hud_bundle(), encoding="utf-8")
+            proc = subprocess.run(
+                ["node", str(UX_CONTROLS_DRIVER), str(bundle_path)],
+                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = json.loads(proc.stdout)
+        self.assertTrue(out["noStopButton"])
+        self.assertTrue(out["pillStableAcrossToggle"])
+        self.assertTrue(out["cardClosedAgain"])
+        self.assertEqual(out["recLog"], ["record", "stop"])
+        self.assertEqual((out["recLabelWhileRecording"], out["recLabelIdle"]), ("Stop (2)", "Record"))
+        self.assertEqual(out["pickLog"], ["pick", "exit"])
+        self.assertTrue(out["tooltips"])
 
 
 if __name__ == "__main__":

@@ -300,7 +300,7 @@ def cmd_audit(target: Path, py_bin: str, args: Any) -> int:
 def register_parser(subparsers: Any) -> Any:
     """Register 'audit' subparser into diagnose.py CLI."""
     p_aud = subparsers.add_parser("audit", help="Static quality, defect, typecheck and code smell audit")
-    p_aud.add_argument("--path", nargs="+", default=None, help="Root directory or file(s) to audit")
+    p_aud.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Root directory or file(s) to audit")
     p_aud.add_argument("--typecheck", action="store_true", help="Run virtualenv typecheckers (ruff/mypy)")
     p_aud.add_argument("--no-typecheck", action="store_false", dest="typecheck", help="Skip typecheckers (default)")
     p_aud.add_argument("--smells", action="store_true", help="Scan for platform import smells")

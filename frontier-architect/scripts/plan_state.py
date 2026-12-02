@@ -89,12 +89,12 @@ def reconcile_pending_commits(root: Path, ps: dict[str, Any]) -> bool:
         if not sha.startswith("pending:") or sha.split(":", 1)[1] == head_sha:
             continue
         c_info = (ps.get("child_plans") or {}).get(str(m.get("index")))
-        if isinstance(c_info, dict) and c_info.get("slug"):
-            child_ps = load_json(fdir / "plans" / c_info["slug"] / "state.json", {})
-            c_done = [cm.get("commit_sha") for cm in child_ps.get("milestones", []) if cm.get("status") == "completed" and cm.get("commit_sha") and not str(cm.get("commit_sha")).startswith("pending:")]
+        if isinstance(c_info, dict) and c_info.get("slug") and (child_ps := load_json(fdir / "plans" / c_info["slug"] / "state.json", {})):
+            reconcile_pending_commits(root, child_ps)
+            c_done = [cm.get("commit_sha") for cm in child_ps.get("milestones", []) if cm.get("status") == "completed"]
+            if c_done and c_done[-1] and not str(c_done[-1]).startswith("pending:"):
+                m["commit_sha"], changed = c_done[-1], True
             if c_done:
-                m["commit_sha"] = c_done[-1]
-                changed = True
                 continue
         if m is done[-1]:
             m["commit_sha"] = head_sha

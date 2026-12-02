@@ -8,6 +8,7 @@ strips dev-only test/eval artifacts, and invokes skill-creator/scripts/package_s
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,9 @@ def _find_skill_creator_packager(skills_root: Path) -> Path | None:
     """Locate skill-creator/scripts/package_skill.py if available."""
     candidates = [
         skills_root / "skill-creator" / "scripts" / "package_skill.py",
+        Path.home() / ".claude" / "skills" / "skill-creator" / "scripts" / "package_skill.py",
+        *sorted((Path.home() / ".claude" / "skills").glob("*/*/skill-creator/scripts/package_skill.py")),
+        *sorted((Path.home() / ".claude" / "skills").glob("*/skill-creator/scripts/package_skill.py")),
         Path.home() / ".gemini" / "config" / "skills" / "skill-creator" / "scripts" / "package_skill.py",
     ]
     for c in candidates:
@@ -98,6 +102,27 @@ def _fallback_zip_skill(staged_dir: Path, out_dir: Path) -> Path:
     return archive_path
 
 
+def _run_external_packager(packager: Path, staged: Path, out_dir: Path, name: str) -> Path | None:
+    """Run skill-creator's package_skill.py with its root on PYTHONPATH (it imports ``scripts.quick_validate``).
+
+    Returns the produced archive, or None after printing why, so the caller can use the built-in zip.
+    """
+    root = packager.parent.parent
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(root), os.environ.get("PYTHONPATH", "")]))}
+    proc = subprocess.run(
+        [sys.executable, str(packager), str(staged), str(out_dir)],
+        cwd=str(root), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if proc.stdout:
+        print(proc.stdout.strip())
+    out_file = out_dir / f"{name}.skill"
+    if proc.returncode == 0 and out_file.is_file():
+        return out_file
+    detail = (proc.stderr or "").strip().splitlines()[-1:] or ["no archive produced"]
+    print(f"[package-skill] skill-creator packager failed ({detail[0]}); using built-in zip", file=sys.stderr)
+    return None
+
+
 def package_single_skill(skill_dir: Path, out_dir: Path, skills_root: Path | None = None) -> Path | None:
     """Stage and package a single skill into out_dir/<skill_name>.skill."""
     root = skills_root or SKILLS_ROOT
@@ -109,22 +134,9 @@ def package_single_skill(skill_dir: Path, out_dir: Path, skills_root: Path | Non
     packager = _find_skill_creator_packager(root)
     with tempfile.TemporaryDirectory(prefix="agy_stage_") as tmp:
         staged = stage_standalone_skill(skill_dir, Path(tmp))
-        if packager:
-            proc = subprocess.run(
-                [sys.executable, str(packager), str(staged), str(out_dir)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
-            if proc.stdout:
-                print(proc.stdout.strip())
-            if proc.returncode != 0:
-                if proc.stderr:
-                    print(proc.stderr.strip(), file=sys.stderr)
-                return None
-            out_file = out_dir / f"{skill_dir.name}.skill"
-            return out_file if out_file.is_file() else None
+        out_file = _run_external_packager(packager, staged, out_dir, skill_dir.name) if packager else None
+        if out_file:
+            return out_file
         out_file = _fallback_zip_skill(staged, out_dir)
         print(f"[package-skill] Packaged standalone skill: {out_file}")
         return out_file

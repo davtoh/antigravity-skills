@@ -1,12 +1,14 @@
 ---
 name: refactor-monolith
 description: >-
-  Audit, plan, and safely execute zero-regression decomposition of oversized files ("God Files" exceeding 350-500 lines), complex classes ("God Classes" exceeding 10-12 methods), or monolithic codebases across Python, JS/TS, CSS/SCSS, Dart/Flutter, Go, Rust, and C#. Enforces quantitative modularity budgets, contract snapshots (DOM IDs, routes, globals), and persistent in-repo state in .refactor/ (state.json, plan.md, baseline.json) for seamless continuation via '/refactor-monolith continue'. Features 1-phase turn gates, atomic slicing, and safe bailouts. Make sure to use this skill whenever the user asks to split or break down large files, refactor a monolith, modularize a project, continue a migration, reduce class or method count, audit codebase modularity, apply SRP, or decompose legacy code without breaking imports, DOM interactions, or test suites, even if they do not explicitly say 'monolith'.
+  Audit, plan, and safely execute zero-regression decomposition of oversized files ("God Files" exceeding 350-500 lines), complex classes ("God Classes" exceeding 10-12 methods), or monolithic codebases across Python, JS/TS, CSS/SCSS, Dart/Flutter, Go, Rust, and C#. Enforces quantitative modularity budgets, contract snapshots (DOM IDs, routes, globals), and persistent in-repo state in .refactor/ for seamless continuation via '/refactor-monolith continue'. Features 1-phase turn gates, atomic slicing, and safe bailouts. Make sure to use this skill whenever the user asks to split or break down large files, refactor a monolith, modularize a project, continue a migration, reduce class or method count, audit codebase modularity, apply SRP, or decompose legacy code without breaking imports, DOM interactions, or test suites, even if they do not explicitly say 'monolith'. Do NOT use for diagnosing a bug (use app-debugger) or greenfield design (use frontier-architect).
 compatibility: >-
   Delegates shared scanners (css_inspector.py, surface_scanners.py) to system-diagnostics/scripts/ SSOT in monorepo; run diagnose.py package-skill for standalone .skill distribution.
 ---
 
 # Refactor Monolith: Adaptive Decomposition, Parity & Modularity Engine
+
+> **Running under Claude Code?** Read [`references/claude-adapter.md`](./references/claude-adapter.md) first. Gemini terms below map as `ask_question`→`AskUserQuestion`, `WaitMsBeforeAsync`→`Bash` `timeout`, `manage_task`→background `Bash`/`TaskStop` (never poll), `python skills/refactor-monolith/...`→`sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/<x>.py" ...` (`<skill_dir>` = folder of this file).
 
 **Refactor Monolith** provides a deterministic, 100% self-contained workflow for auditing codebase modularity, decomposing oversized "God Files" and "God Classes", and guaranteeing **zero behavioral regressions** ($\Delta\text{Behavior} \equiv 0$) across backend routes, services, and frontend DOM interactions.
 

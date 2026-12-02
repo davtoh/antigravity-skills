@@ -48,7 +48,7 @@ def register_core_parsers(sub: Any) -> None:
     p_cnt.add_argument("--lines", type=int, default=150, help="Log lines to scan for tracebacks")
 
     p_surf = sub.add_parser("surface", help="AST/DOM surface scanner (HTML IDs, JS globals, Python routes)")
-    p_surf.add_argument("--path", default=None, help="Root directory to scan (default: current directory)")
+    p_surf.add_argument("--path", "--root", dest="path", default=None, help="Root directory to scan (default: current directory)")
     p_surf.add_argument("--show-ids", action="store_true", help="List all HTML element IDs")
     p_surf.add_argument("--show-globals", action="store_true", help="List all window.* JS exports")
     p_surf.add_argument("--show-routes", action="store_true", help="List all backend Python routes")
@@ -58,12 +58,12 @@ def register_core_parsers(sub: Any) -> None:
     p_surf.add_argument("--json", action="store_true", help="Output JSON report")
 
     p_test = sub.add_parser("tests", help="Run automated tests using discovered virtualenv")
-    p_test.add_argument("--path", default=None, help="Root directory (default: current directory)")
+    p_test.add_argument("--path", "--root", dest="path", default=None, help="Root directory (default: current directory)")
     p_test.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung suite (default: 180; 0 disables)")
     p_test.add_argument("args", nargs="*", default=[], help="Arguments passed to test runner")
 
     p_all = sub.add_parser("all", help="Unified 3-Tier Diagnostic Audit in 1 command")
-    p_all.add_argument("--path", default=None, help="Root directory (default: current directory)")
+    p_all.add_argument("--path", "--root", dest="path", default=None, help="Root directory (default: current directory)")
     p_all.add_argument("--url", default=None, help="Explicit web URL")
     p_all.add_argument("--container", default=None, help="Explicit Docker container name")
     p_all.add_argument("--wait", type=float, default=1.5, help="Seconds to wait for UI tier settle (default: 1.5)")
@@ -156,7 +156,7 @@ def run_all_tiers(diag: Any, args: argparse.Namespace) -> int:
 def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
     """Register `scan`, `scaffold-defect`, `resolve-defect`, and `dismiss-defect` subparsers."""
     p_scan = subparsers.add_parser("scan", help="Polyglot scan for latent defects, smells, and vulnerabilities")
-    p_scan.add_argument("--path", nargs="+", default=None, help="Directory or file path(s) to scan (default: current directory)")
+    p_scan.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Directory or file path(s) to scan (default: current directory)")
     for flag, dest, h in (("--deep", "deep", "Include CSS/SCSS and deeper AST rules"), ("--all", "deep", "Alias for --deep"),
                           ("--prune", "prune", "Purge closed/vanished defects"), ("--json", "json", "Output JSON catalog"),
                           ("--strict", "strict", "Exit 1 if active defects found")):
@@ -167,12 +167,12 @@ def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
     for flag, h in (("--branch", "Checkout micro-branch"), ("--elevate", "Force elevation brief"),
                     ("--fix", "Force tactical test"), ("--json", "Output JSON result")):
         p_scaf.add_argument(flag, action="store_true", help=h)
-    p_scaf.add_argument("--path", default=None, help="Target workspace directory")
+    p_scaf.add_argument("--path", "--root", dest="path", default=None, help="Target workspace directory")
 
     for name, flag, h in (("resolve-defect", "--note", "Mark defect(s) resolved"), ("dismiss-defect", "--reason", "Dismiss defect(s)")):
         p = subparsers.add_parser(name, help=h)
         p.add_argument("--id", required=True, help="Defect ID(s), fingerprint(s), or rule_id")
         p.add_argument(flag, default="", help="Resolution or dismissal note")
-        p.add_argument("--path", default=None, help="Target workspace directory")
+        p.add_argument("--path", "--root", dest="path", default=None, help="Target workspace directory")
         p.add_argument("--json", action="store_true", help="Output JSON result")
     return p_scan, p_scaf

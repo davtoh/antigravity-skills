@@ -4,6 +4,7 @@
 A collector may raise; `brief.py` turns that into `UNAVAILABLE (<reason>)` for its section only.
 """
 
+from datetime import datetime, timezone
 import json
 import os
 import subprocess
@@ -18,6 +19,8 @@ import probe_runner
 
 FINDING_KINDS = ("element", "error", "network", "note")
 RUN_TIMEOUT = 60.0
+DEFAULT_STALE_DAYS = 7
+_COMMIT_GRACE_SECONDS = 60
 
 
 class SectionUnavailable(Exception):
@@ -94,22 +97,127 @@ def observations(ws: Path, _ctx: dict) -> dict[str, Any]:
     return {"lines": lines, "data": {"findings": [dict(e, correlated_traces=t) for e, t in findings], "ideas": [e for e, _ in ideas]}}
 
 
+def _parse_utc(raw: Any) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _catalog_timestamp(path: Path, payload: dict[str, Any]) -> datetime:
+    for key in ("updated_at", "generated_at", "scanned_at", "last_updated"):
+        dt = _parse_utc(payload.get(key))
+        if dt is not None:
+            return dt
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+
+
+_DIAG_PREFIXES = (".diagnostics/", ".frontier/")
+
+
+def _git_change_state(ws: Path) -> tuple[datetime | None, bool] | None:
+    """Return (latest_commit_ts, has_dirty_non_diag_files), or None if not a git repo."""
+    try:
+        top = _run(["git", "rev-parse", "--is-inside-work-tree"], ws, timeout=5.0)
+        if top.returncode != 0 or top.stdout.strip().lower() != "true":
+            return None
+        log = _run(["git", "log", "-1", "--format=%ct"], ws, timeout=5.0)
+        commit_ts = (
+            datetime.fromtimestamp(int(log.stdout.strip()), tz=timezone.utc)
+            if log.returncode == 0 and log.stdout.strip().isdigit()
+            else None
+        )
+        st = _run(["git", "status", "--porcelain"], ws, timeout=5.0)
+    except Exception:
+        return None
+    dirty = False
+    if st.returncode == 0:
+        for ln in st.stdout.splitlines():
+            rel = ln[3:].strip().replace("\\", "/")
+            if rel and not rel.startswith(_DIAG_PREFIXES):
+                dirty = True
+                break
+    return commit_ts, dirty
+
+
+def _catalog_staleness(ws: Path, path: Path, payload: dict[str, Any], max_age_days: int = DEFAULT_STALE_DAYS) -> str | None:
+    now = datetime.now(timezone.utc)
+    cat_ts = _catalog_timestamp(path, payload)
+    age_secs = max(0.0, (now - cat_ts).total_seconds())
+    age_str = probe_history.age(cat_ts.isoformat(), now=now)
+    git_state = _git_change_state(ws)
+    if git_state is None:
+        return f"stale: last updated {age_str} ago" if age_secs >= max_age_days * 86400 else None
+    commit_ts, dirty = git_state
+    predates_commit = commit_ts is not None and (commit_ts - cat_ts).total_seconds() > _COMMIT_GRACE_SECONDS
+    if not predates_commit and not dirty:
+        return None
+    reason = "predates latest commit" if predates_commit else "uncommitted changes"
+    return f"stale: last updated {age_str} ago; {reason}"
+
+
+def _trace_message(issue: dict[str, Any]) -> str:
+    raw = issue.get("message") or issue.get("summary")
+    if not raw:
+        samples = issue.get("sample_messages") or []
+        raw = samples[-1] if samples else ""
+    return " ".join(str(raw).split())[:80]
+
+
+def _trace_location(issue: dict[str, Any]) -> str:
+    if loc := issue.get("location"):
+        return str(loc)
+    file_path = issue.get("culprit_file") or issue.get("file") or ""
+    line_no = issue.get("culprit_line") or issue.get("line") or 0
+    if not file_path:
+        return ""
+    return f"{file_path}:{line_no}" if line_no else str(file_path)
+
+
+def _trace_line(issue: dict[str, Any]) -> str:
+    tid = issue.get("id", issue.get("fingerprint", "?"))
+    exc_type = issue.get("exception_type", issue.get("type", "Exception"))
+    loc = _trace_location(issue)
+    count = int(issue.get("occurrence_count", 1) or 1)
+    last_seen = str(issue.get("last_seen", "") or "")
+    last_part = f", last {last_seen[:10]}" if last_seen else ""
+    msg = _trace_message(issue) or str(issue.get("culprit_func") or "(no message)")
+    loc_part = f" @ {loc}" if loc else ""
+    return f"  {tid} {exc_type}{loc_part} ({count}x{last_part}): {msg}"
+
+
 def defects(ws: Path, _ctx: dict) -> dict[str, Any]:
     path = ws / ".diagnostics" / "defect_catalog.json"
     if not path.is_file():
         raise SectionUnavailable("no .diagnostics/defect_catalog.json (run `diagnose.py scan`)")
-    items = [d for d in json.loads(path.read_text(encoding="utf-8")).get("defects", []) if d.get("status", "active") == "active"]
-    lines = [f"{len(items)} open defect(s)"] + [f'  {d.get("id", "?")} [{d.get("severity", "?")}] {d.get("file", d.get("path", ""))} {d.get("message", d.get("rule", ""))}' for d in items[:5]]
-    return {"lines": lines, "data": {"open": len(items), "top": items[:5]}}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    items = [d for d in payload.get("defects", []) if d.get("status", "active") == "active"]
+    stale = _catalog_staleness(ws, path, payload)
+    header = f"{len(items)} open defect(s)" + (f" ({stale})" if stale else "")
+    lines = [header] + [f'  {d.get("id", "?")} [{d.get("severity", "?")}] {d.get("file", d.get("path", ""))} {d.get("message", d.get("rule", ""))}' for d in items[:5]]
+    if len(items) > 5:
+        lines.append(f"  ... +{len(items) - 5} more (run diagnose.py scan)")
+    return {"lines": lines, "data": {"open": len(items), "top": items[:5], "stale": bool(stale), "stale_reason": stale}}
 
 
 def traces(ws: Path, _ctx: dict) -> dict[str, Any]:
     path = ws / ".diagnostics" / "trace_catalog.json"
     if not path.is_file():
         raise SectionUnavailable("no .diagnostics/trace_catalog.json")
-    issues = [i for i in json.loads(path.read_text(encoding="utf-8")).get("issues", []) if i.get("status", "active") == "active"]
-    lines = [f"{len(issues)} active trace issue(s)"] + [f'  {i.get("id", i.get("fingerprint", "?"))} {i.get("exception_type", i.get("type", ""))}: {str(i.get("message", ""))[:80]}' for i in issues[:5]]
-    return {"lines": lines, "data": {"active": len(issues), "top": issues[:5]}}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    all_active = [i for i in payload.get("issues", []) if i.get("status", "active") == "active"]
+    issues = [i for i in all_active if i.get("origin", "live") != "test"]
+    test_count = len(all_active) - len(issues)
+    issues.sort(key=lambda i: str(i.get("last_seen", "")), reverse=True)
+    stale = _catalog_staleness(ws, path, payload)
+    header = f"{len(issues)} active trace issue(s)" + (f" ({stale})" if stale else "")
+    lines = [header] + [_trace_line(i) for i in issues[:5]]
+    if len(issues) > 5:
+        lines.append(f"  ... +{len(issues) - 5} more (run diagnose.py traces)")
+    return {"lines": lines, "data": {"active": len(issues), "test_issues": test_count, "top": issues[:5], "stale": bool(stale), "stale_reason": stale}}
 
 
 def probes(ws: Path, ctx: dict) -> dict[str, Any]:

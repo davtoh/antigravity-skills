@@ -12,7 +12,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("action", nargs="?", choices=["list", "resolve"], default="list", help="Action: list (default) or resolve")
     p.add_argument("--id", dest="issue_id", default=None, help="Trace issue ID for 'resolve' (e.g. TRC-001)")
     p.add_argument("--note", default=None, help="Optional resolution audit note for 'resolve'")
-    p.add_argument("--path", default=None, help="Root directory (default: current directory)")
+    p.add_argument("--path", "--root", dest="path", default=None, help="Root directory (default: current directory)")
     p.add_argument("--recent", type=int, default=5, help="Number of recent issues to display (default: 5)")
     p.add_argument("--json", action="store_true", help="Output full JSON catalog")
     p.add_argument("--clear", action="store_true", help="Clear active trace catalog and logs")

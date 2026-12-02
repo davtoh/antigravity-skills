@@ -332,6 +332,28 @@ class TestCliSubcommands(unittest.TestCase):
         self.assertIn("Added review undo", data["markdown"])
         self.assertIn("unittest (29 passed)", data["markdown"])
 
+    def test_root_alias_lf_writes_and_escaped_commit_hint(self):
+        parser = changelog_manager.argparse.ArgumentParser()
+        sub = parser.add_subparsers(dest="subcommand")
+        changelog_manager.register_parser(sub)
+        args = parser.parse_args([
+            "changelog", "add",
+            "--root", str(self.root),
+            "--type", "feat",
+            "--title", 'Fix "quoted" $var `cmd`',
+            "--summary", 'Updated `foo` & "$bar"',
+        ])
+        with patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(changelog_manager.cmd_changelog(args), 0)
+            output = out.getvalue()
+        self.assertIn('git commit -m "feat: Fix \\"quoted\\" \\$var \\`cmd\\`" -m "Updated \\`foo\\` & \\"\\$bar\\""', output)
+        raw_bytes = (self.root / "CHANGELOG.md").read_bytes()
+        self.assertNotIn(b"\r\n", raw_bytes)
+        args_status = parser.parse_args(["changelog", "status", "--root", str(self.root), "--json"])
+        with patch("sys.stdout", new_callable=io.StringIO) as out2:
+            self.assertEqual(changelog_manager.cmd_changelog(args_status), 0)
+            self.assertEqual(json.loads(out2.getvalue())["target"]["name"], "CHANGELOG.md")
+
 
 if __name__ == "__main__":
     unittest.main()
