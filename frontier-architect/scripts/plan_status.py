@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Read-only portfolio overview: which plans are not started, in progress or completed.
+
+Combines four signals per plan (ledger, ``**Status:**`` header, checkbox counts, kind) into a
+derived state plus drift reasons. Never writes and never creates ``.frontier/``.
+"""
+
+import argparse
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from plan_parser import discover_plans, parse_plan_markdown, slugify
+
+HEADER_LINE = re.compile(r"^\s*>?\s*\**\s*status\b", re.IGNORECASE)
+ARTIFACT_SLUG = re.compile(r"^learning_proposal|_report$|_execution_report$")
+STATE_ORDER = ("in_progress", "not_started", "completed", "stale", "unknown", "artifact")
+
+
+def header_status(text: str) -> str | None:
+    """Map the first ``Status`` line in the file head to a normalized claim."""
+    for line in text.splitlines()[:12]:
+        if not HEADER_LINE.match(line):
+            continue
+        up = line.upper()
+        if "NOT IMPLEMENTED" in up or "NOT STARTED" in up:
+            return "not_started"
+        if "COMPLETED" in up or "DONE" in up:
+            return "completed"
+        if "IN PROGRESS" in up or "IN_PROGRESS" in up:
+            return "in_progress"
+    return None
+
+
+def classify_kind(slug: str) -> str:
+    """Name-based kind: artifact (notes and reports), backlog, or plan."""
+    if ARTIFACT_SLUG.search(slug):
+        return "artifact"
+    return "backlog" if "backlog" in slug else "plan"
+
+
+def _load_ledgers(root: Path) -> dict[str, dict[str, Any]]:
+    """Read every ``.frontier/plans/*/state.json`` without creating directories."""
+    out: dict[str, dict[str, Any]] = {}
+    for sp in sorted((root / ".frontier" / "plans").glob("*/state.json")):
+        try:
+            ps = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        out[ps.get("slug") or sp.parent.name] = ps
+    return out
+
+
+def _count_tasks(text: str) -> tuple[int, int, int]:
+    """Return (checked, total_checkbox, plain_bullets) across all milestones."""
+    tasks = [t for m in parse_plan_markdown(text)["milestones"] for t in m["tasks"]]
+    boxed = [t for t in tasks if t.get("has_checkbox")]
+    return sum(1 for t in boxed if t["checked"]), len(boxed), len(tasks) - len(boxed)
+
+
+def derive_state(ledger: str, header: str | None, done: int, total: int) -> str:
+    """A deliberate ``completed`` signal beats default or stale in-progress claims."""
+    if "completed" in (ledger, header) or (total and done == total):
+        return "completed"
+    if done > 0 or header == "in_progress":
+        return "in_progress"
+    if total or header == "not_started":
+        return "not_started"
+    return "unknown"
+
+
+def drift_reasons(ledger: str, header: str | None, done: int, total: int, plain: int) -> list[str]:
+    """List contradictions between signals."""
+    reasons: list[str] = []
+    if header == "completed" and ledger == "in_progress":
+        reasons.append("header_completed_ledger_in_progress")
+    if header == "not_started" and ledger == "completed":
+        reasons.append("header_not_started_ledger_completed")
+    if ledger == "completed" and total and done < total:
+        reasons.append(f"ledger_completed_unchecked:{total - done}")
+    if header == "completed" and total and done < total:
+        reasons.append(f"header_completed_unchecked:{total - done}")
+    if plain:
+        reasons.append(f"uncheckboxed_bullets:{plain}")
+    return reasons
+
+
+def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None) -> dict[str, Any]:
+    """Build one status row."""
+    ledger = ps.get("status") or "untracked"
+    kind = classify_kind(slug)
+    rel = plan_p.relative_to(root).as_posix() if plan_p and plan_p.is_relative_to(root) else (ps.get("plan_path") or "-")
+    row: dict[str, Any] = {"slug": slug, "kind": kind, "ledger": ledger, "header": None, "done": 0, "total": 0, "path": rel}
+    if not plan_p:
+        return {**row, "state": "stale", "drift": ["ledger_without_plan_file"]}
+    text = plan_p.read_text(encoding="utf-8", errors="replace")
+    done, total, plain = _count_tasks(text)
+    header = header_status(text)
+    state = "artifact" if kind == "artifact" else derive_state(ledger, header, done, total)
+    drift = [] if kind == "artifact" else drift_reasons(ledger, header, done, total, plain)
+    return {**row, "header": header, "done": done, "total": total, "state": state, "drift": drift}
+
+
+def collect_rows(root: Path) -> list[dict[str, Any]]:
+    """Merge discovered plan files with ledger entries into status rows."""
+    files = {slugify(p.stem): p for p in discover_plans(root)}
+    ledgers = _load_ledgers(root)
+    rows = []
+    for slug in sorted(set(files) | set(ledgers)):
+        plan_p = files.get(slug)
+        if not plan_p and (rel := ledgers.get(slug, {}).get("plan_path")):
+            cand = (root / rel).resolve()
+            plan_p = cand if cand.is_file() else None
+        rows.append(_row(root, slug, ledgers.get(slug, {}), plan_p))
+    return rows
+
+
+def render_table(rows: list[dict[str, Any]], counts: dict[str, int]) -> str:
+    """Group rows by state with a one-line summary header."""
+    lines = ["=== Plan Portfolio Status ===", "  ".join(f"{s}: {counts[s]}" for s in STATE_ORDER if counts.get(s))]
+    for state in STATE_ORDER:
+        group = [r for r in rows if r["state"] == state]
+        if not group:
+            continue
+        lines.append(f"\n{state.upper()} ({len(group)})")
+        for r in group:
+            prog = f"{r['done']}/{r['total']}" if r["total"] else "-"
+            warn = f"  ! {', '.join(r['drift'])}" if r["drift"] else ""
+            lines.append(f"  {r['slug']:<58} {prog:>7}{warn}")
+    return "\n".join(lines)
+
+
+def cmd_plan_status(root: Path, args: argparse.Namespace) -> int:
+    """CLI handler for ``plan_engine.py plan-status``."""
+    rows = collect_rows(root)
+    counts: dict[str, int] = {}
+    for r in rows:
+        counts[r["state"]] = counts.get(r["state"], 0) + 1
+    drifted = sum(1 for r in rows if r["drift"])
+    shown = [r for r in rows if (args.all or r["state"] != "artifact") and (not args.state or r["state"] == args.state)]
+    if args.json:
+        print(json.dumps({"total": len(rows), "counts": counts, "drifted": drifted, "plans": shown}, indent=2))
+    else:
+        print(render_table(shown, counts))
+        hidden = counts.get("artifact", 0) if not args.all and not args.state else 0
+        print(f"\n{len(rows)} plan(s), {drifted} with drift." + (f" {hidden} artifact(s) hidden (--all)." if hidden else ""))
+        if drifted:
+            print("Next: `plan_engine.py reconcile` (dry run) lists fixes; `plan-doctor` will apply them.")
+    return 1 if args.strict and drifted else 0
+
+
+def register_plan_status_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
+    """Register the ``plan-status`` subcommand on plan_engine."""
+    p = sub.add_parser("plan-status", parents=[root_parent], help="Read-only overview of all plans: not started, in progress, completed, drift")
+    p.add_argument("--state", choices=STATE_ORDER, default=None, help="Show only plans in this derived state")
+    p.add_argument("--all", action="store_true", help="Include artifacts (learning proposals, reports)")
+    p.add_argument("--json", action="store_true", help="Output JSON")
+    p.add_argument("--strict", action="store_true", help="Exit 1 when any plan has drift")

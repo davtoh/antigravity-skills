@@ -34,6 +34,7 @@ from plan_cli_helpers import (
 from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
+from plan_status import cmd_plan_status, register_plan_status_parser
 from plan_state import (
     bootstrap_plan, get_frontier_dir, get_git_sha, get_repo_root,
     link_child_plan, load_json, reconcile_pending_commits, record_milestone_advance, resolve_plan_path,
@@ -289,7 +290,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     root_parent = argparse.ArgumentParser(add_help=False)
     root_parent.add_argument("--root", "--path", dest="root", type=Path, default=argparse.SUPPRESS, help="Optional workspace root override")
-
     sub.add_parser("discover", parents=[root_parent], help="Discover architectural plans in workspace")
     p_init = sub.add_parser("init", parents=[root_parent], help="Initialize or bind active plan")
     p_init.add_argument("plan", nargs="?", help="Path or slug of plan")
@@ -318,7 +318,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
     register_digest_parser(sub, plan_parent)
     register_reconcile_parser(sub, root_parent)
-
+    register_plan_status_parser(sub, root_parent)
     return parser
 
 
@@ -336,7 +336,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status,
         "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
         "retrospective": cmd_retrospective, "lookup": cmd_lookup, "verify": cmd_verify,
-        "digest": cmd_digest, "reconcile": cmd_reconcile,
+        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status,
     }
     handler = handlers.get(cmd)
     if not handler:
