@@ -114,6 +114,14 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog ad
 
 # Generate a PR description from branch commits, CHANGELOG.md, and completed plans
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog pr-description --base main --recent 5 --path .
+#   Describe another ref and copy to clipboard: add `--branch <ref> --copy` (OS-agnostic; exit 1 if no clipboard tool)
+
+# Expose CLIs on user PATH (inspect-only by default; never edits repo files or shell rc files)
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose            # inspect shims + PATH status
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --install [--bin-dir DIR] [--git-alias]
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --uninstall
+# Shims: diagnose, pr-desc, mini-ci, plan-status, arch-map, transcript-audit (default ~/.local/bin; foreign files are never overwritten).
+# Agents: when a user asks for `pr-description`, offer `expose --install` once, then run `pr-desc --copy`.
 
 # Package standalone .skill archive (resolves SSOT shims into full scripts & strips tests/evals per /skill-creator)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" package-skill all --out dist/

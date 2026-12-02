@@ -22,11 +22,11 @@
 - [x] **frontier-architect/tests/test_plan_engine.py**: Add regression tests covering default `status` skipping `0/0` legacy plans and `LEARN_QUEUE.md` candidate rollup across completed plans.
 - [x] **Workspace State Cleanup**: Run `plan_engine.py reconcile --apply` and `plan_engine.py digest --all --write-scaffold` on `skills/` and `intelligent_tracker/` so stale `0/0` plans are archived and `LEARN_QUEUE.md` refreshes.
 
-## Milestone 2: P2 Direct-CLI Ergonomics & PATH Exposer *(Deferred to Next Turn / Milestone)*
-- [ ] **system-diagnostics/scripts/pr_description.py & changelog_manager.py**: Add `--branch`/`--head` (target ref, default `HEAD`) and `--copy` (OS-agnostic clipboard copy) flags.
-- [ ] **system-diagnostics/scripts/expose_cli.py**: Add `diagnose.py expose` command to inspect/install user-PATH shims (`diagnose`, `pr-desc`, `mini-ci`, `plan-status`, `arch-map`, `transcript-audit`) and optional `git pr-desc` alias safely without mutating repo files.
-- [ ] **system-diagnostics/tests/**: Add unit tests for `pr_description` `--branch`/`--copy` and `expose_cli` shim generation in a temporary directory.
-- [ ] **frontier-architect/SKILL.md & references/cli-cheatsheet.md**: Document `diagnose.py expose` and direct `pr-desc` invocation, instructing agents to offer PATH setup when users ask for `pr-description`.
+## Milestone 2: P2 Direct-CLI Ergonomics & PATH Exposer
+- [x] **system-diagnostics/scripts/pr_description.py & changelog_manager.py**: Add `--branch`/`--head` (target ref, default `HEAD`) and `--copy` (OS-agnostic clipboard copy) flags.
+- [x] **system-diagnostics/scripts/expose_cli.py**: Add `diagnose.py expose` command to inspect/install user-PATH shims (`diagnose`, `pr-desc`, `mini-ci`, `plan-status`, `arch-map`, `transcript-audit`) and optional `git pr-desc` alias safely without mutating repo files.
+- [x] **system-diagnostics/tests/**: Add unit tests for `pr_description` `--branch`/`--copy` and `expose_cli` shim generation in a temporary directory.
+- [x] **frontier-architect/SKILL.md & references/cli-cheatsheet.md**: Document `diagnose.py expose` and direct `pr-desc` invocation, instructing agents to offer PATH setup when users ask for `pr-description`.
 
 ## Milestone 3: P3 Tier 1 Native `arch_graph.py` Inside `system-diagnostics` *(Deferred to Next Turn / Milestone)*
 - [ ] **system-diagnostics/scripts/arch_graph.py**: Build zero-dependency code graph (Python `ast` + lightweight JS/TS import/export/function/class scanner) cached in `.diagnostics/code_graph.json` with mtime incremental refresh.
