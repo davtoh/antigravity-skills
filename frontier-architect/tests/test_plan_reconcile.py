@@ -217,6 +217,35 @@ class TestPlanReconcileAndScaffold(unittest.TestCase):
         wd = pd.build_workspace_digest(self.root)
         self.assertFalse(any("Slow video" in e for e in wd["escalations"]))
 
+    def test_default_status_skips_legacy_zero_milestone_plans(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        (self.root / ".TODO" / "aaa_legacy.md").write_bytes("# Legacy\n\nProse only.\n".encode("utf-8"))
+        (self.root / ".TODO" / "real_plan.md").write_bytes("# Real\n\n## Milestone 1: Work\n- [ ] **a.py**: do\n".encode("utf-8"))
+        plan_engine.main(["init", ".TODO/real_plan.md"], root=self.root)
+        plan_engine.main(["init", ".TODO/aaa_legacy.md"], root=self.root)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = plan_engine.main(["status"], root=self.root)
+        self.assertEqual(rc, 0)
+        self.assertIn("Slug: real_plan", buf.getvalue())
+
+    def test_workspace_digest_surfaces_completed_candidates_over_zero_retro_plans(self) -> None:
+        (self.root / ".TODO" / "with_cand.md").write_bytes("# WithCand\n\n## Milestone 1: M1\n- [x] ok\n".encode("utf-8"))
+        plan_engine.main(["init", ".TODO/with_cand.md"], root=self.root)
+        plan_engine.main([
+            "retrospective", "with_cand", "--milestone", "1", "--grade", "A", "--steps", "20", "--retries", "0",
+            "--learn", "Unique project candidate survives zero-retro plans",
+            "--skill-learn", "Unique skill candidate survives zero-retro plans",
+        ], root=self.root)
+        for i in range(6):
+            slug = f"z_noretro_{i}"
+            (self.root / ".TODO" / f"{slug}.md").write_bytes(f"# {slug}\n\n## Milestone 1: M1\n- [x] ok\n".encode("utf-8"))
+            plan_engine.main(["init", f".TODO/{slug}.md"], root=self.root)
+        wd = pd.build_workspace_digest(self.root)
+        self.assertIn("Unique project candidate survives zero-retro plans", wd["learn_candidates"])
+        self.assertIn("Unique skill candidate survives zero-retro plans", wd["skill_learn_candidates"])
+
 
 if __name__ == "__main__":
     unittest.main()

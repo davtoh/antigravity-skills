@@ -215,9 +215,15 @@ def merge_debug_retro_items(
                     _append_unique(skill_learns, m.group(1).strip())
 
 
-def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bool, build_digest_fn: Any) -> dict[str, Any]:
-    """Aggregate active and completed plans across the workspace into one /learn queue."""
-    from plan_parser import discover_plans, slugify
+def _completed_digest_sort_key(d: dict[str, Any]) -> tuple[bool, bool, str]:
+    """Rank completed digests with real retro entries and unresolved /learn items ahead of empty ledgers."""
+    has_items = bool(d.get("learn_candidates") or d.get("skill_learn_candidates") or d.get("tool_gaps") or d.get("escalations"))
+    return (bool(d.get("retro_entries")), has_items, str(d.get("latest_retro_at") or ""))
+
+
+def _discover_workspace_plan_paths(root: Path) -> list[Path]:
+    """Collect discovered plan files plus any tracked state.json plan_path targets."""
+    from plan_parser import discover_plans
     from plan_state import load_json
     candidates = list(discover_plans(root))
     seen_paths = {p.resolve() for p in candidates}
@@ -226,9 +232,18 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
         if rel_p and (rp := (root / rel_p).resolve()).is_file() and rp not in seen_paths:
             seen_paths.add(rp)
             candidates.append(rp)
+    return candidates
+
+
+def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bool, build_digest_fn: Any) -> dict[str, Any]:
+    """Aggregate active and completed plans across the workspace into one /learn queue."""
+    from plan_parser import slugify
+    from plan_state import load_json, save_json
+    ws_path = get_frontier_dir(root) / "state.json"
+    prev_ws = load_json(ws_path, {})
     seen_slugs: set[str] = set()
     plans, active_digests, completed_digests = [list[dict[str, Any]]() for _ in range(3)]
-    for p in candidates:
+    for p in _discover_workspace_plan_paths(root):
         slug = slugify(p.stem)
         if slug in seen_slugs or not (d := build_digest_fn(root, str(p), None, brain_dir, backfill)):
             continue
@@ -236,7 +251,11 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
         done = sum(1 for m in d["milestones"] if m["status"] == "completed")
         plans.append({"slug": d["slug"], "title": d["title"], "status": d["status"], "done": done, "total": len(d["milestones"]), "retro_entries": d["retro_entries"], "integrity_issues": len(d["integrity_issues"])})
         (completed_digests if d["status"] == "completed" else active_digests).append(d)
-    completed_digests.sort(key=lambda d: str(d.get("latest_retro_at") or ""), reverse=True)
+    if prev_ws.get("active_plan_slug") and ws_path.is_file():
+        cur_ws = load_json(ws_path, {})
+        cur_ws["active_plan_slug"], cur_ws["active_plan"] = prev_ws["active_plan_slug"], prev_ws.get("active_plan", {})
+        save_json(ws_path, cur_ws)
+    completed_digests.sort(key=_completed_digest_sort_key, reverse=True)
     queued = active_digests + completed_digests[:5]
     learns = [item for d in queued for item in d["learn_candidates"]]
     skill_learns = [

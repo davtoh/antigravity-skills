@@ -10,6 +10,38 @@ from plan_parser import M_REGEX, discover_plans, parse_plan_markdown, slugify
 from plan_state import get_frontier_dir, load_json, save_json
 
 
+def pick_default_plan(root: Path) -> Path | None:
+    """Resolve the default plan path, preferring active non-empty plans over 0/0 legacy plans."""
+    fdir = get_frontier_dir(root)
+    ws_active = load_json(fdir / "state.json", {}).get("active_plan") or {}
+    if rel := ws_active.get("plan_path"):
+        p = (root / rel).resolve()
+        if p.is_file() and (ws_active.get("total_milestones") or 0) > 0 and ws_active.get("status") != "completed":
+            return p
+
+    candidates: list[tuple[str, str, Path]] = []
+    for sp in sorted((fdir / "plans").glob("*/state.json")):
+        ps = load_json(sp, {})
+        if ps.get("status") == "in_progress" and (ps.get("total_milestones") or 0) > 0 and (rel := ps.get("plan_path")):
+            p = (root / rel).resolve()
+            if p.is_file():
+                candidates.append((str(ps.get("updated_at") or ""), "0" if not ps.get("parent_plan") else "1", p))
+    if candidates:
+        candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        return candidates[0][2]
+
+    if rel := ws_active.get("plan_path"):
+        p = (root / rel).resolve()
+        if p.is_file() and (ws_active.get("total_milestones") or 0) > 0:
+            return p
+
+    discovered = discover_plans(root)
+    for p in discovered:
+        if parse_plan_markdown(p.read_text(encoding="utf-8", errors="replace")).get("milestones"):
+            return p
+    return discovered[0] if discovered else None
+
+
 def _find_duplicate_milestones(text: str) -> list[int]:
     """Return milestone indices declared more than once in markdown."""
     seen: set[int] = set()

@@ -9,8 +9,8 @@ from typing import Any
 def register_parser(sub: Any) -> None:
     """Register 'traces' subparser."""
     p = sub.add_parser("traces", help="Inspect, summarize, and manage runtime crash and trace catalog")
-    p.add_argument("action", nargs="?", choices=["list", "resolve"], default="list", help="Action: list (default) or resolve")
-    p.add_argument("--id", dest="issue_id", default=None, help="Trace issue ID for 'resolve' (e.g. TRC-001)")
+    p.add_argument("action", nargs="?", choices=["list", "show", "resolve"], default="list", help="Action: list (default), show, or resolve")
+    p.add_argument("--id", dest="issue_id", default=None, help="Trace issue ID for 'resolve' or 'show' (e.g. TRC-001)")
     p.add_argument("--note", default=None, help="Optional resolution audit note for 'resolve'")
     p.add_argument("--path", "--root", dest="path", default=None, help="Root directory (default: current directory)")
     p.add_argument("--recent", type=int, default=5, help="Number of recent issues to display (default: 5)")
@@ -90,6 +90,13 @@ def cmd_traces(args: Any, mgr_cls: Any) -> int:
         print(f"[diagnose traces] Cleared trace catalog and logs in {mgr.diag_dir}")
         return 0
     catalog = mgr.load_catalog()
+    if issue_id := getattr(args, "issue_id", None):
+        target = issue_id.strip().upper()
+        matched = [i for i in catalog.get("issues", []) if i.get("id", "").upper() == target]
+        if not matched:
+            print(f"[diagnose traces {getattr(args, 'action', 'list')}] Error: Issue '{issue_id}' not found in {mgr.catalog_path}.")
+            return 1
+        catalog = {**catalog, "issues": matched}
     if getattr(args, "json", False):
         print(json.dumps(catalog, indent=2))
         return 0
