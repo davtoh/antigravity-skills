@@ -80,18 +80,25 @@ def spikes(ws: Path, _ctx: dict) -> dict[str, Any]:
     states: list[dict[str, Any]] = []
     for sp in sorted((ws / ".frontier" / "spikes").glob("*/state.json")):
         try:
-            states.append(json.loads(sp.read_text(encoding="utf-8")))
+            state = json.loads(sp.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if isinstance(state, dict):  # one malformed SPIKE (list/null/str JSON) must not poison the section
+            states.append(state)
     if not states:
         return {"lines": ["no SPIKEs recorded"], "data": {"active": 0, "closed": 0, "promoted": 0, "stale": []}}
     counts = {k: sum(1 for st in states if st.get("status") == k) for k in ("active", "closed", "promoted")}
     now, stale = datetime.now(timezone.utc), []
     for st in states:
         created = _parse_utc(st.get("created"))
-        days = int(st.get("timebox_days") or 7)
+        try:
+            days = float(st.get("timebox_days") or 7)
+        except (TypeError, ValueError):
+            days = 7.0
+        if days != days or days <= 0:  # NaN / non-positive -> default timebox
+            days = 7.0
         if st.get("status") == "active" and created and (now - created).total_seconds() > days * 86400:
-            stale.append(st.get("slug", "?"))
+            stale.append(str(st.get("slug", "?")))
     lines = [f"active={counts['active']} closed={counts['closed']} promoted={counts['promoted']} stale={len(stale)}"]
     lines += [f"! stale (past timebox): {slug}" for slug in stale]
     return {"lines": lines, "data": {**counts, "stale": stale}}

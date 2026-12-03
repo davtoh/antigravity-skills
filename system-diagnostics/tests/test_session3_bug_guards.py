@@ -105,6 +105,78 @@ function renderCard(url) {
         self.assertEqual(scan_js_runtime_guards("scrubber.js", good_event), [])
         self.assertEqual(scan_js_runtime_guards("scrubber.js", good_zero_reset), [])
 
+class TestSession3GuardEdgeCases(unittest.TestCase):
+    """FP/FN edge cases: sanitizer tracing, DShow scoping, shape-skip narrowing, JS lexer/gates."""
+
+    @staticmethod
+    def _rules(src: str, rel: str = "m.py", rule: str | None = None) -> list[str]:
+        ids = [d["rule_id"] for d in scan_cross_module_defects([(rel, ast.parse(src))])]
+        return [i for i in ids if rule is None or i == rule]
+
+    def test_imwrite_unrelated_sanitizer_name_no_longer_suppresses(self):
+        src = (
+            "import cv2, re\n"
+            "def save(camera_id, img):\n"
+            "    other = re.sub('a', 'b', 'unrelated')\n"
+            "    cv2.imwrite(f'crops/{camera_id}.jpg', img)\n"
+        )
+        self.assertEqual(self._rules(src, rule="UNSAFE_IMWRITE_FILENAME"), ["UNSAFE_IMWRITE_FILENAME"])
+
+    def test_imwrite_module_level_and_inline_sanitizer(self):
+        bad = "import cv2\ncv2.imwrite(f'{camera_id}.jpg', img)\n"
+        good = "import cv2, re\ncv2.imwrite(f\"{re.sub('[^A-Za-z0-9]', '_', camera_id)}.jpg\", img)\n"
+        self.assertEqual(self._rules(bad, rule="UNSAFE_IMWRITE_FILENAME"), ["UNSAFE_IMWRITE_FILENAME"])
+        self.assertEqual(self._rules(good, rule="UNSAFE_IMWRITE_FILENAME"), [])
+
+    def test_dshow_list_devices_and_bare_flag_do_not_suppress(self):
+        reg = (
+            "import winreg\nCLSID = '860BB310-5D01-11D0-BD3B-00A0C911CE86'\n"
+            "def names():\n    return winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, CLSID)\n"
+        )
+        for sibling in ("def list_devices():\n    return []\n", "MODE = 'dshow'\n"):
+            got = scan_cross_module_defects([("cam.py", ast.parse(reg)), ("other.py", ast.parse(sibling))])
+            self.assertIn("WIN_DSHOW_REGISTRY_ONLY_ENUM", [d["rule_id"] for d in got])
+        ffmpeg = "ARGS = ['ffmpeg', '-f', 'dshow', '-list_devices', 'true', '-i', 'dummy']\n"
+        got = scan_cross_module_defects([("cam.py", ast.parse(reg)), ("ff.py", ast.parse(ffmpeg))])
+        self.assertNotIn("WIN_DSHOW_REGISTRY_ONLY_ENUM", [d["rule_id"] for d in got])
+
+    def test_dshow_primary_enum_in_other_directory_does_not_suppress(self):
+        reg = "import winreg\nCLSID = '860BB310-5D01-11D0-BD3B-00A0C911CE86'\nwinreg.OpenKey(0, CLSID)\n"
+        com = "def enumerate_dshow_com():\n    return 'CoCreateInstance'\n"
+        got = scan_cross_module_defects([("a/cam.py", ast.parse(reg)), ("b/com.py", ast.parse(com))])
+        self.assertIn("WIN_DSHOW_REGISTRY_ONLY_ENUM", [d["rule_id"] for d in got])
+
+    def test_shape_skip_len_narrowing_and_nested_with_try(self):
+        plain = "def f(items):\n    for x in items:\n        if len(x) < 3:\n            continue\n"
+        nested = (
+            "def f(items):\n    for x in items:\n        with ctx():\n            try:\n"
+            "                if x.shape[0] != 4:\n                    continue\n            except ValueError:\n                pass\n"
+        )
+        self.assertEqual(self._rules(plain, rule="SILENT_SHAPE_SKIP"), [])
+        self.assertEqual(self._rules(nested, rule="SILENT_SHAPE_SKIP"), ["SILENT_SHAPE_SKIP"])
+
+    def test_js_regex_literal_with_quote_does_not_break_stripping(self):
+        src = (
+            "const q = /['\"]/g;\n"
+            "function seek(video, url, t) {\n"
+            "  video.src = url;\n"
+            "  video.currentTime = t; // note\n"
+            "}\n"
+        )
+        self.assertEqual([f["rule_id"] for f in scan_js_runtime_guards("a.js", src)], ["JS_VIDEO_SEEK_BEFORE_READY"])
+
+    def test_js_video_seek_gates_and_long_distance(self):
+        for gate in ("if (v.duration > 0) v.currentTime = t;", "v.addEventListener('loadeddata', () => { v.currentTime = t; });"):
+            self.assertEqual(scan_js_runtime_guards("a.js", f"v.src = u;\n{gate}\n"), [])
+        far = "v.src = u;\n" + "step();\n" * 120 + "v.currentTime = t;\n"
+        self.assertEqual([f["rule_id"] for f in scan_js_runtime_guards("a.js", far)], ["JS_VIDEO_SEEK_BEFORE_READY"])
+
+    def test_js_onerror_escaped_quotes_and_sibling_fallback(self):
+        escaped = "const h = `<img onerror=\\\"this.style.display='none'\\\">`;\n"
+        sibling = "<img onerror=\"this.style.display='none';this.nextElementSibling.style.display='block'\">\n"
+        self.assertEqual([f["rule_id"] for f in scan_js_runtime_guards("a.js", escaped)], ["JS_IMG_ONERROR_HIDE"])
+        self.assertEqual(scan_js_runtime_guards("a.js", sibling), [])
+
     def test_shadow_prober_scan_path_surfaces_all_session3_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
