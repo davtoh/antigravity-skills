@@ -29,9 +29,9 @@
 
 **Verifier (Milestone 2):** `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"` and `sh system-diagnostics/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
 
-## Milestone 3: Protocol Docs, `expose_cli.py` Evaluation & Full Regression *(Deferred to Next Turn / Milestone)*
-- [ ] **frontier-architect/references/spike-protocol.md & SKILL.md**: Update Phase 4 and §5 to require `plan_engine.py spike init` / `verdict` / `promote` rather than untracked scratch notes.
-- [ ] **frontier-architect/references/cli-cheatsheet.md & AGENTS.md**: Document `plan_engine.py spike` commands and evaluate `spike-status` against the 4-gate `expose_cli.py` allowlist policy.
-- [ ] **Full Regression & Budget Audit**: Run `diagnose.py ci --root . --fast` and `diagnose.py audit` across all modified files.
+## Milestone 3: Protocol Docs, `expose_cli.py` Evaluation & Full Regression
+- [x] **frontier-architect/references/spike-protocol.md & SKILL.md**: Update Phase 4 and §5 to require `plan_engine.py spike init` / `verdict` / `promote` rather than untracked scratch notes.
+- [x] **frontier-architect/references/cli-cheatsheet.md & AGENTS.md**: Document `plan_engine.py spike` commands and evaluate `spike-status` against the 4-gate `expose_cli.py` allowlist policy.
+- [x] **Full Regression & Budget Audit**: Run `diagnose.py ci --root . --fast` and `diagnose.py audit` across all modified files.
 
 **Verifier (Milestone 3):** `sh system-diagnostics/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

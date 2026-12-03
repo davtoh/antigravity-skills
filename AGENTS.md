@@ -8,7 +8,7 @@ This document serves as persistent operational memory across conversations for A
 
 ## 1. Architecture & Repository Topology
 
-- **`frontier-architect/`**: SOTA system architecture, SPIKE protocols, cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
+- **`frontier-architect/`**: SOTA system architecture, SPIKE protocols (tracked via `plan_engine.py spike init|verdict|promote|status|list`, ledger in `.frontier/spikes/`), cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
   - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `expose`, `commit-hint`, `package-skill`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.

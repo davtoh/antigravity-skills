@@ -88,6 +88,13 @@ python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-doct
 
 # Lookup historical plans, commit SHAs, and retrospective lessons
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" lookup "<keyword_or_sha>" --root .
+
+# SPIKE ledger (.frontier/spikes/<slug>/; protocol: spike-protocol.md §5). Subcommands: init | list | status | verdict | promote
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike init <slug> --sra "<falsifiable assumption>" [--metric M] [--pass-threshold P] [--fail-threshold F] [--fixture X] [--decision-rule R] [--timebox-days N] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike verdict <slug> --result pass|fail|inconclusive [--measured M] [--evidence E] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike promote <slug> [--force] [--json] --root .   # scaffolds .TODO/<slug>_plan.md
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike status [<slug>] [--json] --root .          # read-only; `spike list` likewise
+# `expose` decision: no `spike-status` PATH shim. It passes Gates 1-3 but fails Gate 4's value test: `plan-status` (already exposed) and `repo-brief` surface the same SPIKE counts and stale warnings.
 ```
 
 ---
