@@ -36,6 +36,7 @@ SHIMS: dict[str, tuple[str, list[str]]] = {
     "plan-doctor": ("frontier-architect/scripts/plan_engine.py", ["plan-doctor"]),
 }
 GIT_ALIAS = "pr-desc"
+GIT_ALIASES: tuple[str, ...] = ("pr-desc", "plan-status", "repo-brief", "commit-hint")
 
 
 def default_bin_dir() -> Path:
@@ -114,13 +115,58 @@ def uninstall(bin_dir: Path, windows: bool | None = None) -> dict[str, str]:
     return out
 
 
-def set_git_alias(bin_dir: Path, windows: bool | None = None) -> str:
-    """Set global ``git pr-desc`` alias to our shim (user git config only)."""
+def _add_path_windows(target_dir: str) -> str:
+    import ctypes
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as key:
+        try:
+            existing, reg_type = winreg.QueryValueEx(key, "Path")
+        except FileNotFoundError:
+            existing, reg_type = "", winreg.REG_EXPAND_SZ
+        parts = [p.strip() for p in str(existing).split(";") if p.strip()]
+        if any(p.lower() == target_dir.lower() for p in parts):
+            return "already in user PATH (restart shell)"
+        new_val = ";".join([*parts, target_dir])
+        winreg.SetValueEx(key, "Path", 0, reg_type, new_val)
+    try:
+        ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001A, 0, "Environment", 0x0002, 1000, None)
+    except OSError:
+        pass
+    return f"added {target_dir} to user PATH (restart shell to pick up)"
+
+
+def _add_path_posix(target_dir: str) -> str:
+    home = Path.home()
+    rc = next((home / name for name in (".profile", ".bashrc", ".zshrc") if (home / name).exists()), home / ".profile")
+    text = rc.read_text(encoding="utf-8", errors="replace") if rc.exists() else ""
+    if target_dir in text or MARKER in text:
+        return f"already referenced in {rc}"
+    line = f'\nexport PATH="{target_dir}:$PATH"  # {MARKER}\n'
+    rc.write_text(text + line, encoding="utf-8")
+    return f"added to {rc} (source or restart shell)"
+
+
+def add_to_path(bin_dir: Path, windows: bool | None = None) -> str:
+    """Persist ``bin_dir`` onto the user's PATH (Windows registry or POSIX shell profile)."""
     windows = (sys.platform == "win32") if windows is None else windows
-    shim = _shim_path(bin_dir, GIT_ALIAS, windows)
-    res = subprocess.run(["git", "config", "--global", f"alias.{GIT_ALIAS}", f"!{shlex.quote(str(shim))}"],
-                         capture_output=True, text=True, timeout=10.0)
-    return "alias set" if res.returncode == 0 else f"alias failed: {res.stderr.strip()}"
+    if _on_path(bin_dir):
+        return "already on PATH"
+    target = str(bin_dir.expanduser().resolve())
+    return _add_path_windows(target) if windows else _add_path_posix(target)
+
+
+def set_git_alias(bin_dir: Path, windows: bool | None = None) -> dict[str, str]:
+    """Set global ``git <alias>`` entries for basic workflow shims (user git config only)."""
+    windows = (sys.platform == "win32") if windows is None else windows
+    outcomes: dict[str, str] = {}
+    for alias in GIT_ALIASES:
+        shim = _shim_path(bin_dir, alias, windows)
+        cmd_val = f"!{shlex.quote(shim.as_posix() if windows else str(shim))}"
+        res = subprocess.run(["git", "config", "--global", f"alias.{alias}", cmd_val],
+                             capture_output=True, text=True, timeout=10.0)
+        outcomes[alias] = "alias set" if res.returncode == 0 else f"alias failed: {res.stderr.strip()}"
+    return outcomes
 
 
 def register_parser(sub: Any) -> None:
@@ -128,7 +174,9 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--bin-dir", default=None, help="Shim directory (default: $EXPOSE_BIN_DIR or ~/.local/bin)")
     p.add_argument("--install", action="store_true", help="Write/refresh shims (default is inspect-only)")
     p.add_argument("--uninstall", action="store_true", help="Remove shims this tool wrote")
-    p.add_argument("--git-alias", action="store_true", help="Also set global `git pr-desc` alias (user git config)")
+    p.add_argument("--add-path", action="store_true", help="Add bin-dir to user PATH (Windows registry or POSIX profile)")
+    p.add_argument("--git-alias", action="store_true",
+                   help=f"Also set global git aliases ({', '.join(GIT_ALIASES)})")
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
@@ -140,7 +188,11 @@ def cmd_expose(args: argparse.Namespace) -> int:
     elif args.install:
         actions["install"] = install(bin_dir)
         if args.git_alias:
-            actions["git_alias"] = set_git_alias(bin_dir)
+            actions["git_aliases"] = set_git_alias(bin_dir)
+    if getattr(args, "add_path", False):
+        actions["add_path"] = add_to_path(bin_dir)
+    elif getattr(args, "git_alias", False) and not args.install and not args.uninstall:
+        actions["git_aliases"] = set_git_alias(bin_dir)
     report = {**inspect(bin_dir), **({"actions": actions} if actions else {})}
     if args.json:
         print(json.dumps(report, indent=2))
@@ -150,8 +202,8 @@ def cmd_expose(args: argparse.Namespace) -> int:
         print(f"  {name:<18} {state}")
     for k, v in actions.items():
         print(f"[expose] {k}: {v}")
-    if not report["on_path"]:
-        print(f'[expose] add to PATH yourself (nothing was edited): export PATH="{bin_dir}:$PATH"')
-    if not (args.install or args.uninstall):
+    if not report["on_path"] and "add_path" not in actions:
+        print(f'[expose] add to PATH yourself or pass --add-path: export PATH="{bin_dir}:$PATH"')
+    if not (args.install or args.uninstall or getattr(args, "add_path", False) or getattr(args, "git_alias", False)):
         print("[expose] inspect only; re-run with --install to write shims")
     return 0

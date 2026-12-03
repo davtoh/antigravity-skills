@@ -118,6 +118,29 @@ class ExposeCliTest(unittest.TestCase):
         for name in ("repo-brief", "commit-hint", "plan-doctor"):
             self.assertIsNotNone(expose_cli.render_shim(name, windows=False))
 
+    def test_git_aliases_include_basic_workflows(self):
+        self.assertEqual(expose_cli.GIT_ALIASES, ("pr-desc", "plan-status", "repo-brief", "commit-hint"))
+        calls = []
+        fake_res = argparse.Namespace(returncode=0, stderr="")
+        with patch.object(expose_cli.subprocess, "run", side_effect=lambda cmd, **kw: calls.append(cmd) or fake_res):
+            out = expose_cli.set_git_alias(self.bin, windows=False)
+        self.assertEqual(set(out), set(expose_cli.GIT_ALIASES))
+        self.assertTrue(all(v == "alias set" for v in out.values()))
+        self.assertEqual([c[3] for c in calls], [f"alias.{a}" for a in expose_cli.GIT_ALIASES])
+
+    def test_add_to_path_posix_idempotent(self):
+        with tempfile.TemporaryDirectory() as home_tmp:
+            home = Path(home_tmp)
+            with patch.object(expose_cli.Path, "home", return_value=home), \
+                    patch.object(expose_cli, "_on_path", return_value=False):
+                first = expose_cli.add_to_path(self.bin, windows=False)
+                second = expose_cli.add_to_path(self.bin, windows=False)
+            self.assertIn("added to", first)
+            self.assertIn("already referenced", second)
+            profile_text = (home / ".profile").read_text(encoding="utf-8")
+            self.assertEqual(profile_text.count(expose_cli.MARKER), 1)
+
+
 
 if __name__ == "__main__":
     unittest.main()
