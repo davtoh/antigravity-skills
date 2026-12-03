@@ -266,6 +266,8 @@ def print_advance_summary(
             print(f"Present verification results to user, then prompt '/frontier-architect continue {ps['slug']}'.")
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
+    if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
+        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11):\n{with_trailers(commit_hint, ps, target_idx)}")
 
 
 def _parse_hypotheses_arg(val: str) -> int:

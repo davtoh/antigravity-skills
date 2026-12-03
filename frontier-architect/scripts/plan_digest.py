@@ -267,6 +267,8 @@ def build_workspace_digest(root: Path, brain_dir: str | None = None, backfill: b
     """Aggregate active and completed plans across the workspace into one /learn queue."""
     digest = _build_workspace_digest_core(root, brain_dir, backfill, build_digest)
     digest["spikes"] = summary_lines(root)
+    from plan_status import portfolio_overrides
+    digest["plans"] = portfolio_overrides(root, digest["plans"])
     return digest
 
 
