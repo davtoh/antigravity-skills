@@ -83,12 +83,12 @@
 
 ---
 
-## Milestone 4: `skill-creator` Evals Parity & Full PR #11 Sign-Off *(Active)*
+## Milestone 4: `skill-creator` Evals Parity & Full PR #11 Sign-Off
 
-- [ ] **frontier-architect/evals/evals.json**: Add eval cases covering SPIKE ledger lifecycle (`spike init`/`verdict`/`promote`), portfolio routing (`plan-status`/`plans`/`portfolio` vs `status <slug>`), and drift repair (`plan-doctor` + advisories).
-- [ ] **frontier-architect/evals/trigger_eval.json**: Add balanced positive/negative trigger queries for portfolio/drift checks and SPIKE verdict/promotion flows.
-- [ ] **frontier-architect/tests/test_skill_evals.py**: Extend `required_anchors` to guard `spike`, `plan-status`, `plan-doctor`, and drift warning anchors.
-- [ ] **system-diagnostics/evals/evals.json**: Add eval cases for Session 3 `scan` bug-class guards, `brief` SPIKEs section, and Session 4 HUD contract (`MAX_MESSAGE=4000`, `traces[]`), and update `system-diagnostics/evals/trigger_eval.json`.
+- [x] **frontier-architect/evals/evals.json**: Add eval cases covering SPIKE ledger lifecycle (`spike init`/`verdict`/`promote`), portfolio routing (`plan-status`/`plans`/`portfolio` vs `status <slug>`), and drift repair (`plan-doctor` + advisories).
+- [x] **frontier-architect/evals/trigger_eval.json**: Add balanced positive/negative trigger queries for portfolio/drift checks and SPIKE verdict/promotion flows.
+- [x] **frontier-architect/tests/test_skill_evals.py**: Extend `required_anchors` to guard `spike`, `plan-status`, `plan-doctor`, and drift warning anchors.
+- [x] **system-diagnostics/evals/evals.json**: Add eval cases for Session 3 `scan` bug-class guards, `brief` SPIKEs section, and Session 4 HUD contract (`MAX_MESSAGE=4000`, `traces[]`), and update `system-diagnostics/evals/trigger_eval.json`.
 
 ### Verifier (Milestone 4)
 - `python .github/scripts/validate_skills.py`
