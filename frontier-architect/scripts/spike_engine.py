@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Zero-dependency SPIKE lifecycle manager backed by ``.frontier/spikes/<slug>/``.
+
+Each SPIKE owns ``state.json`` (machine state), ``SPIKE_SPEC.md`` (the six-line
+``spike-protocol.md`` section 5 template) and, once closed, ``SPIKE_VERDICT.md``.
+Never touches ``.TODO/`` plans. Pure stdlib, UTF-8 LF.
+"""
+
+import argparse
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from plan_parser import slugify
+
+SPIKES_REL = Path(".frontier") / "spikes"
+RESULTS = ("pass", "fail", "inconclusive")
+DEFAULT_TIMEBOX_DAYS = 7
+TBD = "TBD"
+
+
+def spikes_dir(root: Path) -> Path:
+    return root / SPIKES_REL
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def load_state(root: Path, slug: str) -> dict[str, Any] | None:
+    path = spikes_dir(root) / slug / "state.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def save_state(root: Path, state: dict[str, Any]) -> None:
+    _write(spikes_dir(root) / state["slug"] / "state.json", json.dumps(state, indent=2, sort_keys=True) + "\n")
+
+
+def load_all(root: Path) -> list[dict[str, Any]]:
+    base = spikes_dir(root)
+    if not base.is_dir():
+        return []
+    states = [load_state(root, p.name) for p in sorted(base.iterdir()) if p.is_dir()]
+    return [s for s in states if s]
+
+
+def is_stale(state: dict[str, Any], now: datetime | None = None) -> bool:
+    """An ``active`` SPIKE older than its timebox is stale."""
+    if state.get("status") != "active":
+        return False
+    try:
+        created = datetime.fromisoformat(state["created"])
+    except (KeyError, ValueError):
+        return False
+    days = int(state.get("timebox_days") or DEFAULT_TIMEBOX_DAYS)
+    return (now or _now()) - created > timedelta(days=days)
+
+
+def summarize(root: Path, now: datetime | None = None) -> dict[str, Any]:
+    states = load_all(root)
+    counts = {"active": 0, "closed": 0, "promoted": 0}
+    for s in states:
+        counts[s.get("status", "active")] = counts.get(s.get("status", "active"), 0) + 1
+    stale = [s["slug"] for s in states if is_stale(s, now)]
+    return {"counts": counts, "stale": stale, "spikes": states}
+
+
+def render_spec(s: dict[str, Any]) -> str:
+    return (
+        f"# SPIKE Spec: {s['slug']}\n\n"
+        f"1. **Riskiest assumption (SRA)**: {s['sra']}\n"
+        f"2. **Metric**: {s['metric']}\n"
+        f"3. **Pass threshold / fail threshold**: {s['pass_threshold']} / {s['fail_threshold']}\n"
+        f"4. **Fixture and timebox**: {s['fixture']}; {s['timebox_days']} day(s)\n"
+        f"5. **Decision rule**: {s['decision_rule']}\n"
+        f"6. **Where it lives**: `{s['scratch']}`\n"
+    )
+
+
+def render_verdict(s: dict[str, Any]) -> str:
+    return (
+        f"# SPIKE Verdict: {s['slug']}\n\n"
+        f"- **Result**: {s['verdict']}\n"
+        f"- **Closed**: {s['closed']}\n"
+        f"- **Measured**: {s.get('measured') or TBD}\n"
+        f"- **SRA**: {s['sra']}\n"
+        f"- **Decision rule**: {s['decision_rule']}\n\n"
+        f"## Evidence\n\n{s.get('evidence') or TBD}\n"
+    )
+
+
+def init_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    slug = slugify(args.slug)
+    if not slug:
+        return 1, {"error": "invalid slug"}
+    if load_state(root, slug) is not None:
+        return 1, {"error": f"SPIKE '{slug}' already exists"}
+    state = {
+        "slug": slug, "status": "active", "verdict": None, "created": _now().isoformat(), "closed": None,
+        "sra": args.sra, "metric": args.metric or TBD, "pass_threshold": args.pass_threshold or TBD,
+        "fail_threshold": args.fail_threshold or TBD, "fixture": args.fixture or TBD,
+        "decision_rule": args.decision_rule or TBD, "timebox_days": args.timebox_days,
+        "scratch": f".frontier/scratch/{slug}/", "promoted_plan": None,
+    }
+    save_state(root, state)
+    _write(spikes_dir(root) / slug / "SPIKE_SPEC.md", render_spec(state))
+    return 0, state
+
+
+def close_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    state = load_state(root, slugify(args.slug))
+    if state is None:
+        return 1, {"error": f"unknown SPIKE '{args.slug}'"}
+    if state["status"] != "active":
+        return 1, {"error": f"SPIKE '{state['slug']}' is already {state['status']}"}
+    state.update(status="closed", verdict=args.result, closed=_now().isoformat(),
+                 measured=args.measured, evidence=args.evidence)
+    save_state(root, state)
+    _write(spikes_dir(root) / state["slug"] / "SPIKE_VERDICT.md", render_verdict(state))
+    return 0, state
+
+
+def _fmt_row(s: dict[str, Any], stale: bool) -> str:
+    flag = " STALE" if stale else ""
+    return f"  {s['slug']:<40} {s['status']:<9} {s.get('verdict') or '-':<13}{flag}"
+
+
+def _emit(payload: dict[str, Any], as_json: bool, text: str) -> None:
+    print(json.dumps(payload, indent=2, sort_keys=True) if as_json else text)
+
+
+def cmd_spike(root: Path, args: argparse.Namespace) -> int:
+    action = getattr(args, "spike_action", None) or "status"
+    as_json = bool(getattr(args, "json", False))
+    if action in ("init", "verdict"):
+        rc, payload = (init_spike if action == "init" else close_spike)(root, args)
+        if rc:
+            print(f"[spike] error: {payload['error']}")
+            return rc
+        _emit(payload, as_json, f"[spike] {action}: {payload['slug']} -> {payload['status']}")
+        return 0
+    summary = summarize(root)
+    slug = getattr(args, "slug", None)
+    if slug:
+        state = load_state(root, slugify(slug))
+        if state is None:
+            print(f"[spike] error: unknown SPIKE '{slug}'")
+            return 1
+        _emit(state, as_json, _fmt_row(state, is_stale(state)))
+        return 0
+    c = summary["counts"]
+    head = f"SPIKES: active={c['active']} closed={c['closed']} promoted={c['promoted']} stale={len(summary['stale'])}"
+    rows = [_fmt_row(s, s["slug"] in summary["stale"]) for s in summary["spikes"]] if action == "list" else []
+    _emit(summary, as_json, "\n".join([head, *rows]))
+    return 0
+
+
+def register_spike_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
+    p = sub.add_parser("spike", parents=[root_parent], help="SPIKE lifecycle ledger (.frontier/spikes/)")
+    ssub = p.add_subparsers(dest="spike_action")
+    init = ssub.add_parser("init", parents=[root_parent], help="Create a SPIKE with a six-line spec")
+    init.add_argument("slug")
+    init.add_argument("--sra", required=True, help="Single riskiest assumption (falsifiable)")
+    for flag in ("metric", "pass-threshold", "fail-threshold", "fixture", "decision-rule"):
+        init.add_argument(f"--{flag}", default=None)
+    init.add_argument("--timebox-days", type=int, default=DEFAULT_TIMEBOX_DAYS)
+    init.add_argument("--json", action="store_true")
+    ssub.add_parser("list", parents=[root_parent]).add_argument("--json", action="store_true")
+    st = ssub.add_parser("status", parents=[root_parent], help="Read-only summary (optionally one SPIKE)")
+    st.add_argument("slug", nargs="?")
+    st.add_argument("--json", action="store_true")
+    ver = ssub.add_parser("verdict", parents=[root_parent], help="Close a SPIKE with a result")
+    ver.add_argument("slug")
+    ver.add_argument("--result", required=True, choices=RESULTS)
+    ver.add_argument("--measured", default=None)
+    ver.add_argument("--evidence", default=None)
+    ver.add_argument("--json", action="store_true")

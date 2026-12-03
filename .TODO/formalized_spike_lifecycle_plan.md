@@ -15,9 +15,9 @@
 | `plan_engine.py spike status [--json]` | Mixed SPIKE states | Deterministic read-only summary + JSON output (exit 0) | `frontier-architect/tests/test_spike_engine.py` |
 
 ## Milestone 1: Core `spike_engine.py` & `.frontier/spikes/` Ledger *(Active)*
-- [ ] **frontier-architect/scripts/spike_engine.py**: Implement zero-dependency SPIKE lifecycle manager (`init`, `list`, `status`, `verdict`) backed by `.frontier/spikes/<slug>/state.json`, `SPIKE_SPEC.md` (6-line `spike-protocol.md` §5 template), and `SPIKE_VERDICT.md` (`<= 300` lines, pure stdlib, UTF-8 LF).
-- [ ] **frontier-architect/scripts/plan_engine.py**: Register `spike` subparser (`register_spike_parser`, `cmd_spike`) while keeping `plan_engine.py` `<= 350` lines (delegate helpers cleanly).
-- [ ] **frontier-architect/tests/test_spike_engine.py**: Add unit tests (isolated `TemporaryDirectory().resolve()`) covering `init`, `list`, `status --json`, `verdict` (`pass`/`fail`/`inconclusive`), idempotent duplicate slug rejection, and stale detection.
+- [x] **frontier-architect/scripts/spike_engine.py**: Implement zero-dependency SPIKE lifecycle manager (`init`, `list`, `status`, `verdict`) backed by `.frontier/spikes/<slug>/state.json`, `SPIKE_SPEC.md` (6-line `spike-protocol.md` §5 template), and `SPIKE_VERDICT.md` (`<= 300` lines, pure stdlib, UTF-8 LF).
+- [x] **frontier-architect/scripts/plan_engine.py**: Register `spike` subparser (`register_spike_parser`, `cmd_spike`) while keeping `plan_engine.py` `<= 350` lines (delegate helpers cleanly).
+- [x] **frontier-architect/tests/test_spike_engine.py**: Add unit tests (isolated `TemporaryDirectory().resolve()`) covering `init`, `list`, `status --json`, `verdict` (`pass`/`fail`/`inconclusive`), idempotent duplicate slug rejection, and stale detection.
 
 **Verifier (Milestone 1):** `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"` and `sh system-diagnostics/scripts/py.sh system-diagnostics/scripts/diagnose.py audit --path frontier-architect/scripts/spike_engine.py frontier-architect/scripts/plan_engine.py --max-lines 350 --max-fn-lines 40`
 
