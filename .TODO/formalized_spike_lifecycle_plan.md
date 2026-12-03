@@ -21,11 +21,11 @@
 
 **Verifier (Milestone 1):** `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"` and `sh system-diagnostics/scripts/py.sh system-diagnostics/scripts/diagnose.py audit --path frontier-architect/scripts/spike_engine.py frontier-architect/scripts/plan_engine.py --max-lines 350 --max-fn-lines 40`
 
-## Milestone 2: Plan Promotion & Portfolio Visibility *(Deferred to Next Turn / Milestone)*
-- [ ] **frontier-architect/scripts/spike_engine.py**: Add `spike promote <slug>` to scaffold a starter `.TODO/<slug>_plan.md` from a `pass` SPIKE (recording `promoted_plan` in `state.json` and warning/blocking if verdict is `fail` without `--force`).
-- [ ] **frontier-architect/scripts/plan_status.py & system-diagnostics/scripts/brief_sections.py**: Surface active/stale SPIKEs in `plan_engine.py plan-status` and `diagnose.py brief` (`brief.py`) so unclosed SPIKEs never slip through the cracks.
-- [ ] **frontier-architect/scripts/plan_digest.py**: Include open/closed SPIKE summary counts in `.frontier/LEARN_QUEUE.md`.
-- [ ] **frontier-architect/tests/**: Add integration tests for `spike promote`, `plan-status` SPIKE summary, and `diagnose.py brief` SPIKE surfacing.
+## Milestone 2: Plan Promotion & Portfolio Visibility
+- [x] **frontier-architect/scripts/spike_engine.py**: Add `spike promote <slug>` to scaffold a starter `.TODO/<slug>_plan.md` from a `pass` SPIKE (recording `promoted_plan` in `state.json` and warning/blocking if verdict is `fail` without `--force`).
+- [x] **frontier-architect/scripts/plan_status.py & system-diagnostics/scripts/brief_sections.py**: Surface active/stale SPIKEs in `plan_engine.py plan-status` and `diagnose.py brief` (`brief.py`) so unclosed SPIKEs never slip through the cracks.
+- [x] **frontier-architect/scripts/plan_digest.py**: Include open/closed SPIKE summary counts in `.frontier/LEARN_QUEUE.md`.
+- [x] **frontier-architect/tests/**: Add integration tests for `spike promote`, `plan-status` SPIKE summary, and `diagnose.py brief` SPIKE surfacing.
 
 **Verifier (Milestone 2):** `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"` and `sh system-diagnostics/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
 

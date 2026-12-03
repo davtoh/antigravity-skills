@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from plan_parser import discover_plans, parse_plan_markdown, slugify
+from spike_engine import summarize, summary_lines
 
 HEADER_LINE = re.compile(r"^\s*>?\s*\**\s*status\b", re.IGNORECASE)
 ARTIFACT_SLUG = re.compile(r"^learning_proposal|_report$|_execution_report$")
@@ -140,10 +141,12 @@ def cmd_plan_status(root: Path, args: argparse.Namespace) -> int:
     drifted = sum(1 for r in rows if r["drift"])
     shown = [r for r in rows if (args.all or r["state"] != "artifact") and (not args.state or r["state"] == args.state)]
     if args.json:
-        print(json.dumps({"total": len(rows), "counts": counts, "drifted": drifted, "plans": shown}, indent=2))
+        print(json.dumps({"total": len(rows), "counts": counts, "drifted": drifted, "plans": shown, "spikes": summarize(root)}, indent=2))
     else:
         print(render_table(shown, counts))
         hidden = counts.get("artifact", 0) if not args.all and not args.state else 0
+        for line in summary_lines(root):
+            print(line)
         print(f"\n{len(rows)} plan(s), {drifted} with drift." + (f" {hidden} artifact(s) hidden (--all)." if hidden else ""))
         if drifted:
             print("Next: `plan_engine.py reconcile` (dry run) lists fixes; `plan-doctor` will apply them.")

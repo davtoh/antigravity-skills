@@ -108,6 +108,60 @@ class TestSpikeEngine(unittest.TestCase):
         self.assertEqual(summary["stale"], ["old"])
         self.assertEqual(spike_engine.summarize(self.root)["stale"], [])
 
+    def close(self, slug: str, result: str) -> None:
+        self.init(slug)
+        self.run_cli("verdict", slug, "--result", result)
+
+    def test_promote_pass_scaffolds_plan_and_marks_promoted(self) -> None:
+        self.close("yjs_rn", "pass")
+        rc, _ = self.run_cli("promote", "yjs_rn")
+        self.assertEqual(rc, 0)
+        plan = (self.root / ".TODO" / "yjs_rn_plan.md").read_text(encoding="utf-8")
+        self.assertIn("- [ ] **", plan)
+        self.assertIn(".frontier/spikes/yjs_rn/", plan)
+        state = json.loads(self.spike_path("yjs_rn", "state.json").read_text(encoding="utf-8"))
+        self.assertEqual((state["status"], state["promoted_plan"]), ("promoted", ".TODO/yjs_rn_plan.md"))
+        rc, out = self.run_cli("promote", "yjs_rn")
+        self.assertEqual(rc, 1)
+        self.assertIn("already promoted", out)
+
+    def test_promote_blocks_fail_active_unknown_and_force_overrides(self) -> None:
+        self.close("bad", "fail")
+        rc, out = self.run_cli("promote", "bad")
+        self.assertEqual((rc, (self.root / ".TODO").exists()), (1, False))
+        self.assertIn("--force", out)
+        self.init("open_one")
+        self.assertIn("still active", self.run_cli("promote", "open_one")[1])
+        self.assertIn("unknown SPIKE", self.run_cli("promote", "ghost")[1])
+        self.assertEqual(self.run_cli("promote", "bad", "--force")[0], 0)
+        self.assertTrue((self.root / ".TODO" / "bad_plan.md").is_file())
+
+    def test_promote_refuses_to_overwrite_existing_plan(self) -> None:
+        self.close("dup", "pass")
+        plan = self.root / ".TODO" / "dup_plan.md"
+        plan.parent.mkdir()
+        plan.write_text("keep", encoding="utf-8")
+        rc, out = self.run_cli("promote", "dup")
+        self.assertEqual((rc, plan.read_text(encoding="utf-8")), (1, "keep"))
+        self.assertIn("refusing to overwrite", out)
+
+    def test_plan_status_and_digest_surface_spikes(self) -> None:
+        self.assertEqual(spike_engine.summary_lines(self.root), [])
+        self.init("old")
+        self.close("done", "pass")
+        later = datetime.now(timezone.utc) + timedelta(days=30)
+        lines = spike_engine.summary_lines(self.root, now=later)
+        self.assertEqual(lines[0], "SPIKES: active=1 closed=1 promoted=0 stale=1")
+        self.assertIn("old", lines[1])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            plan_engine.main(["plan-status", "--json"], root=self.root)
+        self.assertEqual(json.loads(buf.getvalue())["spikes"]["counts"]["active"], 1)
+        import plan_scaffold
+        text = plan_scaffold.format_workspace_digest({"plans": [], "spikes": lines})
+        self.assertIn("## SPIKE Portfolio", text)
+        self.assertIn("SPIKES: active=1", text)
+
 
 if __name__ == "__main__":
     unittest.main()

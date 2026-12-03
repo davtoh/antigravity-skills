@@ -75,6 +75,28 @@ def plans(ws: Path, _ctx: dict) -> dict[str, Any]:
     return {"lines": keep or [f"{count} plan file(s) in .TODO; no active plan reported"], "data": {"plans": count, "engine": True}}
 
 
+def spikes(ws: Path, _ctx: dict) -> dict[str, Any]:
+    """Read-only SPIKE ledger summary from ``.frontier/spikes/*/state.json`` (stale = active past timebox)."""
+    states: list[dict[str, Any]] = []
+    for sp in sorted((ws / ".frontier" / "spikes").glob("*/state.json")):
+        try:
+            states.append(json.loads(sp.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    if not states:
+        return {"lines": ["no SPIKEs recorded"], "data": {"active": 0, "closed": 0, "promoted": 0, "stale": []}}
+    counts = {k: sum(1 for st in states if st.get("status") == k) for k in ("active", "closed", "promoted")}
+    now, stale = datetime.now(timezone.utc), []
+    for st in states:
+        created = _parse_utc(st.get("created"))
+        days = int(st.get("timebox_days") or 7)
+        if st.get("status") == "active" and created and (now - created).total_seconds() > days * 86400:
+            stale.append(st.get("slug", "?"))
+    lines = [f"active={counts['active']} closed={counts['closed']} promoted={counts['promoted']} stale={len(stale)}"]
+    lines += [f"! stale (past timebox): {slug}" for slug in stale]
+    return {"lines": lines, "data": {**counts, "stale": stale}}
+
+
 def _obs_line(entry: dict[str, Any], traces: list[str]) -> str:
     tail = f" traces: {', '.join(traces)}" if traces else ""
     return (f'{entry["id"]} {entry.get("page_path") or "-"} {entry.get("selector") or "-"} '

@@ -131,6 +131,47 @@ def close_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, An
     return 0, state
 
 
+def render_plan(s: dict[str, Any]) -> str:
+    return (
+        f"# Implementation Plan: {s['slug']} (promoted from SPIKE)\n\n"
+        f"> **Status:** Active\n"
+        f"> **Source:** SPIKE `.frontier/spikes/{s['slug']}/` (verdict: {s['verdict']}; measured: {s.get('measured') or TBD})\n\n"
+        f"## Milestone 1: Productionize `{s['slug']}`\n"
+        f"- [ ] **TBD/path**: Implement the validated assumption: {s['sra']}\n"
+        f"- [ ] **TBD/tests**: Add tests asserting the SPIKE pass threshold ({s['pass_threshold']})\n\n"
+        f"**Verifier (Milestone 1):** TBD (OS-agnostic command)\n"
+    )
+
+
+def promote_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    state = load_state(root, slugify(args.slug))
+    if state is None:
+        return 1, {"error": f"unknown SPIKE '{args.slug}'"}
+    if state["status"] == "promoted":
+        return 1, {"error": f"SPIKE '{state['slug']}' is already promoted to {state['promoted_plan']}"}
+    if state["status"] != "closed":
+        return 1, {"error": f"SPIKE '{state['slug']}' is still active; close it with `spike verdict` first"}
+    if state["verdict"] != "pass" and not getattr(args, "force", False):
+        return 1, {"error": f"SPIKE '{state['slug']}' verdict is {state['verdict']}; use --force to promote anyway"}
+    rel = f".TODO/{state['slug']}_plan.md"
+    if (root / rel).exists():
+        return 1, {"error": f"{rel} already exists; refusing to overwrite"}
+    _write(root / rel, render_plan(state))
+    state.update(status="promoted", promoted_plan=rel)
+    save_state(root, state)
+    return 0, state
+
+
+def summary_lines(root: Path, now: datetime | None = None) -> list[str]:
+    """One-line SPIKE summary plus a warning per stale SPIKE; empty when no SPIKEs exist."""
+    s = summarize(root, now)
+    if not s["spikes"]:
+        return []
+    c = s["counts"]
+    head = f"SPIKES: active={c['active']} closed={c['closed']} promoted={c['promoted']} stale={len(s['stale'])}"
+    return [head, *(f"! stale SPIKE (past timebox): {slug}" for slug in s["stale"])]
+
+
 def _fmt_row(s: dict[str, Any], stale: bool) -> str:
     flag = " STALE" if stale else ""
     return f"  {s['slug']:<40} {s['status']:<9} {s.get('verdict') or '-':<13}{flag}"
@@ -143,8 +184,8 @@ def _emit(payload: dict[str, Any], as_json: bool, text: str) -> None:
 def cmd_spike(root: Path, args: argparse.Namespace) -> int:
     action = getattr(args, "spike_action", None) or "status"
     as_json = bool(getattr(args, "json", False))
-    if action in ("init", "verdict"):
-        rc, payload = (init_spike if action == "init" else close_spike)(root, args)
+    if action in ("init", "verdict", "promote"):
+        rc, payload = {"init": init_spike, "verdict": close_spike, "promote": promote_spike}[action](root, args)
         if rc:
             print(f"[spike] error: {payload['error']}")
             return rc
@@ -180,6 +221,10 @@ def register_spike_parser(sub: Any, root_parent: argparse.ArgumentParser) -> Non
     st = ssub.add_parser("status", parents=[root_parent], help="Read-only summary (optionally one SPIKE)")
     st.add_argument("slug", nargs="?")
     st.add_argument("--json", action="store_true")
+    pro = ssub.add_parser("promote", parents=[root_parent], help="Scaffold .TODO/<slug>_plan.md from a closed pass SPIKE")
+    pro.add_argument("slug")
+    pro.add_argument("--force", action="store_true", help="Promote even when the verdict is not pass")
+    pro.add_argument("--json", action="store_true")
     ver = ssub.add_parser("verdict", parents=[root_parent], help="Close a SPIKE with a result")
     ver.add_argument("slug")
     ver.add_argument("--result", required=True, choices=RESULTS)
