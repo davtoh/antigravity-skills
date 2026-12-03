@@ -33,8 +33,32 @@ H.drawerUi = {
     if (mode === 'recent') return 'Sort: Recent';
     return 'Sort: ID ↓';
   },
+  pageKey: function (it) {
+    var pp = String((it && it.page_path) || '/'), i = pp.indexOf('#');
+    return i >= 0 ? pp.slice(i) : pp;
+  },
+  pageOptions: function (state) {
+    var seen = {}, keys = [], h = '<option value="all">All pages</option>', i, k;
+    (state.items || []).forEach(function (it) { k = H.drawerUi.pageKey(it); if (!seen[k]) { seen[k] = 1; keys.push(k); } });
+    keys.sort();
+    if (state.page && state.page !== 'all' && !seen[state.page]) keys.push(state.page);
+    for (i = 0; i < keys.length; i++) h += '<option value="' + H.htmlEsc(keys[i]) + '"' + (state.page === keys[i] ? ' selected' : '') + '>' + H.htmlEsc(keys[i]) + '</option>';
+    return h;
+  },
+  focusCard: function (drawer, id) {
+    var cards = drawer.querySelectorAll('[data-obs-id]'), i, card = null;
+    for (i = 0; i < cards.length; i++) if (cards[i].getAttribute('data-obs-id') === id) card = cards[i];
+    if (!card) return false;
+    card.setAttribute('data-highlight', 'true');
+    card.style.outline = '2px solid #f59e0b';
+    if (card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+    if (card.setAttribute) card.setAttribute('tabindex', '-1');
+    if (card.focus) card.focus();
+    return true;
+  },
   visibleItems: function (state) {
     var items = Array.isArray(state.items) ? state.items.slice() : [];
+    if (state.page && state.page !== 'all') items = items.filter(function (it) { return H.drawerUi.pageKey(it) === state.page; });
     var q = String(state.query || '').replace(/^\s+|\s+$/g, '').toLowerCase();
     if (q) {
       items = items.filter(function (it) {
@@ -71,8 +95,16 @@ H.drawerUi = {
     }
     return h + '</div>';
   },
-  renderTrace: function (it) {
-    var rid = it && it.recording_id, w = it && it.window;
+  renderTrace: function (it, open) {
+    var rid = it && it.recording_id, w = it && it.window, trs = (it && Array.isArray(it.traces)) ? it.traces : [], j, th = '', t;
+    if (trs.length > 1 || (trs.length === 1 && open)) {
+      for (j = 0; j < trs.length; j++) {
+        t = trs[j];
+        th += '<span class="fh-chip" data-da="trace-chip" title="' + H.htmlEsc(t.recording_id + ' (' + t.count + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(t.recording_id) + ' (' + t.count + ')</span>' +
+          (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(t.recording_id) + '">x</button>' : '') + '</span>';
+      }
+      return '<div class="fh-chips">' + th + '</div>';
+    }
     var tl = (it && Array.isArray(it.timeline)) ? it.timeline : [];
     var cnt = (it && typeof it.trace_count === 'number') ? it.trace_count : tl.length;
     if (!rid && !w && !cnt) return '';
@@ -106,12 +138,18 @@ H.drawerUi = {
       }
       h += '<div class="fh-row"><input type="text" class="fh-input" data-da="rel-input" list="' + H.htmlEsc(listId) + '" placeholder="Link OBS-NNN..." style="min-height:0;width:auto;flex:1;padding:4px 6px">' +
         '<datalist id="' + H.htmlEsc(listId) + '" data-da="rel-datalist">' + opts.join('') + '</datalist>' +
-        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button></div>';
+        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button>' +
+        '<button type="button" class="fh-btn" data-da="link-new" data-id="' + H.htmlEsc(it.id) + '" title="Open Debug Observation pre-linked to ' + H.htmlEsc(it.id) + '">Link New</button></div>' +
+        '<div class="fh-muted" data-da="rel-preview"></div>';
     }
     return h;
   },
   renderResolution: function (it) {
-    if (!it || (it.status !== 'resolved' && it.status !== 'confirmed')) return '';
+    if (!it) return '';
+    if (it.status !== 'resolved' && it.status !== 'confirmed') {
+      if (!it.resolution && !it.linked_commit) return '';
+      return '<div class="fh-muted" data-da="prior-resolution">Previous resolution: ' + H.htmlEsc(it.resolution || '(none)') + (it.linked_commit ? ' [commit ' + H.htmlEsc(it.linked_commit) + ']' : '') + '</div>';
+    }
     var idEsc = H.htmlEsc(it.id), h = '', badges = [];
     if (it.resolution) h += '<div class="fh-muted" data-da="resolution-note">Resolution: ' + H.htmlEsc(it.resolution) + '</div>';
     if (it.confirmed_note) h += '<div class="fh-muted" data-da="confirmed-note">Confirmed: ' + H.htmlEsc(it.confirmed_note) + '</div>';
@@ -135,12 +173,12 @@ H.drawerUi = {
     var closed = it.status === 'dismissed' || it.status === 'resolved' || it.status === 'confirmed';
     var h = '<div class="fh-item" data-obs-id="' + idEsc + '"' + (dirty ? ' data-dirty="true"' : '') + '>';
     h += '<div class="fh-item-head" data-da="select" data-id="' + idEsc + '">';
-    h += '<span><strong>' + idEsc + '</strong> [' + H.htmlEsc(it.kind) + ']' + (closed ? ' (' + H.htmlEsc(it.status) + ')' : '') + (dirty ? ' <span class="fh-dirty" data-da="dirty-badge" title="Unsaved draft changes">* Unsaved</span>' : '') + ' <span class="fh-muted">' + H.htmlEsc(it.page_path || '/') + '</span></span>';
+    h += '<span><strong>' + idEsc + '</strong> [' + H.htmlEsc(it.kind) + ']' + (closed ? ' (' + H.htmlEsc(it.status) + ')' : '') + (dirty ? ' <span class="fh-dirty" data-da="dirty-badge" title="Unsaved draft changes">* Unsaved</span>' : '') + ' <span class="fh-muted">' + H.htmlEsc(it.page_path || '/') + '</span> <button type="button" class="fh-btn" style="padding:0 4px" data-da="copy-id" data-id="' + idEsc + '" title="Copy ' + idEsc + '">Copy</button></span>';
     h += '<span class="fh-muted">' + (open ? '▲' : '▼') + '</span></div>';
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
-    h += H.drawerUi.renderTrace(it);
+    h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
       h += '<select class="fh-select" data-da="kind">';
@@ -171,6 +209,8 @@ H.drawerUi = {
     var list = drawer.querySelector('[data-a=list]'), st = drawer.querySelector('[data-a=dstatus]');
     var sortBtn = drawer.querySelector('[data-da=sort]');
     if (sortBtn) sortBtn.textContent = H.drawerUi.sortLabel(state.sort);
+    var pageSel = drawer.querySelector('[data-da=page]');
+    if (pageSel) pageSel.innerHTML = H.drawerUi.pageOptions(state);
     if (!list) return;
     var shown = H.drawerUi.visibleItems(state);
     if (!shown.length) {

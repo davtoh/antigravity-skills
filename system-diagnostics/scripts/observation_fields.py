@@ -11,6 +11,7 @@ from typing import Any
 MAX_ELEMENTS = 20
 MAX_RELATED = 30
 MAX_IMPORT_ITEMS = 200
+MAX_TRACES = 10
 OBS_ID_RE = re.compile(r"^OBS-\d+$")
 TRIAGE_FIELDS = ("root_cause", "linked_plan", "resolution", "linked_commit", "proposed_guard")
 PROVENANCE_FIELDS = (
@@ -21,6 +22,60 @@ MUTABLE_IMPORT_FIELDS = (
     "kind", "message", "page_path", "selector", "rect", "attrs", "elements",
     "related_ids", "recording_id", "window", "timeline", "status", "missed_by",
 ) + META_FIELDS
+
+
+def normalize_traces(value: Any, max_timeline: int = 50) -> list[dict[str, Any]]:
+    """Validate the append-only `traces[]` attachment list (OBS-109); newest last, capped at MAX_TRACES."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValueError("traces must be an array")
+    out: list[dict[str, Any]] = []
+    for raw in value:
+        if not isinstance(raw, dict):
+            raise ValueError("each trace must be an object")
+        rid = str(raw.get("recording_id") or "").strip()
+        tl = raw.get("timeline")
+        win = raw.get("window")
+        if not rid:
+            raise ValueError("each trace needs a recording_id")
+        if win is not None and not isinstance(win, dict):
+            raise ValueError("trace window must be an object or null")
+        out = [t for t in out if t["recording_id"] != rid]
+        out.append({"recording_id": rid, "window": win, "timeline": list(tl)[-max_timeline:] if isinstance(tl, list) else []})
+    return out[-MAX_TRACES:]
+
+
+def apply_trace_ops(entry: dict[str, Any], clean: dict[str, Any], max_timeline: int = 50) -> None:
+    """OBS-109: server-side `add_trace` (append) / `remove_trace` (by recording_id) on `traces[]`.
+
+    A legacy entry with only `recording_id`/`timeline` is seeded into `traces[]` first, so appending never loses it.
+    """
+    if "traces" in clean:
+        entry["traces"] = normalize_traces(clean["traces"], max_timeline)
+        sync_primary_trace(entry)
+    if "add_trace" not in clean and "remove_trace" not in clean:
+        return
+    traces = entry.get("traces")
+    if traces is None:
+        legacy = entry.get("recording_id")
+        traces = [{"recording_id": legacy, "window": entry.get("window"), "timeline": list(entry.get("timeline") or [])}] if legacy else []
+    if "add_trace" in clean:
+        traces = normalize_traces(list(traces) + [clean["add_trace"]], max_timeline)
+    if "remove_trace" in clean:
+        gone = str(clean["remove_trace"] or "")
+        traces = [t for t in traces if t["recording_id"] != gone]
+    entry["traces"] = traces
+    sync_primary_trace(entry)
+
+
+def sync_primary_trace(entry: dict[str, Any]) -> None:
+    """Mirror the newest `traces[]` item onto legacy recording_id/window/timeline (back-compat for readers)."""
+    traces = entry.get("traces") or []
+    last = traces[-1] if traces else None
+    entry["recording_id"] = last["recording_id"] if last else None
+    entry["window"] = last["window"] if last else None
+    entry["timeline"] = list(last["timeline"]) if last else []
 
 
 def _normalize_one_element(item: Any) -> dict[str, Any]:
@@ -158,6 +213,7 @@ def apply_patch_fields(
         if not isinstance(clean["timeline"], list):
             raise ValueError("timeline must be an array")
         entry["timeline"] = list(clean["timeline"])[-max_timeline:]
+    apply_trace_ops(entry, clean, max_timeline)
     for field in PROVENANCE_FIELDS:
         if field in clean:
             entry[field] = str(clean[field] or "")

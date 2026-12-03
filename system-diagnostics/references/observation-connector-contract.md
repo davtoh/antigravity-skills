@@ -10,7 +10,7 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 - Loopback clients only (`127.0.0.1`, `::1`); anything else gets `403`.
 - Every response carries `X-Diagnostics-Contract: 1`.
 - Errors are JSON `{"error": "<code>", "message": "..."}` with codes `invalid_json`, `invalid_record`, `payload_too_large`, `forbidden`, `not_found`, `unsupported_media_type`.
-- The server drops any field named `value`, `password`, `authorization` or `cookie`, caps a record at 64 KB, `message` at 500 chars, `timeline` at 50 events, `elements` at 20 selectors and `related_ids` at 30 `OBS-NNN` links.
+- The server drops any field named `value`, `password`, `authorization` or `cookie`, caps a record at 64 KB, `message` at 4000 chars (raised from 500, OBS-101), `traces[]` at 10 attached recordings (append-only; newest mirrors legacy `recording_id`/`window`/`timeline`, OBS-109), `timeline` at 50 events, `elements` at 20 selectors and `related_ids` at 30 `OBS-NNN` links.
 
 ## Routes
 

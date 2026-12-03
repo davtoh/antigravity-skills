@@ -90,9 +90,9 @@ class TestWireContract(unittest.TestCase):
         self.assertEqual(self.post({"kind": "note"}, host="8.8.8.8")[0], 403)
 
     def test_redaction_and_caps(self):
-        self.post({"kind": "note", "message": "m" * 900, "attrs": {"password": "s3", "id": "a"}, "value": "v"})
+        self.post({"kind": "note", "message": "m" * 4500, "attrs": {"password": "s3", "id": "a"}, "value": "v"})
         entry = json.loads(self.call("GET", "/observations/OBS-001")[2])
-        self.assertEqual(len(entry["message"]), 500)
+        self.assertEqual(len(entry["message"]), 4000)
         self.assertNotIn("password", entry["attrs"])
 
     def test_list_filters_and_limit(self):

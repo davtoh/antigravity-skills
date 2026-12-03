@@ -26,7 +26,7 @@
         "attrs": {"type": "object"},
         "elements": {"type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/element_ref"}},
         "related_ids": {"type": "array", "maxItems": 30, "items": {"type": "string", "pattern": "^OBS-\\d+$"}},
-        "message": {"type": "string", "maxLength": 500},
+        "message": {"type": "string", "maxLength": 4000},
         "recording_id": {"type": "string"},
         "window": {"type": "object", "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"type": "object", "required": ["t", "type"],

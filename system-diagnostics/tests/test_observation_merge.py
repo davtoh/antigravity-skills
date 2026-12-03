@@ -57,9 +57,9 @@ class TestMerge(unittest.TestCase):
 
     def test_remote_data_is_resanitized(self):
         cat = empty()
-        M.merge_remote(cat, remote(message="m" * 900, attrs={"password": "x", "id": "a"}, timeline=list(range(80))), URL)
+        M.merge_remote(cat, remote(message="m" * 4500, attrs={"password": "x", "id": "a"}, timeline=list(range(80))), URL)
         e = cat["observations"][0]
-        self.assertEqual(len(e["message"]), 500)
+        self.assertEqual(len(e["message"]), 4000)
         self.assertNotIn("password", e["attrs"])
         self.assertEqual(len(e["timeline"]), store.MAX_TIMELINE)
 

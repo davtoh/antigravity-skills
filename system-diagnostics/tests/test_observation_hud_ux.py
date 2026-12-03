@@ -169,5 +169,103 @@ class TestObservationHudControlsUx(unittest.TestCase):
         self.assertTrue(out["tooltips"])
 
 
+class TestObservationSession4Backend(unittest.TestCase):
+    """OBS-101 (4000-char message), OBS-109 (append-only traces), OBS-111 (resolution survives reopen)."""
+
+    def setUp(self) -> None:
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.ws = Path(self._td.name).resolve()
+
+    def _call(self, method: str, path: str, body: dict | None = None):
+        raw = json.dumps(body).encode("utf-8") if body is not None else b""
+        st, _, out = R.handle(method, path, "", JSON_H, LOCAL, raw, self.ws, ENV_ON)
+        return st, json.loads(out) if out else {}
+
+    def test_message_cap_is_4000_and_stays_under_record_budget(self) -> None:
+        self.assertEqual(S.MAX_MESSAGE, 4000)
+        st, _ = self._call("POST", "/observation", {"kind": "note", "message": "é" * 4000})
+        self.assertEqual(st, 201)
+        self.assertEqual(len(S.get_observation(self.ws, "OBS-001")["message"]), 4000)
+        self.assertLess(len(("é" * 4000).encode("utf-8")), S.MAX_RECORD_BYTES // 4)
+
+    def test_add_trace_appends_without_overwriting_legacy_and_remove_by_id(self) -> None:
+        first = {"kind": "idea", "message": "t", "recording_id": "rec-1", "window": {"w": 1}, "timeline": [{"t": 1, "type": "click"}]}
+        self._call("POST", "/observation", first)
+        new = {"recording_id": "rec-2", "window": {"w": 2}, "timeline": [{"t": i} for i in range(80)]}
+        st, _ = self._call("PATCH", "/observations/OBS-001", {"add_trace": new})
+        self.assertEqual(st, 200)
+        e = S.get_observation(self.ws, "OBS-001")
+        self.assertEqual([t["recording_id"] for t in e["traces"]], ["rec-1", "rec-2"])
+        self.assertEqual((e["recording_id"], len(e["traces"][1]["timeline"])), ("rec-2", 50))
+        row = self._call("GET", "/observations")[1]["observations"][0]
+        self.assertEqual([(t["recording_id"], t["count"]) for t in row["traces"]], [("rec-1", 1), ("rec-2", 50)])
+        self._call("PATCH", "/observations/OBS-001", {"remove_trace": "rec-2"})
+        e = S.get_observation(self.ws, "OBS-001")
+        self.assertEqual((e["recording_id"], [t["recording_id"] for t in e["traces"]]), ("rec-1", ["rec-1"]))
+        self._call("PATCH", "/observations/OBS-001", {"remove_trace": "rec-1"})
+        self.assertEqual(S.get_observation(self.ws, "OBS-001")["recording_id"], None)
+
+    def test_trace_cap_and_validation(self) -> None:
+        self._call("POST", "/observation", {"kind": "note", "message": "cap"})
+        for i in range(12):
+            self._call("PATCH", "/observations/OBS-001", {"add_trace": {"recording_id": f"rec-{i}", "timeline": []}})
+        ids = [t["recording_id"] for t in S.get_observation(self.ws, "OBS-001")["traces"]]
+        self.assertEqual((len(ids), ids[0], ids[-1]), (10, "rec-2", "rec-11"))
+        self.assertEqual(self._call("PATCH", "/observations/OBS-001", {"add_trace": {"timeline": []}})[0], 400)
+        self.assertEqual(self._call("PATCH", "/observations/OBS-001", {"add_trace": "nope"})[0], 400)
+
+    def test_reopen_preserves_resolution_context(self) -> None:
+        self._call("POST", "/observation", {"kind": "idea", "message": "ctx"})
+        cat = S.load_catalog(self.ws)
+        cat["observations"][0].update({"resolution": "fixed", "linked_commit": "abc1234"})
+        S.save_catalog(self.ws, cat)
+        self._call("PATCH", "/observations/OBS-001", {"status": "resolved"})
+        self._call("PATCH", "/observations/OBS-001", {"status": "open"})
+        row = self._call("GET", "/observations")[1]["observations"][0]
+        self.assertEqual((row["status"], row["resolution"], row["linked_commit"]), ("open", "fixed", "abc1234"))
+
+
+S4_DRIVER = ROOT / "tests" / "fixtures" / "hud" / "ux_session4_driver.js"
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js required")
+class TestObservationHudSession4Ux(unittest.TestCase):
+    """OBS-101..103, 109, 111..112, 131..132 against the real HUD bundle in a Node VM."""
+
+    def test_session4_hud_behaviors(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bundle_path = Path(td).resolve() / "bundle.js"
+            bundle_path.write_text(observation_assets.hud_bundle(), encoding="utf-8")
+            proc = subprocess.run(
+                ["node", str(S4_DRIVER), str(bundle_path)],
+                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["counterShort"], "10/4000")
+        self.assertTrue(out["counterOver"])
+        self.assertEqual(out["guardError"], "too_long")
+        self.assertTrue(out["guardNoRequest"])
+        self.assertTrue(out["fullMessageSent"])
+        self.assertEqual(out["linkedPending"], ["OBS-001"])
+        self.assertEqual(out["linkedPrefill"], "Follow-up to OBS-001: ")
+        self.assertTrue(out["linkedChip"] and out["cardOpened"])
+        self.assertEqual(out["postRelated"], ["OBS-001"])
+        self.assertTrue(out["pendingClearedAfterSave"])
+        self.assertEqual(out["patchAddTrace"], "rec-new")
+        self.assertTrue(out["patchNoOverwrite"])
+        self.assertEqual(out["removePatch"], {"remove_trace": "rec-a"})
+        self.assertEqual((out["copied"], out["relInputFilled"]), (["OBS-003"], "OBS-003"))
+        self.assertIn("OBS-000 [confirmed]: closed old one", out["exactPreview"])
+        self.assertEqual(out["missingPreview"], "OBS-777 not found")
+        for page in ("#live", "#videos"):
+            self.assertIn(f'value="{page}"', out["pageOptions"])
+        self.assertEqual(out["liveOnly"], ["OBS-001", "OBS-003"])
+        self.assertEqual(out["afterChange"], ["#videos", ["OBS-002"]])
+        self.assertEqual(out["focus"], {"focused": 1, "scrolled": 1, "hl": "true"})
+        self.assertEqual(out["cardHtml"], {"copy": True, "linkNew": True, "prior": True, "removeTraces": 2, "preview": True})
+
+
 if __name__ == "__main__":
     unittest.main()

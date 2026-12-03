@@ -20,12 +20,12 @@
 
 ---
 
-## Milestone 1: Land Session 4 DevTools HUD Usability Improvements *(Active)*
+## Milestone 1: Land Session 4 DevTools HUD Usability Improvements
 
-- [ ] **system-diagnostics/assets/hud_core.js**: Add description character-limit counter & validation guard (`OBS-101`), append trace attachments instead of overwriting (`OBS-109`), and preserve/link follow-ups (`OBS-111`, `OBS-132`).
-- [ ] **system-diagnostics/assets/hud_drawer.js**: Add one-click copy `OBS-XXX` button (`OBS-103`), exact-ID resolved preview in `rel-input` (`OBS-102`), page filter/grouping alongside `data-da="sort"` (`OBS-112`), focus/highlight on `jump-rel` click (`OBS-131`), and `"Link New"` button (`OBS-132`).
-- [ ] **system-diagnostics/scripts/observation_routes.py**: Verify/adjust description storage limit within 64 KB contract (`OBS-101`) and trace attachment list serialization (`OBS-109`).
-- [ ] **system-diagnostics/tests/test_observation_hud_ux.py**: Extend unit and Node HUD driver coverage for `OBS-101`–`103`, `109`, `111`–`112`, `131`–`132`.
+- [x] **system-diagnostics/assets/hud_core.js**: Add description character-limit counter & validation guard (`OBS-101`), append trace attachments instead of overwriting (`OBS-109`), and preserve/link follow-ups (`OBS-111`, `OBS-132`).
+- [x] **system-diagnostics/assets/hud_drawer.js**: Add one-click copy `OBS-XXX` button (`OBS-103`), exact-ID resolved preview in `rel-input` (`OBS-102`), page filter/grouping alongside `data-da="sort"` (`OBS-112`), focus/highlight on `jump-rel` click (`OBS-131`), and `"Link New"` button (`OBS-132`).
+- [x] **system-diagnostics/scripts/observation_routes.py**: Verify/adjust description storage limit within 64 KB contract (`OBS-101`) and trace attachment list serialization (`OBS-109`).
+- [x] **system-diagnostics/tests/test_observation_hud_ux.py**: Extend unit and Node HUD driver coverage for `OBS-101`–`103`, `109`, `111`–`112`, `131`–`132`.
 
 ## Verifier
 - `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`

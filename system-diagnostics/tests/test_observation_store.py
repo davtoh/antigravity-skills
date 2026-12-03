@@ -40,8 +40,8 @@ class SanitizeTests(unittest.TestCase):
         self.assertEqual(out["timeline"][0]["meta"], {"ok": 1})
 
     def test_truncation_and_cap(self):
-        out = s.sanitize_record(rec(message="x" * 900, timeline=[{"t": i} for i in range(80)]))
-        self.assertEqual(len(out["message"]), 500)
+        out = s.sanitize_record(rec(message="x" * 4500, timeline=[{"t": i} for i in range(80)]))
+        self.assertEqual(len(out["message"]), 4000)
         self.assertEqual(len(out["timeline"]), 50)
         self.assertEqual(out["timeline"][-1]["t"], 79)
 

@@ -54,6 +54,10 @@ def _list_row(e: dict[str, Any]) -> dict[str, Any]:
         row["related_ids"] = []
     raw_tl = e.get("timeline")
     tl: list[Any] = raw_tl if isinstance(raw_tl, list) else []
+    row["traces"] = [
+        {"recording_id": t.get("recording_id"), "window": t.get("window"), "count": len(t.get("timeline") or [])}
+        for t in (e.get("traces") or []) if isinstance(t, dict)
+    ]
     row["trace_count"] = len(tl)
     row["timeline"] = [
         {"t": ev.get("t"), "type": ev.get("type"), "target": ev.get("target")} if isinstance(ev, dict) else ev
