@@ -3,6 +3,12 @@
 
 Never touches repo files or shell rc files. Shims go to a user bin dir (default ``~/.local/bin``);
 each carries a marker so only shims we wrote are ever overwritten or removed.
+
+4-Gate Exposure Allowlist Policy (curated ``SHIMS`` only — never auto-expose all subcommands):
+1. Standalone human workflow (PR prep, CI, repo orientation, plan inspection).
+2. Read-only or dry-run safe by default (no silent repo mutation without explicit flags).
+3. Collision-free hyphenated command name (avoid generic verbs like ``audit``, ``scan``, ``run``).
+4. Stable CLI contract backed by unit tests and documented in ``cli-cheatsheet.md``.
 """
 
 import argparse
@@ -25,6 +31,9 @@ SHIMS: dict[str, tuple[str, list[str]]] = {
     "arch-map": ("system-diagnostics/scripts/diagnose.py", ["arch-map"]),
     "transcript-audit": ("system-diagnostics/scripts/diagnose.py", ["transcript-audit"]),
     "plan-status": ("frontier-architect/scripts/plan_engine.py", ["plan-status"]),
+    "repo-brief": ("system-diagnostics/scripts/diagnose.py", ["brief"]),
+    "commit-hint": ("system-diagnostics/scripts/diagnose.py", ["commit-hint"]),
+    "plan-doctor": ("frontier-architect/scripts/plan_engine.py", ["plan-doctor"]),
 }
 GIT_ALIAS = "pr-desc"
 

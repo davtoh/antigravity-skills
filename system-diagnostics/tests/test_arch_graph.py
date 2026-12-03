@@ -70,6 +70,28 @@ class ArchGraphTests(unittest.TestCase):
         self.assertEqual(arch_graph.find_symbol(g, "nope"), [])
         self.assertIn("No definition", arch_graph.format_symbol([], "nope"))
 
+    def test_py_return_type_dotted_lookup_and_js_globals(self):
+        (self.root / "pkg/typed.py").write_text("class Svc:\n    def ping(self, x: int) -> bool:\n        return bool(x)\n")
+        (self.root / "web/overlay.js").write_text(
+            "window.OverlayControlBar = {\n  mount(opts) { return opts; },\n  sync: function(a) { return a; }\n};\n"
+            "const LocalBox = { open() {} };\n"
+        )
+        g = arch_graph.build_graph(self.root)
+        self.assertEqual(arch_graph.find_symbol(g, "Svc.ping")[0]["sig"], "(self, x: int) -> bool")
+        self.assertEqual(arch_graph.find_symbol(g, "Engine.run")[0]["location"], "pkg/core.py:2")
+        self.assertEqual(arch_graph.find_symbol(g, "OverlayControlBar")[0]["kind"], "global")
+        self.assertEqual(arch_graph.find_symbol(g, "mount")[0]["sig"], "(opts)")
+        self.assertEqual(arch_graph.find_symbol(g, "sync")[0]["sig"], "(a)")
+        self.assertEqual(arch_graph.find_symbol(g, "LocalBox")[0]["kind"], "object")
+
+    def test_schema_bump_invalidates_stale_cache(self):
+        cache = self.root / arch_graph.CACHE_REL
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"schema": 1, "files": {"stale.py": {"stamp": [1, 1], "symbols": [], "imports": [], "calls": []}}}))
+        g = arch_graph.build_graph(self.root)
+        self.assertNotIn("stale.py", g["files"])
+        self.assertEqual(json.loads(cache.read_text())["schema"], arch_graph.SCHEMA)
+
 
 if __name__ == "__main__":
     unittest.main()

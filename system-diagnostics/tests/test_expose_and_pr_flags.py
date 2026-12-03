@@ -111,6 +111,13 @@ class ExposeCliTest(unittest.TestCase):
             self.assertEqual(expose_cli.cmd_expose(args), 0)
         self.assertFalse(self.bin.exists())
 
+    def test_curated_allowlist_and_four_gate_policy(self):
+        expected = {"diagnose", "pr-desc", "mini-ci", "arch-map", "transcript-audit", "plan-status", "repo-brief", "commit-hint", "plan-doctor"}
+        self.assertEqual(set(expose_cli.SHIMS), expected)
+        self.assertIn("4-Gate Exposure Allowlist Policy", expose_cli.__doc__ or "")
+        for name in ("repo-brief", "commit-hint", "plan-doctor"):
+            self.assertIsNotNone(expose_cli.render_shim(name, windows=False))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,9 +34,9 @@
 - [x] **system-diagnostics/tests/**: Add unit tests for Python + JS symbol lookup, caller edges, reverse dependents, and incremental cache refresh.
 - [x] **skills/AGENTS.md**: Document `--symbol` and `--dependents` quick-lookup commands so `research` subagents and planners use them before guessing paths/signatures.
 
-## Milestone 4: A5 Continuous Retrospective History & Recipe Evolution *(Deferred to Next Turn / Milestone)*
-- [ ] **frontier-architect/scripts/retro_history.py**: Implement append-only `.frontier/retro_history.jsonl` ledger (`record`, `show`, `trend`) tracking retro baseline CIDs, metrics, proposed vs landed fixes, and `>= 2` recurrence escalation.
-- [ ] **frontier-architect/scripts/plan_engine.py & plan_cli_helpers.py**: Register `retro-history` CLI command (keeping `plan_engine.py` `< 350 L`).
-- [ ] **frontier-architect/references/retrospective-recipe.md, retrospective-gemini.md & retrospective-claude.md**: Require reading `retro-history trend` at start of every retrospective, recording outcomes at end, and proposing recipe/prompt refinements when a defect recurs `>= 2` times.
-- [ ] **Seed Continuous History**: Seed Dec 01 v1/v2/v3 retrospective entries into `skills/.frontier/retro_history.jsonl` (or verify CLI recording).
-- [ ] **frontier-architect/tests/**: Add unit tests for `retro_history` recording, trend aggregation, and recurrence escalation.
+## Milestone 4: A5 Continuous Retrospective History & Recipe Evolution
+- [x] **frontier-architect/scripts/retro_history.py**: Implement append-only `.frontier/retro_history.jsonl` ledger (`record`, `show`, `trend`) tracking retro baseline CIDs, metrics, proposed vs landed fixes, and `>= 2` recurrence escalation.
+- [x] **frontier-architect/scripts/plan_engine.py & plan_cli_helpers.py**: Register `retro-history` CLI command (keeping `plan_engine.py` `< 350 L`).
+- [x] **frontier-architect/references/retrospective-recipe.md, retrospective-gemini.md & retrospective-claude.md**: Require reading `retro-history trend` at start of every retrospective, recording outcomes at end, and proposing recipe/prompt refinements when a defect recurs `>= 2` times.
+- [x] **Seed Continuous History**: Seed Dec 01 v1/v2/v3 retrospective entries into `skills/.frontier/retro_history.jsonl` (or verify CLI recording).
+- [x] **frontier-architect/tests/**: Add unit tests for `retro_history` recording, trend aggregation, and recurrence escalation.

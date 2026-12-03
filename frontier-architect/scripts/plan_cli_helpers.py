@@ -305,7 +305,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--cid", default=None, help="Conversation ID to auto-populate --steps and --retries from transcript")
     p_retro.add_argument("--brain-dir", default=None, help="Optional brain dir override for --cid")
     p_retro.add_argument("--escalate", help="Root cause escalated to /app-debugger")
-    p_retro.add_argument("--learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
+    p_retro.add_argument("--learn", "--learn-project", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
     p_retro.add_argument("--went-well", "--notes", "--summary", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")

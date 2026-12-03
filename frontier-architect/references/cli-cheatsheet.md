@@ -123,7 +123,9 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" commit-hint 
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose            # inspect shims + PATH status
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --install [--bin-dir DIR] [--git-alias]
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --uninstall
-# Shims: diagnose, pr-desc, mini-ci, plan-status, arch-map, transcript-audit (default ~/.local/bin; foreign files are never overwritten).
+# Curated allowlist (4-gate policy: human workflow, read-only/dry-run default, collision-free name, tested+documented):
+#   diagnose, pr-desc, mini-ci, arch-map, transcript-audit, plan-status, repo-brief, commit-hint, plan-doctor
+#   (default ~/.local/bin; foreign files are never overwritten).
 # Agents: when a user asks for `pr-description`, offer `expose --install` once, then run `pr-desc --copy`.
 
 # Package standalone .skill archive (resolves SSOT shims into full scripts & strips tests/evals per /skill-creator)

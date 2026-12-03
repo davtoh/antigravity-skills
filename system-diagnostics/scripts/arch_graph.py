@@ -23,18 +23,27 @@ except ImportError:
     from . import surface_scanners
 
 CACHE_REL = ".diagnostics/code_graph.json"
-SCHEMA = 1
+SCHEMA = 2
 _JS_DEF = re.compile(
     r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+(?P<fn>[A-Za-z_$][\w$]*)\s*(?P<fsig>\([^)]*\))"
     r"|class\s+(?P<cls>[A-Za-z_$][\w$]*)"
-    r"|(?:const|let|var)\s+(?P<var>[A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?P<vsig>\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>)", re.M)
+    r"|(?:const|let|var)\s+(?P<var>[A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?P<vsig>\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>)"
+    r"|^\s*(?:window|globalThis|global)\.(?P<gname>[A-Za-z_$][\w$]*)\s*=\s*(?:(?:async\s+)?function\s*(?P<gsig>\([^)]*\))|\{|class\b|[A-Za-z_$(\[])"
+    r"|^\s*(?:export\s+)?(?:const|let|var)\s+(?P<oname>[A-Za-z_$][\w$]*)\s*=\s*(?:\{|\(function\b)"
+    r"|^\s*(?:async\s+)?(?P<mname>[A-Za-z_$][\w$]*)\s*(?::\s*(?:async\s+)?function\s*(?P<msig1>\([^)]*\))|(?P<msig2>\([^)]*\))\s*\{)",
+    re.M,
+)
 _JS_IMPORT = re.compile(r"""(?:\bimport\s[^'"]*?from\s*|\bimport\s*|\brequire\(\s*|\bexport\s[^'"]*?from\s*)['"]([^'"]+)['"]""")
 _JS_CALL = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(|\.([A-Za-z_$][\w$]*)\s*\(")
-_JS_KEYWORDS = frozenset({"if", "for", "while", "switch", "catch", "function", "return", "typeof", "await", "import", "require"})
+_JS_KEYWORDS = frozenset({"if", "for", "while", "switch", "catch", "function", "return", "typeof", "await", "import", "require", "else", "try", "finally", "constructor"})
 
 
 def _py_sig(node: ast.AST) -> str:
-    return f"({ast.unparse(node.args)})" if hasattr(node, "args") else ""  # type: ignore[attr-defined]
+    if not hasattr(node, "args"):
+        return ""
+    sig = f"({ast.unparse(node.args)})"  # type: ignore[attr-defined]
+    ret = getattr(node, "returns", None)
+    return f"{sig} -> {ast.unparse(ret)}" if ret is not None else sig
 
 
 def _py_imports(tree: ast.Module) -> list[str]:
@@ -84,9 +93,11 @@ def _index_js(text: str) -> dict[str, Any]:
     def_lines = set()
     for m in _JS_DEF.finditer(text):
         line = text.count("\n", 0, m.start()) + 1
-        name = m.group("fn") or m.group("cls") or m.group("var")
-        kind = "class" if m.group("cls") else "function"
-        sig = m.group("fsig") or m.group("vsig") or ""
+        name = m.group("fn") or m.group("cls") or m.group("var") or m.group("gname") or m.group("oname") or m.group("mname")
+        if not name or name in _JS_KEYWORDS:
+            continue
+        kind = "class" if m.group("cls") else "global" if m.group("gname") else "object" if m.group("oname") else "method" if m.group("mname") else "function"
+        sig = m.group("fsig") or m.group("vsig") or m.group("gsig") or m.group("msig1") or m.group("msig2") or ""
         symbols.append({"name": name, "kind": kind, "line": line, "sig": sig, "owner": ""})
         def_lines.add((name, line))
     for m in _JS_CALL.finditer(text):
@@ -144,14 +155,15 @@ def build_graph(root: Path, use_cache: bool = True) -> dict[str, Any]:
 
 
 def find_symbol(graph: dict[str, Any], name: str) -> list[dict[str, Any]]:
-    """Exact-name definitions with ``file:line``, signature and direct callers."""
+    """Exact-name (or ``Owner.symbol``) definitions with ``file:line``, signature and direct callers."""
+    owner_q, sym_q = name.rsplit(".", 1) if "." in name else (None, name)
+    callers = sorted(f"{crel}:{ln}" for crel, ce in graph["files"].items() for cn, ln in ce["calls"] if cn == sym_q)
     results = []
     for rel, entry in graph["files"].items():
         for s in entry["symbols"]:
-            if s["name"] != name:
+            if s["name"] != sym_q or (owner_q is not None and s["owner"] != owner_q):
                 continue
-            callers = [f"{crel}:{ln}" for crel, ce in graph["files"].items() for cn, ln in ce["calls"] if cn == name]
-            results.append({**s, "file": rel, "location": f"{rel}:{s['line']}", "callers": sorted(callers)})
+            results.append({**s, "file": rel, "location": f"{rel}:{s['line']}", "callers": callers})
     return results
 
 
