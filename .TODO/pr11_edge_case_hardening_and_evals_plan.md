@@ -70,12 +70,12 @@
 
 ---
 
-## Milestone 3: `system-diagnostics` Session 3 Bug-Class Guards & Brief Hardening *(Active)*
+## Milestone 3: `system-diagnostics` Session 3 Bug-Class Guards & Brief Hardening
 
-- [ ] **system-diagnostics/scripts/ast_guard_rules.py**: Remove generic `"list_devices"` / bare `"dshow"` repo-wide suppression from `WIN_DSHOW_REGISTRY_ONLY_ENUM` (require COM/FFmpeg signals scoped appropriately); trace `cv2.imwrite` path argument sanitization directly instead of skipping on unrelated `safe_*`/`slug`/`re.sub` names and include module-level `imwrite` calls; narrow `SILENT_SHAPE_SKIP` so ordinary `len(...)` skips don't false-positive while catching `with`/`try`-nested shape skips.
-- [ ] **system-diagnostics/scripts/js_guard_rules.py**: Handle JS regex literals safely in `_strip_js_comments`; allow `duration > 0` / `loadeddata` / `canplaythrough` gates in `JS_VIDEO_SEEK_BEFORE_READY` and remove brittle 400-char lookahead truncation; handle escaped quotes in `JS_IMG_ONERROR_HIDE` and exempt sibling-fallback reveals.
-- [ ] **system-diagnostics/scripts/brief_sections.py**: Guard `spikes` section per-file against non-dict JSON and non-numeric `timebox_days` so one malformed SPIKE never degrades the entire section to `UNAVAILABLE`.
-- [ ] **system-diagnostics/tests/test_session3_bug_guards.py**: Add FP/FN regression tests for all 4 Session 3 guard rules and add malformed-SPIKE tests to `system-diagnostics/tests/test_brief.py`.
+- [x] **system-diagnostics/scripts/ast_guard_rules.py**: Remove generic `"list_devices"` / bare `"dshow"` repo-wide suppression from `WIN_DSHOW_REGISTRY_ONLY_ENUM` (require COM/FFmpeg signals scoped appropriately); trace `cv2.imwrite` path argument sanitization directly instead of skipping on unrelated `safe_*`/`slug`/`re.sub` names and include module-level `imwrite` calls; narrow `SILENT_SHAPE_SKIP` so ordinary `len(...)` skips don't false-positive while catching `with`/`try`-nested shape skips.
+- [x] **system-diagnostics/scripts/js_guard_rules.py**: Handle JS regex literals safely in `_strip_js_comments`; allow `duration > 0` / `loadeddata` / `canplaythrough` gates in `JS_VIDEO_SEEK_BEFORE_READY` and remove brittle 400-char lookahead truncation; handle escaped quotes in `JS_IMG_ONERROR_HIDE` and exempt sibling-fallback reveals.
+- [x] **system-diagnostics/scripts/brief_sections.py**: Guard `spikes` section per-file against non-dict JSON and non-numeric `timebox_days` so one malformed SPIKE never degrades the entire section to `UNAVAILABLE`.
+- [x] **system-diagnostics/tests/test_session3_bug_guards.py**: Add FP/FN regression tests for all 4 Session 3 guard rules and add malformed-SPIKE tests to `system-diagnostics/tests/test_brief.py`.
 
 ### Verifier (Milestone 3)
 - `python -m unittest system-diagnostics/tests/test_session3_bug_guards.py system-diagnostics/tests/test_js_guard_rules.py system-diagnostics/tests/test_brief.py`
@@ -83,7 +83,7 @@
 
 ---
 
-## Milestone 4: `skill-creator` Evals Parity & Full PR #11 Sign-Off *(Deferred to Next Turn / Milestone)*
+## Milestone 4: `skill-creator` Evals Parity & Full PR #11 Sign-Off *(Active)*
 
 - [ ] **frontier-architect/evals/evals.json**: Add eval cases covering SPIKE ledger lifecycle (`spike init`/`verdict`/`promote`), portfolio routing (`plan-status`/`plans`/`portfolio` vs `status <slug>`), and drift repair (`plan-doctor` + advisories).
 - [ ] **frontier-architect/evals/trigger_eval.json**: Add balanced positive/negative trigger queries for portfolio/drift checks and SPIKE verdict/promotion flows.
