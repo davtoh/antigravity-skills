@@ -97,7 +97,12 @@ def _tokens(message: Any) -> dict[str, int] | None:
             "cache_read": pick("cache_read_input_tokens"), "cache_creation": pick("cache_creation_input_tokens")}
 
 
-def _result_markers(tool: str, cmd: str, text: str, fail: str | None) -> list[str]:
+def _is_bg_launch(inp: Any) -> bool:
+    val = inp.get("run_in_background") if isinstance(inp, dict) else None
+    return val is True or (isinstance(val, str) and val.strip().lower() == "true")
+
+
+def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: bool = False) -> list[str]:
     marks: list[str] = []
     # Only a real diagnose/cdp_inspect run counts: Read/Write results and heredoc edits merely quote the strings.
     not_a_run = tool != "run_command" or not _CDP_RUN_RE.search(cmd) or "<<" in cmd
@@ -111,7 +116,9 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None) -> list[st
         marks.append("changelog_add")
     if tool == "run_command" and not fail and _PIPE_TRIM_RE.search(cmd) and _FAIL_TEXT_RE.search(text):
         marks.append("masked_failure")
-    if tool == "invoke_subagent" and "background" in text[:300].lower():
+    if tool == "run_command" and "plan_engine.py" in cmd and "<<" not in cmd and "Suggested Commit" in text:
+        marks.append("commit_hint_tool")  # advance/retrospective printed the hint (credited; echo tracked separately)
+    if is_bg and not fail:
         marks.append("bg_launch")
     if fail and is_user_rejected(text):
         marks.append("user_rejected")
@@ -144,7 +151,7 @@ def _text_markers(role: str, raw: str) -> list[str]:
     return marks
 
 
-def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | None, calls: dict[str, tuple[str, str]]) -> dict[str, Any] | None:
+def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | None, calls: dict[str, tuple[str, str, bool]]) -> dict[str, Any] | None:
     if not isinstance(block, dict):
         return None
     btype = block.get("type")
@@ -158,7 +165,7 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         step = _base(rec, "assistant", "tool_call", agent)
         name = str(block.get("name") or "")
         step.update(tool=CANONICAL_TOOLS.get(name, name), args=_tool_args(block.get("input")), call_id=str(block.get("id") or ""))
-        calls[step["call_id"]] = (step["tool"], step["args"]["command"])
+        calls[step["call_id"]] = (step["tool"], step["args"]["command"], step["tool"] == "invoke_subagent" and _is_bg_launch(block.get("input")))
         if step["tool"] == "run_command" and ("debug-retro" in step["args"]["command"] or "/app-debugger" in step["args"]["command"]):
             step["markers"] = ["debug_retro"]
         return step
@@ -168,17 +175,17 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         match = _EXIT_RE.search(text)
         step.update(call_id=str(block.get("tool_use_id") or ""), error=err, ok=not err, text_snippet=_snippet(text),
                     exit_code=int(match.group(1)) if match else None)
-        step["tool"], cmd = calls.get(step["call_id"], ("", ""))
+        step["tool"], cmd, is_bg = calls.get(step["call_id"], ("", "", False))
         step["fail"] = _result_failure(step["tool"], cmd, text, err)
         step["usage_error"] = step["fail"] == "cmd_fail" and is_cli_usage_error(text)
         step["fail_note"] = failure_snippet(text) if step["fail"] else ""
-        step["markers"] = _result_markers(step["tool"], cmd, text, step["fail"])
+        step["markers"] = _result_markers(step["tool"], cmd, text, step["fail"], is_bg)
         return step
     return None
 
 
 def _file_steps(path: Path, agent: str | None, start: int) -> Iterator[dict[str, Any]]:
-    calls: dict[str, tuple[str, str]] = {}
+    calls: dict[str, tuple[str, str, bool]] = {}
     idx = start
     for rec in iter_records(path):
         role = rec.get("type")

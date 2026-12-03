@@ -250,7 +250,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
         "retro_entries": len(entries), "backfilled_entries": backfilled, "integrity_issues": check_retro_integrity(entries),
         "went_well": went_well, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
         "tool_gaps": tool_gaps, "escalations": escalations,
-        "latest_retro_at": max((str(e.get("timestamp") or "") for e in entries), default=str(ps.get("updated_at") or "")),
+        "latest_retro_at": max((str(e.get("timestamp") or "") for e in entries), default=""),
         "cids": _dedupe_cids([*entry_cids, *active_fcids]), "transcripts": rows, "transcripts_unavailable": rows is None,
         "next_step": "Run `diagnose.py scan` on touched packages, or invoke `/learn` to promote project/skill candidates.",
     }

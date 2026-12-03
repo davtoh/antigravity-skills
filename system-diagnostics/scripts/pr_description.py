@@ -4,6 +4,7 @@
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +23,24 @@ def _run_git(root: Path, *args: str) -> str:
         return res.stdout.strip() if res.returncode == 0 else ""
     except Exception:
         return ""
+
+
+def copy_to_clipboard(text: str) -> bool:
+    """Copy ``text`` via the first available OS clipboard tool; return True on success."""
+    cands = {
+        "darwin": [["pbcopy"]],
+        "win32": [["clip"]],
+    }.get(sys.platform, [["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]])
+    for cmd in cands:
+        if not shutil.which(cmd[0]):
+            continue
+        try:
+            enc = "utf-16" if sys.platform == "win32" else "utf-8"
+            if subprocess.run(cmd, input=text.encode(enc), timeout=5.0).returncode == 0:
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def _resolve_base_ref(root: Path, explicit_base: str | None) -> str:
@@ -120,13 +139,22 @@ def build_pr_description(
     plan: str | None = None,
     target_log: str = "CHANGELOG.md",
     recent: int = 5,
+    head: str = "HEAD",
 ) -> dict[str, Any]:
-    """Build structured PR description metadata and formatted Markdown."""
-    branch = _run_git(root, "branch", "--show-current") or "HEAD"
+    """Build structured PR description metadata and formatted Markdown.
+
+    ``head`` is the target ref to describe (default ``HEAD``); an unknown ref raises ``ValueError``.
+    """
+    head = head or "HEAD"
+    if head != "HEAD" and not _run_git(root, "rev-parse", "--verify", f"{head}^{{commit}}"):
+        raise ValueError(f"unknown head ref: {head}")
+    current = _run_git(root, "branch", "--show-current") or "HEAD"
+    branch = current if head == "HEAD" else head
     base_ref = _resolve_base_ref(root, base)
-    rev_range = f"{base_ref}..HEAD" if base_ref and base_ref != branch else "-n 10"
-    commits = [ln for ln in _run_git(root, "log", rev_range, "--oneline").splitlines() if ln.strip()]
-    diff_stat = _run_git(root, "diff", "--stat", f"{base_ref}...HEAD") if base_ref and base_ref != branch else ""
+    ranged = bool(base_ref) and base_ref != branch
+    log_args = ["log", f"{base_ref}..{head}", "--oneline"] if ranged else ["log", "-n10", "--oneline", head]
+    commits = [ln for ln in _run_git(root, *log_args).splitlines() if ln.strip()]
+    diff_stat = _run_git(root, "diff", "--stat", f"{base_ref}...{head}") if ranged else ""
     plan_title, milestones = _load_plan_milestones(root, plan)
     changelog_items = _collect_changelog_items(root, target_log, max(1, recent))
     markdown = _format_pr_markdown(branch, base_ref, commits, diff_stat, plan_title, milestones, changelog_items)
@@ -139,15 +167,24 @@ def build_pr_description(
 def cmd_changelog_pr_description(args: argparse.Namespace) -> int:
     """CLI handler for ``diagnose.py changelog pr-description``."""
     root = Path(args.path or ".").resolve()
-    payload = build_pr_description(
-        root,
-        base=getattr(args, "base", None),
-        plan=getattr(args, "plan", None),
-        target_log=getattr(args, "target_log", "CHANGELOG.md") or "CHANGELOG.md",
-        recent=getattr(args, "recent", 5),
-    )
+    try:
+        payload = build_pr_description(
+            root,
+            head=getattr(args, "head", None) or "HEAD",
+            base=getattr(args, "base", None),
+            plan=getattr(args, "plan", None),
+            target_log=getattr(args, "target_log", "CHANGELOG.md") or "CHANGELOG.md",
+            recent=getattr(args, "recent", 5),
+        )
+    except ValueError as exc:
+        print(f"[pr-description] {exc}", file=sys.stderr)
+        return 2
     if getattr(args, "json", False):
         print(json.dumps(payload, indent=2))
     else:
         print(payload["markdown"], end="")
+    if getattr(args, "copy", False):
+        ok = copy_to_clipboard(payload["markdown"])
+        print("[pr-description] copied to clipboard" if ok else "[pr-description] no clipboard tool found; output not copied", file=sys.stderr)
+        return 0 if ok else 1
     return 0

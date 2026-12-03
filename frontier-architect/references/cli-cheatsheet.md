@@ -76,6 +76,14 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" transcript-a
 # Reconcile stale in_progress states, duplicate milestones, and uncheckboxed bullets
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" reconcile --root . [--apply]
 
+# Read-only portfolio overview: which plans are not_started / in_progress / completed (+ drift between ledger, **Status:** header and checkboxes)
+# States: not_started, in_progress, completed, stale, unknown, artifact. JSON: {total, counts, drifted, plans:[{slug, kind, state, ledger, header, done, total, drift[], path}]}
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-status --root . [--state in_progress] [--all] [--json] [--strict]
+
+# Repair plan drift. Dry run by default; --fix applies one category (header-sync | classify | stale-ledger | checkbox | all) and writes an undo record to .frontier/doctor_backup/<run_id>/
+# header-sync: **Status:** header (and in_progress ledger) follow the derived state · classify: artifact-named plans get kind=artifact and are closed · stale-ledger: ledger without plan file is closed · checkbox: unchecked boxes of completed plans are checked
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-doctor --root . [--fix <category|all>] [--undo <run_id|latest>] [--json]
+
 # Lookup historical plans, commit SHAs, and retrospective lessons
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" lookup "<keyword_or_sha>" --root .
 ```
@@ -106,6 +114,19 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog ad
 
 # Generate a PR description from branch commits, CHANGELOG.md, and completed plans
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog pr-description --base main --recent 5 --path .
+#   Describe another ref and copy to clipboard: add `--branch <ref> --copy` (OS-agnostic; exit 1 if no clipboard tool)
+
+# Suggested Commit for edits made outside `plan_engine advance` (retrospective follow-ups, unregistered work); read-only, never commits
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" commit-hint --root . --title "<imperative>" --verify "<cmd you ran>" [--plan .TODO/<file>.md] [--json]
+
+# Expose CLIs on user PATH (inspect-only by default; never edits repo files or shell rc files)
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose            # inspect shims + PATH status
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --install [--bin-dir DIR] [--git-alias]
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --uninstall
+# Curated allowlist (4-gate policy: human workflow, read-only/dry-run default, collision-free name, tested+documented):
+#   diagnose, pr-desc, mini-ci, arch-map, transcript-audit, plan-status, repo-brief, commit-hint, plan-doctor
+#   (default ~/.local/bin; foreign files are never overwritten).
+# Agents: when a user asks for `pr-description`, offer `expose --install` once, then run `pr-desc --copy`.
 
 # Package standalone .skill archive (resolves SSOT shims into full scripts & strips tests/evals per /skill-creator)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" package-skill all --out dist/

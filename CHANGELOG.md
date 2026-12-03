@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026-12-02] fix: Harden transcript auditor, Claude bg_launch detection, and batch obs show
+- **Type**: fix
+- **Summary**: Included write_file and normalized Windows paths in parallel_same_file_edits, tracked all subagent types in schedule_while_subagent, derived Claude bg_launch from tool_use run_in_background, and aligned observation_cli _show batch error handling with _transition.
+- **Files** (3):
+  - `system-diagnostics/scripts/transcript_auditor.py`
+  - `system-diagnostics/scripts/transcript_claude.py`
+  - `system-diagnostics/scripts/observation_cli.py`
+- **Verification**: 560 system-diagnostics tests, 47 app-debugger tests, frontier-architect tests PASS; diagnose.py audit & scan PASS
+
 ## [2026-11-28] feat: HUD Confirmation UX, Provenance Display & Plan-Engine Closure Gate
 - **Type**: feat
 - **Summary**: Add confirmed/resolved filters, resolution provenance badges, and one-click Confirm/Reopen actions in HUD drawer; warn on unresolved active OBS-NNN IDs during plan_engine.py advance.

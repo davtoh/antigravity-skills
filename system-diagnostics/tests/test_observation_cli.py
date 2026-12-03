@@ -124,6 +124,23 @@ class CliTests(unittest.TestCase):
         self.assertIn("OBS-001 -> confirmed", out2)
         self.assertIn("OBS-002 -> confirmed", out2)
 
+    def test_batch_show_missing_id_consistency(self):
+        self.add("First bug")
+        self.add("Second bug")
+        code, out = self.run_cli("show", "OBS-001", "OBS-999", "OBS-002")
+        self.assertEqual(code, 1)
+        self.assertIn("[diagnose observations show] Error: 'OBS-999' not found", out)
+        self.assertIn("OBS-001", out)
+        self.assertIn("OBS-002", out)
+
+        code_j, out_j = self.run_cli("show", "OBS-001", "OBS-999", "--json")
+        self.assertEqual(code_j, 1)
+        err_line, json_body = out_j.split("\n", 1)
+        self.assertIn("'OBS-999' not found", err_line)
+        parsed = json.loads(json_body)
+        self.assertIsInstance(parsed, list)
+        self.assertEqual([e["id"] for e in parsed], ["OBS-001"])
+
 
 if __name__ == "__main__":
     unittest.main()

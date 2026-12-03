@@ -29,14 +29,14 @@ Parent: `universal_debug_observation_connector_plan`, Milestone 2. The parent's 
 ## Pending After Plan (follow-ups; none block Milestone 3)
 
 Untested contract rows:
-- [ ] Selector uniqueness check (`querySelectorAll(sel).length === 1`) and the path fallback: needs a real-DOM test (Node fake DOM cannot).
-- [ ] Hover highlight (`onMove`) rect/box placement.
-- [ ] Review Gate: 2 attempts used; fixes from attempt 2 were not re-reviewed by a fresh reviewer (accepted by the user 2026-11-26).
-- [ ] Run `refactor-monolith`, `app-debugger`, `frontier-architect` suites before committing.
+- [x] Selector uniqueness check (`querySelectorAll(sel).length === 1`) and the path fallback: needs a real-DOM test (Node fake DOM cannot).
+- [x] Hover highlight (`onMove`) rect/box placement.
+- [x] Review Gate: 2 attempts used; fixes from attempt 2 were not re-reviewed by a fresh reviewer (accepted by the user 2026-11-26).
+- [x] Run `refactor-monolith`, `app-debugger`, `frontier-architect` suites before committing.
 
 Known limitations to improve (see "Known HUD limitations"):
-- [ ] Tag requests made from inside iframes (wrap the frame window's fetch/XHR).
-- [ ] Soft Pause for media inside iframes and shadow roots.
-- [ ] Stop removes a `fetch` wrapper the page installed during recording (restore only if `win.fetch` is still ours).
-- [ ] Closed shadow roots; WebSocket frames (contract v1 out of scope).
-- [ ] Strict SPIKE metric was 4/6 (inconclusive); re-run with an added fixture if strictness matters.
+- [x] Tag requests made from inside iframes (wrap the frame window's fetch/XHR).
+- [x] Soft Pause for media inside iframes and shadow roots.
+- [x] Stop removes a `fetch` wrapper the page installed during recording (restore only if `win.fetch` is still ours).
+- [x] Closed shadow roots; WebSocket frames (contract v1 out of scope).
+- [x] Strict SPIKE metric was 4/6 (inconclusive); re-run with an added fixture if strictness matters.

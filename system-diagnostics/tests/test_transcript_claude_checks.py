@@ -146,6 +146,21 @@ class TestSubagentMetrics(_Base):
         row = self.row([rec("assistant", use("1", "ScheduleWakeup", delaySeconds="60"))])
         self.assertEqual(row["schedule_while_subagent"], 0)
 
+    def test_foreground_agent_mentioning_background_not_flagged_as_bg_launch(self) -> None:
+        row = self.row([
+            rec("assistant", use("1", "Agent", prompt="inspect worker")),
+            rec("user", result("1", "Inspected the background worker and found no issues.")),
+            rec("assistant", use("2", "Read", file_path="/p/a.py"), use("3", "ScheduleWakeup", delaySeconds="60")),
+        ])
+        self.assertEqual((row["reads_while_pending"], row["schedule_while_subagent"]), (0, 0))
+
+        bg_row = self.row([
+            rec("assistant", use("1", "Agent", prompt="x", run_in_background=True)),
+            rec("user", result("1", "Started agent.")),
+            rec("assistant", use("2", "ScheduleWakeup", delaySeconds="60")),
+        ])
+        self.assertEqual(bg_row["schedule_while_subagent"], 1)
+
 
 class TestPlanModeAndMarkers(_Base):
     def test_plan_mode_allowance_one_enter_two_exits(self) -> None:
@@ -166,6 +181,18 @@ class TestPlanModeAndMarkers(_Base):
         row = self.row([rec("assistant", text("Suggested Commit: feat(x): [Plan - M1] do it"))])
         self.assertTrue(row["has_commit_hint"])
         self.assertFalse(self.row([rec("user", text("Suggested Commit please"))])["has_commit_hint"])
+
+    def test_tool_printed_commit_hint_is_credited_but_not_echoed(self) -> None:
+        row = self.row([
+            rec("assistant", bash("1", "sh py.sh plan_engine.py advance plan")),
+            rec("user", result("1", "Commit: N/A\n  Suggested Commit: feat(x): [P - M1] do it")),
+        ])
+        self.assertTrue(row["has_commit_hint"])
+        self.assertFalse(row["commit_hint_echoed"])
+        quoted = self.row([rec("assistant", use("1", "Read", file_path="/p/a.md")), rec("user", result("1", "Suggested Commit: x"))])
+        self.assertFalse(quoted["has_commit_hint"])
+        echoed = self.row([rec("assistant", text("Suggested Commit: feat(x): y"))])
+        self.assertTrue(echoed["commit_hint_echoed"])
 
     def test_changelog_add_counts_successes_and_skips_help(self) -> None:
         row = self.row([
@@ -224,7 +251,7 @@ class TestCuesAndShape(_Base):
     def test_row_shape_is_antigravity_row_plus_documented_keys(self) -> None:
         row = self.row([rec("user", text("go")), rec("assistant", text("done"), model="m", usage={"input_tokens": 1, "output_tokens": 2})])
         self.assertEqual([k for k in GEMINI_KEYS if k not in row], [])
-        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["masked_failures", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
 
     def test_heavy_token_totals_add_a_note_but_never_change_the_grade(self) -> None:
         row = self.row([rec("assistant", text("x"), usage={"cache_read_input_tokens": 6_000_000, "output_tokens": 300_000})])

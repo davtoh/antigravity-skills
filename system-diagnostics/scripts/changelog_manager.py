@@ -259,6 +259,8 @@ def register_parser(sub: Any) -> None:
     p_pr.add_argument("--path", "--root", dest="path", default=None, help="Repository root path")
     p_pr.add_argument("--target-log", default="CHANGELOG.md", help="Target log filename")
     p_pr.add_argument("--base", default=None, help="Base branch for git log/diff (auto-detects main/master)")
+    p_pr.add_argument("--branch", "--head", dest="head", default="HEAD", help="Target ref to describe (default: HEAD)")
+    p_pr.add_argument("--copy", action="store_true", help="Also copy the Markdown to the OS clipboard")
     p_pr.add_argument("--plan", default=None, help="Optional .TODO/ plan path or slug")
     p_pr.add_argument("--recent", type=int, default=5, help="Recent changelog entries to include")
     p_pr.add_argument("--json", action="store_true", help="Output JSON format")

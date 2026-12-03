@@ -149,15 +149,8 @@ def resolve_plan_path(root: Path, target: str | None = None) -> Path | None:
                 return p
         return None
 
-    state = load_json(get_frontier_dir(root) / "state.json", {})
-    active_path = state.get("active_plan", {}).get("plan_path")
-    if active_path:
-        p = (root / active_path).resolve()
-        if p.is_file():
-            return p
-
-    discovered = discover_plans(root)
-    return discovered[0] if discovered else None
+    from plan_reconcile import pick_default_plan
+    return pick_default_plan(root)
 
 
 def _calc_active_milestone(milestones: list[dict[str, Any]]) -> int:

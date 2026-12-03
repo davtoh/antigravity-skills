@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Append-only continuous retrospective history ledger (`.frontier/retro_history.jsonl`)."""
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+HISTORY_REL = Path(".frontier") / "retro_history.jsonl"
+
+
+def history_path(root: Path) -> Path:
+    return root / HISTORY_REL
+
+
+def load_entries(root: Path) -> list[dict[str, Any]]:
+    p = history_path(root)
+    if not p.is_file():
+        return []
+    out: list[dict[str, Any]] = []
+    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            obj = json.loads(ln)
+            if isinstance(obj, dict):
+                out.append(obj)
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def _write_entries(root: Path, entries: list[dict[str, Any]]) -> Path:
+    p = history_path(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    body = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
+    p.write_bytes(body.encode("utf-8"))
+    return p
+
+
+def _split_tokens(values: list[str] | None) -> list[str]:
+    out: list[str] = []
+    for raw in values or []:
+        for tok in raw.replace(",", " ").split():
+            tok = tok.strip()
+            if tok and tok not in out:
+                out.append(tok)
+    return out
+
+
+def record_entry(root: Path, entry: dict[str, Any], force: bool = False) -> tuple[bool, Path]:
+    entries = load_entries(root)
+    scope = str(entry.get("scope") or "").strip()
+    if not force and scope and any(e.get("scope") == scope for e in entries):
+        return False, history_path(root)
+    entries.append(entry)
+    return True, _write_entries(root, entries)
+
+
+def compute_trend(entries: list[dict[str, Any]], window: int = 5) -> dict[str, Any]:
+    sliced = entries[-window:] if window > 0 else entries
+    counts: dict[str, list[str]] = {}
+    for e in sliced:
+        scope = str(e.get("scope") or e.get("date") or "unknown")
+        for tag in e.get("findings") or []:
+            counts.setdefault(str(tag), []).append(scope)
+    escalations = sorted(
+        [{"finding": tag, "count": len(scopes), "scopes": scopes} for tag, scopes in counts.items() if len(scopes) >= 2],
+        key=lambda x: (-x["count"], x["finding"]),
+    )
+    freq = {k: len(v) for k, v in sorted(counts.items(), key=lambda kv: (-len(kv[1]), kv[0]))}
+    return {"window": window, "total_entries": len(entries), "inspected": len(sliced), "frequencies": freq, "escalations": escalations}
+
+
+def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
+    p = sub.add_parser("retro-history", parents=[root_parent], help="Append-only retrospective history and recurrence trend tracker")
+    rsub = p.add_subparsers(dest="retro_action")
+    rec = rsub.add_parser("record", parents=[root_parent], help="Append a retrospective record")
+    rec.add_argument("--date", required=True, help="ISO date (YYYY-MM-DD)")
+    rec.add_argument("--scope", required=True, help="Retrospective scope/slug")
+    rec.add_argument("--cids", nargs="+", required=True, help="Audited conversation IDs")
+    rec.add_argument("--findings", nargs="*", default=[], help="Normalized defect/finding tags")
+    rec.add_argument("--steps-avg", type=float, default=None, help="Mean execution steps")
+    rec.add_argument("--fails-avg", type=float, default=None, help="Mean execution failures")
+    rec.add_argument("--notes", default="", help="Optional summary notes")
+    rec.add_argument("--force", action="store_true", help="Append even if scope was already recorded")
+    rec.add_argument("--json", action="store_true", help="Output JSON")
+    shw = rsub.add_parser("show", parents=[root_parent], help="Show recent retrospective records")
+    shw.add_argument("--limit", type=int, default=10, help="Max records to display (default: 10)")
+    shw.add_argument("--json", action="store_true", help="Output JSON")
+    trd = rsub.add_parser("trend", parents=[root_parent], help="Aggregate finding frequencies and escalate >=2 recurrences")
+    trd.add_argument("--window", type=int, default=5, help="Trailing record window (default: 5)")
+    trd.add_argument("--json", action="store_true", help="Output JSON")
+
+
+def _cmd_record(root: Path, args: argparse.Namespace) -> int:
+    entry: dict[str, Any] = {
+        "date": args.date,
+        "scope": args.scope,
+        "cids": _split_tokens(args.cids),
+        "findings": _split_tokens(args.findings),
+        "steps_avg": args.steps_avg,
+        "fails_avg": args.fails_avg,
+        "notes": args.notes,
+    }
+    written, path = record_entry(root, entry, force=args.force)
+    payload = {"recorded": written, "path": str(path), "entry": entry}
+    if getattr(args, "json", False):
+        print(json.dumps(payload, indent=2))
+    elif written:
+        print(f"[retro_history] Recorded '{args.scope}' -> {path}")
+    else:
+        print(f"[retro_history] Scope '{args.scope}' already recorded; pass --force to append.")
+    return 0
+
+
+def _cmd_show(root: Path, args: argparse.Namespace) -> int:
+    entries = load_entries(root)[-max(1, args.limit) :]
+    if getattr(args, "json", False):
+        print(json.dumps(entries, indent=2))
+        return 0
+    if not entries:
+        print("[retro_history] No retrospective entries recorded yet.")
+        return 0
+    for e in entries:
+        tags = ", ".join(e.get("findings") or []) or "-"
+        print(f"{e.get('date', '?')} | {e.get('scope', '?')} | cids={len(e.get('cids') or [])} | steps={e.get('steps_avg')} | fails={e.get('fails_avg')} | findings=[{tags}]")
+    return 0
+
+
+def _cmd_trend(root: Path, args: argparse.Namespace) -> int:
+    report = compute_trend(load_entries(root), window=args.window)
+    if getattr(args, "json", False):
+        print(json.dumps(report, indent=2))
+        return 0
+    print(f"[retro_history] Trend across {report['inspected']}/{report['total_entries']} record(s) (window={report['window']}):")
+    if not report["frequencies"]:
+        print("  No finding tags recorded.")
+        return 0
+    for tag, cnt in report["frequencies"].items():
+        flag = "  ESCALATE (recurrence >= 2: fix SSOT tool or recipe rule)" if cnt >= 2 else ""
+        print(f"  {tag:<32} {cnt}{flag}")
+    return 0
+
+
+def cmd_retro_history(root: Path, args: argparse.Namespace) -> int:
+    action = getattr(args, "retro_action", None) or "show"
+    if action == "record":
+        return _cmd_record(root, args)
+    if action == "trend":
+        return _cmd_trend(root, args)
+    return _cmd_show(root, args)

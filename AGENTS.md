@@ -10,7 +10,7 @@ This document serves as persistent operational memory across conversations for A
 
 - **`frontier-architect/`**: SOTA system architecture, SPIKE protocols, cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
-  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `package-skill`).
+  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `expose`, `commit-hint`, `package-skill`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.
   - `scripts/skill_packager.py`: Standalone `/skill-creator`-compliant bundler (`diagnose.py package-skill`) that temp-stages skills, materializes SSOT shims into full scripts, and strips `tests/` & `evals/`.
   - `scripts/static_auditor.py` & `scripts/shadow_prober.py`: Virtualenv typecheckers (`ruff`/`mypy`), platform import smells, callable smoke checks, and polyglot AST/lexer scanner.
@@ -19,6 +19,7 @@ This document serves as persistent operational memory across conversations for A
 - **In-Flight Tool Elevation Rule (SSOT)**: Always fix shared diagnostic bugs in `system-diagnostics/scripts/` and run `system-diagnostics/tests/`—never overwrite thin delegating shims with forked code copies.
 - **Transcript audit (Claude + Antigravity)**: `diagnose.py transcript-audit --vendor claude` reads `~/.claude/projects/`; cue calibration lives in `system-diagnostics/scripts/transcript_cues.py` / `transcript_checks.py` (questions and pasted content are not corrections; `fails` is a floor, see `masked_failures`).
 - **Debug observation connector**: HUD observations (`diagnose.py observations`, `brief`), wire contract v1 in `system-diagnostics/references/observation-connector-contract.md`, workflow in `references/observations.md`; `/frontier-architect audit` follows `frontier-architect/references/audit-recipe.md`. Default-off (`FRONTIER_DEBUG_OBSERVATIONS=1`), loopback only, never commit `.diagnostics/`.
+- **Code-graph quick lookups (use before manual `read_file` sweeps or guessing paths/signatures)**: `diagnose.py arch-map --path . --symbol <name>` (supports dotted `Class.method` lookup, Python return-type sigs, and JS `window.<Name>` globals/object methods) → exact `file:line`, signature, direct callers; `diagnose.py arch-map --path . --dependents <repo/relative/file>` → reverse imports. Backed by `system-diagnostics/scripts/arch_graph.py` (Python `ast` + JS/TS regex scanner, cached in `.diagnostics/code_graph.json`, mtime incremental; add `--json` for structured output; exit 1 when nothing found).
 - **`.TODO/`**: Active implementation plans and architectural roadmaps.
 
 ---
@@ -56,6 +57,7 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
 9. **No sleep-waits:** never `sleep N; cat <log>` or `Start-Sleep`; use reactive background execution (`WaitMsBeforeAsync` in Antigravity; `run_in_background` or `Monitor` in Claude) and read on completion.
 10. **Python launcher:** in repos with `.venv`, prefer `.venv\Scripts\python.exe` (Windows) / `.venv/bin/python` (POSIX); run skill CLI scripts via `sh "<skill_dir>/scripts/py.sh"` (POSIX) or `& "<skill_dir>/scripts/py.cmd"` (Windows PowerShell), never an unverified bare `python` or `python3`.
 11. **Backlogs & commit hints:** register any `.TODO/*.md` backlog with `plan_engine.py init <path> --backlog --verify "<cmd>"` before working it (never hand-write `[x]` status blocks); when code changed and no `advance` ran, still echo a structured `Suggested Commit` (§5) and never commit without consent.
+12. **No piped verifiers:** never end a test/audit/verify command with `| head`/`| tail` (the pipe's exit code hides failures); redirect to a file and read it, or use `set -o pipefail`.
 
 ---
 

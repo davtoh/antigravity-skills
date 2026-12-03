@@ -218,6 +218,28 @@ class TestRecordingIdStamping(unittest.TestCase):
             mw({"REQUEST_METHOD": "GET", "PATH_INFO": "/"}, None)
         self.assertNotIn("recording_id", self._events()[-1]["context"])
 
+    def test_traces_show_alias_and_id_filter(self):
+        import contextlib, io, types
+        import trace_cli
+
+        mgr = trace_recorder.TraceCatalogManager(self.temp_dir)
+        mgr.record_trace({"fingerprint": "TRC-RT-1", "timestamp": "2026-11-06T12:00:00Z", "severity": "ERROR", "exception_type": "RuntimeError", "message": "first boom", "culprit_file": "a.py", "culprit_line": 1, "culprit_func": "f", "traceback": [], "environment": {}, "context": {}})
+        mgr.record_trace({"fingerprint": "TRC-VE-2", "timestamp": "2026-11-06T12:01:00Z", "severity": "ERROR", "exception_type": "ValueError", "message": "second boom", "culprit_file": "b.py", "culprit_line": 2, "culprit_func": "g", "traceback": [], "environment": {}, "context": {}})
+
+        buf = io.StringIO()
+        args = types.SimpleNamespace(path=str(self.temp_dir), action="show", issue_id="TRC-002", json=True, clear=False, scaffold=None, with_observations=False, recent=5, note=None)
+        with contextlib.redirect_stdout(buf):
+            rc = trace_cli.cmd_traces(args, trace_recorder.TraceCatalogManager)
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual([i["id"] for i in payload["issues"]], ["TRC-002"])
+
+        miss_buf = io.StringIO()
+        miss_args = types.SimpleNamespace(path=str(self.temp_dir), action="show", issue_id="TRC-999", json=False, clear=False, scaffold=None, with_observations=False, recent=5, note=None)
+        with contextlib.redirect_stdout(miss_buf):
+            rc_miss = trace_cli.cmd_traces(miss_args, trace_recorder.TraceCatalogManager)
+        self.assertEqual(rc_miss, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

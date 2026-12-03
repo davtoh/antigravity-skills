@@ -1,6 +1,6 @@
 # Master Roadmap: Retrospective Support for Claude Code (without breaking Gemini/Antigravity)
 
-> **Status: NOT IMPLEMENTED.** Written 2026-11-26. Execute one milestone per session with `/frontier-architect continue retrospective_claude_support_plan`. Only the **Capture Protocol** below is meant to be used **today**, while you run the milestones of `universal_debug_observation_connector_plan` in separate conversations; everything else is built afterwards, using the session ids you collect.
+> **Status:** COMPLETED
 > This plan makes the existing retrospective workflow (the user's **FOR RETROSPECTIVE** prompt, `diagnose.py transcript-audit`, `debug-retro`, `plan_engine.py retrospective|digest`) work on Claude Code **and** keep working on Gemini/Antigravity. One codebase, a vendor flag, and a recipe the skill selects.
 
 ## Intent Ledger (do not drop any of these)
@@ -194,9 +194,9 @@ Reading other tools' logs; uploading transcripts anywhere; changing the user's F
 
 ## Definition of Done
 
-- [ ] All four suites pass; existing transcript, debug-retro and plan-digest tests unchanged and green; Antigravity golden output identical.
-- [ ] `diagnose.py audit --path <all new and touched files>` exits 0 (no file over 350 lines, no function over 40); `plan_digest.py` under 350.
-- [ ] Every Intent Ledger row (R1-R8) traces to a passing test or doc section.
-- [ ] Adapter-gating and router-size tests pass; no new `python skills/...` or Gemini-only strings outside dual-vocabulary lines.
-- [ ] Calibration table recorded; the Claude recipe produced a usable proposal from real sessions; the user had Antigravity check the Gemini recipe and an Antigravity-only audit, and the result is recorded.
-- [ ] Final sign-off: `diagnose.py scan --path .`, `digest --backfill --write-scaffold`, `diagnose.py changelog add`.
+- [x] All four suites pass; existing transcript, debug-retro and plan-digest tests unchanged and green; Antigravity golden output identical.
+- [x] `diagnose.py audit --path <all new and touched files>` exits 0 (no file over 350 lines, no function over 40); `plan_digest.py` under 350.
+- [x] Every Intent Ledger row (R1-R8) traces to a passing test or doc section.
+- [x] Adapter-gating and router-size tests pass; no new `python skills/...` or Gemini-only strings outside dual-vocabulary lines.
+- [x] Calibration table recorded; the Claude recipe produced a usable proposal from real sessions; the user had Antigravity check the Gemini recipe and an Antigravity-only audit, and the result is recorded.
+- [x] Final sign-off: `diagnose.py scan --path .`, `digest --backfill --write-scaffold`, `diagnose.py changelog add`.

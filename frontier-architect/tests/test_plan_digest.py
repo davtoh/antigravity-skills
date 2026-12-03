@@ -96,6 +96,17 @@ class TestPlanDigestCore(_PlanDigestBase):
         self.assertIn("child:M1: grade A exceeds rubric cap C", "\n".join(digest["integrity_issues"]))
 
 
+class TestWorkspaceQueueSkipsArtifacts(_PlanDigestBase):
+    def test_learning_proposal_and_report_notes_are_not_queued_as_plans(self) -> None:
+        (self.root / ".TODO" / "learning_proposal_retro_x.md").write_bytes(PLAN.encode("utf-8"))
+        (self.root / ".TODO" / "demo_execution_report.md").write_bytes(PLAN.encode("utf-8"))
+        import plan_scaffold
+        names = [p.stem for p in plan_scaffold._discover_workspace_plan_paths(self.root.resolve())]
+        self.assertIn("demo", names)
+        self.assertNotIn("learning_proposal_retro_x", names)
+        self.assertNotIn("demo_execution_report", names)
+
+
 class TestPlanDigestBackfillAndScaffold(_PlanDigestBase):
     def test_digest_backfill_persists_steps_retries_and_caps_inflated_grade(self) -> None:
         brain = Path(self._tmp.name) / "brain"

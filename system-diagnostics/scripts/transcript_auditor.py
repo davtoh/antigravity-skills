@@ -101,14 +101,15 @@ def _record_special_call(name: str, args: dict[str, Any], idx: int, acc: dict[st
     if name == "invoke_subagent":
         sub_type = args.get("TypeName")
         acc["subagents"].append({"type": sub_type, "model": args.get("Model", "inherit"), "step": idx})
-        if sub_type in ("research", "Explore", None):
-            acc["pending_unnamed"] += 1
+        is_research = sub_type in ("research", "Explore", None)
+        acc["pending_unnamed"].append(is_research)
+        if is_research:
             acc["first_subagent_step"] = acc["first_subagent_step"] or idx
     elif name == "enter_plan_mode":
         acc["plan_mode_calls"] += 1
     elif name == "exit_plan_mode":
         acc["exit_plan_mode_calls"] = acc.get("exit_plan_mode_calls", 0) + 1
-    elif name == "schedule" and (acc["pending_unnamed"] > 0 or acc["pending_cids"]):
+    elif name == "schedule" and (acc["pending_unnamed"] or acc["pending_cids"]):
         acc["schedule_while_subagent"] += 1
     elif name == "ask_question":
         acc["awaiting_user_answer"] = True
@@ -119,6 +120,7 @@ def _record_calls(step: dict[str, Any], idx: int, acc: dict[str, Any]) -> None:
     acc["pending_calls"].clear()
     acc["awaiting_user_answer"] = False
     same_step_edits: Counter[str] = Counter()
+    same_step_raw: dict[str, str] = {}
     for call in step.get("tool_calls") or []:
         name, args = call.get("name", ""), _tool_args(call)
         if name: acc["last_tool"] = name
@@ -127,15 +129,15 @@ def _record_calls(step: dict[str, Any], idx: int, acc: dict[str, Any]) -> None:
         target, cmd_line = (Path(p_str).name if p_str else (name or "tool")), ""
         if name == "read_file":
             acc["reads"][p_str] += 1
-            if acc["pending_unnamed"] > 0 or acc["pending_cids"]:
+            if any(acc["pending_unnamed"]) or any(acc["pending_cids"].values()):
                 acc["reads_while_pending"] += 1
             elif acc["first_subagent_step"] is not None and p_str:
                 acc["post_dispatch_reads"].append(p_str)
         elif name in ("edit_file", "write_file"):
-            if p_str:
-                acc["edited_paths"].add(_norm_path(p_str))
-            if name == "edit_file":
-                same_step_edits[p_str] += 1
+            if norm := _norm_path(p_str):
+                acc["edited_paths"].add(norm)
+                same_step_edits[norm] += 1
+                same_step_raw.setdefault(norm, p_str)
         elif name == "run_command":
             cmd_line = str(args.get("CommandLine", "")).strip()
             acc["last_cmd"] = cmd_line
@@ -145,29 +147,26 @@ def _record_calls(step: dict[str, Any], idx: int, acc: dict[str, Any]) -> None:
             _record_special_call(name, args, idx, acc)
         acc["last_target"] = target
         acc["pending_calls"].append((name, target, cmd_line))
-    for path, count in same_step_edits.items():
-        if count > 1:
-            acc["parallel_same_file_edits"].append({"step": idx, "path": path, "calls": count})
+    acc["parallel_same_file_edits"].extend({"step": idx, "path": same_step_raw[n], "calls": c} for n, c in same_step_edits.items() if c > 1)
 
 
 def _track_subagent_events(kind: str, content: str, cid: str, acc: dict[str, Any]) -> None:
     """Track dispatched subagent IDs and completion SYSTEM_MESSAGE arrivals."""
-    if kind == "GENERIC" and "conversationId" in content and acc["pending_unnamed"] > 0:
+    if kind == "GENERIC" and "conversationId" in content and acc["pending_unnamed"]:
         next_call = acc["pending_calls"][0][0] if acc["pending_calls"] else ""
         if next_call in ("invoke_subagent", ""):
             for scid in _SUB_CID_RE.findall(content):
                 if scid not in acc["subagent_cids"]:
                     acc["subagent_cids"].append(scid)
-                    acc["pending_cids"].add(scid)
-                    acc["pending_unnamed"] = max(0, acc["pending_unnamed"] - 1)
+                    acc["pending_cids"][scid] = acc["pending_unnamed"].pop(0) if acc["pending_unnamed"] else False
     elif kind == "SYSTEM_MESSAGE":
         for sender in _SENDER_RE.findall(content):
             if sender == cid or "/task-" in sender:
                 continue
             if sender in acc["pending_cids"]:
-                acc["pending_cids"].remove(sender)
-            elif acc["pending_unnamed"] > 0:
-                acc["pending_unnamed"] -= 1
+                acc["pending_cids"].pop(sender)
+            elif acc["pending_unnamed"]:
+                acc["pending_unnamed"].pop(0)
 
 
 def _resolve_step_call(content: str, kind: str, acc: dict[str, Any], status: str = "") -> tuple[str, str]:
@@ -222,7 +221,7 @@ def audit_conversation(brain_dir: Path, cid: str) -> dict[str, Any]:
         return {"cid": cid, "missing": True}
     acc: dict[str, Any] = {
         "tools": Counter(), "reads": Counter(), "subagents": [], "first_subagent_step": None,
-        "pending_unnamed": 0, "pending_cids": set(), "subagent_cids": [], "reads_while_pending": 0,
+        "pending_unnamed": [], "pending_cids": {}, "subagent_cids": [], "reads_while_pending": 0,
         "post_dispatch_reads": [], "edited_paths": set(), "parallel_same_file_edits": [],
         "pending_calls": [], "bg_tasks": {}, "seen_first_user": False, "failures": Counter(),
         "audit_catches": 0, "tooling_cli_fails": 0, "failure_samples": [], "user_corrections": [], "workflow_redirects": [], "plan_mode_calls": 0,
@@ -301,7 +300,7 @@ def _resolve_cids(brain_dir: Path, cids: list[str] | None, latest: int | None, m
     except (PermissionError, OSError):
         pass
     if cids:
-        tokens = [tok.strip() for raw in cids for tok in raw.split(",") if tok.strip()]
+        tokens = [tok for raw in cids for tok in raw.replace(",", " ").split()]
         return [t if (brain_dir / t / _LOG_REL).is_file() else _resolve_cid_token(brain_dir, t, dirs) for t in tokens]
     if workspace:
         needle = workspace.replace("\\", "/").rstrip("/").lower()

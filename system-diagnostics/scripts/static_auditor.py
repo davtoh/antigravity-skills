@@ -25,8 +25,10 @@ from typing import Any
 
 try:
     from defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS
+    from platform_smells import audit_cross_os_smells
 except ImportError:
     from .defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS  # type: ignore[no-redef]
+    from .platform_smells import audit_cross_os_smells  # type: ignore[no-redef]
 
 PLATFORM_MODULE_HINTS = frozenset({
     "win32api", "win32con", "win32gui", "win32process", "_winreg", "winreg",
@@ -158,6 +160,7 @@ def audit_platform_smells(target: Path) -> list[dict[str, Any]]:
                                     "line": node.lineno,
                                     "message": f"Dynamic try..except on platform module '{mod_name}'. Use static guard `if sys.platform == 'win32':` instead.",
                                 })
+        smells.extend(audit_cross_os_smells(tree, p))
     return smells
 
 
@@ -224,7 +227,7 @@ def audit_modularity_budgets(
             tree = ast.parse(code, filename=str(p))
         except Exception:
             continue
-        lines = sum(1 for ln in code.splitlines() if ln.strip() and not ln.lstrip().startswith("#"))
+        lines = len(code.splitlines())
         if lines >= max_lines:
             issues.append({"type": "file_budget_overrun", "file": str(p), "line": 1, "message": f"File has {lines} lines (budget < {max_lines})."})
         for node in ast.walk(tree):
