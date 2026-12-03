@@ -11,9 +11,10 @@ import re
 
 M_REGEX = re.compile(r"^(#{2,4})\s+\*{0,2}(?:Milestone|Phase|Step)\s+(\d+)\*{0,2}[:\s-]*(.*)$", re.IGNORECASE)
 STATUS_TAG_REGEX = re.compile(
-    r"\s*(?:(?:—|--|-)\s*)?[*(\s]*(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Pending|In Progress)[*)\s]*$",
+    r"\s*(?:(?:—|--|-)\s*)?[*(\s]*(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Pending|In Progress|(?<=[*(])Active)[*)\s]*$",
     re.IGNORECASE,
 )
+_DEFERRED_TAG_RE = re.compile(r"Deferred to (?:Next|Future) Turn", re.IGNORECASE)
 TASK_REGEX = re.compile(r"^(\s*[-*]\s*\[)([ xX])(\]\s*(.*))$")
 TASK_UNCHECKED_REGEX = re.compile(r"^(\s*[-*]\s*\[)[ ](\]\s*.*)$")
 BULLET_TASK_REGEX = re.compile(r"^(\s*[-*]\s+)(?!\[[ xX]\])(.*)$")
@@ -186,6 +187,9 @@ def patch_milestone_checkboxes(plan_path: Path, milestone_index: int) -> int:
             if in_target:
                 eol = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
                 line = STATUS_TAG_REGEX.sub("", line.rstrip("\r\n")) + eol
+            elif idx == milestone_index + 1 and _DEFERRED_TAG_RE.search(line):
+                eol = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+                line = STATUS_TAG_REGEX.sub("", line.rstrip("\r\n")) + " *(Active)*" + eol
         elif in_target and _is_section_boundary(line):
             in_target = False
 

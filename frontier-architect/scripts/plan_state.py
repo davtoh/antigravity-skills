@@ -19,6 +19,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from plan_commit_resolve import refresh_milestone_shas
 from plan_parser import STATUS_TAG_REGEX, discover_plans, parse_plan_markdown, slugify
 
 
@@ -69,6 +70,8 @@ def reconcile_pending_commits(root: Path, ps: dict[str, Any]) -> bool:
     head_sha = get_git_sha(root)
     if not head_sha:
         return False
+    if refresh_milestone_shas(root, ps):
+        save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
     try:
         st = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3.0)
         if st.returncode != 0:
