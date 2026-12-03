@@ -13,23 +13,7 @@ _OBS_ACTIVE_STATUSES = ("open", "triaged", "in_progress")
 _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 
 
-def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
-    """Build a conventional git commit suggestion for the completed milestone."""
-    milestone_title = next(
-        (m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx),
-        f"milestone {target_idx}",
-    )
-    stripped_title = re.sub(
-        r"\s*(?:—|--)\s*\*?(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Completed|Pending|In Progress)\*?\s*$",
-        "",
-        milestone_title,
-        flags=re.IGNORECASE,
-    )
-    stripped_title = re.sub(r"\*?\([^)]*\)\*?", "", stripped_title)
-    clean_scope = ps.get("slug", "feature").replace("_plan", "").replace("_", "-")
-    clean_title = re.sub(r"[^\w\s-]", "", stripped_title).strip().lower()
-    clean_title = re.sub(r"\s+", " ", clean_title) or f"complete milestone {target_idx}"
-    return f'git commit -m "feat({clean_scope}): {clean_title}"'
+from plan_commit_hint import build_commit_suggestion, with_trailers
 
 
 def resolve_commit_hint(
@@ -250,7 +234,7 @@ def print_advance_summary(
     """Print the milestone-advance result, turn gate, and user-selectable introspective commands."""
     plan_ref = ps.get("plan_path") or ps.get("slug", "plan")
     print(f"[plan_engine] Advanced Milestone {target_idx} (checked {patched} tasks in {plan_ref}).")
-    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {commit_hint}")
+    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {with_trailers(commit_hint, ps, target_idx)}")
     _print_observation_warning(unresolved_obs, ps["slug"], target_idx)
     if missing_prior_retro is not None:
         print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")

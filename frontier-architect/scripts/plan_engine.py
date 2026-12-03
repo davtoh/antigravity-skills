@@ -38,6 +38,7 @@ from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
 from plan_status import cmd_plan_status, register_plan_status_parser
 from retro_history import cmd_retro_history, register_retro_history_parser
 from spike_engine import cmd_spike, register_spike_parser
+from plan_drift import milestone_warnings, portfolio_hint
 from plan_state import (
     bootstrap_plan, get_frontier_dir, get_git_sha, get_repo_root,
     link_child_plan, load_json, reconcile_pending_commits, record_milestone_advance, resolve_plan_path,
@@ -142,6 +143,8 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
             print(f"      ↳ Child Plan: {c_info['slug']} [{c_info['status']} | M{c_info['active_milestone_index']}/{c_info['total_milestones']}] ({c_info['plan_path']})")
         elif m.get("child_plan"):
             print(f"      ↳ Child Plan (declared): {m['child_plan']}")
+    if args.plan is None and (hint := portfolio_hint(root)):
+        print(hint)
     return 0
 
 
@@ -181,6 +184,8 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     else:
         print_master_gate(ps, active_idx, target_m.get("child_plan"), tasks=target_m.get("tasks"))
     print_milestone_body(target_m, parsed, prior_learns, prior_gaps)
+    if warns := milestone_warnings(root, parsed, active_idx):
+        print("\n" + "\n".join(warns))
     return 0
 
 

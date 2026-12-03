@@ -152,7 +152,8 @@ def cmd_plan_status(root: Path, args: argparse.Namespace) -> int:
 
 def register_plan_status_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
     """Register the ``plan-status`` subcommand on plan_engine."""
-    p = sub.add_parser("plan-status", parents=[root_parent], help="Read-only overview of all plans: not started, in progress, completed, drift")
+    p = sub.add_parser("plan-status", aliases=["plans", "portfolio"], parents=[root_parent], help="Read-only overview of ALL plans (plural): not started, in progress, completed, drift. One plan: `status <slug>`")
+    p.set_defaults(subcommand="plan-status")
     p.add_argument("--state", choices=STATE_ORDER, default=None, help="Show only plans in this derived state")
     p.add_argument("--all", action="store_true", help="Include artifacts (learning proposals, reports)")
     p.add_argument("--json", action="store_true", help="Output JSON")
