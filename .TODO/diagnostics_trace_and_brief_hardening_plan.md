@@ -30,9 +30,9 @@
 
 ---
 
-## Milestone 2: Session 3 Bug-Class Guard Promotion (`system-diagnostics`) *(Deferred to Next Turn / Milestone)*
+## Milestone 2: Session 3 Bug-Class Guard Promotion (`system-diagnostics`)
 
-- [ ] **Scope**:
-  - Promote Session 3 bug-class guards (broken image/thumb decode, seek-after-load contract, Windows DirectShow vs. Registry camera enumeration parity check) into `system-diagnostics` rules or reusable workspace probes.
-  - Product-repo bridge restoration (`dashboard/services/diagnostic_bridge.py`, `diagnostic_log_handler.py`, `dashboard/app.py`) was split into its own repo-local plan (`diagnostic_bridge_restoration_plan`) under the 1-Repo-Per-Plan Rule.
-- [ ] **Target Files**: `system-diagnostics/scripts/`, `system-diagnostics/tests/`.
+- [x] **Scope**:
+  - [x] Promote Session 3 bug-class guards (broken image/thumb decode, seek-after-load contract, Windows DirectShow vs. Registry camera enumeration parity check) into `system-diagnostics` rules or reusable workspace probes.
+  - [x] Product-repo bridge restoration (`dashboard/services/diagnostic_bridge.py`, `diagnostic_log_handler.py`, `dashboard/app.py`) was split into its own repo-local plan (`diagnostic_bridge_restoration_plan`) under the 1-Repo-Per-Plan Rule.
+- [x] **Target Files**: `system-diagnostics/scripts/`, `system-diagnostics/tests/`.
