@@ -20,5 +20,13 @@
   {"query": "rename the variable userId to accountId across utils.py", "should_trigger": false},
   {"query": "what's the difference between docker compose up and docker compose run?", "should_trigger": false},
   {"query": "turn this meeting transcript into action items", "should_trigger": false},
-  {"query": "bump lodash to 4.17.21 and make sure the tests still pass", "should_trigger": false}
+  {"query": "bump lodash to 4.17.21 and make sure the tests still pass", "should_trigger": false},
+  {"query": "which of my plans are still in progress? give me a portfolio overview of all the .TODO plans and flag any whose ledger disagrees with the checkboxes", "should_trigger": true},
+  {"query": "record the verdict for the CRDT spike and promote it into the migration plan if it passed", "should_trigger": true},
+  {"query": "plan-doctor says header and ledger drifted on two plans, repair the drift with an undo record", "should_trigger": true},
+  {"query": "what's the status of just the offline_sync plan? next milestone only", "should_trigger": true},
+  {"query": "show me which git branches are stale and merged so I can delete them", "should_trigger": false},
+  {"query": "check if my python dependencies have known CVEs", "should_trigger": false},
+  {"query": "our Jira sprint board is out of sync with the ticket statuses, fix the board", "should_trigger": false},
+  {"query": "write a unit test that mocks a promise for the verdict function in vote.js", "should_trigger": false}
 ]

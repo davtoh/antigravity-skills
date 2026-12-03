@@ -279,6 +279,39 @@
         "Forwards test arguments cleanly to unittest or pytest",
         "Enforces --timeout guard (default 180s) returning exit code 124 on hung suites"
       ]
+    },
+    {
+      "id": 24,
+      "prompt": "Our OpenCV pipeline silently skips frames when the tensor shape is wrong, and the dashboard JS resizes the canvas on every requestAnimationFrame. Scan the repo for these bug classes and save the findings.",
+      "expected_output": "Runs diagnose.py scan --path . and reports SILENT_SHAPE_SKIP from the Python AST guards and JS_RAF_DPR_RESIZE from the JS guards, persisted to .diagnostics/defect_catalog.json.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py scan so the bug-class guards flag SILENT_SHAPE_SKIP in Python",
+        "Reports JS runtime guard findings such as JS_RAF_DPR_RESIZE and JS_VIDEO_SEEK_BEFORE_READY from js_guard_rules",
+        "Persists findings with dual-key IDs to .diagnostics/defect_catalog.json"
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "Before we triage, print the capped brief and tell me whether any SPIKE experiments are still open or have gone stale.",
+      "expected_output": "Runs diagnose.py brief --run-probes and reads its SPIKEs section from .frontier/spikes (active, closed, promoted, stale), reporting no SPIKEs recorded when the ledger is empty.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py brief to print the capped summary including its SPIKEs section",
+        "Reads the SPIKE ledger counts active, closed, promoted and stale from .frontier/spikes without modifying it",
+        "Reports no SPIKEs recorded instead of failing when the ledger is empty or malformed"
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "Our HUD client posts a 3,000 character observation message with recorded trace timelines. Will the store accept it and how are traces attached?",
+      "expected_output": "Explains HUD contract v1: messages up to MAX_MESSAGE=4000 characters are kept intact and traces[] timelines are attached through PATCH add_trace deduped by recording_id.",
+      "files": [],
+      "expectations": [
+        "States the HUD contract v1 message cap MAX_MESSAGE=4000 characters",
+        "Explains that traces[] timelines attach via add_trace and dedupe by recording_id",
+        "Points to observation-connector-contract.md as the wire contract reference"
+      ]
     }
   ]
 }

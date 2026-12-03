@@ -386,6 +386,42 @@
         "Routes /frontier-architect retrospective via retrospective-recipe.md precedence (--recipe > RETROSPECTIVE_RECIPE > CLAUDECODE=1 > gemini)",
         "Writes learning_proposal*.md and waits for user decisions before editing skills, rules, or CLAUDE.md"
       ]
+    },
+    {
+      "id": 31,
+      "prompt": "I'm unsure whether a CRDT sync layer will hold up under 50 concurrent editors. Track the de-risking prototype as a formal SPIKE, record the pass/fail verdict once measured, and promote it into the plan if it passes.",
+      "expected_output": "Initializes the SPIKE with plan_engine.py spike init, records the measured verdict with spike verdict, and only then runs spike promote to fold it into the plan; lists state with spike status.",
+      "files": [],
+      "expectations": [
+        "Tracks the SPIKE ledger lifecycle with plan_engine.py spike init, spike verdict and spike promote in that order",
+        "Prototypes in .frontier/scratch/<slug>/ and writes a SPIKE Spec with assumption, metric, pass/fail and decision rule",
+        "Promotes the SPIKE only after a recorded verdict, per the SPIKE ledger lifecycle gate",
+        "Isolates the single riskiest assumption and writes a SPIKE Spec before scaffolding the CRDT layer"
+      ]
+    },
+    {
+      "id": 32,
+      "prompt": "Give me an overview of all my plans: which are not started, in progress or completed. Then show me just the status of pr11_edge_case_hardening_and_evals_plan.",
+      "expected_output": "Uses plan_engine.py plan-status for the portfolio overview (also reachable as status plans or status portfolio) and plan_engine.py status <slug> for ONE plan, without opening plan files.",
+      "files": [],
+      "expectations": [
+        "Routes the plans/portfolio overview request to plan_engine.py plan-status (read-only portfolio overview)",
+        "Uses plan_engine.py status <slug> for ONE plan instead of reading the plan markdown by hand",
+        "Answers the portfolio overview request from plan-status states rather than loading each .TODO plan",
+        "Uses status <slug> for ONE plan and never edits checkboxes by hand"
+      ]
+    },
+    {
+      "id": 33,
+      "prompt": "plan_engine status says one plan is completed but its checkboxes are still open and the Status header disagrees with the ledger. Repair the drift safely.",
+      "expected_output": "Runs plan_engine.py plan-doctor as a dry run, then applies one category with --fix (header-sync, classify, stale-ledger, checkbox or all), and keeps the undo record usable with --undo.",
+      "files": [],
+      "expectations": [
+        "Repairs plan drift with plan_engine.py plan-doctor as a dry run first, then --fix for one category, with --undo available",
+        "Repairs plan drift one category at a time (header-sync, classify, stale-ledger, checkbox) via plan-doctor --fix",
+        "Repairs plan drift without hand-editing checkboxes and keeps --undo available for rollback",
+        "Repairs plan drift beginning with a plan-doctor dry run that changes nothing"
+      ]
     }
   ]
 }

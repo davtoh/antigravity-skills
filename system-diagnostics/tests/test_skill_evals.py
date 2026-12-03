@@ -99,6 +99,12 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("brief --run-probes",), (r"brief --run-probes",), "brief --run-probes"),
     (("observations triage --missed-by", "observations resolve --commit"), (r"observations triage", r"--missed-by", r"observations resolve", r"--commit"), "observations triage & resolve"),
     (("--timeout guard",), (r"--timeout", r"180s", r"124"), "tests --timeout 180s / 124"),
+    (("bug-class guards flag", "js runtime guard"), (r"SILENT_SHAPE_SKIP", r"JS_RAF_DPR_RESIZE", r"JS_VIDEO_SEEK_BEFORE_READY", r"diagnose\.py\s+scan"), "scan bug-class guards"),
+    (("dual-key ids",), (r"dual-key", r"defect_catalog\.json"), "scan dual-key catalog persistence"),
+    (("its spikes section", "spike ledger counts", "no spikes recorded"), (r"SPIKEs section", r"\.frontier/spikes", r"no SPIKEs recorded", r"stale"), "brief SPIKEs section"),
+    (("max_message=4000",), (r"MAX_MESSAGE=4000",), "HUD MAX_MESSAGE=4000"),
+    (("traces[] timelines",), (r"traces\[\]", r"add_trace", r"recording_id"), "HUD traces[] add_trace"),
+    (("observation-connector-contract.md",), (r"observation-connector-contract\.md",), "HUD wire contract reference"),
 ]
 
 

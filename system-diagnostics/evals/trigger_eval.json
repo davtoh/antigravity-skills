@@ -18,5 +18,11 @@
   {"query": "commit and push my staged changes to origin/feature-auth", "should_trigger": false},
   {"query": "install numpy and pandas into a new conda environment for my data science notebook", "should_trigger": false},
   {"query": "summarize the meeting notes from yesterday's sprint planning into action items", "should_trigger": false},
-  {"query": "rename the UserAccount class to AccountProfile across the repository", "should_trigger": false}
+  {"query": "rename the UserAccount class to AccountProfile across the repository", "should_trigger": false},
+  {"query": "scan the repo for silent shape skips and requestAnimationFrame resize loops and persist the defects", "should_trigger": true},
+  {"query": "print the brief and tell me which SPIKEs are stale", "should_trigger": true},
+  {"query": "what is the max HUD observation message length and how are traces[] attached to an observation?", "should_trigger": true},
+  {"query": "draft a new SPIKE protocol for evaluating GraphQL federation and write the milestone plan", "should_trigger": false},
+  {"query": "fix the requestAnimationFrame jank in my React canvas component", "should_trigger": false},
+  {"query": "write a brief for the board about Q3 revenue", "should_trigger": false}
 ]

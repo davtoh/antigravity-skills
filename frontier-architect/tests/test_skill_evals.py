@@ -123,6 +123,11 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("advance --note", "milestone completion summary note"), (r"plan_engine\.py\"?\s+advance", r"--note"), "plan_engine.py advance --note summary"),
     (("learn_queue.md", "updates .frontier/learn_queue.md"), (r"plan_engine\.py\s+digest\s+<slug>\s+--backfill\s+--write-scaffold", r"LEARN_QUEUE\.md"), "digest updates LEARN_QUEUE.md"),
     (("changelog pr-description",), (r"diagnose\.py\"?\s+changelog\s+pr-description", r"--base\s+main", r"--plan\s+<slug>"), "diagnose.py changelog pr-description"),
+    (("spike ledger lifecycle",), (r"spike init", r"verdict", r"promote"), "SPIKE ledger lifecycle"),
+    (("writes a spike spec",), (r"\.frontier/scratch/<slug>/", r"SPIKE Spec", r"decision rule"), "SPIKE scratch + spec"),
+    (("portfolio overview request",), (r"plan-status", r"portfolio", r"ONE plan"), "Portfolio routing to plan-status"),
+    (("status <slug> for one plan",), (r"status \[<plan_or_slug>\]|`status`", r"ONE plan"), "status <slug> single-plan routing"),
+    (("repairs plan drift",), (r"plan-doctor", r"--fix", r"--undo", r"drift"), "plan-doctor drift repair"),
 ]
 
 
@@ -286,6 +291,7 @@ class TestSkillEvals(unittest.TestCase):
             "MASTER STEP PRE-PLAN GATE", "Smart Commit Hint Gate", "Second-Check Verification Gate",
             "In-Flight Tool Elevation Protocol", "Zero-Dangling-Question Invariant",
             "Anti-Thrash Stop-Loss", "Non-Mocked Branch Gate",
+            "spike init", "verdict", "promote", "plan-status", "plan-doctor", "drift",
         ]
         missing = [a for a in required_anchors if a not in self.skill_text]
         router_missing = [a for a in required_anchors if a.startswith(("##", "###")) and a not in self.router_text]
