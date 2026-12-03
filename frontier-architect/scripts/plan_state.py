@@ -65,28 +65,34 @@ def get_git_sha(target_dir: Path) -> str:
         return ""
 
 
+def _tree_dirty(root: Path) -> bool:
+    """True when non-plan-metadata files are modified, or when git status fails (conservative)."""
+    try:
+        st = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3.0)
+    except Exception:
+        return True
+    prefixes = (".frontier", ".TODO", ".plans", ".refactor", ".changelogs")
+    return st.returncode != 0 or any(len(ln) > 3 and not ln[3:].strip().replace("\\", "/").startswith(prefixes) for ln in st.stdout.splitlines())
+
+
 def reconcile_pending_commits(root: Path, ps: dict[str, Any]) -> bool:
-    """Resolve ``pending:<base_sha>`` markers once git HEAD advances on a clean tree."""
+    """Resolve ``pending:<base_sha>`` markers once git HEAD advances on a clean tree.
+
+    Returns True whenever ``state.json`` was mutated (including sha refreshes on a dirty tree).
+    """
     head_sha = get_git_sha(root)
     if not head_sha:
         return False
-    if refresh_milestone_shas(root, ps):
+    dirty = _tree_dirty(root)
+    refreshed = refresh_milestone_shas(root, ps, dirty=dirty)
+    if refreshed:
         save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
-    try:
-        st = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3.0)
-        if st.returncode != 0:
-            return False
-        prefixes = (".frontier", ".TODO", ".plans", ".refactor", ".changelogs")
-        dirty = [ln[3:].strip() for ln in st.stdout.splitlines() if len(ln) > 3 and not any(ln[3:].strip().replace("\\", "/").startswith(p) for p in prefixes)]
-        if dirty:
-            return False
-    except Exception:
-        return False
+    if dirty:
+        return refreshed
     done = [m for m in ps.get("milestones", []) if m.get("status") == "completed"]
     if not done:
-        return False
-    fdir = get_frontier_dir(root)
-    changed = False
+        return refreshed
+    fdir, changed = get_frontier_dir(root), False
     for m in done:
         sha = str(m.get("commit_sha") or "")
         if not sha.startswith("pending:") or sha.split(":", 1)[1] == head_sha:
@@ -104,7 +110,7 @@ def reconcile_pending_commits(root: Path, ps: dict[str, Any]) -> bool:
             changed = True
     if changed:
         save_json(fdir / "plans" / ps["slug"] / "state.json", ps)
-    return changed
+    return changed or refreshed
 
 
 def load_json(path: Path, default: Any = None) -> Any:

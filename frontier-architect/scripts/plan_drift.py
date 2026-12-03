@@ -14,13 +14,26 @@ from plan_parser import discover_plans, parse_plan_markdown
 
 _PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]*)(?:\*\*|`)")
 _DEFERRED_RE = re.compile(r"deferred to", re.IGNORECASE)
+_NOT_PATH_PAIRS = {"pass/fail", "and/or", "yes/no", "true/false", "on/off", "read/write", "input/output", "ci/cd", "ui/ux"}
+_MIME_TOPS = {"text", "application", "image", "audio", "video", "multipart", "font", "message", "model"}
+
+
+def _is_path_like(token: str) -> bool:
+    """Reject placeholders (``TBD/``), ratios (``1/2``), slash-pairs (``CI/CD``) and MIME types."""
+    parts = [p for p in token.split("/") if p]
+    if not parts or parts[0].upper() == "TBD" or all(re.fullmatch(r"[\d.]+", p) for p in parts):
+        return False
+    low = token.lower().rstrip("/")
+    if low in _NOT_PATH_PAIRS or (parts[0].lower() in _MIME_TOPS and len(parts) == 2 and "." not in parts[1]):
+        return False
+    return not (len(parts) == 2 and all(p.isalpha() and p.isupper() for p in parts))
 
 
 def target_paths(milestone: dict[str, Any]) -> list[str]:
     """Repo-relative path-like tokens named in the milestone's task text."""
     found: list[str] = []
     for task in milestone.get("tasks", []):
-        found += [p for p in _PATH_RE.findall(task["text"]) if p not in found]
+        found += [p for p in _PATH_RE.findall(task["text"]) if _is_path_like(p) and p not in found]
     return found
 
 

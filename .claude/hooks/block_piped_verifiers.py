@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """PreToolUse(Bash) hook enforcing AGENTS.md Rule 12 (no piped verifiers).
 
-Denies a command only when BOTH hold: it runs a verifier (unittest, diagnose.py
-ci/audit, plan_engine.py verify) AND it ends in a ``| head`` / ``| tail`` pipe
-without ``pipefail``. Plain reads such as ``ls | head`` stay allowed.
+The command is split into segments on newlines, ``;``, ``&&`` and ``||``
+(quote-aware). A segment is denied when it runs a verifier (unittest, pytest,
+diagnose.py ci/audit/tests, plan_engine.py verify) and ends in ``| head`` /
+``| tail`` with no earlier explicit ``set -o pipefail``. Plain reads such as
+``ls | head`` or ``git grep unittest | head`` stay allowed.
 """
 from __future__ import annotations
 
@@ -11,16 +13,49 @@ import json
 import re
 import sys
 
-VERIFIER = re.compile(r"unittest|diagnose\.py\s+(?:ci|audit)\b|plan_engine\.py\s+verify\b")
-TRAILING_PIPE = re.compile(r"\|\s*(?:head|tail)\b[^|;&]*$")
+VERIFIER = re.compile(
+    r"\bunittest\b|\bpytest\b|diagnose\.py[\"']?\s+(?:ci|audit|tests)\b"
+    r"|plan_engine\.py[\"']?\s+verify\b"
+)
+TRAILING_PIPE = re.compile(r"\|\s*(?:head|tail)\b[^|]*$")
+PIPEFAIL = re.compile(r"^\s*set\s+(?:-\S+\s+)*-\w*o\s+pipefail\b")
+NON_RUNNERS = re.compile(r"\s*(?:git\s+grep|grep|egrep|rg|echo|printf|cat)\b")
+
+
+def split_segments(command: str) -> list[str]:
+    """Split on newline, ``;``, ``&&``, ``||`` outside quotes; single ``|`` is kept."""
+    segs, buf, quote, i = [], [], "", 0
+    while i < len(command):
+        ch = command[i]
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif ch in ";\n" or command.startswith(("&&", "||"), i):
+            segs.append("".join(buf))
+            buf = []
+            i += 2 if ch in "&|" else 1
+            continue
+        buf.append(ch)
+        i += 1
+    segs.append("".join(buf))
+    return [s for s in segs if s.strip()]
 
 
 def violates(command: str) -> bool:
-    """True when ``command`` pipes a verifier into head/tail without pipefail."""
-    if "pipefail" in command:
-        return False
-    last = command.strip().splitlines()[-1] if command.strip() else ""
-    return bool(VERIFIER.search(command) and TRAILING_PIPE.search(last))
+    """True when a segment pipes a verifier into head/tail without a prior pipefail."""
+    pipefail = False
+    for seg in split_segments(command):
+        if PIPEFAIL.search(seg):
+            pipefail = True
+            continue
+        match = TRAILING_PIPE.search(seg)
+        if pipefail or not match:
+            continue
+        first_stage = seg[: match.start()].split("|")[0]
+        if VERIFIER.search(seg[: match.start()]) and not NON_RUNNERS.match(first_stage):
+            return True
+    return False
 
 
 def main() -> int:

@@ -22,8 +22,8 @@ def _git(root: Path, *args: str) -> tuple[int, str]:
 
 
 def sha_exists(root: Path, sha: str) -> bool:
-    """True when ``sha`` names a commit reachable in this clone."""
-    return bool(re.fullmatch(r"[0-9a-f]{7,40}", sha)) and _git(root, "cat-file", "-e", f"{sha}^{{commit}}")[0] == 0
+    """True when ``sha`` is a commit that is an ancestor of HEAD (not merely present in the object store)."""
+    return bool(re.fullmatch(r"[0-9a-f]{7,40}", sha)) and _git(root, "merge-base", "--is-ancestor", sha, "HEAD")[0] == 0
 
 
 def find_by_subject(root: Path, slug: str, index: int, limit: int = 300) -> str:
@@ -32,22 +32,29 @@ def find_by_subject(root: Path, slug: str, index: int, limit: int = 300) -> str:
     code, out = _git(root, "log", f"-n{limit}", "--format=%h%x09%s")
     if code != 0 or not words:
         return ""
+    slug_re = re.compile(rf"(?<![a-z0-9]){re.escape(' '.join(words))}(?![a-z0-9])")
     for line in out.splitlines():
         sha, _, subject = line.partition("\t")
         norm = re.sub(r"[_\W]+", " ", subject.lower())
-        if re.search(rf"milestone {index}\b", norm) and " ".join(words) in norm:
+        if re.search(rf"\b(?:milestone|step|phase) {index}\b", norm) and slug_re.search(norm):
             return sha
     return ""
 
 
-def refresh_milestone_shas(root: Path, ps: dict[str, Any]) -> bool:
-    """Resolve bare ``pending`` markers and replace shas missing after a rebase. Returns True if changed."""
+def refresh_milestone_shas(root: Path, ps: dict[str, Any], dirty: bool = False) -> bool:
+    """Resolve bare ``pending`` markers and replace shas missing after a rebase. Returns True if changed.
+
+    On a dirty tree a ``pending:`` marker is kept: the milestone commit may not exist yet and a
+    subject match could pick an older commit.
+    """
     changed = False
     for m in ps.get("milestones", []):
         if m.get("status") != "completed":
             continue
         sha = str(m.get("commit_sha") or "")
         if sha and not sha.startswith("pending") and sha_exists(root, sha):
+            continue
+        if dirty and sha.startswith("pending"):
             continue
         found = find_by_subject(root, str(ps.get("slug", "")), int(m.get("index", 0)))
         if found and found != sha:

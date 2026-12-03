@@ -8,6 +8,7 @@ Never touches ``.TODO/`` plans. Pure stdlib, UTF-8 LF.
 
 import argparse
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -38,9 +39,10 @@ def load_state(root: Path, slug: str) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
+    return data if isinstance(data, dict) and isinstance(data.get("slug"), str) else None
 
 
 def save_state(root: Path, state: dict[str, Any]) -> None:
@@ -60,10 +62,13 @@ def is_stale(state: dict[str, Any], now: datetime | None = None) -> bool:
     if state.get("status") != "active":
         return False
     try:
-        created = datetime.fromisoformat(state["created"])
-    except (KeyError, ValueError):
+        created = datetime.fromisoformat(str(state["created"]).replace("Z", "+00:00"))
+        raw = state.get("timebox_days")
+        days = DEFAULT_TIMEBOX_DAYS if raw is None else int(raw)
+    except (KeyError, TypeError, ValueError):
         return False
-    days = int(state.get("timebox_days") or DEFAULT_TIMEBOX_DAYS)
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
     return (now or _now()) - created > timedelta(days=days)
 
 
@@ -101,7 +106,7 @@ def render_verdict(s: dict[str, Any]) -> str:
 
 
 def init_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
-    slug = slugify(args.slug)
+    slug = slugify(args.slug) if re.search(r"[A-Za-z0-9]", str(args.slug)) else ""
     if not slug:
         return 1, {"error": "invalid slug"}
     if load_state(root, slug) is not None:
@@ -153,7 +158,8 @@ def promote_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, 
         return 1, {"error": f"SPIKE '{state['slug']}' is still active; close it with `spike verdict` first"}
     if state["verdict"] != "pass" and not getattr(args, "force", False):
         return 1, {"error": f"SPIKE '{state['slug']}' verdict is {state['verdict']}; use --force to promote anyway"}
-    rel = f".TODO/{state['slug']}_plan.md"
+    stem = state["slug"]
+    rel = f".TODO/{stem if stem.endswith('_plan') else stem + '_plan'}.md"
     if (root / rel).exists():
         return 1, {"error": f"{rel} already exists; refusing to overwrite"}
     _write(root / rel, render_plan(state))
@@ -181,14 +187,18 @@ def _emit(payload: dict[str, Any], as_json: bool, text: str) -> None:
     print(json.dumps(payload, indent=2, sort_keys=True) if as_json else text)
 
 
+def _fail(msg: str, as_json: bool) -> int:
+    print(json.dumps({"error": msg}) if as_json else f"[spike] error: {msg}")
+    return 1
+
+
 def cmd_spike(root: Path, args: argparse.Namespace) -> int:
     action = getattr(args, "spike_action", None) or "status"
     as_json = bool(getattr(args, "json", False))
     if action in ("init", "verdict", "promote"):
         rc, payload = {"init": init_spike, "verdict": close_spike, "promote": promote_spike}[action](root, args)
         if rc:
-            print(f"[spike] error: {payload['error']}")
-            return rc
+            return _fail(payload["error"], as_json)
         _emit(payload, as_json, f"[spike] {action}: {payload['slug']} -> {payload['status']}")
         return 0
     summary = summarize(root)
@@ -196,8 +206,7 @@ def cmd_spike(root: Path, args: argparse.Namespace) -> int:
     if slug:
         state = load_state(root, slugify(slug))
         if state is None:
-            print(f"[spike] error: unknown SPIKE '{slug}'")
-            return 1
+            return _fail(f"unknown SPIKE '{slug}'", as_json)
         _emit(state, as_json, _fmt_row(state, is_stale(state)))
         return 0
     c = summary["counts"]
@@ -209,6 +218,7 @@ def cmd_spike(root: Path, args: argparse.Namespace) -> int:
 
 def register_spike_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
     p = sub.add_parser("spike", parents=[root_parent], help="SPIKE lifecycle ledger (.frontier/spikes/)")
+    p.add_argument("--json", action="store_true")
     ssub = p.add_subparsers(dest="spike_action")
     init = ssub.add_parser("init", parents=[root_parent], help="Create a SPIKE with a six-line spec")
     init.add_argument("slug")
@@ -216,18 +226,18 @@ def register_spike_parser(sub: Any, root_parent: argparse.ArgumentParser) -> Non
     for flag in ("metric", "pass-threshold", "fail-threshold", "fixture", "decision-rule"):
         init.add_argument(f"--{flag}", default=None)
     init.add_argument("--timebox-days", type=int, default=DEFAULT_TIMEBOX_DAYS)
-    init.add_argument("--json", action="store_true")
-    ssub.add_parser("list", parents=[root_parent]).add_argument("--json", action="store_true")
+    init.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    ssub.add_parser("list", parents=[root_parent]).add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     st = ssub.add_parser("status", parents=[root_parent], help="Read-only summary (optionally one SPIKE)")
     st.add_argument("slug", nargs="?")
-    st.add_argument("--json", action="store_true")
+    st.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     pro = ssub.add_parser("promote", parents=[root_parent], help="Scaffold .TODO/<slug>_plan.md from a closed pass SPIKE")
     pro.add_argument("slug")
     pro.add_argument("--force", action="store_true", help="Promote even when the verdict is not pass")
-    pro.add_argument("--json", action="store_true")
+    pro.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     ver = ssub.add_parser("verdict", parents=[root_parent], help="Close a SPIKE with a result")
     ver.add_argument("slug")
     ver.add_argument("--result", required=True, choices=RESULTS)
     ver.add_argument("--measured", default=None)
     ver.add_argument("--evidence", default=None)
-    ver.add_argument("--json", action="store_true")
+    ver.add_argument("--json", action="store_true", default=argparse.SUPPRESS)

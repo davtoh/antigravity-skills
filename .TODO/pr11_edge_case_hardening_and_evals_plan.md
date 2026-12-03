@@ -22,7 +22,7 @@
 
 | Subsystem | Scenario / Edge Case | Expected Behavior | Verifier |
 | :--- | :--- | :--- | :--- |
-| Rule 12 Hook | Quoted script path (`python "frontier-architect/scripts/plan_engine.py" verify x \| tail -5`), trailing `;`/`&&`, `pytest \| head`, `diagnose.py tests \| tail`, `set +o pipefail` | Blocked (exit 2) | `test_block_piped_verifiers_hook.py` |
+| Rule 12 Hook | Quoted script path (`python "frontier-architect/scripts/plan_engine.py" verify x \| tail -5`), trailing `;`/`&&`, a `pytest` run piped into `head`, a `diagnose.py tests` run piped into `tail`, `set +o pipefail` | Blocked (exit 2) | `test_block_piped_verifiers_hook.py` |
 | Rule 12 Hook | `set -o pipefail && python -m unittest \| tail -5`, `git grep -n "unittest" \| head -20`, multi-line unpiped `unittest` + piped `git log` | Allowed (exit 0) | `test_block_piped_verifiers_hook.py` |
 | Rebase SHA Resolution | Local `git rebase` (old SHA still in `.git/objects`), short slug (`auth` vs `OAuth`), dirty working tree with `pending:<base>` | Detects non-ancestor via `merge-base --is-ancestor`; word-bounded slug match; never overwrites `pending:` on dirty tree | `test_plan_commit_resolve.py` |
 | SPIKE Ledger | Python 3.10 `"Z"` / naive timestamps, `--timebox-days 0`, `"!!!"` slug, malformed `state.json`, `--json` error paths, bare `spike --json`, `foo_plan` double suffix | No uncaught exceptions; `0` honored; JSON errors emitted under `--json`; invalid slug rejected | `test_spike_engine.py` |
@@ -34,17 +34,17 @@
 
 ---
 
-## Milestone 1: `frontier-architect` & `.claude` Edge-Case Hardening *(Active)*
+## Milestone 1: `frontier-architect` & `.claude` Edge-Case Hardening
 
-- [ ] **.claude/hooks/block_piped_verifiers.py**: Segment commands per line/chain (`;`, `&&`, `||`, `\n`), match quoted script paths plus `pytest` and `diagnose.py tests`, reject trailing `;`/`&&` bypasses after `head`/`tail`, require explicit `set -o pipefail` / `set -euo pipefail`, and eliminate `git grep` / multi-line false positives.
-- [ ] **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: Expand tests to cover all bypasses, false positives, `pytest`/`diagnose.py tests`, and a `.claude/settings.json` hook-command smoke test.
-- [ ] **frontier-architect/scripts/plan_commit_resolve.py**: Replace `cat-file -e` reachability check with `git merge-base --is-ancestor <sha> HEAD`, add word-boundary slug matching + `Step`/`Phase` subject support, and guard `refresh_milestone_shas` against overwriting `pending:` markers on dirty trees.
-- [ ] **frontier-architect/scripts/plan_state.py**: Pass dirty-tree flag into `refresh_milestone_shas` and ensure `reconcile_pending_commits` returns `True` whenever `state.json` was mutated (staying `< 350` lines).
-- [ ] **frontier-architect/scripts/spike_engine.py**: Fix `is_stale()` for Python 3.10 `"Z"`/naive datetimes and `--timebox-days 0`, validate alphanumeric slug before `slugify`, guard malformed `state.json` in `load_state`, emit JSON errors when `--json` is set, support bare `plan_engine.py spike --json`, and prevent `_plan_plan.md` on `promote`.
-- [ ] **frontier-architect/scripts/plan_drift.py**: Tighten `_PATH_RE` to ignore `TBD/` placeholders, ratios (`1/2`), `CI/CD`, `UI/UX`, `pass/fail`, and MIME types.
-- [ ] **frontier-architect/scripts/plan_parser.py**: Align `_DEFERRED_TAG_RE` with `Deferred to (Next|Future) (Turn|Milestone)` and skip relabeling already-completed milestones.
-- [ ] **frontier-architect/scripts/plan_commit_hint.py**: Strip bare trailing `Active` status token alongside `*(Active)*`, and include drift advisories in `plan_doctor.py --json` output (`frontier-architect/scripts/plan_doctor.py`).
-- [ ] **frontier-architect/tests/test_spike_engine.py**: Split `TestSpikeEngine` (17 methods) into focused test classes (`<= 12` methods each) and add regression tests for all `spike_engine`, `plan_commit_resolve`, `plan_drift`, and `plan_parser` edge cases (`frontier-architect/tests/test_plan_commit_resolve.py`, `frontier-architect/tests/test_plan_drift.py`).
+- [x] **.claude/hooks/block_piped_verifiers.py**: Segment commands per line/chain (`;`, `&&`, `||`, `\n`), match quoted script paths plus `pytest` and `diagnose.py tests`, reject trailing `;`/`&&` bypasses after `head`/`tail`, require explicit `set -o pipefail` / `set -euo pipefail`, and eliminate `git grep` / multi-line false positives.
+- [x] **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: Expand tests to cover all bypasses, false positives, `pytest`/`diagnose.py tests`, and a `.claude/settings.json` hook-command smoke test.
+- [x] **frontier-architect/scripts/plan_commit_resolve.py**: Replace `cat-file -e` reachability check with `git merge-base --is-ancestor <sha> HEAD`, add word-boundary slug matching + `Step`/`Phase` subject support, and guard `refresh_milestone_shas` against overwriting `pending:` markers on dirty trees.
+- [x] **frontier-architect/scripts/plan_state.py**: Pass dirty-tree flag into `refresh_milestone_shas` and ensure `reconcile_pending_commits` returns `True` whenever `state.json` was mutated (staying `< 350` lines).
+- [x] **frontier-architect/scripts/spike_engine.py**: Fix `is_stale()` for Python 3.10 `"Z"`/naive datetimes and `--timebox-days 0`, validate alphanumeric slug before `slugify`, guard malformed `state.json` in `load_state`, emit JSON errors when `--json` is set, support bare `plan_engine.py spike --json`, and prevent `_plan_plan.md` on `promote`.
+- [x] **frontier-architect/scripts/plan_drift.py**: Tighten `_PATH_RE` to ignore `TBD/` placeholders, ratios (`1/2`), `CI/CD`, `UI/UX`, `pass/fail`, and MIME types.
+- [x] **frontier-architect/scripts/plan_parser.py**: Align `_DEFERRED_TAG_RE` with `Deferred to (Next|Future) (Turn|Milestone)` and skip relabeling already-completed milestones.
+- [x] **frontier-architect/scripts/plan_commit_hint.py**: Strip bare trailing `Active` status token alongside `*(Active)*`, and include drift advisories in `plan_doctor.py --json` output (`frontier-architect/scripts/plan_doctor.py`).
+- [x] **frontier-architect/tests/test_spike_engine.py**: Split `TestSpikeEngine` (17 methods) into focused test classes (`<= 12` methods each) and add regression tests for all `spike_engine`, `plan_commit_resolve`, `plan_drift`, and `plan_parser` edge cases (`frontier-architect/tests/test_plan_commit_resolve.py`, `frontier-architect/tests/test_plan_drift.py`).
 
 ### Verifier (Milestone 1)
 - `python -m unittest discover -s frontier-architect/tests -p "test_*.py"`
@@ -53,7 +53,7 @@
 
 ---
 
-## Milestone 2: `system-diagnostics` Debug HUD & Observation Store Hardening *(Deferred to Next Turn / Milestone)*
+## Milestone 2: `system-diagnostics` Debug HUD & Observation Store Hardening *(Active)*
 
 - [ ] **system-diagnostics/assets/hud_drawer.js**: Add `MAX_MESSAGE` validation + HTTP `2xx` check on inline `save`; pass `traces: item.traces` on `open`; clear `drawerState.query` and `drawerState.page` in both `jump-rel` branches; verify HTTP `2xx` + returned `traces[]` before clearing `H.finished` on `attach-trace`; guard `showRelPreview` against async races and `link-rel` against duplicates/HTTP errors; surface drawer status feedback when `Link New` is blocked by active edit.
 - [ ] **system-diagnostics/assets/hud_drawer_render.js**: Add live char counter to inline drawer editor, render `remove-trace` button for legacy single-trace observations, update `dstatus` count when `page` filter is active, and avoid cross-path hash collisions in `pageKey`.

@@ -136,5 +136,22 @@ class TestPlanDrift(unittest.TestCase):
         self.assertNotIn("Plan Portfolio Status", single)
 
 
+class TestPathHeuristics(unittest.TestCase):
+    def _paths(self, *tokens: str) -> list[str]:
+        task = " ".join(f"`{t}`" for t in tokens)
+        return plan_drift.target_paths({"tasks": [{"text": task}]})
+
+    def test_placeholders_ratios_slashpairs_and_mime_ignored(self) -> None:
+        noise = ["TBD/", "TBD/path", "1/2", "3/4", "CI/CD", "UI/UX", "pass/fail", "text/html", "application/json", "and/or"]
+        self.assertEqual(self._paths(*noise), [])
+
+    def test_real_paths_survive(self) -> None:
+        real = ["frontier-architect/scripts/plan_drift.py", ".claude/hooks/x.py", "scripts/", "tests/test_x.py"]
+        self.assertEqual(self._paths(*real), real)
+
+    def test_bare_active_token_stripped_from_commit_subject(self) -> None:
+        self.assertEqual(plan_commit_hint.clean_subject("Edge Case Hardening Active", "x"), "edge case hardening")
+
+
 if __name__ == "__main__":
     unittest.main()

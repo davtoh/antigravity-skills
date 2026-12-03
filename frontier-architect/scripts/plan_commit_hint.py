@@ -8,6 +8,7 @@ _STATUS_TAIL = re.compile(
     r"\s*(?:—|--)\s*\*?(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Completed|Pending|In Progress)\*?\s*$",
     re.IGNORECASE,
 )
+_BARE_ACTIVE = re.compile(r"\s+\*?Active\*?\s*$", re.IGNORECASE)
 
 
 def clean_subject(title: str, fallback: str) -> str:
@@ -18,6 +19,7 @@ def clean_subject(title: str, fallback: str) -> str:
     """
     text = _STATUS_TAIL.sub("", title)
     text = re.sub(r"\*?\([^)]*\)\*?", "", text)
+    text = _BARE_ACTIVE.sub("", text)
     text = re.sub(r"[`*]", "", text)
     text = re.sub(r"[^\w\s./-]", " ", text)
     tokens = [t.rstrip("./-") for t in text.split()]

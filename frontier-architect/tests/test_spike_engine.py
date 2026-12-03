@@ -17,7 +17,7 @@ import plan_engine  # noqa: E402
 import spike_engine  # noqa: E402
 
 
-class TestSpikeEngine(unittest.TestCase):
+class SpikeTestBase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name).resolve()
@@ -38,6 +38,12 @@ class TestSpikeEngine(unittest.TestCase):
         rc, _ = self.run_cli("init", slug, "--sra", "Yjs applies 100KB update under 50ms")
         self.assertEqual(rc, 0)
 
+    def close(self, slug: str, result: str) -> None:
+        self.init(slug)
+        self.run_cli("verdict", slug, "--result", result)
+
+
+class TestSpikeInitAndStatus(SpikeTestBase):
     def test_init_creates_state_and_six_line_spec_without_touching_todo(self) -> None:
         self.init()
         state = json.loads(self.spike_path("yjs_rn", "state.json").read_text(encoding="utf-8"))
@@ -75,6 +81,8 @@ class TestSpikeEngine(unittest.TestCase):
         self.assertIn("active=0", out)
         self.assertFalse((self.root / ".frontier").exists())
 
+
+class TestSpikeVerdictAndStale(SpikeTestBase):
     def test_verdict_all_results_close_spike_and_write_file(self) -> None:
         for result in spike_engine.RESULTS:
             slug = f"s_{result}"
@@ -108,10 +116,8 @@ class TestSpikeEngine(unittest.TestCase):
         self.assertEqual(summary["stale"], ["old"])
         self.assertEqual(spike_engine.summarize(self.root)["stale"], [])
 
-    def close(self, slug: str, result: str) -> None:
-        self.init(slug)
-        self.run_cli("verdict", slug, "--result", result)
 
+class TestSpikePromote(SpikeTestBase):
     def test_promote_pass_scaffolds_plan_and_marks_promoted(self) -> None:
         self.close("yjs_rn", "pass")
         rc, _ = self.run_cli("promote", "yjs_rn")
@@ -161,6 +167,67 @@ class TestSpikeEngine(unittest.TestCase):
         text = plan_scaffold.format_workspace_digest({"plans": [], "spikes": lines})
         self.assertIn("## SPIKE Portfolio", text)
         self.assertIn("SPIKES: active=1", text)
+
+
+class TestSpikeEdgeCases(SpikeTestBase):
+    def _write_state(self, slug: str, **over) -> None:
+        self.init(slug)
+        path = self.spike_path(slug, "state.json")
+        state = json.loads(path.read_text(encoding="utf-8"))
+        state.update(over)
+        path.write_text(json.dumps(state), encoding="utf-8")
+
+    def test_is_stale_handles_z_suffix_and_naive_timestamps(self) -> None:
+        now = datetime(2026, 1, 20, tzinfo=timezone.utc)
+        base = {"status": "active", "timebox_days": 7}
+        self.assertTrue(spike_engine.is_stale({**base, "created": "2026-01-01T00:00:00Z"}, now))
+        self.assertTrue(spike_engine.is_stale({**base, "created": "2026-01-01T00:00:00"}, now))
+        self.assertFalse(spike_engine.is_stale({**base, "created": "2026-01-19T00:00:00Z"}, now))
+
+    def test_is_stale_zero_timebox_and_bad_values(self) -> None:
+        now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        created = "2026-01-01T00:00:00+00:00"
+        self.assertTrue(spike_engine.is_stale({"status": "active", "created": created, "timebox_days": 0}, now))
+        self.assertFalse(spike_engine.is_stale({"status": "active", "created": created, "timebox_days": "x"}, now))
+        self.assertFalse(spike_engine.is_stale({"status": "active", "created": 5}, now))
+
+    def test_non_alphanumeric_slug_rejected_in_text_and_json(self) -> None:
+        rc, out = self.run_cli("init", "!!!", "--sra", "x")
+        self.assertEqual(rc, 1)
+        self.assertIn("invalid slug", out)
+        rc, out = self.run_cli("init", "___", "--sra", "x", "--json")
+        self.assertEqual((rc, json.loads(out)), (1, {"error": "invalid slug"}))
+
+    def test_malformed_state_is_ignored_not_fatal(self) -> None:
+        self.init("good")
+        bad = self.spike_path("bad", "state.json")
+        bad.parent.mkdir(parents=True)
+        for text in ("{not json", "[1, 2]", '{"no_slug": true}'):
+            bad.write_text(text, encoding="utf-8")
+            self.assertIsNone(spike_engine.load_state(self.root, "bad"))
+            rc, out = self.run_cli("status", "--json")
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(out)["counts"]["active"], 1)
+
+    def test_json_errors_and_bare_spike_json(self) -> None:
+        rc, out = self.run_cli("status", "ghost", "--json")
+        self.assertEqual((rc, json.loads(out)), (1, {"error": "unknown SPIKE 'ghost'"}))
+        rc, out = self.run_cli("verdict", "ghost", "--result", "pass", "--json")
+        self.assertEqual((rc, "error" in json.loads(out)), (1, True))
+        rc, out = self.run_cli("--json")
+        self.assertEqual((rc, json.loads(out)["counts"]["active"]), (0, 0))
+
+    def test_promote_does_not_double_plan_suffix(self) -> None:
+        self.close("yjs_plan", "pass")
+        rc, _ = self.run_cli("promote", "yjs_plan")
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.root / ".TODO" / "yjs_plan.md").is_file())
+        self.assertFalse((self.root / ".TODO" / "yjs_plan_plan.md").exists())
+
+    def test_zero_timebox_flagged_stale_via_summary(self) -> None:
+        self.run_cli("init", "now", "--sra", "x", "--timebox-days", "0")
+        later = datetime.now(timezone.utc) + timedelta(seconds=5)
+        self.assertEqual(spike_engine.summarize(self.root, now=later)["stale"], ["now"])
 
 
 if __name__ == "__main__":

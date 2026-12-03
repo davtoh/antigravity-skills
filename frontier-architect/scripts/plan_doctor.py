@@ -167,7 +167,7 @@ def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
         run_id, applied = apply_actions(root, fixes)
         acts = applied
     if args.json:
-        print(json.dumps({"mode": "apply" if args.fix else "dry-run", "run_id": run_id, "actions": [{k: str(v) for k, v in a.items() if k != "new"} for a in acts]}, indent=2))
+        print(json.dumps({"mode": "apply" if args.fix else "dry-run", "run_id": run_id, "actions": [{k: str(v) for k, v in a.items() if k != "new"} for a in acts], "advisories": _advisories(root)}, indent=2))
         return 0
     print(f"=== plan-doctor ({'apply' if args.fix else 'dry run'}) ===")
     for a in acts:
