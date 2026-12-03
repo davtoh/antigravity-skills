@@ -29,8 +29,22 @@
         "message": {"type": "string", "maxLength": 4000},
         "recording_id": {"type": "string"},
         "window": {"type": "object", "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
-        "timeline": {"type": "array", "maxItems": 50, "items": {"type": "object", "required": ["t", "type"],
-          "properties": {"t": {"type": "number"}, "type": {"enum": ["click", "input", "nav", "fetch", "console", "error"]}, "target": {"type": "string"}, "status": {"type": "number"}, "ms": {"type": "number"}}}}
+        "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}},
+        "traces": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/trace_ref"}},
+        "add_trace": {"$ref": "#/$defs/trace_ref", "description": "PATCH only: append one trace (deduped by recording_id)."},
+        "remove_trace": {"type": "string", "description": "PATCH only: remove the trace with this recording_id."}
+      }
+    },
+    "timeline_event": {
+      "type": "object", "required": ["t", "type"],
+      "properties": {"t": {"type": "number"}, "type": {"enum": ["click", "input", "nav", "fetch", "console", "error"]}, "target": {"type": "string"}, "status": {"type": "number"}, "ms": {"type": "number"}}
+    },
+    "trace_ref": {
+      "type": "object", "required": ["recording_id"],
+      "properties": {
+        "recording_id": {"type": "string", "minLength": 1},
+        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
+        "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}}
       }
     },
     "list_response": {

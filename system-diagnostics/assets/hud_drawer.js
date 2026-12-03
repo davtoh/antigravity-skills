@@ -13,14 +13,22 @@ function setStatus(drawer, text, html) {
   if (html !== undefined) st.innerHTML = html;
   else st.textContent = text;
 }
+function ok(res) { return !!(res && res.http >= 200 && res.http < 300); }
+function failText(res, what) { return what + ' failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'); }
+function resetView(d) {
+  var sEl = d.querySelector('[data-da=search]');
+  drawerState.query = ''; drawerState.page = 'all';
+  if (sEl) sEl.value = '';
+}
 function showRelPreview(d, inp) {
   var box = inp && inp.closest && inp.closest('[data-obs-id]'), out = box && box.querySelector('[data-da=rel-preview]');
   if (!out) return Promise.resolve(null);
-  var val = String(inp.value || '').replace(/^\s+|\s+$/g, '').toUpperCase();
+  var val = String(inp.value || '').replace(/^\s+|\s+$/g, '').toUpperCase(), tok = (inp.fhTok = (inp.fhTok || 0) + 1);
   if (!/^OBS-\d+$/.test(val)) { out.textContent = ''; return Promise.resolve(null); }
   var local = findItem(val);
   if (local) { out.textContent = val + ' [' + local.status + ']: ' + String(local.message || '').replace(/\s+/g, ' ').slice(0, 80); return Promise.resolve(local); }
   return H.exactPreview(val).then(function (pv) {
+    if (inp.fhTok !== tok) return pv; /* a newer keystroke owns the preview: drop this stale lookup */
     out.textContent = pv ? pv.id + ' [' + pv.status + ']: ' + pv.message : val + ' not found';
     return pv;
   });
@@ -31,6 +39,7 @@ function syncDraft(drawer, card) {
   var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]'), sBtn = card.querySelector('[data-da=save]');
   var k = kEl ? kEl.value : orig.kind, m = mEl ? mEl.value : orig.message;
   var dirty = k !== orig.kind || m !== orig.message;
+  H.drawerUi.updateCount(card, m);
   if (dirty) drawerState.drafts[id] = { kind: k, message: m };
   else delete drawerState.drafts[id];
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
@@ -113,10 +122,8 @@ function handleDrawerAction(d, act, id, btn) {
   if (act === 'jump-rel' && id) {
     drawerState.selectedId = id;
     var tgt = findItem(id);
-    if (tgt) {
-      if (drawerState.page !== 'all' && H.drawerUi.pageKey(tgt) !== drawerState.page) drawerState.page = 'all';
-      H.drawerUi.renderList(d, drawerState); H.drawerUi.focusCard(d, id); return;
-    }
+    resetView(d);
+    if (tgt) { H.drawerUi.renderList(d, drawerState); H.drawerUi.focusCard(d, id); return; }
     drawerState.filter = 'all';
     var fEl = d.querySelector('[data-da=filter]');
     if (fEl) fEl.value = 'all';
@@ -129,9 +136,15 @@ function handleDrawerAction(d, act, id, btn) {
     if (relIn && drawerState.selectedId !== id) { relIn.value = id; showRelPreview(d, relIn); }
     return;
   }
-  if (act === 'link-new' && id) { H.openFollowUp(id); return; }
+  if (act === 'link-new' && id) {
+    if (!H.openFollowUp(id)) setStatus(d, H.editingId ? 'Finish or cancel editing ' + H.editingId + ' before using Link New' : 'Cannot start a linked follow-up for ' + id);
+    return;
+  }
   if (act === 'remove-trace' && id) {
-    H.patchObservation(id, { remove_trace: btn.getAttribute('data-rid') }).then(function () { setStatus(d, 'Removed trace from ' + id); H.refreshDrawer(true); });
+    H.patchObservation(id, { remove_trace: btn.getAttribute('data-rid') }).then(function (res) {
+      if (!ok(res)) { setStatus(d, failText(res, 'Remove trace')); return; }
+      setStatus(d, 'Removed trace from ' + id); H.refreshDrawer(true);
+    });
     return;
   }
   if (act === 'select' && id) {
@@ -143,8 +156,11 @@ function handleDrawerAction(d, act, id, btn) {
   if (!id) return;
   var card = d.querySelector('[data-obs-id="' + id + '"]'), item = findItem(id);
   if (act === 'save' && card) {
-    var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]');
-    H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mEl ? mEl.value : '' }).then(function () {
+    var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]'), mVal = mEl ? mEl.value : '';
+    var mLen = String(mVal).replace(/^\s+|\s+$/g, '').length;
+    if (mLen > H.MAX_MESSAGE) { setStatus(d, 'Message is ' + mLen + '/' + H.MAX_MESSAGE + ' chars: shorten it before saving (nothing was truncated)'); return; }
+    H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mVal }).then(function (res) {
+      if (!ok(res)) { setStatus(d, failText(res, 'Save')); return; }
       delete drawerState.drafts[id];
       setStatus(d, 'Updated ' + id);
       H.refreshDrawer(true);
@@ -154,7 +170,7 @@ function handleDrawerAction(d, act, id, btn) {
     H.openInComposer({
       id: item.id, kind: dr ? dr.kind : item.kind, message: dr ? dr.message : item.message,
       elements: H.drawerUi.elementsFor(item), selector: item.selector, rect: item.rect, attrs: item.attrs,
-      recording_id: item.recording_id, window: item.window, timeline: item.timeline, trace_count: item.trace_count
+      recording_id: item.recording_id, window: item.window, timeline: item.timeline, trace_count: item.trace_count, traces: item.traces
     });
   } else if (act === 'attach-pick') {
     var picks = H.activePicks();
@@ -182,8 +198,10 @@ function handleDrawerAction(d, act, id, btn) {
     var inp = card.querySelector('[data-da=rel-input]'), val = String((inp && inp.value) || '').replace(/^\s+|\s+$/g, '').toUpperCase();
     if (!/^OBS-\d+$/.test(val) || val === id.toUpperCase()) { setStatus(d, val === id.toUpperCase() ? 'Cannot link observation to itself' : 'Enter a valid ID like OBS-001'); return; }
     var nextRels = (Array.isArray(item.related_ids) ? item.related_ids.slice() : []);
-    if (nextRels.indexOf(val) < 0) nextRels.push(val);
-    H.patchObservation(id, { related_ids: nextRels }).then(function () {
+    if (nextRels.indexOf(val) >= 0) { setStatus(d, val + ' is already linked to ' + id); return; }
+    nextRels.push(val);
+    H.patchObservation(id, { related_ids: nextRels }).then(function (res) {
+      if (!ok(res)) { setStatus(d, failText(res, 'Link')); return; }
       setStatus(d, 'Linked ' + val + ' to ' + id);
       H.refreshDrawer(true);
     });
@@ -196,7 +214,10 @@ function handleDrawerAction(d, act, id, btn) {
   } else if (act === 'attach-trace') {
     if (H.isRecording && H.isRecording() && H.stop) H.stop();
     if (!H.finished) { setStatus(d, 'Record a trace first, then click Attach Trace'); return; }
-    H.patchObservation(id, { add_trace: { recording_id: H.finished.id, window: H.finished.window, timeline: H.finished.timeline.slice(-50) } }).then(function () {
+    var rid = H.finished.id;
+    H.patchObservation(id, { add_trace: { recording_id: rid, window: H.finished.window, timeline: H.finished.timeline.slice(-50) } }).then(function (res) {
+      var saved = ok(res) && Array.isArray(res.traces) && res.traces.some(function (t) { return t && t.recording_id === rid; });
+      if (!saved) { setStatus(d, failText(res, 'Attach trace') + ' (recording kept; retry)'); return; }
       H.finished = null;
       setStatus(d, 'Attached trace to ' + id);
       if (H.updateUi) H.updateUi();

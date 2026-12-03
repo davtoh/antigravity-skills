@@ -53,16 +53,16 @@
 
 ---
 
-## Milestone 2: `system-diagnostics` Debug HUD & Observation Store Hardening *(Active)*
+## Milestone 2: `system-diagnostics` Debug HUD & Observation Store Hardening
 
-- [ ] **system-diagnostics/assets/hud_drawer.js**: Add `MAX_MESSAGE` validation + HTTP `2xx` check on inline `save`; pass `traces: item.traces` on `open`; clear `drawerState.query` and `drawerState.page` in both `jump-rel` branches; verify HTTP `2xx` + returned `traces[]` before clearing `H.finished` on `attach-trace`; guard `showRelPreview` against async races and `link-rel` against duplicates/HTTP errors; surface drawer status feedback when `Link New` is blocked by active edit.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js**: Add live char counter to inline drawer editor, render `remove-trace` button for legacy single-trace observations, update `dstatus` count when `page` filter is active, and avoid cross-path hash collisions in `pageKey`.
-- [ ] **system-diagnostics/assets/hud_core.js**: Support per-trace chip removal in composer (send `remove_trace` instead of wiping `traces: []`), reject empty/whitespace message during `editingId` saves, and anchor expanded card via `H.anchorPill`.
-- [ ] **system-diagnostics/assets/hud_followup.js**: Fall back to `execCommand('copy')` when `navigator.clipboard.writeText` rejects; reset stale `pendingRelated`/prefill when starting a new `Link New` after closing a prior draft.
-- [ ] **system-diagnostics/scripts/observation_fields.py**: Add `"traces"` to `MUTABLE_IMPORT_FIELDS` and keep `traces[]` synchronized when legacy `recording_id`/`window`/`timeline` fields are patched.
-- [ ] **system-diagnostics/scripts/observation_store.py**: Preserve/normalize `traces[]` in `sanitize_record`/`_new_entry`, keep `traces[]` synced on deduped `recording_id`, and merge `related_ids` on deduped follow-up `POST` (staying `< 350` lines).
-- [ ] **system-diagnostics/scripts/observation_routes.py**: Add `linked_plan` to `LIST_FIELDS` and update `system-diagnostics/references/observation_contract.schema.json` + `system-diagnostics/references/observation-connector-contract.md` + `system-diagnostics/scripts/observation_assets.py` docstring for `traces[]`, `add_trace`/`remove_trace`, and `sort`.
-- [ ] **system-diagnostics/tests/test_observation_bridge_routes.py**: Split `TestWireContract` (18 methods) into `<= 12`-method classes and add `traces[]` export/import/pull + HUD UX regression coverage in `system-diagnostics/tests/fixtures/hud/ux_session4_driver.js`, `system-diagnostics/tests/test_observation_hud_ux.py`, and `system-diagnostics/tests/test_observation_merge.py`.
+- [x] **system-diagnostics/assets/hud_drawer.js**: Add `MAX_MESSAGE` validation + HTTP `2xx` check on inline `save`; pass `traces: item.traces` on `open`; clear `drawerState.query` and `drawerState.page` in both `jump-rel` branches; verify HTTP `2xx` + returned `traces[]` before clearing `H.finished` on `attach-trace`; guard `showRelPreview` against async races and `link-rel` against duplicates/HTTP errors; surface drawer status feedback when `Link New` is blocked by active edit.
+- [x] **system-diagnostics/assets/hud_drawer_render.js**: Add live char counter to inline drawer editor, render `remove-trace` button for legacy single-trace observations, update `dstatus` count when `page` filter is active, and avoid cross-path hash collisions in `pageKey`.
+- [x] **system-diagnostics/assets/hud_core.js**: Support per-trace chip removal in composer (send `remove_trace` instead of wiping `traces: []`), reject empty/whitespace message during `editingId` saves, and anchor expanded card via `H.anchorPill`.
+- [x] **system-diagnostics/assets/hud_followup.js**: Fall back to `execCommand('copy')` when `navigator.clipboard.writeText` rejects; reset stale `pendingRelated`/prefill when starting a new `Link New` after closing a prior draft.
+- [x] **system-diagnostics/scripts/observation_fields.py**: Add `"traces"` to `MUTABLE_IMPORT_FIELDS` and keep `traces[]` synchronized when legacy `recording_id`/`window`/`timeline` fields are patched.
+- [x] **system-diagnostics/scripts/observation_store.py**: Preserve/normalize `traces[]` in `sanitize_record`/`_new_entry`, keep `traces[]` synced on deduped `recording_id`, and merge `related_ids` on deduped follow-up `POST` (staying `< 350` lines).
+- [x] **system-diagnostics/scripts/observation_routes.py**: Add `linked_plan` to `LIST_FIELDS` and update `system-diagnostics/references/observation_contract.schema.json` + `system-diagnostics/references/observation-connector-contract.md` + `system-diagnostics/scripts/observation_assets.py` docstring for `traces[]`, `add_trace`/`remove_trace`, and `sort`.
+- [x] **system-diagnostics/tests/test_observation_bridge_routes.py**: Split `TestWireContract` (18 methods) into `<= 12`-method classes and add `traces[]` export/import/pull + HUD UX regression coverage in `system-diagnostics/tests/fixtures/hud/ux_session4_driver.js`, `system-diagnostics/tests/test_observation_hud_ux.py`, and `system-diagnostics/tests/test_observation_merge.py`.
 
 ### Verifier (Milestone 2)
 - `python -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
@@ -70,7 +70,7 @@
 
 ---
 
-## Milestone 3: `system-diagnostics` Session 3 Bug-Class Guards & Brief Hardening *(Deferred to Next Turn / Milestone)*
+## Milestone 3: `system-diagnostics` Session 3 Bug-Class Guards & Brief Hardening *(Active)*
 
 - [ ] **system-diagnostics/scripts/ast_guard_rules.py**: Remove generic `"list_devices"` / bare `"dshow"` repo-wide suppression from `WIN_DSHOW_REGISTRY_ONLY_ENUM` (require COM/FFmpeg signals scoped appropriately); trace `cv2.imwrite` path argument sanitization directly instead of skipping on unrelated `safe_*`/`slug`/`re.sub` names and include module-level `imwrite` calls; narrow `SILENT_SHAPE_SKIP` so ordinary `len(...)` skips don't false-positive while catching `with`/`try`-nested shape skips.
 - [ ] **system-diagnostics/scripts/js_guard_rules.py**: Handle JS regex literals safely in `_strip_js_comments`; allow `duration > 0` / `loadeddata` / `canplaythrough` gates in `JS_VIDEO_SEEK_BEFORE_READY` and remove brittle 400-char lookahead truncation; handle escaped quotes in `JS_IMG_ONERROR_HIDE` and exempt sibling-fallback reveals.

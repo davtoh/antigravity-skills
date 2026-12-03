@@ -15,6 +15,29 @@ H.relatedChips = function () {
   }
   return h;
 };
+/* Composer chips for the traces already attached to the observation being edited (one removable chip each). */
+H.traceChips = function (trs) {
+  var i, h = '', r;
+  for (i = 0; i < trs.length; i++) {
+    r = H.htmlEsc(trs[i].recording_id);
+    h += '<span class="fh-chip" data-a="trace-chip" title="' + r + '"><span class="fh-chip-label">Trace: ' + r + ' (' + (trs[i].count || 0) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="remove-trace" data-rid="' + r + '">x</button></span>';
+  }
+  return h;
+};
+/* Sequential `remove_trace` PATCHes; resolves null when all succeed, else the first failed response. */
+H.removeTraces = function (id, rids) {
+  var chain = Promise.resolve(null);
+  rids.forEach(function (rid) {
+    chain = chain.then(function (bad) {
+      if (bad) return bad;
+      return H.patchObservation(id, { remove_trace: rid }).then(function (res) {
+        if (res && res.http >= 200 && res.http < 300) { H.removedTraces = H.removedTraces.filter(function (r) { return r !== rid; }); return null; }
+        return res || { http: 0, message: 'error' };
+      });
+    });
+  });
+  return chain;
+};
 H.openFollowUp = function (srcId) {
   var p = H.panelEl, card = p && p.querySelector('[data-a=card]'), msg = p && p.querySelector('[data-a=msg]'), id = String(srcId || '').toUpperCase();
   if (!p || !/^OBS-\d+$/.test(id)) return false;
@@ -22,10 +45,16 @@ H.openFollowUp = function (srcId) {
     if (H.updateUi) H.updateUi('Finish or cancel editing ' + H.editingId + ' before starting a linked follow-up', true);
     return false;
   }
+  if (!H.panelOpen) {
+    /* A previously closed draft must not leak its links or auto-prefill into a fresh Link New. */
+    H.pendingRelated = [];
+    if (msg && H.followPrefill && msg.value === H.followPrefill) msg.value = '';
+    H.followPrefill = '';
+  }
   if (H.pendingRelated.indexOf(id) < 0) H.pendingRelated.push(id);
   H.panelOpen = true;
   if (card) card.hidden = false;
-  if (msg && !String(msg.value || '').replace(/\s+/g, '')) msg.value = 'Follow-up to ' + id + ': ';
+  if (msg && !String(msg.value || '').replace(/\s+/g, '')) { H.followPrefill = 'Follow-up to ' + id + ': '; msg.value = H.followPrefill; }
   if (msg && msg.focus) msg.focus();
   if (H.toggleDrawer) H.toggleDrawer(false);
   if (H.updateUi) H.updateUi('Linked follow-up to ' + id);
@@ -40,16 +69,22 @@ H.exactPreview = function (id) {
     return { id: res.id, status: res.status, message: String(res.message || '').replace(/\s+/g, ' ').slice(0, 80) };
   }, function () { return null; });
 };
-H.copyText = function (text) {
-  var nav = win.navigator, ta;
-  if (nav && nav.clipboard && nav.clipboard.writeText) return nav.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
-  ta = doc.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+function legacyCopy(text) {
+  var ta = doc.createElement('textarea'), ok = false;
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
   (doc.body || doc.documentElement).appendChild(ta);
   if (ta.select) ta.select();
-  var ok = false;
   try { ok = !!(doc.execCommand && doc.execCommand('copy')); } catch (e) { ok = false; }
   if (ta.parentNode) ta.parentNode.removeChild(ta);
-  return Promise.resolve(ok);
+  return ok;
+}
+H.copyText = function (text) {
+  var nav = win.navigator;
+  if (nav && nav.clipboard && nav.clipboard.writeText) {
+    /* Permission-denied / unfocused-document rejections fall back to execCommand('copy'). */
+    return nav.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+  }
+  return Promise.resolve(legacyCopy(text));
 };
 H.attachDrag = function (p) {
   var drag = null;

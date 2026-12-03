@@ -233,7 +233,8 @@ S4_DRIVER = ROOT / "tests" / "fixtures" / "hud" / "ux_session4_driver.js"
 class TestObservationHudSession4Ux(unittest.TestCase):
     """OBS-101..103, 109, 111..112, 131..132 against the real HUD bundle in a Node VM."""
 
-    def test_session4_hud_behaviors(self) -> None:
+    @classmethod
+    def setUpClass(cls) -> None:
         with tempfile.TemporaryDirectory() as td:
             bundle_path = Path(td).resolve() / "bundle.js"
             bundle_path.write_text(observation_assets.hud_bundle(), encoding="utf-8")
@@ -241,8 +242,12 @@ class TestObservationHudSession4Ux(unittest.TestCase):
                 ["node", str(S4_DRIVER), str(bundle_path)],
                 capture_output=True, text=True, encoding="utf-8", timeout=30,
             )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        out = json.loads(proc.stdout)
+        if proc.returncode != 0:
+            raise AssertionError(proc.stderr)
+        cls.out = json.loads(proc.stdout)
+
+    def test_session4_hud_behaviors(self) -> None:
+        out = self.out
         self.assertEqual(out["counterShort"], "10/4000")
         self.assertTrue(out["counterOver"])
         self.assertEqual(out["guardError"], "too_long")
@@ -265,6 +270,35 @@ class TestObservationHudSession4Ux(unittest.TestCase):
         self.assertEqual(out["afterChange"], ["#videos", ["OBS-002"]])
         self.assertEqual(out["focus"], {"focused": 1, "scrolled": 1, "hl": "true"})
         self.assertEqual(out["cardHtml"], {"copy": True, "linkNew": True, "prior": True, "removeTraces": 2, "preview": True})
+
+
+    def test_milestone2_composer_and_drawer_guards(self) -> None:
+        m2 = self.out["m2"]
+        self.assertEqual((m2["chipsBefore"], m2["chipsAfter"]), (2, 1))  # per-trace chips, one removed
+        self.assertEqual(m2["blank"], ["empty", True])  # whitespace message on edit: no request
+        self.assertEqual(m2["removeSeq"], [2, {"remove_trace": "rec-a"}, False])  # remove_trace, never traces: []
+        self.assertEqual(m2["openTraces"], ["rec-a", "rec-b"])  # drawer `open` passes traces[]
+        self.assertIn("Finish or cancel editing OBS-001", m2["linkBlocked"])
+        self.assertEqual(m2["followReset"], [["OBS-002"], "Follow-up to OBS-002: "])
+        self.assertEqual(m2["drawerCounter"], [True, "true"])
+        self.assertEqual(m2["saveTooLong"], [True, True])
+        self.assertEqual(m2["saveHttpFail"], ["Save failed (500): boom", True])  # draft kept on failure
+
+    def test_milestone2_trace_link_jump_copy_and_render_guards(self) -> None:
+        m2 = self.out["m2"]
+        self.assertEqual(m2["attachFail"], ["rec-z", True])  # HTTP 500 keeps the recording
+        self.assertEqual(m2["attachNoEcho"], "rec-z")  # 2xx without echoed traces[] keeps it too
+        self.assertIsNone(m2["attachOk"])  # confirmed attach clears it
+        self.assertEqual(m2["linkDup"], [True, "OBS-002 is already linked to OBS-001"])
+        self.assertEqual(m2["linkHttp"], "Link failed (500): boom")
+        self.assertEqual(m2["jumpLocal"], ["", "all"])
+        self.assertEqual(m2["jumpRemote"], ["", "all", "all"])
+        self.assertEqual(m2["previewRace"], "OBS-777 not found")  # stale slow lookup is dropped
+        self.assertEqual(m2["copyFallback"], [True, 1])  # clipboard rejection -> execCommand
+        self.assertEqual(m2["pageStatus"], "2/3 matching")
+        self.assertEqual(m2["pageKeys"], [True, "#live"])
+        self.assertEqual(m2["legacyRemove"], [1, False])  # remove button only when the card is open
+        self.assertTrue(m2["editorCounter"])
 
 
 if __name__ == "__main__":

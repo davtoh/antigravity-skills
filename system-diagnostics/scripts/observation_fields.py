@@ -20,7 +20,7 @@ PROVENANCE_FIELDS = (
 META_FIELDS = TRIAGE_FIELDS + PROVENANCE_FIELDS
 MUTABLE_IMPORT_FIELDS = (
     "kind", "message", "page_path", "selector", "rect", "attrs", "elements",
-    "related_ids", "recording_id", "window", "timeline", "status", "missed_by",
+    "related_ids", "recording_id", "window", "timeline", "traces", "status", "missed_by",
 ) + META_FIELDS
 
 
@@ -76,6 +76,47 @@ def sync_primary_trace(entry: dict[str, Any]) -> None:
     entry["recording_id"] = last["recording_id"] if last else None
     entry["window"] = last["window"] if last else None
     entry["timeline"] = list(last["timeline"]) if last else []
+
+
+def hydrate_traces(rec: dict[str, Any], max_timeline: int = 50) -> None:
+    """Normalize `rec["traces"]`, seeding it from legacy `recording_id`/`window`/`timeline` when absent."""
+    if rec.get("traces") is not None:
+        rec["traces"] = normalize_traces(rec["traces"], max_timeline)
+    elif rec.get("recording_id"):
+        legacy = {"recording_id": rec["recording_id"], "window": rec.get("window"), "timeline": rec.get("timeline")}
+        rec["traces"] = normalize_traces([legacy], max_timeline)
+    else:
+        rec["traces"] = []
+    if rec["traces"]:
+        sync_primary_trace(rec)
+
+
+def merge_dedup_record(entry: dict[str, Any], rec: dict[str, Any]) -> None:
+    """On a deduplicated POST: adopt the first trace and merge `related_ids` without losing existing links."""
+    if entry.get("recording_id") is None and rec.get("traces"):
+        entry["traces"] = list(rec["traces"])
+        sync_primary_trace(entry)
+    if rec.get("related_ids"):
+        entry["related_ids"] = normalize_related_ids(
+            list(entry.get("related_ids") or []) + list(rec["related_ids"]), self_id=str(entry.get("id") or "")
+        )
+
+
+def _sync_traces_from_legacy(entry: dict[str, Any], clean: dict[str, Any], prev_rid: Any, max_timeline: int) -> None:
+    """Keep `traces[]` in step when legacy `recording_id`/`window`/`timeline` are patched directly."""
+    if not any(k in clean for k in ("recording_id", "window", "timeline")):
+        return
+    if any(k in clean for k in ("traces", "add_trace", "remove_trace")):
+        return
+    traces = list(entry.get("traces") or [])
+    if traces and traces[-1]["recording_id"] == prev_rid:
+        traces.pop()
+    rid = entry.get("recording_id")
+    if rid:
+        traces = normalize_traces(
+            traces + [{"recording_id": rid, "window": entry.get("window"), "timeline": entry.get("timeline")}], max_timeline
+        )
+    entry["traces"] = traces
 
 
 def _normalize_one_element(item: Any) -> dict[str, Any]:
@@ -201,6 +242,7 @@ def apply_patch_fields(
     if "page_path" in clean:
         entry["page_path"] = str(clean["page_path"] or "")
     _apply_element_patch(entry, clean)
+    prev_rid = entry.get("recording_id")
     if "related_ids" in clean:
         entry["related_ids"] = normalize_related_ids(clean["related_ids"], self_id=str(entry.get("id") or ""))
     if "recording_id" in clean:
@@ -213,6 +255,7 @@ def apply_patch_fields(
         if not isinstance(clean["timeline"], list):
             raise ValueError("timeline must be an array")
         entry["timeline"] = list(clean["timeline"])[-max_timeline:]
+    _sync_traces_from_legacy(entry, clean, prev_rid, max_timeline)
     apply_trace_ops(entry, clean, max_timeline)
     for field in PROVENANCE_FIELDS:
         if field in clean:

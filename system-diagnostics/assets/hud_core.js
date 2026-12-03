@@ -4,7 +4,7 @@ H.endpoint = win.__FRONTIER_OBS_ENDPOINT__ || '/api/diagnostics/observation';
 H.baseEndpoint = H.endpoint.replace(/\/observation$/, '');
 H.roots = [doc]; H.recordingId = null; H.finished = null; H.traceCleared = false; H.timeline = []; H.t0 = 0;
 H.lastPick = null; H.picks = []; H.editingId = null; H.panelOpen = false; H.MAX_ELEMENTS = 20;
-H.MAX_MESSAGE = 4000; H.pendingRelated = []; H.editTraces = [];
+H.MAX_MESSAGE = 4000; H.pendingRelated = []; H.editTraces = []; H.removedTraces = [];
 var FORBIDDEN = { value: 1, password: 1, authorization: 1, cookie: 1 };
 
 H.isHud = function (el) {
@@ -146,13 +146,13 @@ H.openInComposer = function (entry) {
   var p = H.panelEl, card = p && p.querySelector('[data-a=card]'), kindEl = p && p.querySelector('[data-a=kind]'), msg = p && p.querySelector('[data-a=msg]');
   var els = Array.isArray(entry.elements) && entry.elements.length ? entry.elements : (entry.selector ? [{ selector: entry.selector, rect: entry.rect || null, attrs: entry.attrs || {} }] : []);
   H.editingId = entry.id; H.pendingRelated = [];
-  H.editTraces = Array.isArray(entry.traces) ? entry.traces.slice() : [];
+  H.editTraces = Array.isArray(entry.traces) ? entry.traces.slice() : []; H.removedTraces = [];
   H.picks = els.map(H.normalizePick).filter(Boolean).slice(0, H.MAX_ELEMENTS);
   H.lastPick = H.picks.length ? H.picks[0] : null;
   var tl = Array.isArray(entry.timeline) ? entry.timeline.slice() : [], tc = typeof entry.trace_count === 'number' ? entry.trace_count : tl.length;
   H.finished = (entry.recording_id || entry.window || tl.length || tc > 0) ? { id: entry.recording_id || 'trace', window: entry.window || {}, timeline: tl, count: tc, restored: true } : null; H.traceCleared = false;
-  H.panelOpen = true;
-  if (card) card.hidden = false;
+  function showCard() { H.panelOpen = true; if (card) card.hidden = false; }
+  if (H.anchorPill && p) H.anchorPill(p, showCard); else showCard();
   if (kindEl) kindEl.value = entry.kind || 'note';
   if (msg) { msg.value = entry.message || ''; if (msg.focus) msg.focus(); }
   if (H.toggleDrawer) H.toggleDrawer(false);
@@ -160,7 +160,7 @@ H.openInComposer = function (entry) {
 };
 H.cancelEdit = function () {
   var p = H.panelEl, msg = p && p.querySelector('[data-a=msg]'), kindEl = p && p.querySelector('[data-a=kind]');
-  H.editingId = null; H.clearPicks(); H.finished = null; H.traceCleared = false; H.pendingRelated = []; H.editTraces = [];
+  H.editingId = null; H.clearPicks(); H.finished = null; H.traceCleared = false; H.pendingRelated = []; H.editTraces = []; H.removedTraces = [];
   if (msg) msg.value = ''; if (kindEl) kindEl.value = 'note';
   if (H.updateUi) H.updateUi('Edit cancelled');
 };
@@ -174,12 +174,19 @@ H.logObservation = function (kind, message) {
     return Promise.resolve({ http: 0, error: 'too_long', message: over });
   }
   if (H.editingId) {
+    if (!text) {
+      var blank = 'Message cannot be empty while editing ' + H.editingId;
+      if (H.updateUi) H.updateUi(blank, true);
+      return Promise.resolve({ http: 0, error: 'empty', message: blank });
+    }
     var editId = H.editingId, patch = { kind: resolvedKind, message: text, elements: picks };
     if (H.finished && !H.finished.restored) { patch.add_trace = { recording_id: H.finished.id, window: H.finished.window || {}, timeline: H.finished.timeline.slice(-50) }; }
-    else if (!H.finished && H.traceCleared) { patch.recording_id = null; patch.window = null; patch.timeline = []; patch.traces = []; }
-    return H.patchObservation(editId, patch).then(function (res) {
+    else if (!H.finished && H.traceCleared && !H.removedTraces.length) { patch.recording_id = null; patch.window = null; patch.timeline = []; }
+    return H.removeTraces(editId, H.removedTraces.slice()).then(function (bad) {
+      return bad || H.patchObservation(editId, patch);
+    }).then(function (res) {
       if (res && res.http >= 200 && res.http < 300) {
-        H.editingId = null; H.finished = null; H.traceCleared = false; H.clearPicks(); H.editTraces = [];
+        H.editingId = null; H.finished = null; H.traceCleared = false; H.clearPicks(); H.editTraces = []; H.removedTraces = [];
         if (H.onSaved) H.onSaved(res);
         if (H.updateUi) H.updateUi('Saved ' + editId);
       } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -252,8 +259,10 @@ H.buildPanel = function () {
       for (i = 0; i < picks.length; i++) {
         chtml += '<span class="fh-chip" title="' + H.htmlEsc(picks[i].selector) + '"><span class="fh-chip-label">Target: ' + H.htmlEsc(picks[i].selector) + '</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="remove-pick" data-idx="' + i + '">x</button></span>';
       }
+      var trs = H.editingId ? H.editTraces : [];
+      chtml += H.traceChips(trs);
       if (H.recordingId) chtml += '<span class="fh-chip"><span class="fh-dot"></span> <span class="fh-chip-label">' + H.htmlEsc(H.recordingId) + ' (' + H.timeline.length + ')</span></span>';
-      else if (H.finished) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
+      else if (H.finished && !(trs.length && H.finished.restored)) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
       chips.innerHTML = chtml;
     }
   };
@@ -268,6 +277,12 @@ H.buildPanel = function () {
     else if (a === 'remove-pick') { H.removePick(parseInt(btn.getAttribute('data-idx'), 10)); H.updateUi('Removed picked element'); }
     else if (a === 'clear-pick') { H.clearPicks(); H.updateUi('Cleared picked elements'); }
     else if (a === 'unrelate') { H.pendingRelated = H.pendingRelated.filter(function (r) { return r !== btn.getAttribute('data-rel'); }); H.updateUi('Removed link'); }
+    else if (a === 'remove-trace') {
+      var rid = btn.getAttribute('data-rid');
+      H.removedTraces.push(rid); H.editTraces = H.editTraces.filter(function (t) { return t.recording_id !== rid; });
+      if (!H.editTraces.length && H.finished && H.finished.restored) { H.finished = null; H.traceCleared = true; }
+      H.updateUi('Removed trace ' + rid + ' (applied on Save)');
+    }
     else if (a === 'clear-trace') { H.finished = null; if (H.editingId) H.traceCleared = true; H.updateUi('Cleared recorded trace'); }
     else if (a === 'drawer' || a === 'drawer-quick') { if (H.toggleDrawer) H.toggleDrawer(); }
     else if (a === 'log') {

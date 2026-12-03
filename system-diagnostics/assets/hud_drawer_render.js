@@ -33,9 +33,21 @@ H.drawerUi = {
     if (mode === 'recent') return 'Sort: Recent';
     return 'Sort: ID ↓';
   },
+  /* Hash-router apps (path '/' or empty) group by hash; any other path keeps path+hash so /a#x and /b#x never collide. */
   pageKey: function (it) {
-    var pp = String((it && it.page_path) || '/'), i = pp.indexOf('#');
-    return i >= 0 ? pp.slice(i) : pp;
+    var pp = String((it && it.page_path) || '/'), i = pp.indexOf('#'), path = i >= 0 ? pp.slice(0, i) : pp;
+    return (i >= 0 && (path === '' || path === '/')) ? pp.slice(i) : pp;
+  },
+  countText: function (msg) {
+    var n = String(msg || '').replace(/^\s+|\s+$/g, '').length, max = H.MAX_MESSAGE;
+    return n + '/' + max + (n > max ? ' (too long: cannot save)' : '');
+  },
+  updateCount: function (card, msg) {
+    var out = card && card.querySelector && card.querySelector('[data-da=msg-count]'), over = H.drawerUi.countText(msg).indexOf('too long') >= 0;
+    if (!out) return;
+    out.textContent = H.drawerUi.countText(msg);
+    out.style.color = over ? '#fca5a5' : '#9ca3af';
+    out.setAttribute('data-over', over ? 'true' : 'false');
   },
   pageOptions: function (state) {
     var seen = {}, keys = [], h = '<option value="all">All pages</option>', i, k;
@@ -109,8 +121,9 @@ H.drawerUi = {
     var cnt = (it && typeof it.trace_count === 'number') ? it.trace_count : tl.length;
     if (!rid && !w && !cnt) return '';
     var label = rid || 'trace';
+    var rm = (open && rid) ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(rid) + '">x</button>' : '';
     return '<div class="fh-chips"><span class="fh-chip" data-da="trace-chip" title="' +
-      H.htmlEsc(label + ' (' + cnt + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(label) + ' (' + cnt + ')</span></span></div>';
+      H.htmlEsc(label + ' (' + cnt + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(label) + ' (' + cnt + ')</span>' + rm + '</span></div>';
   },
   renderRelated: function (it, open, allItems) {
     var rels = (it && Array.isArray(it.related_ids)) ? it.related_ids : [], i, h = '';
@@ -187,6 +200,7 @@ H.drawerUi = {
       });
       h += '</select>';
       h += '<textarea class="fh-input" data-da="msg" style="min-height:54px">' + H.htmlEsc(curMsg) + '</textarea>';
+      h += '<div class="fh-muted" data-da="msg-count" style="text-align:right">' + H.htmlEsc(H.drawerUi.countText(curMsg)) + '</div>';
       h += '<div class="fh-row">';
       h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '">' + (dirty ? 'Save *' : 'Save') + '</button>';
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '">Open</button>';
@@ -212,14 +226,14 @@ H.drawerUi = {
     var pageSel = drawer.querySelector('[data-da=page]');
     if (pageSel) pageSel.innerHTML = H.drawerUi.pageOptions(state);
     if (!list) return;
-    var shown = H.drawerUi.visibleItems(state);
+    var shown = H.drawerUi.visibleItems(state), narrowed = !!(state.query || (state.page && state.page !== 'all'));
     if (!shown.length) {
-      list.innerHTML = '<div class="fh-muted">' + (state.query ? 'No matching observations.' : 'No observations in this view.') + '</div>';
-      if (st && state.query) st.textContent = '0/' + state.items.length + ' matching';
+      list.innerHTML = '<div class="fh-muted">' + (narrowed ? 'No matching observations.' : 'No observations in this view.') + '</div>';
+      if (st && narrowed) st.textContent = '0/' + state.items.length + ' matching';
       return;
     }
     list.innerHTML = shown.map(function (it) { return H.drawerUi.renderCard(it, state); }).join('');
-    if (st && state.query) st.textContent = shown.length + '/' + state.items.length + ' matching';
+    if (st && narrowed) st.textContent = shown.length + '/' + state.items.length + ' matching';
     else if (st && !st.textContent) st.textContent = shown.length + ' loaded';
   }
 };
