@@ -27,6 +27,38 @@ class ConsumeRunStateTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp()).resolve()
         self.assertEqual(plan_verify._consume_run_state(root, set()), {})
 
+    def _mk_run(self, root, name, status, exit_code, log):
+        d = root / ".diagnostics" / "runs" / name
+        d.mkdir(parents=True)
+        (d / "state.json").write_text(json.dumps({"id": name, "status": status, "exit_code": exit_code}), encoding="utf-8")
+        (d / "output.log").write_text(log, encoding="utf-8")
+
+    def test_multi_run_combines_logs_and_fails_on_any_bad_run(self):
+        root = Path(tempfile.mkdtemp()).resolve()
+        self._mk_run(root, "20260101-000000-aaaaaa", "timeout", 124, "Ran 2 tests in 0.1s\n\nOK\n")
+        self._mk_run(root, "20260101-000001-bbbbbb", "done", 0, "Ran 3 tests in 0.1s\n\nOK\n")
+        got = plan_verify._consume_run_state(root, set())
+        self.assertEqual(got["id"], "20260101-000001-bbbbbb")
+        self.assertEqual((got["status"], got["exit_code"]), ("timeout", 124))
+        self.assertEqual(len(got["run_ids"]), 2)
+        self.assertEqual(plan_verify._sum_test_counts(got["outputs"]), (5, 0))
+
+    def test_cmd_verify_fails_when_any_run_failed(self):
+        import argparse
+        from unittest.mock import patch
+        root = Path(tempfile.mkdtemp()).resolve()
+        def fake_stream(*a, **k):
+            self._mk_run(root, "20260101-000000-aaaaaa", "error", 2, "boom\n")
+            self._mk_run(root, "20260101-000001-bbbbbb", "done", 0, "Ran 4 tests in 0.1s\n\nOK\n")
+            return 0, "summary only"
+        ns = argparse.Namespace(command="echo hi", plan=None, timeout=5)
+        with patch.object(plan_verify, "_stream_verifier_process", side_effect=fake_stream), \
+                patch("sys.stdout", new_callable=__import__("io").StringIO):
+            rc = plan_verify.cmd_verify(root, ns)
+        self.assertEqual(rc, 2)
+        state = json.loads((root / ".frontier" / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["verification_baseline"]["passed_tests"], 4)
+
 
 if __name__ == "__main__":
     unittest.main()

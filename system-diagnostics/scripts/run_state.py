@@ -49,6 +49,7 @@ class Run:
             "last_progress_at": _now(), "stage": "queued", "exit_code": None,
         }
         self._lock = threading.Lock()
+        self.out_fd: int | None = None  # caller's original stdout fd while quiet mode redirects fd 1
         self._write()
 
     def _write(self) -> None:
@@ -81,8 +82,14 @@ def list_runs(root: Path) -> list[dict[str, Any]]:
         return []
     out = []
     for d in sorted(base.iterdir(), reverse=True):
-        if (d / "state.json").is_file():
-            out.append(read_state(d))
+        if not (d / "state.json").is_file():
+            continue
+        try:
+            state = read_state(d)
+        except (OSError, ValueError):
+            continue  # corrupt or half-written state.json must not break `runs list`
+        if isinstance(state, dict):
+            out.append(state)
     return out
 
 
@@ -117,31 +124,43 @@ class _Tee:
 
 
 @contextlib.contextmanager
-def _capture(log_path: Path, quiet: bool) -> Iterator[None]:
+def _redirect_fds(sink: Any, run: "Run | None") -> Iterator[None]:
+    """OS-level redirect of fd 1/2 to `sink`; expose the saved stdout fd on `run.out_fd`."""
+    old_out, old_err = sys.stdout, sys.stderr
+    old_out.flush()
+    old_err.flush()
+    saved = (os.dup(1), os.dup(2))
+    os.dup2(sink.fileno(), 1)
+    os.dup2(sink.fileno(), 2)
+    sys.stdout, sys.stderr = sink, sink
+    if run is not None:
+        run.out_fd = saved[0]
+    try:
+        yield
+    finally:
+        sink.flush()
+        if run is not None:
+            run.out_fd = None
+        os.dup2(saved[0], 1)
+        os.dup2(saved[1], 2)
+        os.close(saved[0])
+        os.close(saved[1])
+        sys.stdout, sys.stderr = old_out, old_err
+
+
+@contextlib.contextmanager
+def _capture(log_path: Path, quiet: bool, run: "Run | None" = None) -> Iterator[None]:
     """quiet: OS-level redirect of fd 1/2 to the log. Otherwise tee Python streams."""
     old_out, old_err = sys.stdout, sys.stderr
     with open(log_path, "a", encoding="utf-8", errors="replace") as sink:
-        if not quiet:
-            sys.stdout, sys.stderr = _Tee(old_out, sink), _Tee(old_err, sink)
-            try:
+        if quiet:
+            with _redirect_fds(sink, run):
                 yield
-            finally:
-                sys.stdout, sys.stderr = old_out, old_err
             return
-        old_out.flush()
-        old_err.flush()
-        saved = (os.dup(1), os.dup(2))
-        os.dup2(sink.fileno(), 1)
-        os.dup2(sink.fileno(), 2)
-        sys.stdout, sys.stderr = sink, sink
+        sys.stdout, sys.stderr = _Tee(old_out, sink), _Tee(old_err, sink)
         try:
             yield
         finally:
-            sink.flush()
-            os.dup2(saved[0], 1)
-            os.dup2(saved[1], 2)
-            os.close(saved[0])
-            os.close(saved[1])
             sys.stdout, sys.stderr = old_out, old_err
 
 
@@ -158,7 +177,11 @@ def _start_timer(run: Run, timeout: float | None) -> threading.Timer | None:
         return None
     def _expire() -> None:
         run.finish("timeout", 124)
-        os.write(2, (format_summary(run) + "\n").encode("utf-8", "replace"))
+        fd = run.out_fd if run.out_fd is not None else 1  # caller's stdout, even under quiet
+        try:
+            os.write(fd, (format_summary(run) + "\n").encode("utf-8", "replace"))
+        except OSError:
+            pass
         os._exit(124)
     timer = threading.Timer(timeout, _expire)
     timer.daemon = True
@@ -186,15 +209,15 @@ def run_tracked(
     """Run `fn(run)` under state tracking; return its exit code (124 on timeout)."""
     global ACTIVE
     run = Run(root, command)
-    ACTIVE = run
+    prior_active, ACTIVE = ACTIVE, run
     run.update(status="running", stage="running")
     timer = _start_timer(run, timeout)
     old_handler = _install_sigterm()
     try:
-        with _capture(run.log_path, quiet):
+        with _capture(run.log_path, quiet, run):
             code, status = _execute(fn, run)
     finally:
-        ACTIVE = None
+        ACTIVE = prior_active
         if timer:
             timer.cancel()
         if old_handler is not None:

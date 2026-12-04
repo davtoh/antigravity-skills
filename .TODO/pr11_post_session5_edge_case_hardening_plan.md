@@ -42,14 +42,14 @@
 
 ---
 
-## Milestone 2: Run-State, Native Exec, Audit Stages & Plan Verify Hardening *(Active)*
+## Milestone 2: Run-State, Native Exec, Audit Stages & Plan Verify Hardening
 
-- [ ] **system-diagnostics/scripts/runs_cli.py**: Reject `args.run_id` containing path separators or `..` and assert `run_dir.resolve().is_relative_to(runs_root.resolve())`.
-- [ ] **system-diagnostics/scripts/run_state.py**: Guard `list_runs` against malformed `state.json` per directory; preserve original stdout fd in `_capture` so `_start_timer._expire` emits timeout summary to the caller's stdout even under `quiet=True`; save/restore prior `ACTIVE` in `run_tracked`.
-- [ ] **system-diagnostics/scripts/native_exec.py**: Write the `[TIMEOUT]` banner to `sys.stdout` instead of `sys.stderr` to preserve PowerShell zero-stderr safety.
-- [ ] **system-diagnostics/scripts/audit_stages.py**: When `proc.returncode != 0` and `proc.stdout` yields 0 matched lines, fall back to `proc.stderr` lines so config/CLI errors are never masked as `Flagged 0 error(s)`.
-- [ ] **frontier-architect/scripts/plan_verify.py**: Update `_consume_run_state` to inspect all runs created during `cmd_verify` (combining logs for `_parse_test_counts` and failing if any run has `status` in `("error", "timeout", "killed")`).
-- [ ] **system-diagnostics/tests/test_run_state.py**: Add traversal, corrupt `state.json`, quiet-timeout stdout, and `addCleanup` temp-dir hygiene tests; add `stderr`-only error tests in `system-diagnostics/tests/test_audit_stages.py`, stdout timeout test in `system-diagnostics/tests/test_native_exec.py`, and multi-run test in `frontier-architect/tests/test_plan_verify_run_state.py`.
+- [x] **system-diagnostics/scripts/runs_cli.py**: Reject `args.run_id` containing path separators or `..` and assert `run_dir.resolve().is_relative_to(runs_root.resolve())`.
+- [x] **system-diagnostics/scripts/run_state.py**: Guard `list_runs` against malformed `state.json` per directory; preserve original stdout fd in `_capture` so `_start_timer._expire` emits timeout summary to the caller's stdout even under `quiet=True`; save/restore prior `ACTIVE` in `run_tracked`.
+- [x] **system-diagnostics/scripts/native_exec.py**: Write the `[TIMEOUT]` banner to `sys.stdout` instead of `sys.stderr` to preserve PowerShell zero-stderr safety.
+- [x] **system-diagnostics/scripts/audit_stages.py**: When `proc.returncode != 0` and `proc.stdout` yields 0 matched lines, fall back to `proc.stderr` lines so config/CLI errors are never masked as `Flagged 0 error(s)`.
+- [x] **frontier-architect/scripts/plan_verify.py**: Update `_consume_run_state` to inspect all runs created during `cmd_verify` (combining logs for `_parse_test_counts` and failing if any run has `status` in `("error", "timeout", "killed")`).
+- [x] **system-diagnostics/tests/test_run_state.py**: Add traversal, corrupt `state.json`, quiet-timeout stdout, and `addCleanup` temp-dir hygiene tests; add `stderr`-only error tests in `system-diagnostics/tests/test_audit_stages.py`, stdout timeout test in `system-diagnostics/tests/test_native_exec.py`, and multi-run test in `frontier-architect/tests/test_plan_verify_run_state.py`.
 
 ### Verifier (Milestone 2)
 - `python -m unittest system-diagnostics/tests/test_run_state.py system-diagnostics/tests/test_native_exec.py system-diagnostics/tests/test_audit_stages.py frontier-architect/tests/test_plan_verify_run_state.py`
@@ -57,7 +57,7 @@
 
 ---
 
-## Milestone 3: Evals Parity, Plan-Doctor Sync & Test Budget Cleanup *(Deferred to Next Turn / Milestone)*
+## Milestone 3: Evals Parity, Plan-Doctor Sync & Test Budget Cleanup *(Active)*
 
 - [ ] **system-diagnostics/evals/evals.json**: Add deterministic eval cases covering Session 5 guards (`ROUTER_BARE_DI_LOOKUP`, `HIDDEN_ATTR_SPECIFICITY_OVERRIDE`), tracked runs (`diagnose.py runs`, `--quiet`, `audit --only`), and zero-input `diagnose.py commit-hint`.
 - [ ] **system-diagnostics/evals/trigger_eval.json**: Add balanced positive/negative trigger queries for run-state inspection and Session 5 static contract guards, and extend `system-diagnostics/tests/test_skill_evals.py` anchors accordingly.

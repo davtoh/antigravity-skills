@@ -1,7 +1,7 @@
 import io
 import sys
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 SCRIPTS = __import__("pathlib").Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -19,9 +19,12 @@ class RunNativeTests(unittest.TestCase):
         self.assertIn("err ü", buf.getvalue())
 
     def test_timeout_returns_124(self):
-        with redirect_stdout(io.StringIO()):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
             rc = run_native([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
         self.assertEqual(rc, 124)
+        self.assertIn("[TIMEOUT]", out.getvalue())
+        self.assertEqual(err.getvalue(), "")  # zero stderr keeps PowerShell NativeCommandError away
 
 
 if __name__ == "__main__":

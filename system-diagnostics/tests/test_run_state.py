@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,7 @@ import runs_cli
 class TestRunState(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def _only_state(self) -> dict:
         runs = run_state.list_runs(self.root)
@@ -105,6 +108,60 @@ class TestRunState(unittest.TestCase):
         rc, out = call(runs_action="tail", run_id=rid, lines=2)
         self.assertEqual(out.strip().splitlines(), ["y", "z"])
         self.assertEqual(call(runs_action="status", run_id="nope")[0], 1)
+
+    def _cli(self, **kw) -> tuple[int, str]:
+        ns = argparse.Namespace(root=str(self.root), json=False, **kw)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = runs_cli.cmd_runs(ns)
+        return rc, buf.getvalue()
+
+    def test_runs_cli_rejects_traversal_ids(self) -> None:
+        outside = self.root / ".diagnostics" / "secret"
+        outside.mkdir(parents=True)
+        (outside / "state.json").write_text('{"id": "secret"}', encoding="utf-8")
+        run_state.runs_root(self.root).mkdir(parents=True, exist_ok=True)
+        for bad in ("../secret", "..", "a/b", "a\\b", ""):
+            rc, out = self._cli(runs_action="status", run_id=bad)
+            self.assertEqual(rc, 1, bad)
+            self.assertIn("invalid run id", out)
+            self.assertNotIn('"secret"', out)
+
+    def test_list_runs_skips_corrupt_state(self) -> None:
+        run_state.run_tracked(self.root, "good", lambda r: 0)
+        for name, body in (("20000101-000000-bad", "{not json"), ("20000101-000001-arr", "[1, 2]")):
+            d = run_state.runs_root(self.root) / name
+            d.mkdir()
+            (d / "state.json").write_text(body, encoding="utf-8")
+        runs = run_state.list_runs(self.root)
+        self.assertEqual([r["command"] for r in runs], ["good"])
+        self.assertEqual(self._cli(runs_action="list")[0], 0)
+
+    def test_quiet_timeout_summary_goes_to_caller_stdout(self) -> None:
+        code = (
+            "import sys,time;sys.path.insert(0,sys.argv[1]);import run_state;from pathlib import Path;"
+            "run_state.run_tracked(Path(sys.argv[2]),'slow',lambda r:time.sleep(30),quiet=True,timeout=0.5)"
+        )
+        proc = subprocess.run([sys.executable, "-c", code, str(SCRIPTS_DIR), str(self.root)],
+                              capture_output=True, text=True, timeout=20)
+        self.assertEqual(proc.returncode, 124)
+        self.assertIn("timeout (exit 124)", proc.stdout)
+        self.assertNotIn("timeout (exit 124)", proc.stderr)
+        log = run_state.runs_root(self.root) / self._only_state()["id"] / "output.log"
+        self.assertNotIn("timeout (exit 124)", log.read_text(encoding="utf-8"))
+
+    def test_nested_run_tracked_restores_prior_active(self) -> None:
+        seen = {}
+        def inner(run):
+            seen["inner"] = run_state.ACTIVE is run
+            return 0
+        def outer(run):
+            run_state.run_tracked(self.root, "inner", inner)
+            seen["outer"] = run_state.ACTIVE is run
+            return 0
+        run_state.run_tracked(self.root, "outer", outer)
+        self.assertEqual(seen, {"inner": True, "outer": True})
+        self.assertIsNone(run_state.ACTIVE)
 
 
 if __name__ == "__main__":

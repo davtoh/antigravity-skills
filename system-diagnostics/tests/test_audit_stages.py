@@ -63,6 +63,33 @@ class AuditStagesTests(unittest.TestCase):
                 run_state.ACTIVE = None
             self.assertEqual(run_state.read_state(run.dir)["stage"], "ruff")
 
+    def _linter_with(self, stdout: str, stderr: str) -> tuple[str, int, list[str]]:
+        results = [MagicMock(returncode=0), MagicMock(returncode=2, stdout=stdout, stderr=stderr)]
+        with patch("subprocess.run", side_effect=results):
+            return audit_stages.run_linter("python", "ruff", [], Path.cwd(), lambda ln: ":" in ln, "lint issue")
+
+    def test_stderr_only_error_is_surfaced_not_flagged_zero(self) -> None:
+        status, rc, logs = self._linter_with("", "ruff failed\nCause: unknown rule selector `E9X`\n")
+        self.assertEqual((status, rc), ("ERROR", 1))
+        self.assertFalse(any("Flagged 0" in ln for ln in logs))
+        self.assertTrue(any("stderr" in ln for ln in logs))
+        self.assertTrue(any("unknown rule selector" in ln for ln in logs))
+
+    def test_unparsed_stdout_used_when_stderr_empty(self) -> None:
+        status, _, logs = self._linter_with("usage error without colon\n", "")
+        self.assertEqual(status, "ERROR")
+        self.assertTrue(any("usage error without colon" in ln for ln in logs))
+
+    def test_no_output_failure_is_explicit(self) -> None:
+        status, rc, logs = self._linter_with("", "")
+        self.assertEqual((status, rc), ("ERROR", 1))
+        self.assertIn("no output", logs[0])
+
+    def test_matched_stdout_still_flagged(self) -> None:
+        status, _, logs = self._linter_with("a.py:1:1: F401 unused\n", "warn\n")
+        self.assertEqual(status, "FLAGGED")
+        self.assertIn("Flagged 1", logs[0])
+
 
 if __name__ == "__main__":
     unittest.main()

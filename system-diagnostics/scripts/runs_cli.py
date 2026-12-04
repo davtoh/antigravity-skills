@@ -24,6 +24,15 @@ def register_parser(sub: Any) -> None:
     tl.add_argument("--lines", type=int, default=40)
 
 
+def _safe_run_dir(root: Path, run_id: str) -> Path | None:
+    """Resolve `<runs_root>/<run_id>`; None when the id could escape the runs root."""
+    if not run_id or ".." in run_id or "/" in run_id or "\\" in run_id:
+        return None
+    base = run_state.runs_root(root).resolve()
+    run_dir = (base / run_id).resolve()
+    return run_dir if run_dir != base and run_dir.is_relative_to(base) else None
+
+
 def cmd_runs(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     action = args.runs_action or "list"
@@ -35,7 +44,10 @@ def cmd_runs(args: argparse.Namespace) -> int:
             for s in runs[:15]:
                 print(f"{s['id']}  {s['status']:<8} exit={s['exit_code']}  {s['command']}")
         return 0
-    run_dir = run_state.runs_root(root) / args.run_id
+    run_dir = _safe_run_dir(root, args.run_id)
+    if run_dir is None:
+        print(f"[runs] invalid run id (path separators or '..' not allowed): {args.run_id}")
+        return 1
     if not (run_dir / "state.json").is_file():
         print(f"[runs] unknown run id: {args.run_id}")
         return 1

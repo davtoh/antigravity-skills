@@ -61,7 +61,7 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str], timeout: float) -> subp
 
 def run_linter(py_bin: str, mod: str, args: list[str], cwd: Path, match_fn: Any, label: str,
                timeout: float = DEFAULT_STAGE_TIMEOUT) -> tuple[str, int, list[str]]:
-    """Return (status, exit_code, logs); status in PASS|FLAGGED|SKIPPED|TIMEOUT."""
+    """Return (status, exit_code, logs); status in PASS|FLAGGED|ERROR|SKIPPED|TIMEOUT."""
     env = {**os.environ, "PYTHONSAFEPATH": "1"}
     try:
         if _run([py_bin, "-m", mod, "--version"], cwd, env, timeout).returncode != 0:
@@ -73,11 +73,27 @@ def run_linter(py_bin: str, mod: str, args: list[str], cwd: Path, match_fn: Any,
         return "SKIPPED", 0, [f"[{mod}] SKIPPED ({type(exc).__name__}: {exc})."]
     if proc.returncode == 0:
         return "PASS", 0, [f"[{mod}] PASS: 0 {label}s found."]
-    lines = [ln for ln in proc.stdout.splitlines() if match_fn(ln)]
-    logs = [f"[{mod}] Flagged {len(lines)} {label}(s) (top 5 shown):"] + [f"  {ln}" for ln in lines[:5]]
+    lines = [ln for ln in (proc.stdout or "").splitlines() if match_fn(ln)]
+    if not lines:
+        return "ERROR", 1, _unparsed_failure(mod, label, proc)
+    return "FLAGGED", 1, [f"[{mod}] Flagged {len(lines)} {label}(s) (top 5 shown):", *_top5(lines)]
+
+
+def _top5(lines: list[str]) -> list[str]:
+    out = [f"  {ln}" for ln in lines[:5]]
     if len(lines) > 5:
-        logs.append(f"  ... and {len(lines) - 5} more issues omitted to conserve tokens.")
-    return "FLAGGED", 1, logs
+        out.append(f"  ... and {len(lines) - 5} more issues omitted to conserve tokens.")
+    return out
+
+
+def _unparsed_failure(mod: str, label: str, proc: subprocess.CompletedProcess[str]) -> list[str]:
+    """Non-zero exit with no parsable findings: surface stderr (config/CLI errors), else raw stdout."""
+    raw = [ln for ln in (proc.stderr or "").splitlines() if ln.strip()]
+    source = "stderr"
+    if not raw:
+        raw, source = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()], "stdout"
+    head = f"[{mod}] ERROR: exit {proc.returncode} with no {label}s parsed ({source} below):"
+    return [head, *_top5(raw)] if raw else [f"[{mod}] ERROR: exit {proc.returncode} with no output."]
 
 
 def run_typecheck_stages(target: Path, py_bin: str, only: str | None = None,

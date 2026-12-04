@@ -43,7 +43,7 @@ def run_native(
         proc.kill()
         proc.wait()
         reader.join(timeout=2.0)
-        print(f"[TIMEOUT] Command exceeded {timeout}s: {' '.join(map(str, cmd))}", file=sys.stderr)
+        print(f"[TIMEOUT] Command exceeded {timeout}s: {' '.join(map(str, cmd))}", file=sys.stdout)
         return 124
     reader.join(timeout=2.0)
     return rc
