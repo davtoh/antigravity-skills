@@ -66,6 +66,19 @@ class TestBlockPipedVerifiers(unittest.TestCase):
         self.assertTrue(self.v(f"cat > t.py <<'EOF'\n{body}EOF\npython -m unittest | tail -5"))
         self.assertTrue(self.v(f"python -m unittest | tail -5 <<'EOF'\nx\nEOF"))
 
+    def test_quoted_heredoc_operator_does_not_swallow_next_line(self) -> None:
+        self.assertTrue(self.v('echo "a << EOF"\npython -m unittest | tail -5'))
+        self.assertTrue(self.v("echo 'x <<EOF'\npytest | head -5"))
+
+    def test_set_plus_o_pipefail_reenables_guard(self) -> None:
+        self.assertTrue(self.v("set -o pipefail; set +o pipefail; pytest | head -5"))
+        self.assertFalse(self.v("set -o pipefail; pytest | head -5"))
+
+    def test_hyphenated_heredoc_delimiter(self) -> None:
+        body = "cmd = 'pytest | head -5'\n"
+        self.assertFalse(self.v(f"cat > t.py <<'END-MSG'\n{body}END-MSG"))
+        self.assertTrue(self.v(f"cat > t.py <<'END-MSG'\n{body}END-MSG\npytest | head -5"))
+
     def test_no_false_positives_on_search_and_multiline(self) -> None:
         self.assertFalse(self.v("git grep -n unittest | head"))
         self.assertFalse(self.v("grep -rn pytest . | head -5"))

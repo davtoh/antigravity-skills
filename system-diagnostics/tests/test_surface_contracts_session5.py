@@ -20,7 +20,11 @@ def _di(rel: str, src: str) -> list[dict]:
 
 
 def _verify(html: str, js: str, css: str = "") -> dict:
-    root = Path(tempfile.mkdtemp()).resolve()
+    with tempfile.TemporaryDirectory() as tmp:
+        return _verify_in(Path(tmp).resolve(), html, js, css)
+
+
+def _verify_in(root: Path, html: str, js: str, css: str) -> dict:
     (root / "a.html").write_text(html, encoding="utf-8")
     (root / "a.js").write_text(js, encoding="utf-8")
     files = {"html": [root / "a.html"], "js": [root / "a.js"], "py": [], "css": []}
@@ -41,6 +45,18 @@ class RouterBareDiTests(unittest.TestCase):
             "def test_it():\n    return get_db()\n"
         )
         self.assertEqual(_di("app/routers/cams.py", src), [])
+
+    def test_eager_depends_call_is_flagged(self):
+        src = "def h(db=Depends(get_db())):\n    return db\n"
+        self.assertEqual(len(_di("app/routers/cams.py", src)), 1)
+
+    def test_module_qualified_getter_is_flagged(self):
+        src = "def h():\n    return deps.get_db()\n"
+        self.assertEqual(len(_di("app/routers/cams.py", src)), 1)
+
+    def test_nested_router_package_is_checked(self):
+        src = "def h():\n    return get_db()\n"
+        self.assertEqual(len(_di("dashboard/routers/v1/cams.py", src)), 1)
 
     def test_non_router_module_ignored(self):
         self.assertEqual(_di("app/services/x.py", "def f():\n    return get_db()\n"), [])
@@ -87,9 +103,21 @@ class HiddenAttrSpecificityTests(unittest.TestCase):
         css = "#live-stream-img { display: block; }\n#live-stream-img[hidden] { display: none; }"
         self.assertEqual(self._ids(css), [])
 
-    def test_class_hidden_override_passes(self):
+    def test_class_hidden_override_still_flagged(self):
         css = "#live-stream-img { display: grid; }\n.feed[hidden] { display: none; }"
-        self.assertEqual(self._ids(css), [])
+        self.assertEqual(self._ids(css), ["live-stream-img"])
+
+    def test_bare_hidden_override_still_flagged(self):
+        css = "#live-stream-img { display: grid; }\n[hidden] { display: none; }"
+        self.assertEqual(self._ids(css), ["live-stream-img"])
+
+    def test_id_hidden_without_display_none_still_flagged(self):
+        css = "#live-stream-img { display: block; }\n#live-stream-img[hidden] { opacity: 0; }"
+        self.assertEqual(self._ids(css), ["live-stream-img"])
+
+    def test_commented_out_override_is_ignored(self):
+        css = "#live-stream-img { display: block; }\n/* #live-stream-img[hidden] { display: none; } */"
+        self.assertEqual(self._ids(css), ["live-stream-img"])
 
     def test_no_js_hidden_assignment_not_flagged(self):
         self.assertEqual(self._ids("#live-stream-img { display: block; }", "const x = 1;"), [])

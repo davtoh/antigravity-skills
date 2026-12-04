@@ -102,20 +102,37 @@ def _hidden_assigned_ids(js_texts: list[tuple[str, str]]) -> set[str]:
     return ids
 
 
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_NONE_RE = re.compile(r"\bdisplay\s*:\s*none\b", re.IGNORECASE)
+_HIDDEN_SEL_RE = re.compile(r"(?:[a-zA-Z][\w-]*)?#([\w-]+)\[hidden\]")
+
+
+def _hidden_override_ids(sources: list[tuple[Path, str]]) -> set[str]:
+    """Ids with an `#id[hidden] { display: none }` rule; `[hidden]`/`.cls[hidden]` lose to `#id` on specificity."""
+    ids: set[str] = set()
+    for _src, css in sources:
+        for sel_group, body in _CSS_RULE_RE.findall(css):
+            if not _CSS_NONE_RE.search(body):
+                continue
+            ids.update(m.group(1) for s in sel_group.split(",") if (m := _HIDDEN_SEL_RE.fullmatch(s.strip())))
+    return ids
+
+
 def check_hidden_attr_specificity(
     html_files: list[Path],
     css_files: list[Path],
     js_texts: list[tuple[str, str]],
     target_path: Path,
 ) -> list[dict[str, str]]:
-    """Flag `#id { display: block|flex|... }` rules lacking an `[hidden]` override while JS sets `.hidden = true` (AUD-09)."""
+    """Flag `#id { display: block|flex|... }` rules lacking an `#id[hidden] { display: none }` override while JS sets `.hidden = true` (AUD-09)."""
     hidden_ids = _hidden_assigned_ids(js_texts)
     if not hidden_ids:
         return []
     html_texts = [hp.read_text(encoding="utf-8", errors="replace") for hp in html_files]
-    sources = [(cp, cp.read_text(encoding="utf-8", errors="replace")) for cp in css_files]
-    sources += [(hp, blk) for hp, ht in zip(html_files, html_texts) for blk in _HTML_STYLE_BLOCK_RE.findall(ht)]
-    selectors = {s.strip() for _, css in sources for sel, _b in _CSS_RULE_RE.findall(css) for s in sel.split(",")}
+    raw = [(cp, cp.read_text(encoding="utf-8", errors="replace")) for cp in css_files]
+    raw += [(hp, blk) for hp, ht in zip(html_files, html_texts) for blk in _HTML_STYLE_BLOCK_RE.findall(ht)]
+    sources = [(src, _CSS_COMMENT_RE.sub("", css)) for src, css in raw]
+    overridden = _hidden_override_ids(sources)
     findings: list[dict[str, str]] = []
     seen: set[str] = set()
     for src, css in sources:
@@ -124,25 +141,11 @@ def check_hidden_attr_specificity(
                 continue
             for sel in (s.strip() for s in sel_group.split(",")):
                 m = re.fullmatch(r"(?:[a-zA-Z][\w-]*)?#([\w-]+)", sel)
-                if not m or m.group(1) not in hidden_ids or m.group(1) in seen:
+                if not m or m.group(1) not in hidden_ids or m.group(1) in seen or m.group(1) in overridden:
                     continue
-                eid = m.group(1)
-                classes = {c for ht in html_texts for c in _element_classes(ht, eid)}
-                overridden = any(
-                    s.endswith("[hidden]") and (f"#{eid}" in s or any(f".{c}" in s for c in classes))
-                    for s in selectors
-                ) or "[hidden]" in selectors
-                if not overridden:
-                    seen.add(eid)
-                    rel = str(src.relative_to(target_path)).replace("\\", "/") if src.is_relative_to(target_path) else src.name
-                    findings.append({"id": eid, "file": rel})
+                seen.add(m.group(1))
+                rel = str(src.relative_to(target_path)).replace("\\", "/") if src.is_relative_to(target_path) else src.name
+                findings.append({"id": m.group(1), "file": rel})
     return findings
 
 
-def _element_classes(html_text: str, eid: str) -> list[str]:
-    """Return class tokens on the HTML tag carrying id=<eid>."""
-    for tag in re.findall(r"<[^>]*\bid\s*=\s*[\"']%s[\"'][^>]*>" % re.escape(eid), html_text):
-        m = _HTML_CLASS_ATTR_RE.search(tag)
-        if m:
-            return m.group(1).split()
-    return []

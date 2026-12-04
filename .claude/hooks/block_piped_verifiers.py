@@ -19,6 +19,7 @@ VERIFIER = re.compile(
 )
 TRAILING_PIPE = re.compile(r"\|\s*(?:head|tail)\b[^|]*$")
 PIPEFAIL = re.compile(r"^\s*set\s+(?:-\S+\s+)*-\w*o\s+pipefail\b")
+NO_PIPEFAIL = re.compile(r"^\s*set\s+(?:-\S+\s+)*\+\w*o\s+pipefail\b")
 NON_RUNNERS = re.compile(r"\s*(?:git\s+grep|grep|egrep|rg|echo|printf|cat)\b")
 
 
@@ -42,7 +43,27 @@ def split_segments(command: str) -> list[str]:
     return [s for s in segs if s.strip()]
 
 
-HEREDOC_START = re.compile(r"<<-?\s*(?:\\?(\w+)|\"(\w+)\"|'(\w+)')")
+HEREDOC_START = re.compile(r"<<-?\s*(?:\\?([\w-]+)|\"([\w-]+)\"|'([\w-]+)')")
+
+
+def _heredoc_tag(line: str) -> str:
+    """Delimiter of a heredoc opened on this line (`<<` outside quotes), else ''."""
+    quote, i = "", 0
+    while i < len(line):
+        ch = line[i]
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif line.startswith("<<<", i):
+            i += 3
+            continue
+        elif line.startswith("<<", i):
+            opener = HEREDOC_START.match(line, i)
+            if opener:
+                return next(g for g in opener.groups() if g)
+        i += 1
+    return ""
 
 
 def strip_heredoc_bodies(command: str) -> str:
@@ -54,9 +75,7 @@ def strip_heredoc_bodies(command: str) -> str:
                 tag = ""
             continue
         kept.append(line)
-        opener = HEREDOC_START.search(line)
-        if opener:
-            tag = next(g for g in opener.groups() if g)
+        tag = _heredoc_tag(line)
     return "\n".join(kept)
 
 
@@ -66,6 +85,9 @@ def violates(command: str) -> bool:
     for seg in split_segments(strip_heredoc_bodies(command)):
         if PIPEFAIL.search(seg):
             pipefail = True
+            continue
+        if NO_PIPEFAIL.search(seg):
+            pipefail = False
             continue
         match = TRAILING_PIPE.search(seg)
         if pipefail or not match:

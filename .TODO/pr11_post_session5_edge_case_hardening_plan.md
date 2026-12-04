@@ -28,13 +28,13 @@
 
 ---
 
-## Milestone 1: Static Guards & Rule 12 Hook Edge-Case Fixes *(Active)*
+## Milestone 1: Static Guards & Rule 12 Hook Edge-Case Fixes
 
-- [ ] **system-diagnostics/scripts/surface_layout_checks.py**: Strip CSS `/* ... */` comments before rule parsing; remove the invalid `or "[hidden]" in selectors` and `.class[hidden]` exemptions in `check_hidden_attr_specificity`; require an `#<eid>[hidden]` selector whose rule body declares `display: none`.
-- [ ] **system-diagnostics/scripts/router_di_rules.py**: Remove `in_depends` suppression (so eager `Depends(get_db())` is flagged while valid `Depends(get_db)` stays clean), detect module-qualified `deps.get_db()` (`ast.Attribute` excluding `*.app.state.*`), and match nested router packages (`"routers" in p.parts[:-1]`).
-- [ ] **.claude/hooks/block_piped_verifiers.py**: Make `strip_heredoc_bodies` quote-aware (ignore `<<` inside single/double quotes) and support hyphenated delimiters (`[\w-]+`); reset `pipefail = False` on `set +o pipefail` in `violates()`.
-- [ ] **system-diagnostics/tests/test_surface_contracts_session5.py**: Update `test_class_hidden_override_passes` to assert `.feed[hidden]` and bare `[hidden]` do NOT suppress `#id { display: ... }`, add `#id[hidden] { opacity: 0; }` negative test, add `Depends(get_db())` / `deps.get_db()` / nested `routers/v1/` tests, and clean up temp dirs via `addCleanup`.
-- [ ] **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: Add regression tests for quoted `<<`, `set +o pipefail`, and hyphenated heredoc delimiters.
+- [x] **system-diagnostics/scripts/surface_layout_checks.py**: Strip CSS `/* ... */` comments before rule parsing; remove the invalid `or "[hidden]" in selectors` and `.class[hidden]` exemptions in `check_hidden_attr_specificity`; require an `#<eid>[hidden]` selector whose rule body declares `display: none`.
+- [x] **system-diagnostics/scripts/router_di_rules.py**: Remove `in_depends` suppression (so eager `Depends(get_db())` is flagged while valid `Depends(get_db)` stays clean), detect module-qualified `deps.get_db()` (`ast.Attribute` excluding `*.app.state.*`), and match nested router packages (`"routers" in p.parts[:-1]`).
+- [x] **.claude/hooks/block_piped_verifiers.py**: Make `strip_heredoc_bodies` quote-aware (ignore `<<` inside single/double quotes) and support hyphenated delimiters (`[\w-]+`); reset `pipefail = False` on `set +o pipefail` in `violates()`.
+- [x] **system-diagnostics/tests/test_surface_contracts_session5.py**: Update `test_class_hidden_override_passes` to assert `.feed[hidden]` and bare `[hidden]` do NOT suppress `#id { display: ... }`, add `#id[hidden] { opacity: 0; }` negative test, add `Depends(get_db())` / `deps.get_db()` / nested `routers/v1/` tests, and clean up temp dirs via `addCleanup`.
+- [x] **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: Add regression tests for quoted `<<`, `set +o pipefail`, and hyphenated heredoc delimiters.
 
 ### Verifier (Milestone 1)
 - `python -m unittest system-diagnostics/tests/test_surface_contracts_session5.py system-diagnostics/tests/test_block_piped_verifiers_hook.py`
@@ -42,7 +42,7 @@
 
 ---
 
-## Milestone 2: Run-State, Native Exec, Audit Stages & Plan Verify Hardening *(Deferred to Next Turn / Milestone)*
+## Milestone 2: Run-State, Native Exec, Audit Stages & Plan Verify Hardening *(Active)*
 
 - [ ] **system-diagnostics/scripts/runs_cli.py**: Reject `args.run_id` containing path separators or `..` and assert `run_dir.resolve().is_relative_to(runs_root.resolve())`.
 - [ ] **system-diagnostics/scripts/run_state.py**: Guard `list_runs` against malformed `state.json` per directory; preserve original stdout fd in `_capture` so `_start_timer._expire` emits timeout summary to the caller's stdout even under `quiet=True`; save/restore prior `ACTIVE` in `run_tracked`.
