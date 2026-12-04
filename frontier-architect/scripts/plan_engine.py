@@ -277,7 +277,9 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     if ps["status"] == "completed":
         from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
+    from plan_commit_hint import milestone_commit_context
+    commit_ctx = milestone_commit_context(parse_plan_markdown(plan_p.read_text(encoding="utf-8")), ps["slug"], target_idx)
+    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
 

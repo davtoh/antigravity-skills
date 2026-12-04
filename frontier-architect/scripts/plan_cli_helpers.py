@@ -245,11 +245,14 @@ def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
     missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
     parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, unresolved_obs: list[str] | None = None,
+    commit_ctx: dict[str, Any] | None = None,
 ) -> None:
     """Print the milestone-advance result, turn gate, and user-selectable introspective commands."""
     plan_ref = ps.get("plan_path") or ps.get("slug", "plan")
     print(f"[plan_engine] Advanced Milestone {target_idx} (checked {patched} tasks in {plan_ref}).")
-    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {with_trailers(commit_hint, ps, target_idx)}")
+    block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
+    shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
+    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     _print_observation_warning(unresolved_obs, ps["slug"], target_idx)
     if missing_prior_retro is not None:
         print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")
@@ -273,7 +276,7 @@ def print_advance_summary(
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
     if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
-        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11):\n{with_trailers(commit_hint, ps, target_idx)}")
+        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; the block is the whole commit, run from the repo root, do not rewrite it):\n{block}")
 
 
 def _parse_hypotheses_arg(val: str) -> int:

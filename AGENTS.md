@@ -90,3 +90,5 @@ Plan: .TODO/<plan_file>.md#<section>
 Milestone Status: <Slice X of Y / Status>
 Verification: <exact command run>
 ```
+
+**Paste-ready contract:** both `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--message-only`, `--copy`, `--json`) emit one `git commit -F - <<'EOF' ... EOF` heredoc with no indentation or prose inside, and work with zero arguments (title, bullets, `Verification:` are inferred from the plan or the diff). Echo the block verbatim; never re-author it. `Co-Authored-By` is not engine output: the harness adds it where it applies (Claude yes, Gemini no).

@@ -7,7 +7,9 @@ Reads ``git status`` (never commits, never stages) and prints the AGENTS.md sect
 
 import argparse
 import json
+import re
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -44,17 +46,56 @@ def infer_type_scope(changes: list[tuple[str, str]]) -> tuple[str, str]:
     return ctype, tops.most_common(1)[0][0].lstrip(".")
 
 
-def build_hint(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None, verify: str | None = None) -> str:
+def _plan_title(root: Path, plan_ref: str) -> str:
+    """Lower-cased ``# `` heading of the plan, '' when unreadable."""
+    try:
+        for ln in (root / plan_ref).read_text(encoding="utf-8", errors="replace").splitlines():
+            if ln.startswith("# "):
+                return re.sub(r"\s+", " ", re.sub(r"[^\w\s./-]", " ", ln[2:])).strip().lower()
+    except OSError:
+        pass
+    return ""
+
+
+def infer_title(changes: list[tuple[str, str]], root: Path, plan_ref: str) -> str:
+    """Zero-input subject: the plan title when one is touched, else ``update <file stems>``."""
+    if plan_ref != "n/a" and (t := _plan_title(root, plan_ref)):
+        return t
+    stems = [Path(p).stem for _, p in changes if not p.endswith(".md") or len(changes) == 1]
+    stems = list(dict.fromkeys(stems or [Path(p).stem for _, p in changes]))
+    return "update " + ", ".join(stems[:3]) + (f" and {len(stems) - 3} more" if len(stems) > 3 else "")
+
+
+def infer_verify(changes: list[tuple[str, str]], root: Path) -> str:
+    """Suite command per touched skill dir that has ``tests/`` (a recommendation: it was not run)."""
+    cmds = []
+    for top in dict.fromkeys(p.split("/")[0] for _, p in changes if "/" in p):
+        if (root / top / "tests").is_dir():
+            cmds.append(f'python -m unittest discover -s {top}/tests -p "test_*.py"')
+    return "; ".join(cmds) or "n/a (no tests directory touched)"
+
+
+def build_message(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,
+                  verify: str | None = None, root: Path | None = None) -> str:
+    """Commit message text only (AGENTS.md section 5). Every field is inferred when not supplied."""
+    root = root or Path(".")
     ctype, scope = infer_type_scope(changes)
     plan_files = [p for _, p in changes if p.startswith(".TODO/") and p.endswith(".md")]
     plan_ref = plan or (plan_files[0] if plan_files else "n/a")
-    lines = [f"{ctype}({scope}): [{Path(plan_ref).stem if plan_ref != 'n/a' else 'unregistered work'}] {title or '<imperative description>'}", ""]
+    label = Path(plan_ref).stem if plan_ref != "n/a" else "unregistered work"
+    lines = [f"{ctype}({scope}): [{label}] {title or infer_title(changes, root, plan_ref)}", ""]
     lines += [f"- {p} ({s.strip() or 'M'})" for s, p in changes[:12]]
     if len(changes) > 12:
         lines.append(f"- ... and {len(changes) - 12} more file(s)")
-    lines += ["", f"Plan: {plan_ref}", "Milestone Status: <Slice X of Y / Status>",
-              f"Verification: {verify or '<exact command run>'}"]
-    return "\n".join(lines)
+    status = "n/a (unregistered work)" if plan_ref == "n/a" else "see plan_engine.py status"
+    return "\n".join(lines + ["", f"Plan: {plan_ref}", f"Milestone Status: {status}",
+                              f"Verification: {verify or infer_verify(changes, root)}"])
+
+
+def build_hint(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,
+               verify: str | None = None, root: Path | None = None) -> str:
+    """Paste-ready ``git commit -F -`` heredoc wrapping :func:`build_message` (no indentation, no prose inside)."""
+    return "git commit -F - <<'EOF'\n" + build_message(changes, plan, title, verify, root) + "\nEOF"
 
 
 def _git_status(root: Path) -> list[tuple[str, str]] | None:
@@ -71,6 +112,8 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--plan", default=None, help="Plan/proposal path to reference (default: first changed .TODO/*.md)")
     p.add_argument("--title", default=None, help="Imperative description to fill in")
     p.add_argument("--verify", default=None, help="Verification command(s) you actually ran")
+    p.add_argument("--message-only", action="store_true", help="Print only the commit message text (no git command wrapper)")
+    p.add_argument("--copy", action="store_true", help="Copy the output to the OS clipboard (like pr-desc)")
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
@@ -82,9 +125,17 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
     if not changes:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
-    hint = build_hint(changes, args.plan, args.title, args.verify)
+    root = Path(args.root).resolve()
+    message = build_message(changes, args.plan, args.title, args.verify, root)
+    hint = message if getattr(args, "message_only", False) else build_hint(changes, args.plan, args.title, args.verify, root)
     if args.json:
-        print(json.dumps({"files": [p for _, p in changes], "suggested_commit": hint}, indent=2))
+        print(json.dumps({"files": [p for _, p in changes], "message": message, "suggested_commit": hint}, indent=2))
     else:
-        print("=== Suggested Commit ===\n" + hint + "\n(Adjust type/title; never commit without consent.)")
+        print(hint)
+        if not args.verify:
+            print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
+    if getattr(args, "copy", False):
+        from pr_description import copy_to_clipboard
+        ok = copy_to_clipboard(hint)
+        print("[commit-hint] copied to clipboard" if ok else "[commit-hint] no clipboard tool found; not copied", file=sys.stderr)
     return 0

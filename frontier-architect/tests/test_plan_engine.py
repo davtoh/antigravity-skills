@@ -308,10 +308,13 @@ class TestPlanEngineCLI(unittest.TestCase):
         code, out = self._run_cli(["advance", "sample_plan", "--commit", "feedbeef"])
         self.assertEqual(code, 0)
         self.assertIn("checked 1 tasks", out)
-        self.assertIn("Suggested Commit: git commit -m", out)
+        self.assertIn("Suggested Commit: (paste-ready commit block is printed last)", out)
         tail = out[out.rfind("PASTE VERBATIM"):]
         self.assertIn("PASTE VERBATIM into your closing reply", tail)
-        self.assertIn("git commit -m", tail)
+        self.assertIn("git commit -F - <<'EOF'", tail)
+        self.assertTrue(tail.rstrip().endswith("EOF"))
+        self.assertIn("\nPlan: ", tail)
+        self.assertNotIn("<exact command run>", tail)
         self.assertGreater(out.rfind("PASTE VERBATIM"), out.rfind("=" * 72))
 
         code, out = self._run_cli(["advance", "sample_plan", "--milestone", "2"])
@@ -345,7 +348,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         )
         code, out = self._run_cli(["advance", "sample_plan", "--milestone", "2"])
         self.assertEqual(code, 0)
-        self.assertIn('Suggested Commit: git commit -m "feat(sample):', out)
+        self.assertIn("git commit -F - <<'EOF'\nfeat(sample):", out)
 
     def test_cli_retrospective_and_lookup(self):
         self._run_cli(["init", "sample_plan"])

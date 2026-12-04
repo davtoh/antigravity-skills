@@ -51,9 +51,22 @@ class TestSuggestedCommit(unittest.TestCase):
         self.assertEqual(plan_commit_hint.build_commit_suggestion(ps, 1),
                          'git commit -m "feat(formalized-spike-lifecycle): core a.py ledger"')
         trailers = plan_commit_hint.build_commit_trailers(ps, 1)
-        self.assertEqual(trailers[0], "  Plan: .TODO/p.md#milestone-1")
-        self.assertEqual(trailers[1], "  Milestone Status: Milestone 1 of 3")
-        self.assertTrue(trailers[2].startswith("  Verification:"))
+        self.assertEqual(trailers[0], "Plan: .TODO/p.md#milestone-1")
+        self.assertEqual(trailers[1], "Milestone Status: Milestone 1 of 3")
+        self.assertEqual(trailers[2], "Verification: plan_engine.py verify formalized_spike_lifecycle_plan (exit 0)")
+
+    def test_heredoc_is_one_unindented_paste_unit_without_placeholders_or_coauthor(self) -> None:
+        ps = {"slug": "s", "plan_path": ".TODO/s.md", "total_milestones": 2}
+        parsed = {"milestones": [{"index": 2, "tasks": [{"text": "**a/b.py**: add `x`"}]}], "verification_commands": ["python -m unittest"]}
+        ctx = plan_commit_hint.milestone_commit_context(parsed, "s", 2)
+        out = plan_commit_hint.with_trailers('git commit -m "feat(s): do it"', ps, 2, ctx)
+        self.assertEqual(out.splitlines()[0], "git commit -F - <<'EOF'")
+        self.assertEqual(out.splitlines()[-1], "EOF")
+        self.assertIn("\n- a/b.py: add x\n", out)
+        self.assertIn("\nVerification: python -m unittest\n", out)
+        self.assertFalse(any(ln.startswith(" ") for ln in out.splitlines()))
+        for bad in ("<", "Co-Authored-By", "Commit body"):
+            self.assertNotIn(bad, out.replace("<<'EOF'", ""))
 
 
 class TestPlanDrift(unittest.TestCase):

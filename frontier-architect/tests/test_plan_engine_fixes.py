@@ -242,7 +242,7 @@ class TestPlanEngineFixes(unittest.TestCase):
             with redirect_stdout(buf1):
                 rc1 = plan_engine.cmd_advance(root, parser.parse_args(["advance", "obs_gate_plan", "--milestone", "1"]))
             self.assertEqual(rc1, 0)
-            out1 = buf1.getvalue()
+            out1 = buf1.getvalue().split("PASTE VERBATIM")[0]  # the commit bullet legitimately quotes task text
             self.assertIn("OBSERVATION WARNING", out1)
             self.assertIn("OBS-001", out1)
             self.assertIn("diagnose.py observations resolve --id OBS-001", out1)
