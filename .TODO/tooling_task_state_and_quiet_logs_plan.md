@@ -14,12 +14,12 @@ Run by the user in a terminal, the same audit finished fine.
 - PowerShell 5.1 wraps native stderr as `NativeCommandError`, polluting agent output.
 
 ## Milestone 1: Task state + quiet logs (agent-facing contract)
-- [ ] **system-diagnostics/scripts/diagnose.py**: every long command writes `.diagnostics/runs/<id>/state.json`
+- [x] **system-diagnostics/scripts/diagnose.py**: every long command writes `.diagnostics/runs/<id>/state.json`
   (`queued|running|done|error|timeout`, `started_at`, `last_progress_at`, `stage`, `exit_code`) and full output to
   `.diagnostics/runs/<id>/output.log`.
-- [ ] **system-diagnostics/scripts/diagnose.py**: stdout prints only a <= 15-line summary + run id + log path; add
+- [x] **system-diagnostics/scripts/diagnose.py**: stdout prints only a <= 15-line summary + run id + log path; add
   `diagnose.py runs list|status <id>|tail <id> --lines N`.
-- [ ] **tests/**: unit tests for state transitions (done, error, timeout, killed) using temp dirs.
+- [x] **tests/**: unit tests for state transitions (done, error, timeout, killed) using temp dirs.
 
 ## Milestone 2: Audit stages, scoping & interpreter
 - [ ] **diagnose.py audit**: emit stage markers (`ruff`, `mypy`, `smells`) with per-stage timeouts (default 120s) and

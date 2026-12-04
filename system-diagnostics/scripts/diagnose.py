@@ -38,6 +38,8 @@ import mini_ci
 import expose_cli
 import commit_hint
 import diagnose_cli
+import run_state
+import runs_cli
 
 # Configure UTF-8 stdout/stderr across all platforms
 if hasattr(sys.stdout, "reconfigure"):
@@ -273,6 +275,8 @@ def cmd_probe(args: argparse.Namespace) -> int:
     print(f"[diagnose probe] Error: Unknown probe action '{action}'.", file=sys.stderr)
     return 2
 
+LONG_COMMANDS = frozenset({"audit", "tests", "all", "ci"})
+
 def build_parser() -> argparse.ArgumentParser:
     """Build unified CLI argument parser with subcommands."""
     parser = argparse.ArgumentParser(
@@ -284,7 +288,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint, runs_cli,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -321,11 +325,15 @@ def main() -> int:
         "ci": mini_ci.cmd_ci,
         "expose": expose_cli.cmd_expose,
         "commit-hint": commit_hint.cmd_commit_hint,
+        "runs": runs_cli.cmd_runs,
     }
     handler = dispatch.get(args.subcommand)
     if not handler:
         parser.print_help()
         return 2
+    if args.subcommand in LONG_COMMANDS and not getattr(args, "json", False):
+        quiet = os.getenv("DIAGNOSE_QUIET", "") == "1"
+        return run_state.run_tracked(Path.cwd(), args.subcommand, lambda _run: handler(args), quiet=quiet)
     return handler(args)
 
 if __name__ == "__main__":
