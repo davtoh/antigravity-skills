@@ -44,7 +44,7 @@ class TestDebugRetroScaffoldAndTimeout(unittest.TestCase):
     def test_cmd_tests_returns_124_on_timeout(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             args = argparse.Namespace(path=tmpdir, args=[], timeout=5.0)
-            with patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="unittest", timeout=5.0)):
+            with patch("diagnose.run_native", return_value=124):
                 rc = diagnose.cmd_tests(args)
             self.assertEqual(rc, 124)
 

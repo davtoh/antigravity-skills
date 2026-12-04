@@ -4,6 +4,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import argparse
+import json
 import os
 import re
 import shlex
@@ -192,6 +193,24 @@ def _stream_verifier_process(
         return 124, "".join(chunks) + msg
 
 
+def _run_dirs(root: Path) -> set[Path]:
+    base = root / ".diagnostics" / "runs"
+    return {d for d in base.iterdir() if d.is_dir()} if base.is_dir() else set()
+
+
+def _consume_run_state(root: Path, before: set[Path]) -> dict:
+    """Return the newest diagnose run record (state.json + output.log) created during verify."""
+    for d in sorted(_run_dirs(root) - before, reverse=True):
+        try:
+            st = json.loads((d / "state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        log = d / "output.log"
+        st["output"] = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        return st
+    return {}
+
+
 def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     """Run verification command and update baseline ledger."""
     cmd = args.command
@@ -213,7 +232,13 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     raw_timeout = getattr(args, "timeout", 180.0)
     timeout = raw_timeout if (raw_timeout is not None and raw_timeout > 0) else None
     print(f"[plan_engine] Running verifier: {exec_cmd}", flush=True)
+    before = _run_dirs(root)
     rc, output = _stream_verifier_process(exec_cmd, root, run_env, timeout)
+    run = _consume_run_state(root, before)
+    if run.get("output"):
+        output = run["output"]  # quiet runs only echo a summary; the log holds the full result
+    if rc == 0 and run.get("status") in ("error", "timeout", "killed"):
+        rc = run.get("exit_code") or 1
     passed, failed = _parse_test_counts(output)
     fdir = get_frontier_dir(root)
     ws = load_json(fdir / "state.json", {})
@@ -221,5 +246,7 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         "command": cmd, "last_exit_code": rc,
         "passed_tests": passed, "failed_tests": failed, "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+    if run:
+        ws["verification_baseline"].update(run_id=run.get("id"), run_status=run.get("status"), run_stage=run.get("stage"))
     save_json(fdir / "state.json", ws)
     return rc

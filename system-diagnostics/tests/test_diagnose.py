@@ -161,8 +161,8 @@ class TestSubcommandsExecution(unittest.TestCase):
             self.assertEqual(code, 2)
 
     def test_cmd_ui_invokes_cdp_inspect(self):
-        with patch("subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
+        with patch("diagnose.run_native") as mock_run:
+            mock_run.return_value = 0
             args = argparse.Namespace(
                 url="http://localhost:8000", list_tabs=False, audit_layout=True,
                 selectors="#app", screenshot=None, eval=None, click=None,
@@ -181,8 +181,8 @@ class TestSubcommandsExecution(unittest.TestCase):
             self.assertIn("--strict", called_cmd)
 
     def test_cmd_ui_live_omits_headless_and_forwards_eval_file(self):
-        with patch("subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
+        with patch("diagnose.run_native") as mock_run:
+            mock_run.return_value = 0
             parser = diagnose.build_parser()
             args = parser.parse_args([
                 "ui", "--url", "http://localhost:8000", "--live",
@@ -244,8 +244,8 @@ class TestSubcommandsExecution(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, f"Standalone import failed: {proc.stderr}")
 
     def test_cmd_container_invokes_docker_audit(self):
-        with patch("subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
+        with patch("diagnose.run_native") as mock_run:
+            mock_run.return_value = 0
             args = argparse.Namespace(
                 container="test-container", workdir="/app",
                 sync_check=["app.py"], lines=100
@@ -259,8 +259,8 @@ class TestSubcommandsExecution(unittest.TestCase):
 
     def test_cmd_tests_executes_test_runner(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            with patch("subprocess.run") as mock_run:
-                mock_run.return_value = MagicMock(returncode=0)
+            with patch("diagnose.run_native") as mock_run:
+                mock_run.return_value = 0
                 args = argparse.Namespace(path=tmpdir, args=["discover"])
                 code = diagnose.cmd_tests(args)
                 self.assertEqual(code, 0)
@@ -274,8 +274,8 @@ class TestSubcommandsExecution(unittest.TestCase):
             root = Path(tmpdir)
             tests_dir = root / "tests"
             tests_dir.mkdir()
-            with patch("subprocess.run") as mock_run:
-                mock_run.return_value = MagicMock(returncode=0)
+            with patch("diagnose.run_native") as mock_run:
+                mock_run.return_value = 0
                 self.assertEqual(diagnose.cmd_tests(argparse.Namespace(path=str(root), args=[])), 0)
                 cmd_root = mock_run.call_args[0][0]
                 self.assertEqual(cmd_root[-4:], ["-s", "tests", "-p", "test_*.py"])
@@ -291,8 +291,8 @@ class TestSubcommandsExecution(unittest.TestCase):
             sub_tests.mkdir(parents=True)
             test_file = sub_tests / "test_sample.py"
             test_file.write_text("import unittest\n", encoding="utf-8")
-            with patch("subprocess.run") as mock_run:
-                mock_run.return_value = MagicMock(returncode=0)
+            with patch("diagnose.run_native") as mock_run:
+                mock_run.return_value = 0
                 rc_dir = diagnose.cmd_tests(argparse.Namespace(path=str(root), args=["skills/demo/tests"]))
                 self.assertEqual(rc_dir, 0)
                 cmd_dir = mock_run.call_args[0][0]

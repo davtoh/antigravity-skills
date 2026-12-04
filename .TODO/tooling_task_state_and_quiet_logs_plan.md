@@ -30,9 +30,9 @@ Run by the user in a terminal, the same audit finished fine.
 - [x] **pyproject/mypy config**: set `explicit_package_bases = true` to fix duplicate-module error.
 
 ## Milestone 3: Windows shell hygiene
-- [ ] **system-diagnostics/scripts/run_diagnose.py**: run native commands via `subprocess` with
+- [x] **system-diagnostics/scripts/run_diagnose.py**: run native commands via `subprocess` with
   `encoding='utf-8'`, redirecting stderr into the log file so PowerShell never emits `NativeCommandError` noise.
-- [ ] **frontier-architect/scripts/plan_engine.py**: `verify` consumes `state.json` instead of scraping stdout.
+- [x] **frontier-architect/scripts/plan_engine.py**: `verify` consumes `state.json` instead of scraping stdout.
 
 ## Verifier (OS-agnostic)
 `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"` and a scoped
