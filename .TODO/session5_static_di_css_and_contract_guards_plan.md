@@ -23,10 +23,10 @@
 
 ## Milestone 2: CSS `[hidden]` Specificity Guard & Cross-Skill Verification
 
-- [ ] **system-diagnostics/scripts/surface_contracts.py**: Add a CSS/JS cross-contract rule (`HIDDEN_ATTR_SPECIFICITY_OVERRIDE`) flagging `#id` CSS rules that declare `display: block|flex|grid|inline-block` without a matching `#id[hidden]` (or `.class[hidden]`) override whenever JS assigns `.hidden = true` to that element (`AUD-09`).
-- [ ] **system-diagnostics/tests/test_surface_contracts_session5.py**: Add fixture tests covering `#live-stream-img { display: block; }` + `img.hidden = true` failure vs passing when `#live-stream-img[hidden] { display: none; }` is present.
-- [ ] **frontier-architect/tests/**: Verify plan discovery and skill test suite compatibility after adding the new static rules.
-- [ ] **Verifier (Milestone 2)**:
-  - [ ] `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
-  - [ ] `python -m unittest discover -s frontier-architect/tests -p "test_*.py"`
-  - [ ] `python system-diagnostics/scripts/diagnose.py audit --path system-diagnostics/scripts/cross_module_rules.py system-diagnostics/scripts/surface_contracts.py --max-lines 350 --max-fn-lines 40`
+- [x] **system-diagnostics/scripts/surface_contracts.py**: Add a CSS/JS cross-contract rule (`HIDDEN_ATTR_SPECIFICITY_OVERRIDE`) flagging `#id` CSS rules that declare `display: block|flex|grid|inline-block` without a matching `#id[hidden]` (or `.class[hidden]`) override whenever JS assigns `.hidden = true` to that element (`AUD-09`).
+- [x] **system-diagnostics/tests/test_surface_contracts_session5.py**: Add fixture tests covering `#live-stream-img { display: block; }` + `img.hidden = true` failure vs passing when `#live-stream-img[hidden] { display: none; }` is present.
+- [x] **frontier-architect/tests/**: Verify plan discovery and skill test suite compatibility after adding the new static rules.
+- [x] **Verifier (Milestone 2)**:
+  - [x] `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
+  - [x] `python -m unittest discover -s frontier-architect/tests -p "test_*.py"`
+  - [x] `python system-diagnostics/scripts/diagnose.py audit --path system-diagnostics/scripts/cross_module_rules.py system-diagnostics/scripts/surface_contracts.py --max-lines 350 --max-fn-lines 40`

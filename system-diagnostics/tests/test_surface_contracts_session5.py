@@ -19,11 +19,14 @@ def _di(rel: str, src: str) -> list[dict]:
     return [f for f in found if f["rule_id"] == "ROUTER_BARE_DI_LOOKUP"]
 
 
-def _verify(html: str, js: str) -> dict:
+def _verify(html: str, js: str, css: str = "") -> dict:
     root = Path(tempfile.mkdtemp()).resolve()
     (root / "a.html").write_text(html, encoding="utf-8")
     (root / "a.js").write_text(js, encoding="utf-8")
     files = {"html": [root / "a.html"], "js": [root / "a.js"], "py": [], "css": []}
+    if css:
+        (root / "a.css").write_text(css, encoding="utf-8")
+        files["css"] = [root / "a.css"]
     return verify_surface_contracts(root, files, scan_html_surface, scan_js_surface, scan_python_surface)
 
 
@@ -63,6 +66,33 @@ class JsReferenceParityTests(unittest.TestCase):
         res = _verify('<div id="x"></div>', js)
         self.assertEqual(res["missing_html_ids"], [])
         self.assertEqual(res["dead_window_reads"], [])
+
+
+class HiddenAttrSpecificityTests(unittest.TestCase):
+    HTML = '<img id="live-stream-img" class="feed">'
+    JS = "const img = document.getElementById('live-stream-img');\nimg.hidden = true;\n"
+
+    def _ids(self, css: str, js: str | None = None) -> list[str]:
+        res = _verify(self.HTML, js or self.JS, css)
+        return [r["id"] for r in res["hidden_attr_overrides"]]
+
+    def test_display_block_without_hidden_override_flagged(self):
+        self.assertEqual(self._ids("#live-stream-img { display: block; }"), ["live-stream-img"])
+
+    def test_direct_get_element_assignment_flagged(self):
+        js = "document.getElementById('live-stream-img').hidden = true;"
+        self.assertEqual(self._ids("#live-stream-img { display: flex; }", js), ["live-stream-img"])
+
+    def test_id_hidden_override_passes(self):
+        css = "#live-stream-img { display: block; }\n#live-stream-img[hidden] { display: none; }"
+        self.assertEqual(self._ids(css), [])
+
+    def test_class_hidden_override_passes(self):
+        css = "#live-stream-img { display: grid; }\n.feed[hidden] { display: none; }"
+        self.assertEqual(self._ids(css), [])
+
+    def test_no_js_hidden_assignment_not_flagged(self):
+        self.assertEqual(self._ids("#live-stream-img { display: block; }", "const x = 1;"), [])
 
 
 if __name__ == "__main__":
