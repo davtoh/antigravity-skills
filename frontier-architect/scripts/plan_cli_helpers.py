@@ -226,6 +226,21 @@ def _print_observation_warning(unresolved_obs: list[str] | None, slug: str, targ
     print("=" * 72)
 
 
+def _print_parent_sync(ps: dict[str, Any], parent_synced: tuple[str, int] | tuple[str, int, bool] | None) -> None:
+    """Print master-roadmap sync status when a child plan finishes."""
+    if not ps.get("parent_plan"):
+        return
+    p = ps["parent_plan"]
+    if parent_synced:
+        parent_done = len(parent_synced) >= 3 and bool(parent_synced[2])
+        if parent_done:
+            print(f"[plan_engine] Master Sync (Auto): Parent '{parent_synced[0]}' Milestone {parent_synced[1]} completed -> Master Roadmap is 100% COMPLETE! (Learning scaffold refreshed; run `/learn` or start a New Conversation (+)).")
+        else:
+            print(f"[plan_engine] Master Sync (Auto): Marked parent '{parent_synced[0]}' Master Step {parent_synced[1]} complete -> run '/frontier-architect continue {parent_synced[0]}' to pre-plan the next Step into sub-milestones.")
+    else:
+        print(f"[plan_engine] Master Sync: Run 'plan_engine.py advance {p['slug']} --milestone {p['milestone']}' then prompt '/frontier-architect continue {p['slug']}'.")
+
+
 def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
     missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
@@ -243,16 +258,7 @@ def print_advance_summary(
         print(f"[plan_engine] All milestones COMPLETED! Enforce Final Sign-Off Gate (`diagnose.py scan --path .` + `plan_engine.py digest {ps['slug']} --cids <all_cids> --backfill --write-scaffold`).")
         if scaffold_rel:
             print(f"[plan_engine] Learning Scaffold: {scaffold_rel}")
-        if ps.get("parent_plan"):
-            p = ps["parent_plan"]
-            if parent_synced:
-                parent_done = len(parent_synced) >= 3 and bool(parent_synced[2])
-                if parent_done:
-                    print(f"[plan_engine] Master Sync (Auto): Parent '{parent_synced[0]}' Milestone {parent_synced[1]} completed -> Master Roadmap is 100% COMPLETE! (Learning scaffold refreshed; run `/learn` or start a New Conversation (+)).")
-                else:
-                    print(f"[plan_engine] Master Sync (Auto): Marked parent '{parent_synced[0]}' Master Step {parent_synced[1]} complete -> run '/frontier-architect continue {parent_synced[0]}' to pre-plan the next Step into sub-milestones.")
-            else:
-                print(f"[plan_engine] Master Sync: Run 'plan_engine.py advance {p['slug']} --milestone {p['milestone']}' then prompt '/frontier-architect continue {p['slug']}'.")
+        _print_parent_sync(ps, parent_synced)
         print(f"[plan_engine] Introspectives (User Choice): Review `{scaffold_rel or 'LEARNING_SCAFFOLD.md'}` -> run `/learn` to persist lessons | optional: `plan_engine.py digest {ps['slug']} --backfill --write-scaffold`")
     else:
         print(f"  Status: in_progress | Next Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
@@ -294,7 +300,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--learn", "--learn-project", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
-    p_retro.add_argument("--went-well", "--notes", "--summary", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
+    p_retro.add_argument("--went-well", "--notes", "--summary", "--decisions", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
 
 
 def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: str | None) -> None:

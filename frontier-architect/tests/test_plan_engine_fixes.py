@@ -118,8 +118,16 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertEqual(v_args.command, "python -m unittest")
         r_args = parser.parse_args(["retrospective", "demo_plan", "--summary", "Clean milestone"])
         self.assertEqual(r_args.went_well, "Clean milestone")
+        r_dec_args = parser.parse_args(["retrospective", "--plan", "demo_plan", "--decisions", "Kept helpers modular"])
+        self.assertEqual(r_dec_args.slug, "demo_plan")
+        self.assertEqual(r_dec_args.went_well, "Kept helpers modular")
         a_args = parser.parse_args(["advance", "demo_plan", "--milestone", "2", "--note", "Milestone 2 summary"])
         self.assertEqual(a_args.note, "Milestone 2 summary")
+        a_sum_args = parser.parse_args(["advance", "--plan", "demo_plan", "--milestone", "2", "--summary", "Via summary"])
+        self.assertEqual(a_sum_args.slug, "demo_plan")
+        self.assertEqual(a_sum_args.note, "Via summary")
+        a_notes_args = parser.parse_args(["advance", "demo_plan", "--milestone", "2", "--notes", "Via notes"])
+        self.assertEqual(a_notes_args.note, "Via notes")
 
     def test_advance_single_milestone_reminds_when_retrospective_missing(self):
         import io

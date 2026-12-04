@@ -233,7 +233,9 @@ def register_parser(sub: Any) -> None:
 
     p_add = acts.add_parser("add", help="Record a milestone and emit commit hint")
     _add_common_flags(p_add)
-    p_add.add_argument("--type", default="refactor", help="Change type (refactor, feat, fix, etc.)")
+    p_add.add_argument("--type", "--category", dest="type", default="refactor", help="Change type (refactor, feat, fix, etc.)")
+    p_add.add_argument("--scope", default=None, help="Optional scope metadata (accepted for CLI ergonomics)")
+    p_add.add_argument("--plan", default=None, help="Optional plan slug metadata (accepted for CLI ergonomics)")
     p_add.add_argument("--title", required=True, help="Milestone title")
     p_add.add_argument("--summary", default="", help="Summary description")
     p_add.add_argument("--files", nargs="*", default=None, help="Modified files")

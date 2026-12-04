@@ -141,6 +141,13 @@ class CliTests(unittest.TestCase):
         self.assertIsInstance(parsed, list)
         self.assertEqual([e["id"] for e in parsed], ["OBS-001"])
 
+    def test_observe_alias_lists_observations(self):
+        self.add("Alias check bug")
+        p = subprocess.run([sys.executable, DIAGNOSE, "observe", "list"], cwd=self.ws,
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("OBS-001", p.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

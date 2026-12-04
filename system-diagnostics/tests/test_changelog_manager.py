@@ -354,6 +354,24 @@ class TestCliSubcommands(unittest.TestCase):
             self.assertEqual(changelog_manager.cmd_changelog(args_status), 0)
             self.assertEqual(json.loads(out2.getvalue())["target"]["name"], "CHANGELOG.md")
 
+    def test_add_category_scope_and_plan_aliases(self):
+        parser = changelog_manager.argparse.ArgumentParser()
+        sub = parser.add_subparsers(dest="subcommand")
+        changelog_manager.register_parser(sub)
+        args = parser.parse_args([
+            "changelog", "add",
+            "--path", str(self.root),
+            "--category", "added",
+            "--scope", "timestamps",
+            "--plan", "demo_plan",
+            "--title", "Alias test",
+        ])
+        self.assertEqual(args.type, "added")
+        self.assertEqual(args.scope, "timestamps")
+        self.assertEqual(args.plan, "demo_plan")
+        with patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(changelog_manager.cmd_changelog(args), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
