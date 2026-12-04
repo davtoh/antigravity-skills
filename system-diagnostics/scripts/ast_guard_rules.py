@@ -5,6 +5,11 @@ import ast
 from pathlib import PurePosixPath
 from typing import Any
 
+try:
+    from router_di_rules import check_router_bare_di
+except ImportError:
+    from .router_di_rules import check_router_bare_di  # type: ignore[no-redef]
+
 _SHAPE_ATTRS = frozenset({"shape", "ndim", "dim", "dims", "size", "channels", "dtype", "embedding_dim", "feat_dim"})
 _LOG_CALLS = frozenset({"debug", "info", "warning", "warn", "error", "critical", "exception", "log", "print", "inc", "increment", "observe", "count"})
 _UNSAFE_PATH_TOKENS = frozenset({
@@ -258,4 +263,5 @@ def check_ast_guard_rules(parsed_files: list[tuple[str, ast.AST]]) -> list[dict[
         check_silent_shape_skips(parsed_files)
         + check_unsafe_imwrite_filenames(parsed_files)
         + check_win_dshow_registry_only_enum(parsed_files)
+        + check_router_bare_di(parsed_files)
     )

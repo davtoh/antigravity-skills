@@ -13,11 +13,11 @@
 
 ## Milestone 1: Router DI AST Guard & JS DOM/Global Reference Parity
 
-- [ ] **system-diagnostics/scripts/cross_module_rules.py**: Add a static AST rule (`ROUTER_BARE_DI_LOOKUP`) scanning FastAPI router modules (`**/routers/*.py`) for bare `get_db()`, `get_camera_pool()`, or `get_scenario_mgr()` calls outside `Depends(...)` / `app.state` / test helpers (`AUD-07`).
-- [ ] **system-diagnostics/scripts/surface_contracts.py**: Flag literal `#id` selectors inside `document.getElementById('...')` and `document.querySelector('#...')` that do not exist in any scanned HTML file (catching stale selectors like `#btn-play-pause`, `AUD-11`), and flag `typeof window.<name>` checks whose `<name>` is never defined as a `window.*` global (catching `window.switchCamera`, `AUD-08`).
-- [ ] **system-diagnostics/tests/test_surface_contracts_session5.py**: Add unit tests verifying `ROUTER_BARE_DI_LOOKUP`, missing `#id` lookup detection, and undefined `typeof window.<name>` detection without false positives on dynamic template literals or intentional optional feature checks.
-- [ ] **Verifier (Milestone 1)**:
-  - [ ] `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
+- [x] **system-diagnostics/scripts/cross_module_rules.py**: Add a static AST rule (`ROUTER_BARE_DI_LOOKUP`) scanning FastAPI router modules (`**/routers/*.py`) for bare `get_db()`, `get_camera_pool()`, or `get_scenario_mgr()` calls outside `Depends(...)` / `app.state` / test helpers (`AUD-07`).
+- [x] **system-diagnostics/scripts/surface_contracts.py**: Flag literal `#id` selectors inside `document.getElementById('...')` and `document.querySelector('#...')` that do not exist in any scanned HTML file (catching stale selectors like `#btn-play-pause`, `AUD-11`), and flag `typeof window.<name>` checks whose `<name>` is never defined as a `window.*` global (catching `window.switchCamera`, `AUD-08`).
+- [x] **system-diagnostics/tests/test_surface_contracts_session5.py**: Add unit tests verifying `ROUTER_BARE_DI_LOOKUP`, missing `#id` lookup detection, and undefined `typeof window.<name>` detection without false positives on dynamic template literals or intentional optional feature checks.
+- [x] **Verifier (Milestone 1)**:
+  - [x] `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
 
 ---
 
