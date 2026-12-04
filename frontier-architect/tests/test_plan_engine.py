@@ -761,7 +761,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         c_tag, out_tag = self._run_cli(["advance", "tagged", "--commit", "cafe1234"])
         self.assertEqual(c_tag, 0)
         self.assertNotIn("active execution target", out_tag.lower())
-        self.assertIn("feat(tagged): core", out_tag)
+        self.assertIn("feat(tagged): [M1/1] core", out_tag)
 
         # 2. Portability warning on machine-local paths in init
         local_plan = self.root / ".TODO" / "local_paths.md"

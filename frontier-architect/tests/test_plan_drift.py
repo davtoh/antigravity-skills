@@ -49,7 +49,7 @@ class TestSuggestedCommit(unittest.TestCase):
         ps = {"slug": "formalized_spike_lifecycle_plan", "plan_path": ".TODO/p.md", "total_milestones": 3,
               "milestones": [{"index": 1, "title": "Core `a.py` & Ledger"}]}
         self.assertEqual(plan_commit_hint.build_commit_suggestion(ps, 1),
-                         'git commit -m "feat(formalized-spike-lifecycle): core a.py ledger"')
+                         'git commit -m "feat(formalized-spike-lifecycle): [M1/3] core a.py ledger"')
         trailers = plan_commit_hint.build_commit_trailers(ps, 1)
         self.assertEqual(trailers[0], "Plan: .TODO/p.md#milestone-1")
         self.assertEqual(trailers[1], "Milestone Status: Milestone 1 of 3")

@@ -80,8 +80,7 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     """Commit message text only (AGENTS.md section 5). Every field is inferred when not supplied."""
     root = root or Path(".")
     ctype, scope = infer_type_scope(changes)
-    plan_files = [p for _, p in changes if p.startswith(".TODO/") and p.endswith(".md")]
-    plan_ref = plan or (plan_files[0] if plan_files else "n/a")
+    plan_ref = _plan_ref(changes, plan)
     label = Path(plan_ref).stem if plan_ref != "n/a" else "unregistered work"
     lines = [f"{ctype}({scope}): [{label}] {title or infer_title(changes, root, plan_ref)}", ""]
     lines += [f"- {p} ({s.strip() or 'M'})" for s, p in changes[:12]]
@@ -96,6 +95,19 @@ def build_hint(changes: list[tuple[str, str]], plan: str | None = None, title: s
                verify: str | None = None, root: Path | None = None) -> str:
     """Paste-ready ``git commit -F -`` heredoc wrapping :func:`build_message` (no indentation, no prose inside)."""
     return "git commit -F - <<'EOF'\n" + build_message(changes, plan, title, verify, root) + "\nEOF"
+
+
+def next_step(plan_ref: str) -> str:
+    """Closing guidance so unregistered or plan-linked work never ends without a pointer."""
+    if plan_ref and plan_ref != "n/a":
+        slug = Path(plan_ref).stem
+        return f"Next: if milestones remain, /frontier-architect continue {slug} (progress: plan_engine.py status {slug})."
+    return ("Next: no plan covers this work. Optionally register one (plan_engine.py init .TODO/<slug>.md) "
+            "or log a retro (/frontier-architect retrospective <session ids>).")
+
+
+def _plan_ref(changes: list[tuple[str, str]], plan: str | None) -> str:
+    return plan or next((p for _, p in changes if p.startswith(".TODO/") and p.endswith(".md")), "n/a")
 
 
 def _git_status(root: Path) -> list[tuple[str, str]] | None:
@@ -134,6 +146,7 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         print(hint)
         if not args.verify:
             print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
+        print("# " + next_step(_plan_ref(changes, args.plan)), file=sys.stderr)
     if getattr(args, "copy", False):
         from pr_description import copy_to_clipboard
         ok = copy_to_clipboard(hint)

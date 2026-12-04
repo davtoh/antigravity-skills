@@ -32,7 +32,8 @@ def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
     title = next((m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx), f"milestone {target_idx}")
     scope = ps.get("slug", "feature").replace("_plan", "").replace("_", "-")
     subject = clean_subject(title, f"complete milestone {target_idx}")
-    return f'git commit -m "feat({scope}): {subject}"'
+    total = ps.get("total_milestones") or "?"
+    return f'git commit -m "feat({scope}): [M{target_idx}/{total}] {subject}"'
 
 
 def milestone_commit_context(parsed: dict[str, Any], slug: str, target_idx: int) -> dict[str, Any]:

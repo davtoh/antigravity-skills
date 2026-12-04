@@ -82,6 +82,12 @@ class TestCliWithGit(unittest.TestCase):
         self.assertIn('Verification: python -m unittest discover -s s/tests -p "test_*.py"', out)
         self.assertNotIn("git commit", out)
 
+    def test_next_step_points_at_continue_for_plans_and_registration_otherwise(self) -> None:
+        self.assertIn("/frontier-architect continue my_plan", ch.next_step(".TODO/my_plan.md"))
+        self.assertIn("plan_engine.py status my_plan", ch.next_step(".TODO/my_plan.md"))
+        self.assertIn("no plan covers this work", ch.next_step("n/a"))
+        self.assertIn("retrospective", ch.next_step("n/a"))
+
     def test_not_a_repo_returns_2(self) -> None:
         other = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(lambda: other.rmdir())
