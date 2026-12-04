@@ -20,6 +20,7 @@ from typing import Any, Callable, Iterator
 
 STATES = ("queued", "running", "done", "error", "timeout", "killed")
 SUMMARY_MAX_LINES = 15
+ACTIVE: "Run | None" = None  # run currently tracked by run_tracked; stages heartbeat through it
 
 
 class _Killed(BaseException):
@@ -183,7 +184,9 @@ def run_tracked(
     timeout: float | None = None, summary_out: Any = None,
 ) -> int:
     """Run `fn(run)` under state tracking; return its exit code (124 on timeout)."""
+    global ACTIVE
     run = Run(root, command)
+    ACTIVE = run
     run.update(status="running", stage="running")
     timer = _start_timer(run, timeout)
     old_handler = _install_sigterm()
@@ -191,6 +194,7 @@ def run_tracked(
         with _capture(run.log_path, quiet):
             code, status = _execute(fn, run)
     finally:
+        ACTIVE = None
         if timer:
             timer.cancel()
         if old_handler is not None:

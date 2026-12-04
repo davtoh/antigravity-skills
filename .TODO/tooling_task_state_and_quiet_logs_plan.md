@@ -22,12 +22,12 @@ Run by the user in a terminal, the same audit finished fine.
 - [x] **tests/**: unit tests for state transitions (done, error, timeout, killed) using temp dirs.
 
 ## Milestone 2: Audit stages, scoping & interpreter
-- [ ] **diagnose.py audit**: emit stage markers (`ruff`, `mypy`, `smells`) with per-stage timeouts (default 120s) and
+- [x] **diagnose.py audit**: emit stage markers (`ruff`, `mypy`, `smells`) with per-stage timeouts (default 120s) and
   heartbeat updates to `state.json`.
-- [ ] **diagnose.py audit**: `--path` scopes ruff/mypy/smells to the given files; add `--only smells|ruff|mypy`.
-- [ ] **diagnose.py audit**: resolve `.venv\Scripts\python.exe` / `.venv/bin/python` for ruff/mypy; report an explicit
+- [x] **diagnose.py audit**: `--path` scopes ruff/mypy/smells to the given files; add `--only smells|ruff|mypy`.
+- [x] **diagnose.py audit**: resolve `.venv\Scripts\python.exe` / `.venv/bin/python` for ruff/mypy; report an explicit
   `SKIPPED (tool missing)` status instead of silent PASS.
-- [ ] **pyproject/mypy config**: set `explicit_package_bases = true` to fix duplicate-module error.
+- [x] **pyproject/mypy config**: set `explicit_package_bases = true` to fix duplicate-module error.
 
 ## Milestone 3: Windows shell hygiene
 - [ ] **system-diagnostics/scripts/run_diagnose.py**: run native commands via `subprocess` with
