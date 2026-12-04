@@ -61,6 +61,15 @@ class TestRetroHistory(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["escalations"][0]["finding"], "subagent_overlap_reads")
 
+    def test_record_fills_averages_from_audit_json(self) -> None:
+        audit = self.root / "audit.json"
+        audit.write_text(json.dumps([{"steps": 10, "total_failures": 0}, {"steps": 20, "total_failures": 2}, {"cid": "x", "missing": True}]), encoding="utf-8")
+        argv = ["retro-history", "record", "--date", "2026-12-04", "--scope", "avg_from_audit", "--cids", "a", "b", "--audit-json", str(audit)]
+        self.assertEqual(plan_engine.main(argv, root=self.root), 0)
+        entry = retro_history.load_entries(self.root)[-1]
+        self.assertEqual((entry["steps_avg"], entry["fails_avg"]), (15.0, 1.0))
+        self.assertEqual(retro_history.audit_averages(str(self.root / "nope.json")), (None, None))
+
     def test_retrospective_learn_project_alias(self) -> None:
         args = plan_engine.build_parser().parse_args(["retrospective", "demo", "--learn-project", "Export window globals"])
         self.assertEqual(args.learn, "Export window globals")

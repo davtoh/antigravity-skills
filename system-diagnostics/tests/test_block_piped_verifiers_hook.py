@@ -57,6 +57,15 @@ class TestBlockPipedVerifiers(unittest.TestCase):
         self.assertFalse(self.v("python -m unittest > out.txt 2>&1; echo $?"))
         self.assertFalse(self.v(""))
 
+    def test_heredoc_bodies_are_data_not_commands(self) -> None:
+        body = "import unittest\ncmd = 'python -m unittest x | tail -3'\n"
+        self.assertFalse(self.v(f"cat > t.py <<'EOF'\n{body}EOF"))
+        self.assertFalse(self.v(f'cat > t.py <<"EOF"\n{body}EOF'))
+        self.assertFalse(self.v(f"cat > t.py <<-EOF\n{body}EOF"))
+        # a real violation after the heredoc, or on the opener line, is still denied
+        self.assertTrue(self.v(f"cat > t.py <<'EOF'\n{body}EOF\npython -m unittest | tail -5"))
+        self.assertTrue(self.v(f"python -m unittest | tail -5 <<'EOF'\nx\nEOF"))
+
     def test_no_false_positives_on_search_and_multiline(self) -> None:
         self.assertFalse(self.v("git grep -n unittest | head"))
         self.assertFalse(self.v("grep -rn pytest . | head -5"))

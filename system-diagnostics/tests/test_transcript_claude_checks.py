@@ -251,7 +251,18 @@ class TestCuesAndShape(_Base):
     def test_row_shape_is_antigravity_row_plus_documented_keys(self) -> None:
         row = self.row([rec("user", text("go")), rec("assistant", text("done"), model="m", usage={"input_tokens": 1, "output_tokens": 2})])
         self.assertEqual([k for k in GEMINI_KEYS if k not in row], [])
-        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "masked_samples", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+
+    def test_masked_failures_list_the_piped_command_and_render_it(self) -> None:
+        cmd = "python -m unittest discover | tail -3"
+        row = self.row([rec("assistant", bash("t1", cmd)),
+                        rec("user", result("t1", "Traceback (most recent call last):\nFAILED (errors=1)"))])
+        self.assertEqual(row["masked_failures"], 1)
+        self.assertEqual(len(row["masked_samples"]), 1)
+        self.assertIn("unittest", row["masked_samples"][0])
+        out = render.format_rows([row])
+        self.assertIn("hid a failing exit code", out)
+        self.assertIn("  - masked: step", out)
 
     def test_heavy_token_totals_add_a_note_but_never_change_the_grade(self) -> None:
         row = self.row([rec("assistant", text("x"), usage={"cache_read_input_tokens": 6_000_000, "output_tokens": 300_000})])

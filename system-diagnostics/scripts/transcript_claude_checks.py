@@ -51,8 +51,10 @@ def failure_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
         usage += s["usage_error"]
         if len(samples) < 5:
             samples.append(f"step {s['idx']} {s['fail']} ({targets.get(s['call_id']) or 'tool'}): {s['fail_note']}")
+    masked = [f"step {s['idx']} ({targets.get(s['call_id']) or 'tool'})"
+              for s in main if s["kind"] == "tool_result" and "masked_failure" in s["markers"]][:5]
     return {"failures": dict(fails), "total_failures": sum(fails.values()), "audit_catches": catches,
-            "tooling_cli_fails": usage, "failure_samples": samples, "user_rejected": rejected}
+            "tooling_cli_fails": usage, "failure_samples": samples, "user_rejected": rejected, "masked_samples": masked}
 
 
 def _walk_pending(main: list[dict[str, Any]]) -> tuple[int, int, list[str]]:

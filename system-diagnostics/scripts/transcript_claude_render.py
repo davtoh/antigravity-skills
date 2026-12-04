@@ -30,6 +30,7 @@ def format_rows(rows: list[dict[str, Any]]) -> str:
         append_row_notes(r, cid8, notes)
         if r.get("masked_failures"):
             notes.append(f"- NOTE {cid8}: fails is a floor; {r['masked_failures']} piped (| head/tail) command(s) hid a failing exit code")
+            notes += [f"  - masked: {m}" for m in r.get("masked_samples") or []]
         if r.get("token_note"):
             notes.append(f"- NOTE {cid8}: {r['token_note']} (informational, grade unchanged)")
     return "\n".join(out + ([""] + notes if notes else [""]))

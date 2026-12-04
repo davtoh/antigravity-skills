@@ -42,10 +42,28 @@ def split_segments(command: str) -> list[str]:
     return [s for s in segs if s.strip()]
 
 
+HEREDOC_START = re.compile(r"<<-?\s*(?:\\?(\w+)|\"(\w+)\"|'(\w+)')")
+
+
+def strip_heredoc_bodies(command: str) -> str:
+    """Drop heredoc body lines (data, not commands); keep the line that opens each one."""
+    kept, tag = [], ""
+    for line in command.split("\n"):
+        if tag:
+            if line.strip() == tag:
+                tag = ""
+            continue
+        kept.append(line)
+        opener = HEREDOC_START.search(line)
+        if opener:
+            tag = next(g for g in opener.groups() if g)
+    return "\n".join(kept)
+
+
 def violates(command: str) -> bool:
     """True when a segment pipes a verifier into head/tail without a prior pipefail."""
     pipefail = False
-    for seg in split_segments(command):
+    for seg in split_segments(strip_heredoc_bodies(command)):
         if PIPEFAIL.search(seg):
             pipefail = True
             continue
