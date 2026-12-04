@@ -57,12 +57,12 @@
 
 ---
 
-## Milestone 3: Evals Parity, Plan-Doctor Sync & Test Budget Cleanup *(Active)*
+## Milestone 3: Evals Parity, Plan-Doctor Sync & Test Budget Cleanup
 
-- [ ] **system-diagnostics/evals/evals.json**: Add deterministic eval cases covering Session 5 guards (`ROUTER_BARE_DI_LOOKUP`, `HIDDEN_ATTR_SPECIFICITY_OVERRIDE`), tracked runs (`diagnose.py runs`, `--quiet`, `audit --only`), and zero-input `diagnose.py commit-hint`.
-- [ ] **system-diagnostics/evals/trigger_eval.json**: Add balanced positive/negative trigger queries for run-state inspection and Session 5 static contract guards, and extend `system-diagnostics/tests/test_skill_evals.py` anchors accordingly.
-- [ ] **system-diagnostics/tests/test_observation_cli.py**: Split `CliTests` (13 methods -> `<= 12` methods/class); trim or split `frontier-architect/tests/test_plan_engine_fixes.py` (`TestPlanEngineFixes` 13 methods, 56L function), `system-diagnostics/tests/test_changelog_manager.py` (377L), and `system-diagnostics/tests/test_diagnose.py` (398L) below `350L` / `12` methods.
-- [ ] **frontier-architect/scripts/plan_engine.py**: Run `plan-doctor --fix header-sync` to reconcile the 2 drifted ledgers (`diagnostics_and_debugging_architecture_plan_refined`, `frontier_architect_continue_implementation_plan`) and verify full regression across all skills.
+- [x] **system-diagnostics/evals/evals.json**: Add deterministic eval cases covering Session 5 guards (`ROUTER_BARE_DI_LOOKUP`, `HIDDEN_ATTR_SPECIFICITY_OVERRIDE`), tracked runs (`diagnose.py runs`, `--quiet`, `audit --only`), and zero-input `diagnose.py commit-hint`.
+- [x] **system-diagnostics/evals/trigger_eval.json**: Add balanced positive/negative trigger queries for run-state inspection and Session 5 static contract guards, and extend `system-diagnostics/tests/test_skill_evals.py` anchors accordingly.
+- [x] **system-diagnostics/tests/test_observation_cli.py**: Split `CliTests` (13 methods -> `<= 12` methods/class); trim or split `frontier-architect/tests/test_plan_engine_fixes.py` (`TestPlanEngineFixes` 13 methods, 56L function), `system-diagnostics/tests/test_changelog_manager.py` (377L), and `system-diagnostics/tests/test_diagnose.py` (398L) below `350L` / `12` methods.
+- [x] **frontier-architect/scripts/plan_engine.py**: Run `plan-doctor --fix header-sync` to reconcile the 2 drifted ledgers (`diagnostics_and_debugging_architecture_plan_refined`, `frontier_architect_continue_implementation_plan`) and verify full regression across all skills.
 
 ### Verifier (Milestone 3)
 - `python .github/scripts/validate_skills.py`

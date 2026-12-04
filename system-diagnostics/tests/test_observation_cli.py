@@ -8,7 +8,9 @@ from pathlib import Path
 DIAGNOSE = str(Path(__file__).resolve().parent.parent / "scripts" / "diagnose.py")
 
 
-class CliTests(unittest.TestCase):
+class _CliBase(unittest.TestCase):
+    """Shared temp workspace and CLI helpers; holds no tests itself."""
+
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
         self.addCleanup(self._td.cleanup)
@@ -21,6 +23,10 @@ class CliTests(unittest.TestCase):
 
     def add(self, msg="Save does nothing", kind="element"):
         return self.run_cli("add", "--kind", kind, "--page", "/dashboard", "--selector", "button#save", "--message", msg)
+
+
+class CliTests(_CliBase):
+    """Core observations add/list/show/triage/resolve flows."""
 
     def test_empty_list(self):
         self.assertEqual(self.run_cli("list"), (0, "No active observations.\n"))
@@ -104,6 +110,10 @@ class CliTests(unittest.TestCase):
         _, text_show = self.run_cli("show", "--id", "OBS-001")
         self.assertIn("resolved_plan: demo_plan", text_show)
         self.assertIn("confirmed_note: verified live", text_show)
+
+
+class CliAliasBatchTests(_CliBase):
+    """`obs` / `observe` aliases and multi-id batch actions."""
 
     def test_obs_alias_and_multi_id_batch_actions(self):
         self.add("First bug")

@@ -24,5 +24,11 @@
   {"query": "what is the max HUD observation message length and how are traces[] attached to an observation?", "should_trigger": true},
   {"query": "draft a new SPIKE protocol for evaluating GraphQL federation and write the milestone plan", "should_trigger": false},
   {"query": "fix the requestAnimationFrame jank in my React canvas component", "should_trigger": false},
-  {"query": "write a brief for the board about Q3 revenue", "should_trigger": false}
+  {"query": "write a brief for the board about Q3 revenue", "should_trigger": false},
+  {"query": "show me the status and last 40 log lines of the diagnose ci run that got cut off in .diagnostics/runs", "should_trigger": true},
+  {"query": "why does #panel stay visible after JS sets hidden = true? statically check the CSS for a missing [hidden] override", "should_trigger": true},
+  {"query": "scan our FastAPI routers for bare get_db() calls that bypass Depends injection", "should_trigger": true},
+  {"query": "list background CI runs in GitHub Actions and rerun the failed job", "should_trigger": false},
+  {"query": "explain how FastAPI dependency injection with Depends works for a beginner", "should_trigger": false},
+  {"query": "add a hidden attribute toggle to the settings panel in our React app", "should_trigger": false}
 ]
