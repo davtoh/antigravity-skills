@@ -55,11 +55,11 @@
 
 ## Milestone 2: Recipe, Router & Claude Adapter
 
-- [ ] **frontier-architect/references/regress-audit-recipe.md**: Steps: (1) run the engine with `--json`; (2) Explore-subagent sweep of changed SKILL.md/reference files for edge cases the engine cannot see; (3) judge each finding `Verified` / `UNVERIFIED`; (4) per-skill verdict `Improved / Neutral / Regressed / Unverified`; (5) report plus offer an optional backlog via `plan_engine init --backlog`. Include the non-skill-repo section (profile table, `N/A` rule, test-discovery fallback) and the Axiom 9 split.
-- [ ] **frontier-architect/SKILL.md**: Add `regress-audit` to the Modes line (one line, no growth beyond budget) and to the intent router.
-- [ ] **frontier-architect/references/claude-adapter.md**: Map recipe vocabulary (`research` -> `Explore`, question tool -> `AskUserQuestion`, `.TODO` backlog).
-- [ ] **frontier-architect/references/cli-cheatsheet.md**: Document `diagnose.py regress-audit` flags and exit codes.
-- [ ] **frontier-architect/references/retrospective-recipe.md**: Add the one-line `Next: regress-audit` nudge rule (shared rule 6) and mention it in both `retrospective-*.md` Part 1.
+- [x] **frontier-architect/references/regress-audit-recipe.md**: Steps: (1) run the engine with `--json`; (2) Explore-subagent sweep of changed SKILL.md/reference files for edge cases the engine cannot see; (3) judge each finding `Verified` / `UNVERIFIED`; (4) per-skill verdict `Improved / Neutral / Regressed / Unverified`; (5) report plus offer an optional backlog via `plan_engine init --backlog`. Include the non-skill-repo section (profile table, `N/A` rule, test-discovery fallback) and the Axiom 9 split.
+- [x] **frontier-architect/SKILL.md**: Add `regress-audit` to the Modes line (one line, no growth beyond budget) and to the intent router.
+- [x] **frontier-architect/references/claude-adapter.md**: Map recipe vocabulary (`research` -> `Explore`, question tool -> `AskUserQuestion`, `.TODO` backlog).
+- [x] **frontier-architect/references/cli-cheatsheet.md**: Document `diagnose.py regress-audit` flags and exit codes.
+- [x] **frontier-architect/references/retrospective-recipe.md**: Add the one-line `Next: regress-audit` nudge rule (shared rule 6) and mention it in both `retrospective-*.md` Part 1.
 
 ## Milestone 3: Evals, Retro Nudge Code & Full Regression
 

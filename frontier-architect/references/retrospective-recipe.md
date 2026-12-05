@@ -26,6 +26,8 @@ The recipe follows the **runtime**, not the logs: a Claude session may audit Ant
 4. **Honest reporting (Axiom 9):** label every finding `Verified` or `UNVERIFIED`; call out tooling false positives instead of blaming the agent.
 5. **Never overwrite & record outcomes.** Never overwrite an existing `learning_proposal.md`; use a suffixed name (`learning_proposal_<scope>.md`). After applying user decisions, record outcomes via `plan_engine.py retro-history record --root .` and escalate any finding tag with recurrence `>= 2` to an SSOT tooling fix or recipe rule update.
 
+6. **Regress-audit nudge:** if `git diff --name-only $(git merge-base HEAD main)..HEAD -- skills/` is non-empty, print exactly one line `Next: /frontier-architect regress-audit` (see [`regress-audit-recipe.md`](./regress-audit-recipe.md)); print nothing otherwise. Both `retrospective-*.md` Part 1 apply this rule.
+
 ## 3. The five parts (same in both recipes)
 
 1. Chronology and before/after skill evolution.

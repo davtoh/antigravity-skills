@@ -55,6 +55,10 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" debug-retro 
 # Pre-test modularity & function-length audit (catches >40L functions and >N line overruns before unittest)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" audit --path <files...> --max-lines 350 --max-fn-lines 40
 
+# Branch-vs-base regression audit (read-only; test delta in temp worktrees). branch defaults to HEAD, base to merge-base with main (commit/tag/branch/PR number/URL)
+# Exit: 0 clean, 1 findings, 2 usage/ref error (e.g. gh unavailable for a PR base: pass a commit). Recipe: references/regress-audit-recipe.md
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" regress-audit [<branch>] [<base>] --root . [--test-cmd "<cmd>"] [--no-tests] [--timeout 900] [--json]
+
 # Polyglot defect scan across one or multiple paths
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" scan --path <paths...>
 
