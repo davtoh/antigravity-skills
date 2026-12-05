@@ -37,6 +37,7 @@ import brief
 import mini_ci
 import expose_cli
 import commit_hint
+import regress_audit
 import diagnose_cli
 import run_state
 from native_exec import run_native
@@ -285,7 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint, runs_cli,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -322,7 +323,7 @@ def main() -> int:
         "ci": mini_ci.cmd_ci,
         "expose": expose_cli.cmd_expose,
         "commit-hint": commit_hint.cmd_commit_hint,
-        "runs": runs_cli.cmd_runs,
+        "runs": runs_cli.cmd_runs, "regress-audit": regress_audit.main,
     }
     handler = dispatch.get(args.subcommand)
     if not handler:

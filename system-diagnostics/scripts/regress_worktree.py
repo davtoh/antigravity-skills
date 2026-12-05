@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Detached ``git worktree`` per ref plus a pipe-free test runner for ``regress-audit`` (AGENTS.md Rule 12).
+
+The user's working tree is never touched: worktrees live under a scratch dir and are removed in ``finally``.
+"""
+
+import re
+import shutil
+import subprocess
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+from regress_refs import git
+
+_PY_TEST = re.compile(r"^\s*(?:async\s+)?def (test\w*)\(", re.M)
+_JS_TEST = re.compile(r"""^\s*(?:it|test)\(\s*['"`]([^'"`]+)""", re.M)
+_TEST_FILE = re.compile(r"(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*\.(test|spec)\.[jt]sx?)$")
+
+
+@contextmanager
+def worktree(root: Path, sha: str, scratch: Path, label: str) -> Iterator[Path]:
+    """Create ``<scratch>/<label>`` as a detached worktree of ``sha``; always remove it, even on exceptions."""
+    dest = (scratch / label).resolve()
+    rc, _ = git(root, "worktree", "add", "--detach", "--force", str(dest), sha, timeout=300)
+    try:
+        if rc != 0:
+            raise RuntimeError(f"git worktree add failed for {sha[:10]}")
+        yield dest
+    finally:
+        git(root, "worktree", "remove", "--force", str(dest))
+        shutil.rmtree(dest, ignore_errors=True)
+        git(root, "worktree", "prune")
+
+
+def collect_tests(tree: Path) -> set[str]:
+    """Set of ``<file>::<name>`` test identifiers found by static scan (python ``def test*``, js ``it/test``)."""
+    found: set[str] = set()
+    for path in tree.rglob("*"):
+        rel = path.relative_to(tree).as_posix()
+        if ".git/" in f"{rel}/" or "node_modules/" in rel or not path.is_file() or not _TEST_FILE.search(rel):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        rx = _PY_TEST if rel.endswith(".py") else _JS_TEST
+        found.update(f"{rel}::{name}" for name in rx.findall(text))
+    return found
+
+
+def parse_counts(log: str) -> dict[str, int]:
+    """Pass/fail/skip counts from unittest or pytest summaries (zeros when neither is recognised)."""
+    counts = {"passed": 0, "failed": 0, "skipped": 0}
+    ran = re.search(r"^Ran (\d+) tests?", log, re.M)
+    if ran:
+        total = int(ran.group(1))
+        bad = sum(int(n) for k, n in re.findall(r"(failures|errors)=(\d+)", log))
+        skipped = sum(int(n) for n in re.findall(r"skipped=(\d+)", log))
+        counts.update(failed=bad, skipped=skipped, passed=max(total - bad - skipped, 0))
+        return counts
+    for key, word in (("passed", "passed"), ("failed", "failed|error|errors"), ("skipped", "skipped")):
+        m = re.search(rf"(\d+) (?:{word})\b", log.splitlines()[-1] if log.strip() else "")
+        counts[key] = int(m.group(1)) if m else 0
+    return counts
+
+
+def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int) -> dict[str, Any]:
+    """Run ``command`` in ``cwd`` with stdout+stderr redirected to ``log_path`` (never a pipe)."""
+    if not command:
+        return {"status": "UNVERIFIED", "exit": None, "counts": {}, "log": None}
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    status, code = "pass", 0
+    try:
+        with log_path.open("wb") as fh:
+            code = subprocess.run(command, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        status = "pass" if code == 0 else "fail"
+    except subprocess.TimeoutExpired:
+        status, code = "timeout", -1
+    except OSError as exc:
+        log_path.write_text(f"cannot run {command[0]}: {exc}\n", encoding="utf-8")
+        status, code = "fail", 127
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    return {"status": status, "exit": code, "counts": parse_counts(text), "log": str(log_path)}
+
+
+def classify_delta(base: dict[str, Any], head: dict[str, Any]) -> str:
+    """``fixed`` / ``new failure`` / ``still failing`` / ``unchanged`` / ``unverified`` from two run results."""
+    if "UNVERIFIED" in (base["status"], head["status"]):
+        return "unverified"
+    b_ok, h_ok = base["status"] == "pass", head["status"] == "pass"
+    if b_ok and not h_ok:
+        return "new failure"
+    if not b_ok and h_ok:
+        return "fixed"
+    return "unchanged" if b_ok else "still failing"
+
+
+def compute_delta(base_tests: set[str], head_tests: set[str], base_run: dict[str, Any], head_run: dict[str, Any]) -> dict[str, Any]:
+    """Delta table row: status class, tests added/removed and the weakened flag (removed or more skips)."""
+    removed, added = sorted(base_tests - head_tests), sorted(head_tests - base_tests)
+    more_skips = head_run.get("counts", {}).get("skipped", 0) > base_run.get("counts", {}).get("skipped", 0)
+    return {
+        "delta": classify_delta(base_run, head_run),
+        "tests_added": added,
+        "tests_removed": removed,
+        "weakened": bool(removed) or more_skips,
+        "more_skips": more_skips,
+    }
+
+
+def is_dirty(root: Path) -> bool:
+    rc, out = git(root, "status", "--porcelain")
+    return rc == 0 and bool(out.strip())

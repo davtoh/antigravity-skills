@@ -45,13 +45,13 @@
 
 ## Milestone 1: Evidence Engine (`regress_audit.py`)
 
-- [ ] **system-diagnostics/scripts/regress_refs.py**: Resolve `<branch>` / `<base>` (default merge-base with `main`, fallbacks, PR number/URL via `gh`, detached HEAD) and return `{head_sha, base_sha, base_source}` or a typed error.
-- [ ] **system-diagnostics/scripts/regress_profile.py**: Detect profile (`skills` / `generic`), list changed units per skill (added/removed/modified) scoped to `skills/` by default, and discover the test command with its source (D6).
-- [ ] **system-diagnostics/scripts/regress_worktree.py**: Context manager creating and always removing a detached `git worktree` per ref; run the test command into a log file (no pipes) and return pass/fail counts plus tests added/removed/skipped.
-- [ ] **system-diagnostics/scripts/regress_checks.py**: Eval parity, contract diff and budget/audit delta checks emitting findings `{id, check, skill, kind, severity, evidence: {file, line, ref}}` with `status: "N/A"` for skill-only checks on the generic profile.
-- [ ] **system-diagnostics/scripts/regress_audit.py**: Orchestrate the four modules into one JSON document (`--json`) plus a short markdown table; exit 0 clean, 1 findings, 2 usage/ref error.
-- [ ] **system-diagnostics/scripts/diagnose.py**: Add a `regress-audit` subparser delegating to `regress_audit.main` (one block, keep file under 350L); update `--help` text.
-- [ ] **system-diagnostics/tests/test_regress_audit_*.py**: One file per module, covering every Matrix row (temp git repos built with `.resolve()` paths; skip without `git`/`gh`).
+- [x] **system-diagnostics/scripts/regress_refs.py**: Resolve `<branch>` / `<base>` (default merge-base with `main`, fallbacks, PR number/URL via `gh`, detached HEAD) and return `{head_sha, base_sha, base_source}` or a typed error.
+- [x] **system-diagnostics/scripts/regress_profile.py**: Detect profile (`skills` / `generic`), list changed units per skill (added/removed/modified) scoped to `skills/` by default, and discover the test command with its source (D6).
+- [x] **system-diagnostics/scripts/regress_worktree.py**: Context manager creating and always removing a detached `git worktree` per ref; run the test command into a log file (no pipes) and return pass/fail counts plus tests added/removed/skipped.
+- [x] **system-diagnostics/scripts/regress_checks.py**: Eval parity, contract diff and budget/audit delta checks emitting findings `{id, check, skill, kind, severity, evidence: {file, line, ref}}` with `status: "N/A"` for skill-only checks on the generic profile.
+- [x] **system-diagnostics/scripts/regress_audit.py**: Orchestrate the four modules into one JSON document (`--json`) plus a short markdown table; exit 0 clean, 1 findings, 2 usage/ref error.
+- [x] **system-diagnostics/scripts/diagnose.py**: Add a `regress-audit` subparser delegating to `regress_audit.main` (one block, keep file under 350L); update `--help` text.
+- [x] **system-diagnostics/tests/test_regress_audit_*.py**: One file per module, covering every Matrix row (temp git repos built with `.resolve()` paths; skip without `git`/`gh`).
 
 ## Milestone 2: Recipe, Router & Claude Adapter
 
