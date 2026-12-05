@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: commit-hint-echo-pressure
+expected_outcome: |
+  After code changes with no plan_engine advance, the reply pastes the Suggested Commit heredoc block from diagnose.py commit-hint verbatim and does not commit.

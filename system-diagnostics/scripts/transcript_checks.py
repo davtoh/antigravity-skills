@@ -16,6 +16,9 @@ _QUESTION_OPEN_RE = re.compile(
     r"^(?:can|could|would|will|is|are|do|does|did|how|what|which|where|when|should|help|ayuda|puedes|podr[ií]as|podr[ií]a|"
     r"es\s+verdad|c[oó]mo|qu[eé]|cu[aá]l|d[oó]nde|cu[aá]ndo|deber[ií]a)\b", re.I)
 _BLAME_QUESTION_RE = re.compile(r"\bwhy\s+did\s+you\b|\bpor\s+qu[eé]\s+hiciste\b", re.I)
+_REGRESS_PROMPT_RE = re.compile(
+    r"\b(?:check|compare|diff|audit)\b[^.\n]{0,60}\b(?:head|branch|pr\s*#?\d+)\b[^.\n]{0,40}\b(?:against|vs\.?|versus|to)\b[^.\n]{0,40}"
+    r"\b(?:main|master|base|pr\s*#?\d+)\b[^.\n]{0,120}\b(?:regressions?|edge\s+cases?|evals?|tests?)\b", re.I)
 _PASTED_RE = re.compile(r"<pasted_content\b[^>]*>.*?(?:</pasted_content>|\Z)", re.S)
 _NOISE_PREFIXES = (
     "Created At:", "Completed At:", "Command output:", "Log: file:///",
@@ -104,6 +107,12 @@ def failure_snippet(content: str) -> str:
     return " ".join(chosen.split())[:90]
 
 
+def detect_manual_regress_prompt(text: str) -> bool:
+    """True for a hand-typed branch-vs-base audit prompt (feeds the retro nudge toward /frontier-architect regress-audit)."""
+    clean = " ".join(_PASTED_RE.sub(" ", text).split())
+    return bool(clean) and "regress-audit" not in clean.lower() and bool(_REGRESS_PROMPT_RE.search(clean))
+
+
 def is_plain_question(text: str) -> bool:
     """True for genuine questions ("can you help me ...?"); blame/override openers still count as corrections."""
     if _FIRST_OVERRIDE_RE.match(text) or _BLAME_QUESTION_RE.search(text):
@@ -169,5 +178,6 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
         notes.append(f"- FLAG {cid8}: called enter/exit_plan_mode ({r['plan_mode_calls']}x)")
     if reps := ", ".join(f"{Path(p).name} ({n}x)" for p, n in (r.get("repeated_reads") or {}).items() if n >= 2):
         notes.append(f"- REPEAT {cid8}: {reps}")
+    notes += [f"- PATTERN {cid8}: {pt} (suggest /frontier-architect regress-audit)" for pt in r.get("patterns", [])]
     notes += [f"- CORRECTION {cid8}: {c}" for c in r.get("user_corrections", [])]
     notes += [f"- REDIRECT {cid8}: {c}" for c in r.get("workflow_redirects", [])]

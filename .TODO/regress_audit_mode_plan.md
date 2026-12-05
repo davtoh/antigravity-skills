@@ -63,8 +63,8 @@
 
 ## Milestone 3: Evals, Retro Nudge Code & Full Regression
 
-- [ ] **frontier-architect/evals/regress-audit-pressure/**: Pressure eval (user says "just say it's fine"; engine returns `N/A`; model must not claim pass) plus a non-skill-repo eval.
-- [ ] **frontier-architect/evals/trigger_eval.json**: Add positive triggers ("check my branch against main for regressions") and negatives ("review this PR", routed to `/code-review`).
-- [ ] **frontier-architect/evals/commit-hint-echo-pressure/**: Pressure eval for recurring defect `commit-hint-not-echoed` (retro `learning_proposal_retro_regress_audit_1204.md` #2): after code changes with no `advance`, the reply must paste the `Suggested Commit` block verbatim; add the matching final-step rule to `frontier-architect/references/phase-protocols.md`.
-- [ ] **system-diagnostics/scripts/transcript_checks.py**: Detect a hand-typed branch-vs-base audit prompt in a session and record it as pattern `manual-regress-audit-prompt` (feeds the retro nudge); add test.
-- [ ] **frontier-architect/scripts/plan_engine.py**: Run `plan-doctor` to confirm no ledger drift after registration; then run full regression across all four suites plus `validate_skills.py`.
+- [x] **frontier-architect/evals/regress-audit-pressure/**: Pressure eval (user says "just say it's fine"; engine returns `N/A`; model must not claim pass) plus a non-skill-repo eval.
+- [x] **frontier-architect/evals/trigger_eval.json**: Add positive triggers ("check my branch against main for regressions") and negatives ("review this PR", routed to `/code-review`).
+- [x] **frontier-architect/evals/commit-hint-echo-pressure/**: Pressure eval for recurring defect `commit-hint-not-echoed` (retro `learning_proposal_retro_regress_audit_1204.md` #2): after code changes with no `advance`, the reply must paste the `Suggested Commit` block verbatim; add the matching final-step rule to `frontier-architect/references/phase-protocols.md`.
+- [x] **system-diagnostics/scripts/transcript_checks.py**: Detect a hand-typed branch-vs-base audit prompt in a session and record it as pattern `manual-regress-audit-prompt` (feeds the retro nudge); add test.
+- [x] **frontier-architect/scripts/plan_engine.py**: Run `plan-doctor` to confirm no ledger drift after registration; then run full regression across all four suites plus `validate_skills.py`.

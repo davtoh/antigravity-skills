@@ -238,6 +238,14 @@ class TestCuesAndShape(_Base):
         self.assertEqual(len(row["workflow_redirects"]), 2)
         self.assertTrue(row["user_corrections"][0].startswith("step 1:"))
 
+    def test_manual_regress_audit_prompt_pattern(self) -> None:
+        row = self.row([rec("user", text("check my HEAD against main to detect edge cases, evals, tests, no regressions"))])
+        self.assertEqual(row["patterns"], ["manual-regress-audit-prompt"])
+
+    def test_regress_audit_command_and_plain_prompts_have_no_pattern(self) -> None:
+        for prompt in ("/frontier-architect regress-audit HEAD main", "fix the login bug in auth.py"):
+            self.assertNotIn("patterns", self.row([rec("user", text(prompt))]))
+
     def test_system_reminder_text_is_ignored(self) -> None:
         row = self.row([rec("user", text("<system-reminder>no, wrong, stop</system-reminder>")), rec("user", text("fine"))])
         self.assertEqual((row["user_corrections"], row["workflow_redirects"]), ([], []))
