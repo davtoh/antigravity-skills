@@ -32,7 +32,9 @@ def load_bridge(root: Path, fw: str):
     return mod
 
 
-class TestWireContract(unittest.TestCase):
+class WireBase:
+    """Shared helpers: temp workspace plus `call`/`post` over `R.handle` (mixed into each wire TestCase)."""
+
     def setUp(self):
         self.ws = Path(tempfile.mkdtemp(prefix="sysdiag_wire_")).resolve()
 
@@ -44,6 +46,10 @@ class TestWireContract(unittest.TestCase):
 
     def post(self, rec, query="", **kw):
         return self.call("POST", "/observation", query, JSON_H, body=json.dumps(rec).encode(), **kw)
+
+
+class TestWireContract(WireBase, unittest.TestCase):
+    """Gating, headers, POST/GET/list contract rows."""
 
     def test_every_response_has_contract_header(self):
         for res in (self.call("GET", "/health"), self.call("GET", "/nope"), self.call("GET", "/health", env={}),
@@ -90,9 +96,9 @@ class TestWireContract(unittest.TestCase):
         self.assertEqual(self.post({"kind": "note"}, host="8.8.8.8")[0], 403)
 
     def test_redaction_and_caps(self):
-        self.post({"kind": "note", "message": "m" * 900, "attrs": {"password": "s3", "id": "a"}, "value": "v"})
+        self.post({"kind": "note", "message": "m" * 4500, "attrs": {"password": "s3", "id": "a"}, "value": "v"})
         entry = json.loads(self.call("GET", "/observations/OBS-001")[2])
-        self.assertEqual(len(entry["message"]), 500)
+        self.assertEqual(len(entry["message"]), 4000)
         self.assertNotIn("password", entry["attrs"])
 
     def test_list_filters_and_limit(self):
@@ -109,6 +115,10 @@ class TestWireContract(unittest.TestCase):
         fp = json.loads(self.post({"kind": "note", "message": "z"})[2])["fingerprint"]
         self.assertEqual(self.call("GET", f"/observations/{fp}")[0], 200)
         self.assertEqual(self.call("GET", "/observations/OBS-999")[0], 404)
+
+
+class TestWireMutations(WireBase, unittest.TestCase):
+    """PATCH/DELETE, multi-element + relation edits, provenance and the HUD script route."""
 
     def test_patch_and_delete_routes_and_gates(self):
         created = json.loads(self.post({"kind": "note", "page_path": "/#live", "message": "initial note"})[2])

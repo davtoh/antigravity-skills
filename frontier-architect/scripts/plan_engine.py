@@ -37,6 +37,8 @@ from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_r
 from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
 from plan_status import cmd_plan_status, register_plan_status_parser
 from retro_history import cmd_retro_history, register_retro_history_parser
+from spike_engine import cmd_spike, register_spike_parser
+from plan_drift import milestone_warnings, portfolio_hint
 from plan_state import (
     bootstrap_plan, get_frontier_dir, get_git_sha, get_repo_root,
     link_child_plan, load_json, reconcile_pending_commits, record_milestone_advance, resolve_plan_path,
@@ -141,6 +143,8 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
             print(f"      ↳ Child Plan: {c_info['slug']} [{c_info['status']} | M{c_info['active_milestone_index']}/{c_info['total_milestones']}] ({c_info['plan_path']})")
         elif m.get("child_plan"):
             print(f"      ↳ Child Plan (declared): {m['child_plan']}")
+    if args.plan is None and (hint := portfolio_hint(root)):
+        print(hint)
     return 0
 
 
@@ -180,6 +184,8 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     else:
         print_master_gate(ps, active_idx, target_m.get("child_plan"), tasks=target_m.get("tasks"))
     print_milestone_body(target_m, parsed, prior_learns, prior_gaps)
+    if warns := milestone_warnings(root, parsed, active_idx):
+        print("\n" + "\n".join(warns))
     return 0
 
 
@@ -271,7 +277,9 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     if ps["status"] == "completed":
         from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
+    from plan_commit_hint import milestone_commit_context
+    commit_ctx = milestone_commit_context(parse_plan_markdown(plan_p.read_text(encoding="utf-8")), ps["slug"], target_idx)
+    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
 
@@ -291,7 +299,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_backlog_args(p_init)
     plan_parent = argparse.ArgumentParser(add_help=False, parents=[root_parent])
     plan_parent.add_argument("plan", nargs="?", help="Optional plan target")
-    plan_parent.add_argument("--slug", dest="slug", default=None, help="Alias for positional plan target")
+    plan_parent.add_argument("--slug", "--plan", dest="slug", default=None, help="Alias for positional plan target")
     p_status = sub.add_parser("status", parents=[plan_parent], help="Show active plan status")
     p_status.add_argument("--json", action="store_true", help="Output compact JSON")
     p_next = sub.add_parser("next", parents=[plan_parent], help="Output next active milestone tasks")
@@ -301,7 +309,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_adv = sub.add_parser("advance", parents=[plan_parent], help="Check off tasks and advance milestone")
     p_adv.add_argument("--milestone", type=int, help="Milestone number to complete")
     p_adv.add_argument("--commit", help="Commit SHA to record")
-    p_adv.add_argument("--note", default=None, help="Optional milestone completion summary note")
+    p_adv.add_argument("--note", "--notes", "--summary", dest="note", default=None, help="Optional milestone completion summary note")
     p_adv.add_argument("--no-sync-parent", action="store_true", help="Skip auto-advancing parent master milestone when child plan completes")
     add_retrospective_parser(sub, plan_parent)
     p_look = sub.add_parser("lookup", parents=[root_parent], help="Search past plans and decisions")
@@ -310,7 +318,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
     p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
     register_digest_parser(sub, plan_parent)
-    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser):
+    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser):
         register(sub, root_parent)
     return parser
 
@@ -328,7 +336,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     handlers = {
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
         "retrospective": cmd_retrospective, "lookup": cmd_lookup, "verify": cmd_verify,
-        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor, "retro-history": cmd_retro_history,
+        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor, "retro-history": cmd_retro_history, "spike": cmd_spike,
     }
     handler = handlers.get(cmd)
     if not handler:

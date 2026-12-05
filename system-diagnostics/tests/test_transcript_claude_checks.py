@@ -238,6 +238,14 @@ class TestCuesAndShape(_Base):
         self.assertEqual(len(row["workflow_redirects"]), 2)
         self.assertTrue(row["user_corrections"][0].startswith("step 1:"))
 
+    def test_manual_regress_audit_prompt_pattern(self) -> None:
+        row = self.row([rec("user", text("check my HEAD against main to detect edge cases, evals, tests, no regressions"))])
+        self.assertEqual(row["patterns"], ["manual-regress-audit-prompt"])
+
+    def test_regress_audit_command_and_plain_prompts_have_no_pattern(self) -> None:
+        for prompt in ("/frontier-architect regress-audit HEAD main", "fix the login bug in auth.py"):
+            self.assertNotIn("patterns", self.row([rec("user", text(prompt))]))
+
     def test_system_reminder_text_is_ignored(self) -> None:
         row = self.row([rec("user", text("<system-reminder>no, wrong, stop</system-reminder>")), rec("user", text("fine"))])
         self.assertEqual((row["user_corrections"], row["workflow_redirects"]), ([], []))
@@ -251,7 +259,18 @@ class TestCuesAndShape(_Base):
     def test_row_shape_is_antigravity_row_plus_documented_keys(self) -> None:
         row = self.row([rec("user", text("go")), rec("assistant", text("done"), model="m", usage={"input_tokens": 1, "output_tokens": 2})])
         self.assertEqual([k for k in GEMINI_KEYS if k not in row], [])
-        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "masked_samples", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+
+    def test_masked_failures_list_the_piped_command_and_render_it(self) -> None:
+        cmd = "python -m unittest discover | tail -3"
+        row = self.row([rec("assistant", bash("t1", cmd)),
+                        rec("user", result("t1", "Traceback (most recent call last):\nFAILED (errors=1)"))])
+        self.assertEqual(row["masked_failures"], 1)
+        self.assertEqual(len(row["masked_samples"]), 1)
+        self.assertIn("unittest", row["masked_samples"][0])
+        out = render.format_rows([row])
+        self.assertIn("hid a failing exit code", out)
+        self.assertIn("  - masked: step", out)
 
     def test_heavy_token_totals_add_a_note_but_never_change_the_grade(self) -> None:
         row = self.row([rec("assistant", text("x"), usage={"cache_read_input_tokens": 6_000_000, "output_tokens": 300_000})])

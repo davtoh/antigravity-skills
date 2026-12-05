@@ -103,6 +103,7 @@ def format_workspace_digest(d: dict[str, Any]) -> str:
     lines += _cap_section("Skill & Tooling /learn Candidates", d.get("skill_learn_candidates", []), 10)
     lines += _cap_section("Tooling & Script Gaps", d.get("tool_gaps", []), 10)
     lines += _cap_section("Escalated Root Causes (/app-debugger)", d.get("escalations", []), 8)
+    lines += _cap_section("SPIKE Portfolio", d.get("spikes", []), 6)
     lines += ["", "Next: Invoke `/learn` with user choice to promote queue items, or inspect `.frontier/plans/<slug>/LEARNING_SCAFFOLD.md`."]
     return "\n".join(lines[:78])
 

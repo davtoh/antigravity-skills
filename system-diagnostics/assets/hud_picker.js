@@ -58,7 +58,14 @@ function softPause() {
 }
 function softResume() {
   var i, held = pickState.held;
-  for (i = 0; i < pickState.paused.length; i++) { try { var pr = pickState.paused[i].play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) { /* ignore */ } }
+  for (i = 0; i < pickState.paused.length; i++) {
+    try {
+      var pr = pickState.paused[i].play();
+      if (pr && pr.catch) pr.catch(function (err) { if (win.console && win.console.debug) win.console.debug('[hud] resume:', err); });
+    } catch (e) {
+      if (win.console && win.console.debug) win.console.debug('[hud] resume:', e);
+    }
+  }
   if (pickState.origRaf) win.requestAnimationFrame = pickState.origRaf;
   if (pickState.origCancel) win.cancelAnimationFrame = pickState.origCancel;
   pickState.paused = []; pickState.held = []; pickState.origRaf = null; pickState.origCancel = null;

@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Worktree lifecycle, pipe-free test runs and delta classification (``regress_worktree``)."""
+
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from _regress_fixtures import RepoCase, commit, git, needs_git, write
+import regress_worktree as wt
+
+PASS_TEST = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.assertTrue(True)\n"
+
+
+@needs_git
+class TestWorktree(RepoCase):
+    def test_worktree_removed_after_use_and_on_exception(self) -> None:
+        write(self.root, "a.txt", "1")
+        sha = commit(self.root)
+        scratch = self.root / ".frontier" / "scratch"
+        scratch.mkdir(parents=True)
+        with wt.worktree(self.root, sha, scratch, "base") as tree:
+            self.assertTrue((tree / "a.txt").is_file())
+        self.assertFalse((scratch / "base").exists())
+        with self.assertRaises(ValueError):
+            with wt.worktree(self.root, sha, scratch, "head"):
+                raise ValueError("boom")
+        self.assertFalse((scratch / "head").exists())
+        self.assertNotIn("head", git(self.root, "worktree", "list"))
+
+    def test_dirty_tree_is_reported_not_stashed(self) -> None:
+        write(self.root, "a.txt", "1")
+        commit(self.root)
+        write(self.root, "a.txt", "dirty")
+        self.assertTrue(wt.is_dirty(self.root))
+        self.assertEqual((self.root / "a.txt").read_text(), "dirty")
+
+    def test_collect_tests_detects_added_and_removed(self) -> None:
+        write(self.root, "tests/test_x.py", PASS_TEST)
+        found = wt.collect_tests(self.root)
+        self.assertEqual(found, {"tests/test_x.py::test_a"})
+
+    def test_run_writes_log_and_parses_counts(self) -> None:
+        write(self.root, "test_x.py", PASS_TEST)
+        out = wt.run_tests(self.root, [sys.executable, "-m", "unittest", "-v"], self.root / "t.log", 60)
+        self.assertEqual((out["status"], out["counts"]["passed"]), ("pass", 1))
+        self.assertTrue(Path(out["log"]).is_file())
+
+    def test_run_does_not_use_pipes(self) -> None:
+        write(self.root, "a.txt", "1")
+        with mock.patch.object(wt.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            wt.run_tests(self.root, ["true"], self.root / "t.log", 5)
+        kwargs = run.call_args.kwargs
+        self.assertNotEqual(kwargs.get("stdout"), subprocess.PIPE)
+        self.assertEqual(kwargs.get("stderr"), subprocess.STDOUT)
+
+    def test_timeout_and_missing_command(self) -> None:
+        with mock.patch.object(wt.subprocess, "run", side_effect=subprocess.TimeoutExpired("x", 1)):
+            self.assertEqual(wt.run_tests(self.root, ["x"], self.root / "t.log", 1)["status"], "timeout")
+        self.assertEqual(wt.run_tests(self.root, ["definitely-not-a-cmd-xyz"], self.root / "u.log", 5)["status"], "fail")
+        self.assertEqual(wt.run_tests(self.root, None, self.root / "v.log", 5)["status"], "UNVERIFIED")
+
+
+class TestDelta(unittest.TestCase):
+    def run_of(self, status: str, skipped: int = 0) -> dict:
+        return {"status": status, "counts": {"skipped": skipped}}
+
+    def test_classes(self) -> None:
+        cases = [("pass", "fail", "new failure"), ("fail", "pass", "fixed"), ("fail", "fail", "still failing"), ("pass", "pass", "unchanged")]
+        for b, h, want in cases:
+            self.assertEqual(wt.classify_delta(self.run_of(b), self.run_of(h)), want)
+        self.assertEqual(wt.classify_delta(self.run_of("UNVERIFIED"), self.run_of("pass")), "unverified")
+
+    def test_removed_tests_and_more_skips_flag_weakened(self) -> None:
+        d = wt.compute_delta({"a::t1", "a::t2"}, {"a::t1", "a::t3"}, self.run_of("pass"), self.run_of("pass"))
+        self.assertEqual((d["tests_removed"], d["tests_added"], d["weakened"]), (["a::t2"], ["a::t3"], True))
+        d = wt.compute_delta({"a::t1"}, {"a::t1"}, self.run_of("pass", 0), self.run_of("pass", 2))
+        self.assertTrue(d["weakened"] and d["more_skips"])
+        d = wt.compute_delta({"a::t1"}, {"a::t1", "a::t2"}, self.run_of("pass"), self.run_of("pass"))
+        self.assertFalse(d["weakened"])
+
+    def test_parse_counts_unittest_and_pytest(self) -> None:
+        ut = "Ran 5 tests in 0.1s\n\nFAILED (failures=1, errors=1, skipped=1)\n"
+        self.assertEqual(wt.parse_counts(ut), {"passed": 2, "failed": 2, "skipped": 1})
+        self.assertEqual(wt.parse_counts("== 3 passed, 1 failed, 2 skipped in 0.2s =="), {"passed": 3, "failed": 1, "skipped": 2})
+
+
+if __name__ == "__main__":
+    unittest.main()

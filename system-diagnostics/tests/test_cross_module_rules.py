@@ -154,7 +154,7 @@ class TestCrossModuleAndDiagnosticsUpgrades(unittest.TestCase):
             "    for item in batch:\n"
             "        if item is None:\n"
             "            continue\n"
-            "        elif len(item) < 3:\n"
+            "        elif len(item.shape) < 3:\n"
             "            continue\n"
             "    for item in batch:\n"
             "        if item.shape[0] == 0:\n"

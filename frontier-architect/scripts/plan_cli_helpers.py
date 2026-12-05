@@ -13,23 +13,7 @@ _OBS_ACTIVE_STATUSES = ("open", "triaged", "in_progress")
 _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 
 
-def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
-    """Build a conventional git commit suggestion for the completed milestone."""
-    milestone_title = next(
-        (m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx),
-        f"milestone {target_idx}",
-    )
-    stripped_title = re.sub(
-        r"\s*(?:—|--)\s*\*?(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Completed|Pending|In Progress)\*?\s*$",
-        "",
-        milestone_title,
-        flags=re.IGNORECASE,
-    )
-    stripped_title = re.sub(r"\*?\([^)]*\)\*?", "", stripped_title)
-    clean_scope = ps.get("slug", "feature").replace("_plan", "").replace("_", "-")
-    clean_title = re.sub(r"[^\w\s-]", "", stripped_title).strip().lower()
-    clean_title = re.sub(r"\s+", " ", clean_title) or f"complete milestone {target_idx}"
-    return f'git commit -m "feat({clean_scope}): {clean_title}"'
+from plan_commit_hint import build_commit_suggestion, with_trailers
 
 
 def resolve_commit_hint(
@@ -242,15 +226,33 @@ def _print_observation_warning(unresolved_obs: list[str] | None, slug: str, targ
     print("=" * 72)
 
 
+def _print_parent_sync(ps: dict[str, Any], parent_synced: tuple[str, int] | tuple[str, int, bool] | None) -> None:
+    """Print master-roadmap sync status when a child plan finishes."""
+    if not ps.get("parent_plan"):
+        return
+    p = ps["parent_plan"]
+    if parent_synced:
+        parent_done = len(parent_synced) >= 3 and bool(parent_synced[2])
+        if parent_done:
+            print(f"[plan_engine] Master Sync (Auto): Parent '{parent_synced[0]}' Milestone {parent_synced[1]} completed -> Master Roadmap is 100% COMPLETE! (Learning scaffold refreshed; run `/learn` or start a New Conversation (+)).")
+        else:
+            print(f"[plan_engine] Master Sync (Auto): Marked parent '{parent_synced[0]}' Master Step {parent_synced[1]} complete -> run '/frontier-architect continue {parent_synced[0]}' to pre-plan the next Step into sub-milestones.")
+    else:
+        print(f"[plan_engine] Master Sync: Run 'plan_engine.py advance {p['slug']} --milestone {p['milestone']}' then prompt '/frontier-architect continue {p['slug']}'.")
+
+
 def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
     missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
     parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, unresolved_obs: list[str] | None = None,
+    commit_ctx: dict[str, Any] | None = None,
 ) -> None:
     """Print the milestone-advance result, turn gate, and user-selectable introspective commands."""
     plan_ref = ps.get("plan_path") or ps.get("slug", "plan")
     print(f"[plan_engine] Advanced Milestone {target_idx} (checked {patched} tasks in {plan_ref}).")
-    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {commit_hint}")
+    block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
+    shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
+    print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     _print_observation_warning(unresolved_obs, ps["slug"], target_idx)
     if missing_prior_retro is not None:
         print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")
@@ -259,16 +261,7 @@ def print_advance_summary(
         print(f"[plan_engine] All milestones COMPLETED! Enforce Final Sign-Off Gate (`diagnose.py scan --path .` + `plan_engine.py digest {ps['slug']} --cids <all_cids> --backfill --write-scaffold`).")
         if scaffold_rel:
             print(f"[plan_engine] Learning Scaffold: {scaffold_rel}")
-        if ps.get("parent_plan"):
-            p = ps["parent_plan"]
-            if parent_synced:
-                parent_done = len(parent_synced) >= 3 and bool(parent_synced[2])
-                if parent_done:
-                    print(f"[plan_engine] Master Sync (Auto): Parent '{parent_synced[0]}' Milestone {parent_synced[1]} completed -> Master Roadmap is 100% COMPLETE! (Learning scaffold refreshed; run `/learn` or start a New Conversation (+)).")
-                else:
-                    print(f"[plan_engine] Master Sync (Auto): Marked parent '{parent_synced[0]}' Master Step {parent_synced[1]} complete -> run '/frontier-architect continue {parent_synced[0]}' to pre-plan the next Step into sub-milestones.")
-            else:
-                print(f"[plan_engine] Master Sync: Run 'plan_engine.py advance {p['slug']} --milestone {p['milestone']}' then prompt '/frontier-architect continue {p['slug']}'.")
+        _print_parent_sync(ps, parent_synced)
         print(f"[plan_engine] Introspectives (User Choice): Review `{scaffold_rel or 'LEARNING_SCAFFOLD.md'}` -> run `/learn` to persist lessons | optional: `plan_engine.py digest {ps['slug']} --backfill --write-scaffold`")
     else:
         print(f"  Status: in_progress | Next Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
@@ -282,6 +275,8 @@ def print_advance_summary(
             print(f"Present verification results to user, then prompt '/frontier-architect continue {ps['slug']}'.")
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
+    if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
+        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; the block is the whole commit, run from the repo root, do not rewrite it):\n{block}")
 
 
 def _parse_hypotheses_arg(val: str) -> int:
@@ -308,7 +303,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--learn", "--learn-project", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
-    p_retro.add_argument("--went-well", "--notes", "--summary", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
+    p_retro.add_argument("--went-well", "--notes", "--summary", "--decisions", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
 
 
 def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: str | None) -> None:

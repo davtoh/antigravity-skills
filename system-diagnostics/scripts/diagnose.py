@@ -37,7 +37,11 @@ import brief
 import mini_ci
 import expose_cli
 import commit_hint
+import regress_audit
 import diagnose_cli
+import run_state
+from native_exec import run_native
+import runs_cli
 
 # Configure UTF-8 stdout/stderr across all platforms
 if hasattr(sys.stdout, "reconfigure"):
@@ -102,8 +106,7 @@ def cmd_ui(args: argparse.Namespace) -> int:
         return 2
     cmd = diagnose_cli.build_ui_command(SCRIPTS_DIR, target_url, args)
     print(f"=== Diagnose UI: Browser Inspection ({target_url or 'Live Tabs'}) ===")
-    res = subprocess.run(cmd)
-    return res.returncode
+    return run_native(cmd)
 
 def cmd_container(args: argparse.Namespace) -> int:
     """Execute Docker runtime, process top, and host-container sync audit."""
@@ -119,8 +122,7 @@ def cmd_container(args: argparse.Namespace) -> int:
         cmd.extend(["--tail-errors", str(args.lines)])
 
     print(f"=== Diagnose Container: Runtime Audit ({target_container or 'All Containers'}) ===")
-    res = subprocess.run(cmd)
-    return res.returncode
+    return run_native(cmd)
 
 def _walk_source_files(root: Path) -> dict[str, list[Path]]:
     """Delegate source collection to surface_scanners.walk_source_files."""
@@ -163,12 +165,10 @@ def cmd_tests(args: argparse.Namespace) -> int:
 
     print(f"=== Diagnose Tests: Test Suite Runner (Interpreter: {py_bin}) ===")
     print(f"Command: {' '.join(cmd)}\n")
-    try:
-        res = subprocess.run(cmd, cwd=str(target_path), timeout=timeout)
-        return res.returncode
-    except subprocess.TimeoutExpired:
+    rc = run_native(cmd, cwd=target_path, timeout=timeout)
+    if rc == 124:
         print(f"[TIMEOUT] Test runner exceeded {timeout}s — check for un-signaled events or blocking I/O.", file=sys.stderr)
-        return 124
+    return rc
 
 def cmd_audit(args: argparse.Namespace) -> int:
     """Execute static quality, defect, and code smell audit."""
@@ -273,6 +273,8 @@ def cmd_probe(args: argparse.Namespace) -> int:
     print(f"[diagnose probe] Error: Unknown probe action '{action}'.", file=sys.stderr)
     return 2
 
+LONG_COMMANDS = frozenset({"audit", "tests", "all", "ci"})
+
 def build_parser() -> argparse.ArgumentParser:
     """Build unified CLI argument parser with subcommands."""
     parser = argparse.ArgumentParser(
@@ -284,7 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -321,11 +323,15 @@ def main() -> int:
         "ci": mini_ci.cmd_ci,
         "expose": expose_cli.cmd_expose,
         "commit-hint": commit_hint.cmd_commit_hint,
+        "runs": runs_cli.cmd_runs, "regress-audit": regress_audit.main,
     }
     handler = dispatch.get(args.subcommand)
     if not handler:
         parser.print_help()
         return 2
+    if args.subcommand in LONG_COMMANDS and not getattr(args, "json", False):
+        quiet = os.getenv("DIAGNOSE_QUIET", "") == "1"
+        return run_state.run_tracked(Path.cwd(), args.subcommand, lambda _run: handler(args), quiet=quiet)
     return handler(args)
 
 if __name__ == "__main__":

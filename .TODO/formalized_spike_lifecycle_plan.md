@@ -15,23 +15,23 @@
 | `plan_engine.py spike status [--json]` | Mixed SPIKE states | Deterministic read-only summary + JSON output (exit 0) | `frontier-architect/tests/test_spike_engine.py` |
 
 ## Milestone 1: Core `spike_engine.py` & `.frontier/spikes/` Ledger *(Active)*
-- [ ] **frontier-architect/scripts/spike_engine.py**: Implement zero-dependency SPIKE lifecycle manager (`init`, `list`, `status`, `verdict`) backed by `.frontier/spikes/<slug>/state.json`, `SPIKE_SPEC.md` (6-line `spike-protocol.md` §5 template), and `SPIKE_VERDICT.md` (`<= 300` lines, pure stdlib, UTF-8 LF).
-- [ ] **frontier-architect/scripts/plan_engine.py**: Register `spike` subparser (`register_spike_parser`, `cmd_spike`) while keeping `plan_engine.py` `<= 350` lines (delegate helpers cleanly).
-- [ ] **frontier-architect/tests/test_spike_engine.py**: Add unit tests (isolated `TemporaryDirectory().resolve()`) covering `init`, `list`, `status --json`, `verdict` (`pass`/`fail`/`inconclusive`), idempotent duplicate slug rejection, and stale detection.
+- [x] **frontier-architect/scripts/spike_engine.py**: Implement zero-dependency SPIKE lifecycle manager (`init`, `list`, `status`, `verdict`) backed by `.frontier/spikes/<slug>/state.json`, `SPIKE_SPEC.md` (6-line `spike-protocol.md` §5 template), and `SPIKE_VERDICT.md` (`<= 300` lines, pure stdlib, UTF-8 LF).
+- [x] **frontier-architect/scripts/plan_engine.py**: Register `spike` subparser (`register_spike_parser`, `cmd_spike`) while keeping `plan_engine.py` `<= 350` lines (delegate helpers cleanly).
+- [x] **frontier-architect/tests/test_spike_engine.py**: Add unit tests (isolated `TemporaryDirectory().resolve()`) covering `init`, `list`, `status --json`, `verdict` (`pass`/`fail`/`inconclusive`), idempotent duplicate slug rejection, and stale detection.
 
 **Verifier (Milestone 1):** `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"` and `sh system-diagnostics/scripts/py.sh system-diagnostics/scripts/diagnose.py audit --path frontier-architect/scripts/spike_engine.py frontier-architect/scripts/plan_engine.py --max-lines 350 --max-fn-lines 40`
 
-## Milestone 2: Plan Promotion & Portfolio Visibility *(Deferred to Next Turn / Milestone)*
-- [ ] **frontier-architect/scripts/spike_engine.py**: Add `spike promote <slug>` to scaffold a starter `.TODO/<slug>_plan.md` from a `pass` SPIKE (recording `promoted_plan` in `state.json` and warning/blocking if verdict is `fail` without `--force`).
-- [ ] **frontier-architect/scripts/plan_status.py & system-diagnostics/scripts/brief_sections.py**: Surface active/stale SPIKEs in `plan_engine.py plan-status` and `diagnose.py brief` (`brief.py`) so unclosed SPIKEs never slip through the cracks.
-- [ ] **frontier-architect/scripts/plan_digest.py**: Include open/closed SPIKE summary counts in `.frontier/LEARN_QUEUE.md`.
-- [ ] **frontier-architect/tests/**: Add integration tests for `spike promote`, `plan-status` SPIKE summary, and `diagnose.py brief` SPIKE surfacing.
+## Milestone 2: Plan Promotion & Portfolio Visibility
+- [x] **frontier-architect/scripts/spike_engine.py**: Add `spike promote <slug>` to scaffold a starter `.TODO/<slug>_plan.md` from a `pass` SPIKE (recording `promoted_plan` in `state.json` and warning/blocking if verdict is `fail` without `--force`).
+- [x] **frontier-architect/scripts/plan_status.py & system-diagnostics/scripts/brief_sections.py**: Surface active/stale SPIKEs in `plan_engine.py plan-status` and `diagnose.py brief` (`brief.py`) so unclosed SPIKEs never slip through the cracks.
+- [x] **frontier-architect/scripts/plan_digest.py**: Include open/closed SPIKE summary counts in `.frontier/LEARN_QUEUE.md`.
+- [x] **frontier-architect/tests/**: Add integration tests for `spike promote`, `plan-status` SPIKE summary, and `diagnose.py brief` SPIKE surfacing.
 
 **Verifier (Milestone 2):** `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"` and `sh system-diagnostics/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
 
-## Milestone 3: Protocol Docs, `expose_cli.py` Evaluation & Full Regression *(Deferred to Next Turn / Milestone)*
-- [ ] **frontier-architect/references/spike-protocol.md & SKILL.md**: Update Phase 4 and §5 to require `plan_engine.py spike init` / `verdict` / `promote` rather than untracked scratch notes.
-- [ ] **frontier-architect/references/cli-cheatsheet.md & AGENTS.md**: Document `plan_engine.py spike` commands and evaluate `spike-status` against the 4-gate `expose_cli.py` allowlist policy.
-- [ ] **Full Regression & Budget Audit**: Run `diagnose.py ci --root . --fast` and `diagnose.py audit` across all modified files.
+## Milestone 3: Protocol Docs, `expose_cli.py` Evaluation & Full Regression
+- [x] **frontier-architect/references/spike-protocol.md & SKILL.md**: Update Phase 4 and §5 to require `plan_engine.py spike init` / `verdict` / `promote` rather than untracked scratch notes.
+- [x] **frontier-architect/references/cli-cheatsheet.md & AGENTS.md**: Document `plan_engine.py spike` commands and evaluate `spike-status` against the 4-gate `expose_cli.py` allowlist policy.
+- [x] **Full Regression & Budget Audit**: Run `diagnose.py ci --root . --fast` and `diagnose.py audit` across all modified files.
 
 **Verifier (Milestone 3):** `sh system-diagnostics/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

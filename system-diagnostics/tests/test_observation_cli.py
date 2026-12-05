@@ -8,7 +8,9 @@ from pathlib import Path
 DIAGNOSE = str(Path(__file__).resolve().parent.parent / "scripts" / "diagnose.py")
 
 
-class CliTests(unittest.TestCase):
+class _CliBase(unittest.TestCase):
+    """Shared temp workspace and CLI helpers; holds no tests itself."""
+
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
         self.addCleanup(self._td.cleanup)
@@ -21,6 +23,10 @@ class CliTests(unittest.TestCase):
 
     def add(self, msg="Save does nothing", kind="element"):
         return self.run_cli("add", "--kind", kind, "--page", "/dashboard", "--selector", "button#save", "--message", msg)
+
+
+class CliTests(_CliBase):
+    """Core observations add/list/show/triage/resolve flows."""
 
     def test_empty_list(self):
         self.assertEqual(self.run_cli("list"), (0, "No active observations.\n"))
@@ -105,6 +111,10 @@ class CliTests(unittest.TestCase):
         self.assertIn("resolved_plan: demo_plan", text_show)
         self.assertIn("confirmed_note: verified live", text_show)
 
+
+class CliAliasBatchTests(_CliBase):
+    """`obs` / `observe` aliases and multi-id batch actions."""
+
     def test_obs_alias_and_multi_id_batch_actions(self):
         self.add("First bug")
         self.add("Second bug")
@@ -140,6 +150,13 @@ class CliTests(unittest.TestCase):
         parsed = json.loads(json_body)
         self.assertIsInstance(parsed, list)
         self.assertEqual([e["id"] for e in parsed], ["OBS-001"])
+
+    def test_observe_alias_lists_observations(self):
+        self.add("Alias check bug")
+        p = subprocess.run([sys.executable, DIAGNOSE, "observe", "list"], cwd=self.ws,
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("OBS-001", p.stdout)
 
 
 if __name__ == "__main__":

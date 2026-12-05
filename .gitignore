@@ -30,4 +30,5 @@ skill-creator/eval-data/
 # Whitelist others
 !/.github/
 !/.TODO/
+!/.claude/
 .coverage

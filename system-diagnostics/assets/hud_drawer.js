@@ -1,5 +1,5 @@
 /* Frontier debug HUD, part 4 of 4: Right-side observation drawer + install. */
-var drawerState = { open: false, filter: 'active', sort: 'id_desc', query: '', selectedId: null, items: [], pendingPickObsId: null, drafts: {}, confirmDeleteId: null, lastUndo: null };
+var drawerState = { open: false, filter: 'active', sort: 'id_desc', page: 'all', query: '', selectedId: null, items: [], pendingPickObsId: null, drafts: {}, confirmDeleteId: null, lastUndo: null };
 H.drawerState = drawerState;
 
 function findItem(id) {
@@ -13,12 +13,33 @@ function setStatus(drawer, text, html) {
   if (html !== undefined) st.innerHTML = html;
   else st.textContent = text;
 }
+function ok(res) { return !!(res && res.http >= 200 && res.http < 300); }
+function failText(res, what) { return what + ' failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'); }
+function resetView(d) {
+  var sEl = d.querySelector('[data-da=search]');
+  drawerState.query = ''; drawerState.page = 'all';
+  if (sEl) sEl.value = '';
+}
+function showRelPreview(d, inp) {
+  var box = inp && inp.closest && inp.closest('[data-obs-id]'), out = box && box.querySelector('[data-da=rel-preview]');
+  if (!out) return Promise.resolve(null);
+  var val = String(inp.value || '').replace(/^\s+|\s+$/g, '').toUpperCase(), tok = (inp.fhTok = (inp.fhTok || 0) + 1);
+  if (!/^OBS-\d+$/.test(val)) { out.textContent = ''; return Promise.resolve(null); }
+  var local = findItem(val);
+  if (local) { out.textContent = val + ' [' + local.status + ']: ' + String(local.message || '').replace(/\s+/g, ' ').slice(0, 80); return Promise.resolve(local); }
+  return H.exactPreview(val).then(function (pv) {
+    if (inp.fhTok !== tok) return pv; /* a newer keystroke owns the preview: drop this stale lookup */
+    out.textContent = pv ? pv.id + ' [' + pv.status + ']: ' + pv.message : val + ' not found';
+    return pv;
+  });
+}
 function syncDraft(drawer, card) {
   var id = card && card.getAttribute ? card.getAttribute('data-obs-id') : null, orig = id && findItem(id);
   if (!id || !orig) return;
   var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]'), sBtn = card.querySelector('[data-da=save]');
   var k = kEl ? kEl.value : orig.kind, m = mEl ? mEl.value : orig.message;
   var dirty = k !== orig.kind || m !== orig.message;
+  H.drawerUi.updateCount(card, m);
   if (dirty) drawerState.drafts[id] = { kind: k, message: m };
   else delete drawerState.drafts[id];
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
@@ -73,55 +94,6 @@ H.onPicked = function (pick) {
   });
   return true;
 };
-function triggerDownload(filename, text) {
-  if (!win.Blob || !win.URL || !win.URL.createObjectURL) return false;
-  var blob = new win.Blob([text], { type: 'application/json' }), url = win.URL.createObjectURL(blob), a = doc.createElement('a');
-  a.href = url; a.download = filename; a.style.display = 'none';
-  if (doc.body && doc.body.appendChild) doc.body.appendChild(a);
-  if (a.click) a.click();
-  if (doc.body && doc.body.removeChild && a.parentNode === doc.body) doc.body.removeChild(a);
-  if (win.URL.revokeObjectURL) win.URL.revokeObjectURL(url);
-  return true;
-}
-function exportObservations(d) {
-  return H.req(H.baseEndpoint + '/observations/export?status=all', 'GET').then(function (res) {
-    if (!res || res.http < 200 || res.http >= 300) { setStatus(d, 'Export failed: ' + ((res && res.message) || 'error')); return res; }
-    var copy = {}, k;
-    for (k in res) { if (Object.prototype.hasOwnProperty.call(res, k) && k !== 'http') copy[k] = res[k]; }
-    triggerDownload('observations-export.json', JSON.stringify(copy, null, 2));
-    setStatus(d, 'Exported ' + (copy.count || (Array.isArray(copy.observations) ? copy.observations.length : 0)) + ' observations');
-    return copy;
-  }, function () { setStatus(d, 'Export failed: network error'); return null; });
-}
-function importPayload(d, payload) {
-  return H.req(H.baseEndpoint + '/observations/import', 'POST', payload).then(function (res) {
-    if (!res || res.http < 200 || res.http >= 300) { setStatus(d, 'Import failed: ' + ((res && res.message) || 'error')); return res; }
-    setStatus(d, 'Imported ' + (res.imported || 0) + ', updated ' + (res.updated || 0) + ', skipped ' + (res.skipped || 0));
-    return H.refreshDrawer(true).then(function () { return res; });
-  }, function () { setStatus(d, 'Import failed: network error'); return null; });
-}
-function handleImportFile(d, inp) {
-  var file = inp && inp.files && inp.files[0];
-  if (!file) return Promise.resolve(null);
-  function parseAndSend(text) {
-    var parsed;
-    try { parsed = JSON.parse(String(text || '')); } catch (err) { setStatus(d, 'Import failed: invalid JSON'); return Promise.resolve(null); }
-    return importPayload(d, parsed);
-  }
-  if (typeof file.text === 'function') return file.text().then(parseAndSend);
-  if (win.FileReader) {
-    return new Promise(function (resolve) {
-      var fr = new win.FileReader();
-      fr.onload = function () { parseAndSend(fr.result).then(resolve); };
-      fr.onerror = function () { setStatus(d, 'Import failed: read error'); resolve(null); };
-      fr.readAsText(file);
-    });
-  }
-  setStatus(d, 'Import failed: unsupported file reader');
-  return Promise.resolve(null);
-}
-H.exportObservations = function () { return exportObservations(H.drawerEl); };
-H.importObservations = function (payload) { return importPayload(H.drawerEl, payload); };
 function handleDrawerAction(d, act, id, btn) {
   if (act === 'close') { H.toggleDrawer(false); return; }
   if (act === 'refresh') { H.refreshDrawer(); return; }
@@ -149,11 +121,30 @@ function handleDrawerAction(d, act, id, btn) {
   }
   if (act === 'jump-rel' && id) {
     drawerState.selectedId = id;
-    if (findItem(id)) { H.drawerUi.renderList(d, drawerState); return; }
+    var tgt = findItem(id);
+    resetView(d);
+    if (tgt) { H.drawerUi.renderList(d, drawerState); H.drawerUi.focusCard(d, id); return; }
     drawerState.filter = 'all';
     var fEl = d.querySelector('[data-da=filter]');
     if (fEl) fEl.value = 'all';
-    H.refreshDrawer();
+    H.refreshDrawer().then(function () { H.drawerUi.focusCard(d, id); });
+    return;
+  }
+  if (act === 'copy-id' && id) {
+    H.copyText(id).then(function (ok) { setStatus(d, ok ? 'Copied ' + id : 'Copy failed: select ' + id + ' manually'); });
+    var relIn = drawerState.selectedId && d.querySelector('[data-obs-id="' + drawerState.selectedId + '"] [data-da=rel-input]');
+    if (relIn && drawerState.selectedId !== id) { relIn.value = id; showRelPreview(d, relIn); }
+    return;
+  }
+  if (act === 'link-new' && id) {
+    if (!H.openFollowUp(id)) setStatus(d, H.editingId ? 'Finish or cancel editing ' + H.editingId + ' before using Link New' : 'Cannot start a linked follow-up for ' + id);
+    return;
+  }
+  if (act === 'remove-trace' && id) {
+    H.patchObservation(id, { remove_trace: btn.getAttribute('data-rid') }).then(function (res) {
+      if (!ok(res)) { setStatus(d, failText(res, 'Remove trace')); return; }
+      setStatus(d, 'Removed trace from ' + id); H.refreshDrawer(true);
+    });
     return;
   }
   if (act === 'select' && id) {
@@ -165,8 +156,11 @@ function handleDrawerAction(d, act, id, btn) {
   if (!id) return;
   var card = d.querySelector('[data-obs-id="' + id + '"]'), item = findItem(id);
   if (act === 'save' && card) {
-    var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]');
-    H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mEl ? mEl.value : '' }).then(function () {
+    var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]'), mVal = mEl ? mEl.value : '';
+    var mLen = String(mVal).replace(/^\s+|\s+$/g, '').length;
+    if (mLen > H.MAX_MESSAGE) { setStatus(d, 'Message is ' + mLen + '/' + H.MAX_MESSAGE + ' chars: shorten it before saving (nothing was truncated)'); return; }
+    H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mVal }).then(function (res) {
+      if (!ok(res)) { setStatus(d, failText(res, 'Save')); return; }
       delete drawerState.drafts[id];
       setStatus(d, 'Updated ' + id);
       H.refreshDrawer(true);
@@ -176,7 +170,7 @@ function handleDrawerAction(d, act, id, btn) {
     H.openInComposer({
       id: item.id, kind: dr ? dr.kind : item.kind, message: dr ? dr.message : item.message,
       elements: H.drawerUi.elementsFor(item), selector: item.selector, rect: item.rect, attrs: item.attrs,
-      recording_id: item.recording_id, window: item.window, timeline: item.timeline, trace_count: item.trace_count
+      recording_id: item.recording_id, window: item.window, timeline: item.timeline, trace_count: item.trace_count, traces: item.traces
     });
   } else if (act === 'attach-pick') {
     var picks = H.activePicks();
@@ -204,8 +198,10 @@ function handleDrawerAction(d, act, id, btn) {
     var inp = card.querySelector('[data-da=rel-input]'), val = String((inp && inp.value) || '').replace(/^\s+|\s+$/g, '').toUpperCase();
     if (!/^OBS-\d+$/.test(val) || val === id.toUpperCase()) { setStatus(d, val === id.toUpperCase() ? 'Cannot link observation to itself' : 'Enter a valid ID like OBS-001'); return; }
     var nextRels = (Array.isArray(item.related_ids) ? item.related_ids.slice() : []);
-    if (nextRels.indexOf(val) < 0) nextRels.push(val);
-    H.patchObservation(id, { related_ids: nextRels }).then(function () {
+    if (nextRels.indexOf(val) >= 0) { setStatus(d, val + ' is already linked to ' + id); return; }
+    nextRels.push(val);
+    H.patchObservation(id, { related_ids: nextRels }).then(function (res) {
+      if (!ok(res)) { setStatus(d, failText(res, 'Link')); return; }
       setStatus(d, 'Linked ' + val + ' to ' + id);
       H.refreshDrawer(true);
     });
@@ -218,7 +214,10 @@ function handleDrawerAction(d, act, id, btn) {
   } else if (act === 'attach-trace') {
     if (H.isRecording && H.isRecording() && H.stop) H.stop();
     if (!H.finished) { setStatus(d, 'Record a trace first, then click Attach Trace'); return; }
-    H.patchObservation(id, { recording_id: H.finished.id, window: H.finished.window, timeline: H.finished.timeline }).then(function () {
+    var rid = H.finished.id;
+    H.patchObservation(id, { add_trace: { recording_id: rid, window: H.finished.window, timeline: H.finished.timeline.slice(-50) } }).then(function (res) {
+      var saved = ok(res) && Array.isArray(res.traces) && res.traces.some(function (t) { return t && t.recording_id === rid; });
+      if (!saved) { setStatus(d, failText(res, 'Attach trace') + ' (recording kept; retry)'); return; }
       H.finished = null;
       setStatus(d, 'Attached trace to ' + id);
       if (H.updateUi) H.updateUi();
@@ -268,17 +267,19 @@ H.buildDrawer = function () {
     '<button type="button" class="fh-btn" data-da="export">Export</button><button type="button" class="fh-btn" data-da="import">Import</button>' +
     '<input type="file" data-da="import-file" accept="application/json,.json" hidden>' +
     '<button type="button" class="fh-btn" data-da="refresh">Refresh</button><button type="button" class="fh-btn" data-da="close">Close</button></div></div>' +
-    '<div class="fh-row"><input type="search" class="fh-input" data-da="search" placeholder="Search ID, message, selector..." style="min-height:0;width:auto;flex:1;padding:4px 6px"><button type="button" class="fh-btn" data-da="sort" title="Toggle sort order">Sort: ID ↓</button></div>' +
+    '<div class="fh-row"><input type="search" class="fh-input" data-da="search" placeholder="Search ID, message, selector..." style="min-height:0;width:auto;flex:1;padding:4px 6px"><select class="fh-select" data-da="page" title="Filter by page" style="width:auto;padding:3px 6px"><option value="all">All pages</option></select><button type="button" class="fh-btn" data-da="sort" title="Toggle sort order">Sort: ID ↓</button></div>' +
     '<div class="fh-status" data-da="dstatus" data-a="dstatus"></div><div class="fh-list" data-a="list"></div>';
   d.addEventListener('change', function (e) {
     var da = e.target && e.target.getAttribute ? e.target.getAttribute('data-da') : null;
     if (da === 'filter') { drawerState.filter = e.target.value; H.refreshDrawer(); }
+    else if (da === 'page') { drawerState.page = e.target.value || 'all'; H.drawerUi.renderList(d, drawerState); }
     else if (da === 'kind') syncDraft(d, e.target.closest ? e.target.closest('[data-obs-id]') : null);
     else if (da === 'import-file') handleImportFile(d, e.target);
   });
   d.addEventListener('input', function (e) {
     var da = e.target && e.target.getAttribute ? e.target.getAttribute('data-da') : null;
     if (da === 'msg') syncDraft(d, e.target.closest ? e.target.closest('[data-obs-id]') : null);
+    else if (da === 'rel-input') showRelPreview(d, e.target);
     else if (da === 'search') { drawerState.query = String(e.target.value || ''); H.drawerUi.renderList(d, drawerState); }
   });
   d.addEventListener('click', function (e) {

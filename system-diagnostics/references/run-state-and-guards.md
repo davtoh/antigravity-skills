@@ -1,0 +1,24 @@
+# Tracked Runs, Stage-Scoped Audits, Commit Hints & Session 5 Guards
+
+Read this when a long `diagnose.py` command was cut off, when you need one audit stage, when you want a paste-ready commit message, or when `scan` / `surface --verify` reports `ROUTER_BARE_DI_LOOKUP` or `HIDDEN_ATTR_SPECIFICITY_OVERRIDE`.
+
+## Tracked runs (`diagnose.py runs {list,status,tail}`)
+
+- Long commands (`audit`, `tests`, `all`, `ci`, unless `--json`) write `.diagnostics/runs/<id>/state.json` and `output.log`. States: `queued|running|done|error|timeout|killed`.
+- `runs list` shows runs newest first; `runs status <id>` prints the state; `runs tail <id> --lines N` prints the last lines of `output.log`. Add `--root <repo>` and `--json` as needed. Path-traversal run IDs are rejected (exit 1), and a corrupt `state.json` is skipped by `list`.
+- Quiet mode is the `DIAGNOSE_QUIET=1` environment variable (there is no `--quiet` flag): output goes only to `output.log`, but a timeout summary still reaches stdout.
+
+## Stage-scoped audit (`audit --only`)
+
+- `audit --only smells|ruff|mypy` runs a single stage, bounded by `--stage-timeout` (default `120`s). Stage errors go to stderr.
+
+## Zero-input commit hint (`diagnose.py commit-hint`)
+
+- Works with zero arguments: title, bullets and `Verification:` are inferred from the plan or the diff.
+- Emits one paste-ready `git commit -F - <<'EOF'` heredoc (`--message-only`, `--copy`, `--json`, optional `--title`/`--verify`/`--plan`).
+- Read-only: commit-hint never stages or commits.
+
+## Session 5 static guards
+
+- `ROUTER_BARE_DI_LOOKUP` (`diagnose.py scan`, `router_di_rules.py`): an eager `get_db()` / `get_camera_pool()` / `get_scenario_mgr()` call, including `Depends(get_db())` and `mod.get_db()`, inside `routers/**/*.py` bypasses FastAPI dependency injection. Fix: add a `x = Depends(get_db)` parameter. `request.app.state.*` lookups and test/fake scopes are exempt.
+- `HIDDEN_ATTR_SPECIFICITY_OVERRIDE` (`diagnose.py surface --verify`, `surface_layout_checks.py`): an `#id { display: block|flex }` rule with no `#id[hidden] { display: none }` override while JS sets `.hidden = true`, so the element never hides. Fix: add the `[hidden]` override rule.

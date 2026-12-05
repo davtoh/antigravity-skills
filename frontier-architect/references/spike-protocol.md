@@ -66,6 +66,11 @@ A SPIKE that is only *named* cannot be judged later. Whenever a proposal, plan o
 5. **Decision rule**: *if pass → proceed with Tier N; if fail → pivot to Tier M* (name both).
 6. **Where it lives**: `.frontier/scratch/<slug>/` (Claude Code) so no production files are touched.
 
+**Ledger (required):** persist the spec with `plan_engine.py spike init <slug> --sra "..." --metric ... --pass-threshold ... --fail-threshold ... --fixture ... --decision-rule ... [--timebox-days N]`. It writes `.frontier/spikes/<slug>/state.json` + `SPIKE_SPEC.md`. Scratch code stays in `.frontier/scratch/<slug>/`; findings and verdict do not live there.
+- Close it: `plan_engine.py spike verdict <slug> --result pass|fail|inconclusive [--measured ... --evidence ...]` (writes `SPIKE_VERDICT.md`, status `closed`).
+- Act on a pass: `plan_engine.py spike promote <slug>` scaffolds `.TODO/<slug>_plan.md` linked to the evidence (a non-pass verdict is blocked unless `--force`).
+- Inspect: `spike list`, `spike status [slug] [--json]`; open or stale SPIKEs also appear in `plan-status` and `diagnose.py brief`.
+
 *Non-technical assumptions count too:* for "will customers adopt this?", the metric is a proxy you can measure (for example "N of the top 20 customers accept a pull-feed pilot within 2 weeks"), with the same pass/fail lines.
 
 Example: *SRA: Yjs applies a 100 KB-note update on Hermes in under 50 ms. Metric: update-apply time p95 over 2,000 edits on a mid-range phone. Pass < 50 ms, fail > 120 ms, between = inconclusive. Fixture: synthetic 5k-word note, one-day timebox. Decision: pass → CRDT body in Milestone 2; fail → keep conflict-copy LWW. Lives in `.frontier/scratch/yjs-rn/`.*

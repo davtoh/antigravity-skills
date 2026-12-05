@@ -83,6 +83,7 @@ def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser
     rec.add_argument("--findings", nargs="*", default=[], help="Normalized defect/finding tags")
     rec.add_argument("--steps-avg", type=float, default=None, help="Mean execution steps")
     rec.add_argument("--fails-avg", type=float, default=None, help="Mean execution failures")
+    rec.add_argument("--audit-json", default="", help="transcript-audit --json output; fills --steps-avg/--fails-avg when omitted")
     rec.add_argument("--notes", default="", help="Optional summary notes")
     rec.add_argument("--force", action="store_true", help="Append even if scope was already recorded")
     rec.add_argument("--json", action="store_true", help="Output JSON")
@@ -94,7 +95,23 @@ def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser
     trd.add_argument("--json", action="store_true", help="Output JSON")
 
 
+def audit_averages(path: str) -> tuple[float | None, float | None]:
+    """Mean (steps, total_failures) over the rows of a ``transcript-audit --json`` file; (None, None) if unreadable."""
+    try:
+        rows = [r for r in json.loads(Path(path).read_text(encoding="utf-8")) if isinstance(r, dict) and not r.get("missing")]
+    except (OSError, ValueError, TypeError):
+        return None, None
+    if not rows:
+        return None, None
+    mean = lambda key: round(sum(float(r.get(key) or 0) for r in rows) / len(rows), 2)  # noqa: E731
+    return mean("steps"), mean("total_failures")
+
+
 def _cmd_record(root: Path, args: argparse.Namespace) -> int:
+    if getattr(args, "audit_json", ""):
+        steps, fails = audit_averages(args.audit_json)
+        args.steps_avg = steps if args.steps_avg is None else args.steps_avg
+        args.fails_avg = fails if args.fails_avg is None else args.fails_avg
     entry: dict[str, Any] = {
         "date": args.date,
         "scope": args.scope,

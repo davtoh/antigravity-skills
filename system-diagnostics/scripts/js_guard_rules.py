@@ -14,6 +14,63 @@ _NAVTAB_FOREACH_RE = re.compile(
 )
 _NAVTAB_DIRECT_RE = re.compile(r"\bnavTab\w*\.addEventListener\s*\(\s*(['\"])click\1\s*,")
 _PRIVATE_SWITCH_TAB_RE = re.compile(r"(?<![.\w$])switchTab\s*\(")
+_ONERROR_ATTR_RE = re.compile(r"""\bonerror\s*=\s*\\?(["'])((?:(?!\\?\1).|\\.)*)\\?\1""", re.IGNORECASE)
+_SIBLING_REVEAL_RE = re.compile(r"\b(?:next|previous)(?:Element)?Sibling\b|\bparentNode\.querySelector|\bparentElement\.querySelector")
+_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{};+-*%<>~^")
+_REGEX_PREV_WORDS = ("return", "typeof", "case", "in", "of", "void", "delete", "throw")
+_ONERROR_HIDE_RE = re.compile(
+    r"""(?:\.style\.display\s*=\s*['"]none['"]|\.hidden\s*=\s*true|\bclassList\.add\s*\(\s*['"]hidden['"]\s*\))""",
+    re.IGNORECASE,
+)
+_FALLBACK_SRC_RE = re.compile(r"\.src\s*=", re.IGNORECASE)
+_MEDIA_SRC_ASSIGN_RE = re.compile(r"\b([A-Za-z_$][\w$]*)\s*\.src\s*=\s*[^=\n;]+")
+_SEEK_READY_GATE_RE = re.compile(
+    r"\b(?:loadedmetadata|loadeddata|canplay|canplaythrough|readyState|isVideoMetadataReady|onloadedmetadata|onloadeddata|oncanplay|oncanplaythrough|pendingSeek|await)\b"
+    r"|\bduration\s*>\s*0|\bisFinite\s*\([^)]*duration"
+)
+
+
+def _regex_allowed(emitted: str) -> bool:
+    """Return True if a '/' after the already-emitted source starts a regex literal (not division)."""
+    prev = emitted.rstrip()
+    if not prev:
+        return True
+    if prev[-1] in _REGEX_PREV_CHARS:
+        return True
+    word = re.search(r"([A-Za-z_$][\w$]*)$", prev)
+    return bool(word and word.group(1) in _REGEX_PREV_WORDS)
+
+
+def _regex_literal_end(text: str, start: int) -> int:
+    """Return the index just past the regex literal starting at text[start] (ends at newline if unterminated)."""
+    i, n, in_class = start + 1, len(text), False
+    while i < n and text[i] != "\n":
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "]":
+            in_class = False
+        elif ch == "/" and not in_class:
+            return i + 1
+        i += 1
+    return min(i, n)
+
+
+def _blank_block_comment(text: str, i: int, out: list[str]) -> int:
+    """Blank a /* ... */ comment starting at text[i] (keeping newlines); return the index after it."""
+    n = len(text)
+    out.extend((" ", " "))
+    i += 2
+    while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
+        out.append("\n" if text[i] == "\n" else " ")
+        i += 1
+    if i + 1 < n:
+        out.extend((" ", " "))
+        i += 2
+    return i
 
 
 def _strip_js_comments(text: str) -> str:
@@ -37,19 +94,16 @@ def _strip_js_comments(text: str) -> str:
             quote = ch
             out.append(ch)
             i += 1
+        elif ch == "/" and nxt not in ("/", "*") and _regex_allowed("".join(out[-200:])):
+            end = _regex_literal_end(text, i)
+            out.append(text[i:end])
+            i = end
         elif ch == "/" and nxt == "/":
             while i < n and text[i] != "\n":
                 out.append(" ")
                 i += 1
         elif ch == "/" and nxt == "*":
-            out.extend((" ", " "))
-            i += 2
-            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
-                out.append("\n" if text[i] == "\n" else " ")
-                i += 1
-            if i + 1 < n:
-                out.extend((" ", " "))
-                i += 2
+            i = _blank_block_comment(text, i, out)
         else:
             out.append(ch)
             i += 1
@@ -166,6 +220,45 @@ def _scan_private_switch_tab(clean_text: str) -> list[dict[str, Any]]:
     return findings
 
 
+def _scan_img_onerror_hide(clean_text: str) -> list[dict[str, Any]]:
+    """Flag inline onerror handlers that hide broken <img> elements instead of showing a fallback."""
+    findings: list[dict[str, Any]] = []
+    for m in _ONERROR_ATTR_RE.finditer(clean_text):
+        body = m.group(2)
+        if _ONERROR_HIDE_RE.search(body) and not _FALLBACK_SRC_RE.search(body) and not _SIBLING_REVEAL_RE.search(body):
+            findings.append(_make_finding(
+                "JS_IMG_ONERROR_HIDE", "MEDIUM", clean_text, m.start(),
+                "Inline onerror handler hides broken <img>/thumbnail instead of assigning a placeholder fallback src.",
+                "Use onerror=\"this.onerror=null;this.src='/static/avatar-placeholder.svg';\" or render an explicit empty/fallback state.",
+            ))
+    return findings
+
+
+def _scan_video_seek_before_ready(clean_text: str) -> list[dict[str, Any]]:
+    """Flag synchronous non-zero currentTime assignment right after video.src assignment without metadata readiness gate."""
+    findings: list[dict[str, Any]] = []
+    seen_lines: set[int] = set()
+    for m in _MEDIA_SRC_ASSIGN_RE.finditer(clean_text):
+        var_name = m.group(1)
+        window = clean_text[m.end():m.end() + 20000]
+        seek_re = re.compile(rf"\b{re.escape(var_name)}\.currentTime\s*=\s*([^;\n)]+)")
+        hit = seek_re.search(window)
+        if not hit or hit.group(1).strip() in ("0", "0.0"):
+            continue
+        between = window[:hit.start()]
+        if _SEEK_READY_GATE_RE.search(between) or re.search(r"\bfunction\b|=>|\}", between):
+            continue
+        finding = _make_finding(
+            "JS_VIDEO_SEEK_BEFORE_READY", "HIGH", clean_text, m.end() + hit.start(),
+            f"Assigning {var_name}.currentTime immediately after {var_name}.src without waiting for loadedmetadata/canplay (readyState >= 1) drops or clobbers seeks.",
+            "Store pendingSeek and apply currentTime inside loadedmetadata/canplay once readyState >= 1 (or Number.isFinite(duration) && duration > 0).",
+        )
+        if finding["line"] not in seen_lines:
+            seen_lines.add(finding["line"])
+            findings.append(finding)
+    return findings
+
+
 def scan_js_runtime_guards(rel_path: str, text: str) -> list[dict[str, Any]]:
     """Scan JavaScript source for SPA runtime/playback anti-patterns."""
     clean_text = _strip_js_comments(text)
@@ -173,4 +266,6 @@ def scan_js_runtime_guards(rel_path: str, text: str) -> list[dict[str, Any]]:
         _scan_raf_dpr(clean_text)
         + _scan_timeupdate_storage(clean_text)
         + _scan_private_switch_tab(clean_text)
+        + _scan_img_onerror_hide(clean_text)
+        + _scan_video_seek_before_ready(clean_text)
     )

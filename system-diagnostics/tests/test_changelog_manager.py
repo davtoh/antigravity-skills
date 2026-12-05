@@ -6,18 +6,15 @@ Tests:
 2. Archive discovery priority (.changelogs/ vs docs/archive/changelogs/ vs fallback).
 3. Identity & Coexistence guards (same-path in-place, deduplication, safe unlinking).
 4. Entry-boundary rotation at 150 lines (never splitting entries, archiving shards).
-5. Single-generation commit hint echo & CLI subcommands.
+5. CLI subcommands live in test_changelog_cli.py.
 """
 
-import io
-import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 # Ensure system-diagnostics/scripts is in sys.path
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -214,145 +211,6 @@ class TestEntryBoundaryRotation(unittest.TestCase):
         compacted = entry.compact(max_body_lines=15)
         self.assertLessEqual(len(compacted.splitlines()), 16)
         self.assertIn("(+more modified files)", compacted)
-
-
-class TestCliSubcommands(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.root = Path(self.tmp).resolve()
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def test_add_subcommand_with_commit_hint(self):
-        parser = changelog_manager.argparse.ArgumentParser()
-        sub = parser.add_subparsers(dest="subcommand")
-        changelog_manager.register_parser(sub)
-
-        args = parser.parse_args([
-            "changelog", "add",
-            "--path", str(self.root),
-            "--type", "refactor",
-            "--title", "Stream Worker Decomposition",
-            "--summary", "Split 800L module into 4 SRP services",
-            "--files", "worker.py", "service.py",
-            "--verify", "pytest (45 passed)",
-        ])
-
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            ret = changelog_manager.cmd_changelog(args)
-            output = mock_stdout.getvalue()
-
-        self.assertEqual(ret, 0)
-        self.assertIn("Added entry to CHANGELOG.md", output)
-        self.assertIn("=== Suggested Git Commit ===", output)
-        self.assertIn('git commit -m "refactor: Stream Worker Decomposition" -m "Split 800L module into 4 SRP services"', output)
-
-    def test_add_subcommand_git_notice_when_uninitialized(self):
-        parser = changelog_manager.argparse.ArgumentParser()
-        sub = parser.add_subparsers(dest="subcommand")
-        changelog_manager.register_parser(sub)
-
-        args = parser.parse_args([
-            "changelog", "add",
-            "--path", str(self.root),
-            "--title", "Initial Setup",
-        ])
-
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            ret = changelog_manager.cmd_changelog(args)
-            output = mock_stdout.getvalue()
-
-        self.assertEqual(ret, 0)
-        self.assertIn("# Notice: Git uninitialized. Run 'git init' first", output)
-        self.assertIn("git init", output)
-
-        tgt = self.root / "CHANGELOG.md"
-        self.assertTrue(tgt.exists())
-        self.assertIn("Initial Setup", tgt.read_text(encoding="utf-8"))
-
-    def test_show_and_status_json(self):
-        # Create a sample changelog
-        tgt = self.root / "CHANGELOG.md"
-        tgt.write_text("# Changelog\n\n## [2026-11-05] feat: Initial\n- **Summary**: Started project\n", encoding="utf-8")
-
-        parser = changelog_manager.argparse.ArgumentParser()
-        sub = parser.add_subparsers(dest="subcommand")
-        changelog_manager.register_parser(sub)
-
-        # Show JSON
-        args_show = parser.parse_args(["changelog", "show", "--path", str(self.root), "--json"])
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            ret = changelog_manager.cmd_changelog(args_show)
-            data = json.loads(mock_stdout.getvalue())
-        self.assertEqual(ret, 0)
-        self.assertEqual(len(data), 1)
-        self.assertIn("Initial", data[0]["header"])
-
-        # Status JSON
-        args_status = parser.parse_args(["changelog", "status", "--path", str(self.root), "--json"])
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            ret = changelog_manager.cmd_changelog(args_status)
-            data = json.loads(mock_stdout.getvalue())
-        self.assertEqual(ret, 0)
-        self.assertEqual(data["target"]["name"], "CHANGELOG.md")
-        self.assertGreater(data["target"]["lines"], 0)
-
-    def test_same_day_repeat_fix_emits_warning(self):
-        parser = changelog_manager.argparse.ArgumentParser()
-        sub = parser.add_subparsers(dest="subcommand")
-        changelog_manager.register_parser(sub)
-        a1 = parser.parse_args(["changelog", "add", "--path", str(self.root), "--type", "fix", "--title", "Fix A", "--files", "app.js"])
-        a2 = parser.parse_args(["changelog", "add", "--path", str(self.root), "--type", "fix", "--title", "Fix B", "--files", "app.js"])
-        with patch("sys.stdout", new_callable=io.StringIO) as out:
-            self.assertEqual(changelog_manager.cmd_changelog(a1), 0)
-            self.assertEqual(changelog_manager.cmd_changelog(a2), 0)
-            self.assertIn("Warning: 1 same-day fix entry/entries already recorded overlapping app.js", out.getvalue())
-
-    def test_pr_description_subcommand_from_changelog_and_plan(self):
-        (self.root / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## [2026-11-25] feat: Step 4 UX\n- **Summary**: Added review undo\n- **Verification**: unittest (29 passed)\n",
-            encoding="utf-8",
-        )
-        todo_dir = self.root / ".TODO"
-        todo_dir.mkdir(parents=True, exist_ok=True)
-        (todo_dir / "demo_plan.md").write_text(
-            "# Demo Plan\n\n## Milestone 1: Backend Undo\n- [x] **repo.py**: Added undo\n",
-            encoding="utf-8",
-        )
-        parser = changelog_manager.argparse.ArgumentParser()
-        sub = parser.add_subparsers(dest="subcommand")
-        changelog_manager.register_parser(sub)
-        args = parser.parse_args(["changelog", "pr-description", "--path", str(self.root), "--plan", "demo_plan", "--json"])
-        with patch("sys.stdout", new_callable=io.StringIO) as out:
-            ret = changelog_manager.cmd_changelog(args)
-            data = json.loads(out.getvalue())
-        self.assertEqual(ret, 0)
-        self.assertEqual(data["milestones"], ["Milestone 1: Backend Undo"])
-        self.assertIn("Added review undo", data["markdown"])
-        self.assertIn("unittest (29 passed)", data["markdown"])
-
-    def test_root_alias_lf_writes_and_escaped_commit_hint(self):
-        parser = changelog_manager.argparse.ArgumentParser()
-        sub = parser.add_subparsers(dest="subcommand")
-        changelog_manager.register_parser(sub)
-        args = parser.parse_args([
-            "changelog", "add",
-            "--root", str(self.root),
-            "--type", "feat",
-            "--title", 'Fix "quoted" $var `cmd`',
-            "--summary", 'Updated `foo` & "$bar"',
-        ])
-        with patch("sys.stdout", new_callable=io.StringIO) as out:
-            self.assertEqual(changelog_manager.cmd_changelog(args), 0)
-            output = out.getvalue()
-        self.assertIn('git commit -m "feat: Fix \\"quoted\\" \\$var \\`cmd\\`" -m "Updated \\`foo\\` & \\"\\$bar\\""', output)
-        raw_bytes = (self.root / "CHANGELOG.md").read_bytes()
-        self.assertNotIn(b"\r\n", raw_bytes)
-        args_status = parser.parse_args(["changelog", "status", "--root", str(self.root), "--json"])
-        with patch("sys.stdout", new_callable=io.StringIO) as out2:
-            self.assertEqual(changelog_manager.cmd_changelog(args_status), 0)
-            self.assertEqual(json.loads(out2.getvalue())["target"]["name"], "CHANGELOG.md")
 
 
 if __name__ == "__main__":

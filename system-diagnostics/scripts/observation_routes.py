@@ -38,7 +38,7 @@ DEFAULT_LIMIT = 20
 LIST_FIELDS = (
     "id", "fingerprint", "status", "kind", "page_path", "selector", "elements",
     "related_ids", "message", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
-    "resolution", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
+    "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
     "base_commit", "confirmed_at", "confirmed_note",
 )
 
@@ -54,6 +54,10 @@ def _list_row(e: dict[str, Any]) -> dict[str, Any]:
         row["related_ids"] = []
     raw_tl = e.get("timeline")
     tl: list[Any] = raw_tl if isinstance(raw_tl, list) else []
+    row["traces"] = [
+        {"recording_id": t.get("recording_id"), "window": t.get("window"), "count": len(t.get("timeline") or [])}
+        for t in (e.get("traces") or []) if isinstance(t, dict)
+    ]
     row["trace_count"] = len(tl)
     row["timeline"] = [
         {"t": ev.get("t"), "type": ev.get("type"), "target": ev.get("target")} if isinstance(ev, dict) else ev

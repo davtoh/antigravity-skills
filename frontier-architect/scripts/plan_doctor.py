@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from plan_drift import plan_advisories
 from plan_status import HEADER_LINE, collect_rows, _load_ledgers
 
 FIXES = ("header-sync", "classify", "stale-ledger", "checkbox")
@@ -142,6 +143,16 @@ def undo_run(root: Path, run_id: str) -> list[str]:
     return restored
 
 
+def _advisories(root: Path) -> list[str]:
+    """Warn-only findings (wrong-repo targets, mixed bullets, stale Deferred labels) for unfinished plans."""
+    out: list[str] = []
+    for r in collect_rows(root):
+        plan_p = root / r["path"]
+        if r["state"] in ("in_progress", "not_started") and plan_p.is_file():
+            out += [f"{r['slug']}: {w.replace('[plan_engine] ', '')}" for w in plan_advisories(root, plan_p)]
+    return out
+
+
 def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
     """CLI handler for ``plan_engine.py plan-doctor``."""
     if args.undo:
@@ -156,11 +167,14 @@ def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
         run_id, applied = apply_actions(root, fixes)
         acts = applied
     if args.json:
-        print(json.dumps({"mode": "apply" if args.fix else "dry-run", "run_id": run_id, "actions": [{k: str(v) for k, v in a.items() if k != "new"} for a in acts]}, indent=2))
+        print(json.dumps({"mode": "apply" if args.fix else "dry-run", "run_id": run_id, "actions": [{k: str(v) for k, v in a.items() if k != "new"} for a in acts], "advisories": _advisories(root)}, indent=2))
         return 0
     print(f"=== plan-doctor ({'apply' if args.fix else 'dry run'}) ===")
     for a in acts:
         print(f"  [{a['fix']}] {a['slug']}: {a['desc']}")
+    advisories = _advisories(root)
+    if advisories:
+        print("\nAdvisories (warn-only, no auto-fix):\n  " + "\n  ".join(advisories))
     print(f"\n{len(acts)} proposed change(s)." if not args.fix else f"\nApplied {len(acts)} change(s)." + (f" Undo: plan-doctor --undo {run_id}" if run_id else ""))
     if acts and not args.fix:
         print("Re-run with `--fix <header-sync|classify|stale-ledger|checkbox|all>` to apply.")
