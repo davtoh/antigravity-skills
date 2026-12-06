@@ -23,6 +23,38 @@ ALLOWED_FRONTMATTER_KEYS = {
 }
 
 
+def _validate_frontmatter_fields(frontmatter: dict) -> str | None:
+    """Check name, description, and compatibility constraints; return error or None."""
+    name = frontmatter.get("name", "")
+    if not isinstance(name, str):
+        return f"Name must be a string, got {type(name).__name__}"
+    name = name.strip()
+    if name:
+        if not re.match(r"^[a-z0-9-]+$", name):
+            return f"Name '{name}' should be kebab-case"
+        if name.startswith("-") or name.endswith("-") or "--" in name:
+            return f"Name '{name}' cannot start/end with hyphen or contain '--'"
+        if len(name) > 64:
+            return f"Name is too long ({len(name)} > 64)"
+
+    desc = frontmatter.get("description", "")
+    if not isinstance(desc, str):
+        return f"Description must be a string, got {type(desc).__name__}"
+    desc = desc.strip()
+    if "<" in desc or ">" in desc:
+        return "Description cannot contain angle brackets (< or >)"
+    if len(desc) > 1024:
+        return f"Description is too long ({len(desc)} > 1024)"
+
+    compat = frontmatter.get("compatibility", "")
+    if compat:
+        if not isinstance(compat, str):
+            return f"Compatibility must be a string, got {type(compat).__name__}"
+        if len(compat) > 500:
+            return f"Compatibility is too long ({len(compat)} > 500)"
+    return None
+
+
 def validate_skill(skill_path: Path) -> tuple[bool, str]:
     """Validate SKILL.md frontmatter (name, description, allowed keys, length limits)."""
     skill_md = skill_path / "SKILL.md"
@@ -52,35 +84,8 @@ def validate_skill(skill_path: Path) -> tuple[bool, str]:
         if req not in frontmatter:
             return False, f"Missing '{req}' in frontmatter"
 
-    name = frontmatter.get("name", "")
-    if not isinstance(name, str):
-        return False, f"Name must be a string, got {type(name).__name__}"
-    name = name.strip()
-    if name:
-        if not re.match(r"^[a-z0-9-]+$", name):
-            return False, f"Name '{name}' should be kebab-case"
-        if name.startswith("-") or name.endswith("-") or "--" in name:
-            return False, f"Name '{name}' cannot start/end with hyphen or contain '--'"
-        if len(name) > 64:
-            return False, f"Name is too long ({len(name)} > 64)"
-
-    desc = frontmatter.get("description", "")
-    if not isinstance(desc, str):
-        return False, f"Description must be a string, got {type(desc).__name__}"
-    desc = desc.strip()
-    if "<" in desc or ">" in desc:
-        return False, "Description cannot contain angle brackets (< or >)"
-    if len(desc) > 1024:
-        return False, f"Description is too long ({len(desc)} > 1024)"
-
-    compat = frontmatter.get("compatibility", "")
-    if compat:
-        if not isinstance(compat, str):
-            return False, f"Compatibility must be a string, got {type(compat).__name__}"
-        if len(compat) > 500:
-            return False, f"Compatibility is too long ({len(compat)} > 500)"
-
-    return True, "Skill is valid!"
+    err = _validate_frontmatter_fields(frontmatter)
+    return (False, err) if err else (True, "Skill is valid!")
 
 REQUIRED_EVAL_SKILLS = {
     "system-diagnostics",
@@ -233,6 +238,31 @@ def check_evals(skills: list[Path]) -> list[str]:
     return errors
 
 
+_MD_LINK_RE = re.compile(r"\]\((?!https?://|mailto:|#)([^)#\s]+)")
+_FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
+
+
+def check_reference_links(skills: list[Path]) -> list[str]:
+    """Verify relative Markdown links in SKILL.md and references/*.md resolve."""
+    errors = []
+    for skill in skills:
+        md_files = [skill / "SKILL.md"]
+        refs_dir = skill / "references"
+        if refs_dir.is_dir():
+            md_files.extend(sorted(refs_dir.glob("*.md")))
+        for md in md_files:
+            if not md.is_file():
+                continue
+            body = _FENCE_RE.sub("", md.read_text(encoding="utf-8", errors="replace"))
+            for target in _MD_LINK_RE.findall(body):
+                if "<" in target or ">" in target:
+                    continue
+                if not (md.parent / target).resolve().exists():
+                    rel = md.relative_to(REPO_ROOT).as_posix()
+                    errors.append(f"[links] {rel}: broken relative link '{target}'")
+    return errors
+
+
 def check_cli_smoke() -> list[str]:
     """Verify key CLI entrypoints start cleanly with --help."""
     errors = []
@@ -263,6 +293,7 @@ def main() -> int:
     errors.extend(check_frontmatter(skills))
     errors.extend(check_python_syntax(skills))
     errors.extend(check_evals(skills))
+    errors.extend(check_reference_links(skills))
     errors.extend(check_cli_smoke())
 
     if errors:
