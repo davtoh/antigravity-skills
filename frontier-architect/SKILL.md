@@ -17,7 +17,7 @@ Combines **divergent SOTA innovation** with **disciplined execution** via the mo
 1. **Adaptive Depth**: Execute simple deterministic tasks without ceremony; for complex/novel tasks, research SOTA patterns, offer 3-tier options, de-risk with SPIKEs, and enforce plan-first atomic slicing.
 2. **Intent Clarity Before Action**: If the goal is ambiguous, **stop and ask** concise structured questions before designing.
 3. **Externalized Reasoning**: Before production edits, write the **Architectural Pre-Flight** (invariants, flow, edge cases, verifier) and slice vertically ([`references/reasoning-harness.md`](./references/reasoning-harness.md)).
-4. **Context Hygiene & Subagent Isolation**: Delegate discovery of `> 3–4` files to a read-only research subagent (Claude: `Explore`; Antigravity: `research`, `Model: 'flash'`), do not re-read files a `research` subagent already swept, wait for its result (`SYSTEM_MESSAGE`) (avoids the wakeup race) instead of starting manual `read_file` sweeps on an early wakeup, and checkpoint summaries in `AGENTS.md`/`CLAUDE.md`. Never load `.TODO/` plans by default; use `plan_engine.py status`/`next`.
+4. **Context Hygiene & Subagent Isolation**: Delegate discovery of `> 3–4` files to a read-only research subagent (Claude: `Explore`; Antigravity: `research`, `Model: 'flash'`), do not re-read files a `research` subagent already swept, never start `read_file` or `schedule` timers while it is pending (wait for `SYSTEM_MESSAGE`, no wakeup race), and checkpoint summaries in `AGENTS.md`/`CLAUDE.md`. Never load `.TODO/` plans by default; use `plan_engine.py status`/`next`.
 5. **Plan-First & Atomic Slicing**: Present an implementation plan (`RequestFeedback: true` / Claude: `.TODO/<slug>.md` + `ExitPlanMode`) before sprawling edits; slice `Contracts/Types → Core Logic → State/Service → UI Layout → Styling & Polish`.
 6. **Closed-Loop Empirical Verification**: Pair every slice with tests, typecheck/lint, background suites (`WaitMsBeforeAsync` / Claude: `Bash` `run_in_background`) or browser inspection.
 7. **Capability Expansion & Demystification**: Suggest high-leverage MCPs/APIs/SDKs (`search_marketplace` / `ToolSearch`) and explain trade-offs with concrete analogies.
@@ -33,8 +33,8 @@ Combines **divergent SOTA innovation** with **disciplined execution** via the mo
 
 ### Phase 0: Context Hygiene, Tool Auto-Pickup & Complexity Triage
 
-Run `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/plan_engine.py" discover --root .` (Windows PowerShell: `& "<skill_dir>/scripts/py.cmd"`; resolves Python 3.10+, never a literal `python` or `python3`) then `status [<plan_or_slug>]` first. Triage:
-**A (Tactical)** isolated fix → Pre-Flight, edit, verify, and if it grows (`> 2–3` files, API change, failed check) stop and re-triage · **B (Ambiguous)** → 1A · **C (Complex/SOTA)** → 2 & 3 · **D (Multi-symptom bug / UI regression / CPU)** → 1B, never A · **E (`continue`/plan handoff)** → 6.
+Run `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/plan_engine.py" discover --root .` (Windows PowerShell: `& "<skill_dir>/scripts/py.cmd"`; resolves Python 3.10+, never a literal `python` or `python3`) then `status [<plan_or_slug>]` first. **Status:** slug = ONE plan; none/`plans`/`portfolio` = ALL (`plan-status`). Triage:
+**A (Tactical)** isolated fix → Pre-Flight, edit, verify, and if it grows (`> 2–3` files, API change, failed check) stop and re-triage · **B (Ambiguous)** → 1A · **C (Complex/SOTA)** → 2 & 3 · **D (Multi-symptom bug / UI regression / CPU)** → 1B, never A · **E (`continue`/plan handoff)** → 6
 Execution intent (`implement`, `continue`, `execute`) hits the **Zero-Plan-Re-Read Gate**: `plan_engine.py status`/`next` before opening any plan; never manually edit checkboxes. Improvement intent (`improve`, `enhance`) means **deepen and detail**, preserving contracts. Co-invocation with `/app-debugger` or `/refactor-monolith`: act as **Orchestrator of Intent** under a 3 to 5 tool-call ceiling. Unattended/no interactive user → state assumptions in 1–2 lines, destructive actions stay proposals; read-only or review requests → report without editing. Full gates: `phase-protocols.md`, `triage-protocols.md`.
 
 ### Phase 1A: Socratic Clarification Gate (New Features / Vague Intent)
@@ -60,7 +60,7 @@ Present **3 tiers** with plain-language analogies *(detail: [`references/sota-pa
 
 ### Phase 4: The SPIKE De-risking Protocol
 
-Before scaffolding unproven Tier 2/3 assumptions, isolate the **Single Riskiest Assumption**, prototype in `.frontier/scratch/<slug>/` (Antigravity: `<appDataDir>/brain/<conversation-id>/scratch/`; [`references/spike-protocol.md`](./references/spike-protocol.md)), measure, then pivot or advance. Any SPIKE named in a plan or proposal needs a **SPIKE Spec** (assumption, metric, pass/fail thresholds, decision rule; spike-protocol.md §5).
+Before scaffolding unproven Tier 2/3 assumptions, isolate the **Single Riskiest Assumption**, prototype in `.frontier/scratch/<slug>/` ([`spike-protocol.md`](./references/spike-protocol.md)), measure, then pivot or advance. Any SPIKE named in a plan or proposal needs a **SPIKE Spec** (assumption, metric, pass/fail, decision rule; spike-protocol.md §5). Track it via `plan_engine.py spike init`/`verdict`/`promote`.
 
 ### Phase 5: Plan-First Gate, Modularity Budgets & Persistent Memory (`AGENTS.md`)
 
@@ -78,8 +78,8 @@ Loop per milestone: `plan_engine.py status`/`next` → **Pre-Flight Critic Gate*
 
 ## Scripts, References & Self-Tests
 
-- **Scripts (`scripts/`)**: `py.sh`/`py.cmd` (3.10+ launcher), `plan_engine.py` (incl. `plan-status`, `plan-doctor` `--fix`/`--undo`), `cdp_inspect.py`, `docker_audit.py` (SSOT shims).
+- **Scripts (`scripts/`)**: `py.sh`/`py.cmd` (3.10+ launcher), `plan_engine.py` (incl. `plan-status`, `plan-doctor` drift repair `--fix`/`--undo`), `cdp_inspect.py`, `docker_audit.py` (SSOT shims).
 - **References (`references/`)**: [`claude-adapter.md`](./references/claude-adapter.md), [`phase-protocols.md`](./references/phase-protocols.md), [`cli-cheatsheet.md`](./references/cli-cheatsheet.md), [`plan-contracts.md`](./references/plan-contracts.md), [`triage-protocols.md`](./references/triage-protocols.md), [`diagnostics-and-tiers.md`](./references/diagnostics-and-tiers.md), [`reasoning-harness.md`](./references/reasoning-harness.md), [`sota-patterns.md`](./references/sota-patterns.md), [`spike-protocol.md`](./references/spike-protocol.md), [`workflow-diagram.md`](./references/workflow-diagram.md).
 - **Tests**: `python -m unittest discover -s <skill_dir>/tests -p "test_*.py"`.
 - **Pre-commit**: run the 3 skills' tests + `diagnose.py audit --path <targets>`.
-- **Modes**: `retrospective` ([`retrospective-recipe.md`](./references/retrospective-recipe.md)); `audit` ([`audit-recipe.md`](./references/audit-recipe.md)); `pr-description` (`diagnose.py changelog pr-description`; PATH: `diagnose.py expose`).
+- **Modes**: `retrospective` ([recipe](./references/retrospective-recipe.md)); `audit` ([recipe](./references/audit-recipe.md)); `regress-audit` ([recipe](./references/regress-audit-recipe.md)); `pr-description` (`diagnose.py changelog pr-description`; PATH: `diagnose.py expose`).

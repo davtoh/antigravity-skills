@@ -17,6 +17,20 @@ SKILL_MD = SKILL_DIR / "SKILL.md"
 
 # Ordered (trigger_terms_any, required_regexes_all, label)
 _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
+    # Session 5 surfaces first: generic triggers below (e.g. "diagnose.py run") would shadow them.
+    (("router_bare_di_lookup",), (r"ROUTER_BARE_DI_LOOKUP", r"routers/\*\*/\*\.py"), "scan ROUTER_BARE_DI_LOOKUP"),
+    (("depends(get_db)",), (r"Depends\(get_db\)",), "router DI fix Depends(get_db)"),
+    (("router di guard",), (r"request\.app\.state", r"test/fake scopes"), "router DI exemptions"),
+    (("hidden_attr_specificity_override",), (r"HIDDEN_ATTR_SPECIFICITY_OVERRIDE",), "surface HIDDEN_ATTR_SPECIFICITY_OVERRIDE"),
+    (("#id[hidden]",), (r"#id\[hidden\] \{ display: none \}",), "hidden attr override rule"),
+    (("hidden attribute override",), (r"--verify", r"HIDDEN_ATTR_SPECIFICITY_OVERRIDE"), "surface --verify hidden attr"),
+    (("tracked-run ledger",), (r"runs list", r"runs status <id>", r"runs tail <id> --lines N"), "runs list/status/tail"),
+    ((".diagnostics/runs/<id>/",), (r"\.diagnostics/runs/<id>/state\.json", r"timeout"), "run state.json ledger"),
+    (("audit --only",), (r"audit --only smells\|ruff\|mypy", r"--stage-timeout"), "audit --only / --stage-timeout"),
+    (("diagnose_quiet=1",), (r"DIAGNOSE_QUIET=1", r"no `--quiet` flag"), "DIAGNOSE_QUIET quiet runs"),
+    (("zero-argument commit-hint",), (r"commit-hint", r"zero arguments"), "zero-arg commit-hint"),
+    (("git commit -f -",), (r"git commit -F - <<'EOF'",), "commit-hint heredoc"),
+    (("commit-hint is read-only",), (r"commit-hint", r"never stages or commits"), "commit-hint read-only"),
     (("3-tier", "diagnose.py all"), (r"diagnose\.py\s+all|3-tier",), "Unified 3-tier / diagnose.py all"),
     (("axiom 9", "honest verification"), (r"axiom\s*9|honest verification|verified|unverified|skipped",), "Axiom 9 reporting"),
     (("auto-probe", "auto-detect"), (r"auto-probe|auto-detect|ports?|8000|3000",), "Auto-probing"),
@@ -99,6 +113,12 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("brief --run-probes",), (r"brief --run-probes",), "brief --run-probes"),
     (("observations triage --missed-by", "observations resolve --commit"), (r"observations triage", r"--missed-by", r"observations resolve", r"--commit"), "observations triage & resolve"),
     (("--timeout guard",), (r"--timeout", r"180s", r"124"), "tests --timeout 180s / 124"),
+    (("bug-class guards flag", "js runtime guard"), (r"SILENT_SHAPE_SKIP", r"JS_RAF_DPR_RESIZE", r"JS_VIDEO_SEEK_BEFORE_READY", r"diagnose\.py\s+scan"), "scan bug-class guards"),
+    (("dual-key ids",), (r"dual-key", r"defect_catalog\.json"), "scan dual-key catalog persistence"),
+    (("its spikes section", "spike ledger counts", "no spikes recorded"), (r"SPIKEs section", r"\.frontier/spikes", r"no SPIKEs recorded", r"stale"), "brief SPIKEs section"),
+    (("max_message=4000",), (r"MAX_MESSAGE=4000",), "HUD MAX_MESSAGE=4000"),
+    (("traces[] timelines",), (r"traces\[\]", r"add_trace", r"recording_id"), "HUD traces[] add_trace"),
+    (("observation-connector-contract.md",), (r"observation-connector-contract\.md",), "HUD wire contract reference"),
 ]
 
 
@@ -127,8 +147,8 @@ class TestSystemDiagnosticsEvals(unittest.TestCase):
         with open(EVALS_FILE, "r", encoding="utf-8") as f:
             cls.evals = json.load(f).get("evals", [])
         cls.router_text = SKILL_MD.read_text(encoding="utf-8")
-        obs_md = SKILL_DIR / "references" / "observations.md"
-        extra = [obs_md.read_text(encoding="utf-8")] if obs_md.is_file() else []
+        refs = [SKILL_DIR / "references" / n for n in ("observations.md", "run-state-and-guards.md")]
+        extra = [r.read_text(encoding="utf-8") for r in refs if r.is_file()]
         cls.skill_text = "\n".join([cls.router_text, *extra])
 
     def test_evals_json_structure(self):
@@ -191,6 +211,16 @@ class TestSystemDiagnosticsEvals(unittest.TestCase):
         mock_doc = "diagnose.py all 3-tier. Axiom 9 VERIFIED. --strict."
         self.assertTrue(evaluate_expectation(mock_doc, "Executes diagnose.py all 3-tier")[0])
         self.assertFalse(evaluate_expectation(mock_doc, "Executes diagnose.py container with --sync-check")[0])
+
+    def test_session5_anchors_positive_and_negative(self):
+        """Session 5 anchors match their own docs and do not fall through to `diagnose.py run`."""
+        doc = "runs list, runs status <id>, runs tail <id> --lines N. DIAGNOSE_QUIET=1 (there is no `--quiet` flag)."
+        ok, reason = evaluate_expectation(doc, "Uses the tracked-run ledger: diagnose.py runs list")
+        self.assertTrue(ok)
+        self.assertTrue(reason.startswith("runs list/status/tail"), reason)
+        self.assertTrue(evaluate_expectation(doc, "Enables DIAGNOSE_QUIET=1 quiet runs")[0])
+        self.assertFalse(evaluate_expectation(doc, "Names the ROUTER_BARE_DI_LOOKUP guard")[0])
+        self.assertFalse(evaluate_expectation("DIAGNOSE_QUIET=1 or --quiet", "Uses DIAGNOSE_QUIET=1")[0])
 
     def test_sanitization_gate(self):
         """Verify committable SKILL.md has zero file-scheme URLs or OS user paths."""

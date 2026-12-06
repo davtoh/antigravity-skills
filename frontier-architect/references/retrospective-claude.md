@@ -6,7 +6,7 @@ Inputs: `--plan SLUG` or `--cids ID...`, triggered by `/frontier-architect retro
 
 ## Part 1. Chronology and before/after skill evolution
 
-Run `plan_engine.py retro-history trend --root .` first to flag any defect recurring `>= 2` times, then run `diagnose.py transcript-audit --plan <slug>` (or `--cids`) with both table output and `--json`, plus `--list` with `Bash` to find timestamps. **Never `Read` a session `.jsonl`.** Order sessions by start time; give role, model tiers, steps, failures, subagents, duplicate reads, and parallel-edit/correction flags. Check `git log` on `skills/` and `rules/` for mid-stream changes; skill/rule changes not diffed per session are **not verified**. Delegate sweeps of more than 3 to 4 files to `Agent` with `subagent_type: Explore` and wait for its notification.
+Run `plan_engine.py retro-history trend --root .` first to flag any defect recurring `>= 2` times, then run `diagnose.py transcript-audit --plan <slug>` (or `--cids`) with both table output and `--json`, plus `--list` with `Bash` to find timestamps. **Never `Read` a session `.jsonl`.** Order sessions by start time; give role, model tiers, steps, failures, subagents, duplicate reads, and parallel-edit/correction flags. Check `git log` on `skills/` and `rules/` for mid-stream changes; skill/rule changes not diffed per session are **not verified**. Delegate sweeps of more than 3 to 4 files to `Agent` with `subagent_type: Explore` and wait for its notification. Apply shared rule 6 (one `Next: /frontier-architect regress-audit` line when the branch changed `skills/`).
 
 ## Part 2. Root-cause matrix
 

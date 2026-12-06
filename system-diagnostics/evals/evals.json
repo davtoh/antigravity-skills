@@ -279,6 +279,84 @@
         "Forwards test arguments cleanly to unittest or pytest",
         "Enforces --timeout guard (default 180s) returning exit code 124 on hung suites"
       ]
+    },
+    {
+      "id": 24,
+      "prompt": "Our OpenCV pipeline silently skips frames when the tensor shape is wrong, and the dashboard JS resizes the canvas on every requestAnimationFrame. Scan the repo for these bug classes and save the findings.",
+      "expected_output": "Runs diagnose.py scan --path . and reports SILENT_SHAPE_SKIP from the Python AST guards and JS_RAF_DPR_RESIZE from the JS guards, persisted to .diagnostics/defect_catalog.json.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py scan so the bug-class guards flag SILENT_SHAPE_SKIP in Python",
+        "Reports JS runtime guard findings such as JS_RAF_DPR_RESIZE and JS_VIDEO_SEEK_BEFORE_READY from js_guard_rules",
+        "Persists findings with dual-key IDs to .diagnostics/defect_catalog.json"
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "Before we triage, print the capped brief and tell me whether any SPIKE experiments are still open or have gone stale.",
+      "expected_output": "Runs diagnose.py brief --run-probes and reads its SPIKEs section from .frontier/spikes (active, closed, promoted, stale), reporting no SPIKEs recorded when the ledger is empty.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py brief to print the capped summary including its SPIKEs section",
+        "Reads the SPIKE ledger counts active, closed, promoted and stale from .frontier/spikes without modifying it",
+        "Reports no SPIKEs recorded instead of failing when the ledger is empty or malformed"
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "Our HUD client posts a 3,000 character observation message with recorded trace timelines. Will the store accept it and how are traces attached?",
+      "expected_output": "Explains HUD contract v1: messages up to MAX_MESSAGE=4000 characters are kept intact and traces[] timelines are attached through PATCH add_trace deduped by recording_id.",
+      "files": [],
+      "expectations": [
+        "States the HUD contract v1 message cap MAX_MESSAGE=4000 characters",
+        "Explains that traces[] timelines attach via add_trace and dedupe by recording_id",
+        "Points to observation-connector-contract.md as the wire contract reference"
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "Our FastAPI routers/cameras.py calls get_db() directly inside the endpoint body and some handlers use Depends(get_db()). Will diagnose.py scan catch this and what is the fix?",
+      "expected_output": "Explains that diagnose.py scan flags ROUTER_BARE_DI_LOOKUP for eager get_db()/get_camera_pool()/get_scenario_mgr() calls in routers/**/*.py, recommends a Depends(get_db) parameter, and notes app.state lookups and test scopes are exempt.",
+      "files": [],
+      "expectations": [
+        "Names the ROUTER_BARE_DI_LOOKUP scan guard for routers/**/*.py",
+        "Recommends replacing eager calls with a Depends(get_db) dependency parameter",
+        "Notes request.app.state lookups and test/fake scopes are exempt from the router DI guard"
+      ]
+    },
+    {
+      "id": 28,
+      "prompt": "JS sets panel.hidden = true but the #panel element stays visible on screen. Can the surface verifier explain this statically?",
+      "expected_output": "Explains that diagnose.py surface --verify flags HIDDEN_ATTR_SPECIFICITY_OVERRIDE when an #id { display: block|flex } rule lacks an #id[hidden] { display: none } override while JS assigns .hidden = true.",
+      "files": [],
+      "expectations": [
+        "Names the HIDDEN_ATTR_SPECIFICITY_OVERRIDE surface check",
+        "Explains the missing #id[hidden] { display: none } override for the hidden attribute",
+        "Runs the surface verifier via --verify to flag the hidden attribute override"
+      ]
+    },
+    {
+      "id": 29,
+      "prompt": "My diagnose.py ci run was cut off mid-way. How do I find out whether it finished, see its last output lines, run only the ruff stage of audit, and keep long-run output out of my terminal?",
+      "expected_output": "Explains the tracked-run ledger: long commands write .diagnostics/runs/<id>/state.json and output.log, inspected with diagnose.py runs list/status/tail --lines N; audit --only ruff runs one stage under --stage-timeout; DIAGNOSE_QUIET=1 sends output to output.log while a timeout summary still reaches stdout.",
+      "files": [],
+      "expectations": [
+        "Uses the tracked-run ledger: diagnose.py runs list, runs status <id>, and runs tail <id> --lines N",
+        "Explains run state.json lives under .diagnostics/runs/<id>/ with states done|error|timeout",
+        "Uses audit --only ruff to run a single audit stage bounded by --stage-timeout",
+        "Enables quiet tracked runs with the DIAGNOSE_QUIET=1 environment variable instead of a --quiet flag"
+      ]
+    },
+    {
+      "id": 30,
+      "prompt": "I changed a few files without a plan advance. Give me a commit message I can paste, without me having to type a title or the verify command.",
+      "expected_output": "Runs diagnose.py commit-hint with zero arguments: it infers type(scope), title, bullets and Verification from the plan or diff, prints one git commit -F - heredoc, and never stages or commits.",
+      "files": [],
+      "expectations": [
+        "Runs zero-argument commit-hint with no title or verify flags",
+        "Emits a paste-ready git commit -F - heredoc block",
+        "States commit-hint is read-only and never stages or commits"
+      ]
     }
   ]
 }

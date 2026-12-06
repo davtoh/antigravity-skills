@@ -255,6 +255,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
         "next_step": "Run `diagnose.py scan` on touched packages, or invoke `/learn` to promote project/skill candidates.",
     }
 
+from spike_engine import summary_lines  # noqa: E402
 from plan_scaffold import (  # noqa: E402, F401
     _build_workspace_digest_core, _write_scaffold_file, format_digest, format_workspace_digest,
     merge_debug_retro_items, promote_transcript_findings, record_followup_cid,
@@ -264,7 +265,11 @@ from plan_scaffold import (  # noqa: E402, F401
 
 def build_workspace_digest(root: Path, brain_dir: str | None = None, backfill: bool = False) -> dict[str, Any]:
     """Aggregate active and completed plans across the workspace into one /learn queue."""
-    return _build_workspace_digest_core(root, brain_dir, backfill, build_digest)
+    digest = _build_workspace_digest_core(root, brain_dir, backfill, build_digest)
+    digest["spikes"] = summary_lines(root)
+    from plan_status import portfolio_overrides
+    digest["plans"] = portfolio_overrides(root, digest["plans"])
+    return digest
 
 
 def cmd_digest(root: Path, args: argparse.Namespace) -> int:

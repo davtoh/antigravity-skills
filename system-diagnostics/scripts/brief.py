@@ -11,6 +11,7 @@ import brief_sections as sec
 SECTIONS = (
     ("git", "Git", 8, sec.git),
     ("plans", "Plans", 10, sec.plans),
+    ("spikes", "SPIKEs", 8, sec.spikes),
     ("observations", "Observations", 30, sec.observations),
     ("defects", "Defects", 10, sec.defects),
     ("traces", "Traces", 10, sec.traces),

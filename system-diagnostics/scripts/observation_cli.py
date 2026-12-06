@@ -22,7 +22,7 @@ COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector"
 
 def register_parser(sub: Any) -> None:
     """Register the 'observations' subparser."""
-    p = sub.add_parser("observations", aliases=["obs"], help="Capture, triage and resolve debug observations (HUD findings and ideas)")
+    p = sub.add_parser("observations", aliases=["obs", "observe"], help="Capture, triage and resolve debug observations (HUD findings and ideas)")
     p.set_defaults(subcommand="observations")
     p.add_argument("action", nargs="?", choices=ACTIONS, default="list")
     p.add_argument("obs_ids", nargs="*", help="Optional positional OBS-NNN IDs for batch actions")

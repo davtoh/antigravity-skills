@@ -107,6 +107,21 @@ class TestWorkspaceQueueSkipsArtifacts(_PlanDigestBase):
         self.assertNotIn("demo_execution_report", names)
 
 
+class TestWorkspaceQueueMatchesPortfolio(_PlanDigestBase):
+    def test_queue_status_follows_plan_status_not_stale_ledger(self) -> None:
+        plan_engine.main(["init", ".TODO/demo.md"], root=self.root)
+        (self.root / ".TODO" / "demo.md").write_bytes(PLAN.replace("- [ ]", "- [x]").encode("utf-8"))
+        import plan_status
+        row = {r["slug"]: r for r in plan_status.collect_rows(self.root.resolve())}["demo"]
+        self.assertEqual(row["state"], "completed")
+        out = plan_status.portfolio_overrides(self.root.resolve(), [{"slug": "demo", "status": "in_progress", "done": 0, "total": 2}])
+        self.assertEqual((out[0]["status"], out[0]["done"], out[0]["total"]), ("completed", 2, 2))
+        keep = plan_status.portfolio_overrides(self.root.resolve(), [{"slug": "other", "status": "in_progress", "done": 1, "total": 3}])
+        self.assertEqual(keep[0]["status"], "in_progress")
+        w = pd.build_workspace_digest(self.root.resolve())
+        self.assertEqual({p["slug"]: p["status"] for p in w["plans"]}["demo"], "completed")
+
+
 class TestPlanDigestBackfillAndScaffold(_PlanDigestBase):
     def test_digest_backfill_persists_steps_retries_and_caps_inflated_grade(self) -> None:
         brain = Path(self._tmp.name) / "brain"

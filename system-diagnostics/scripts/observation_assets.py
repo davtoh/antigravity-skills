@@ -3,11 +3,15 @@
 The three asset files are plain ES5 fragments concatenated in a fixed order inside a wrapper that
 enforces the gate: unless ``window.__FRONTIER_DEBUG__ === true`` the bundle returns immediately and
 touches nothing (no listeners, DOM or timers). Python standard library only.
+
+Wire notes the HUD relies on: observations carry an append-only ``traces[]`` (max 10; PATCH accepts
+``add_trace`` / ``remove_trace`` by ``recording_id``, and the newest trace mirrors the legacy
+``recording_id``/``window``/``timeline``); ``GET /observations`` accepts ``sort=recent|id_asc|id_desc``.
 """
 
 from pathlib import Path
 
-HUD_FILES = ("hud_core.js", "hud_picker.js", "hud_recorder.js", "hud_drawer_render.js", "hud_drawer.js")
+HUD_FILES = ("hud_core.js", "hud_picker.js", "hud_recorder.js", "hud_drawer_render.js", "hud_followup.js", "hud_transfer.js", "hud_drawer.js")
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 _HEAD = (

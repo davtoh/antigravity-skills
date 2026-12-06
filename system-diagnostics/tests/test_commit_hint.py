@@ -33,7 +33,7 @@ class TestParseAndInfer(unittest.TestCase):
         self.assertEqual(ch.infer_type_scope([(" M", "s/scripts/a.py"), (" M", "s/tests/test_a.py")]), ("fix", "s"))
 
     def test_build_hint_uses_plan_title_and_verify(self) -> None:
-        hint = ch.build_hint([(" M", "s/a.py"), ("??", ".TODO/my_plan.md")], title="do it", verify="pytest -q")
+        hint = ch.build_message([(" M", "s/a.py"), ("??", ".TODO/my_plan.md")], title="do it", verify="pytest -q")
         self.assertIn("(s): [my_plan] do it", hint.splitlines()[0])
         self.assertIn("Plan: .TODO/my_plan.md", hint)
         self.assertIn("Verification: pytest -q", hint)
@@ -61,11 +61,32 @@ class TestCliWithGit(unittest.TestCase):
         (self.root / "pkg" / "m.py").write_text("x = 1\n", encoding="utf-8")
         code, out = self._run()
         self.assertEqual(code, 0)
-        self.assertIn("=== Suggested Commit ===", out)
+        self.assertTrue(out.startswith("git commit -F - <<'EOF'\n"))
+        self.assertTrue(out.rstrip().endswith("\nEOF"))
+        self.assertNotIn("<imperative description>", out)
+        self.assertNotIn("<exact command run>", out)
+        self.assertIn("update m", out)
         self.assertIn("feat(pkg)", out)
         self.assertIn("pkg/m.py", out)
         status = subprocess.run(["git", "status", "--porcelain"], cwd=self.root, capture_output=True, text=True).stdout
         self.assertTrue(status.startswith("??"))
+
+    def test_zero_input_infers_title_from_plan_and_verify_from_tests_dir(self) -> None:
+        (self.root / ".TODO").mkdir()
+        (self.root / ".TODO" / "p.md").write_text("# My Plan: Fix (it)\n", encoding="utf-8")
+        (self.root / "s" / "tests").mkdir(parents=True)
+        (self.root / "s" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        code, out = self._run(message_only=True, copy=False)
+        self.assertEqual(code, 0)
+        self.assertIn("[p] my plan fix it", out.splitlines()[0])
+        self.assertIn('Verification: python -m unittest discover -s s/tests -p "test_*.py"', out)
+        self.assertNotIn("git commit", out)
+
+    def test_next_step_points_at_continue_for_plans_and_registration_otherwise(self) -> None:
+        self.assertIn("/frontier-architect continue my_plan", ch.next_step(".TODO/my_plan.md"))
+        self.assertIn("plan_engine.py status my_plan", ch.next_step(".TODO/my_plan.md"))
+        self.assertIn("no plan covers this work", ch.next_step("n/a"))
+        self.assertIn("retrospective", ch.next_step("n/a"))
 
     def test_not_a_repo_returns_2(self) -> None:
         other = Path(tempfile.mkdtemp()).resolve()

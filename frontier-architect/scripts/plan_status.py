@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from plan_parser import discover_plans, parse_plan_markdown, slugify
+from spike_engine import summarize, summary_lines
 
 HEADER_LINE = re.compile(r"^\s*>?\s*\**\s*status\b", re.IGNORECASE)
 ARTIFACT_SLUG = re.compile(r"^learning_proposal|_report$|_execution_report$")
@@ -116,6 +117,21 @@ def collect_rows(root: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def portfolio_overrides(root: Path, plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Re-label digest plan rows with the ``plan-status`` state so queue and portfolio never disagree.
+
+    Only a derived ``completed``/``in_progress`` state with checkbox counts replaces the ledger view.
+    """
+    by_slug = {r["slug"]: r for r in collect_rows(root)}
+    out = []
+    for p in plans:
+        r = by_slug.get(p["slug"])
+        if r and r["state"] in ("completed", "in_progress") and r["total"] and r["state"] != p["status"]:
+            p = {**p, "status": r["state"], "done": r["done"], "total": r["total"]}
+        out.append(p)
+    return out
+
+
 def render_table(rows: list[dict[str, Any]], counts: dict[str, int]) -> str:
     """Group rows by state with a one-line summary header."""
     lines = ["=== Plan Portfolio Status ===", "  ".join(f"{s}: {counts[s]}" for s in STATE_ORDER if counts.get(s))]
@@ -140,10 +156,12 @@ def cmd_plan_status(root: Path, args: argparse.Namespace) -> int:
     drifted = sum(1 for r in rows if r["drift"])
     shown = [r for r in rows if (args.all or r["state"] != "artifact") and (not args.state or r["state"] == args.state)]
     if args.json:
-        print(json.dumps({"total": len(rows), "counts": counts, "drifted": drifted, "plans": shown}, indent=2))
+        print(json.dumps({"total": len(rows), "counts": counts, "drifted": drifted, "plans": shown, "spikes": summarize(root)}, indent=2))
     else:
         print(render_table(shown, counts))
         hidden = counts.get("artifact", 0) if not args.all and not args.state else 0
+        for line in summary_lines(root):
+            print(line)
         print(f"\n{len(rows)} plan(s), {drifted} with drift." + (f" {hidden} artifact(s) hidden (--all)." if hidden else ""))
         if drifted:
             print("Next: `plan_engine.py reconcile` (dry run) lists fixes; `plan-doctor` will apply them.")
@@ -152,7 +170,8 @@ def cmd_plan_status(root: Path, args: argparse.Namespace) -> int:
 
 def register_plan_status_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
     """Register the ``plan-status`` subcommand on plan_engine."""
-    p = sub.add_parser("plan-status", parents=[root_parent], help="Read-only overview of all plans: not started, in progress, completed, drift")
+    p = sub.add_parser("plan-status", aliases=["plans", "portfolio"], parents=[root_parent], help="Read-only overview of ALL plans (plural): not started, in progress, completed, drift. One plan: `status <slug>`")
+    p.set_defaults(subcommand="plan-status")
     p.add_argument("--state", choices=STATE_ORDER, default=None, help="Show only plans in this derived state")
     p.add_argument("--all", action="store_true", help="Include artifacts (learning proposals, reports)")
     p.add_argument("--json", action="store_true", help="Output JSON")

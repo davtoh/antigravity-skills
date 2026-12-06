@@ -15,7 +15,7 @@ import brief_sections as sec
 import observation_store as store
 
 DIAGNOSE = str(SCRIPTS / "diagnose.py")
-ORDER = ["Git", "Plans", "Observations", "Defects", "Traces", "Probes", "Architecture"]
+ORDER = ["Git", "Plans", "SPIKEs", "Observations", "Defects", "Traces", "Probes", "Architecture"]
 
 
 class BriefTests(unittest.TestCase):
@@ -34,6 +34,33 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(by["git"]["status"], "unavailable")
         self.assertTrue(by["defects"]["lines"][0].startswith("UNAVAILABLE"))
         self.assertEqual(by["observations"]["status"], "ok")
+
+    def test_spikes_section_counts_and_flags_stale(self):
+        self.assertEqual(sec.spikes(self.ws, {})["lines"], ["no SPIKEs recorded"])
+        for slug, status, created in (("old", "active", "2020-01-01T00:00:00+00:00"), ("ok", "closed", "2020-01-01T00:00:00+00:00")):
+            d = self.ws / ".frontier" / "spikes" / slug
+            d.mkdir(parents=True)
+            (d / "state.json").write_text(json.dumps({"slug": slug, "status": status, "created": created, "timebox_days": 7}), encoding="utf-8")
+        out = sec.spikes(self.ws, {})
+        self.assertEqual(out["lines"][0], "active=1 closed=1 promoted=0 stale=1")
+        self.assertIn("old", out["lines"][1])
+        self.assertEqual(out["data"]["stale"], ["old"])
+
+    def test_spikes_malformed_state_is_isolated_per_file(self):
+        base = self.ws / ".frontier" / "spikes"
+        payloads = {
+            "list": "[1, 2]", "null": "null", "broken": "{not json",
+            "badbox": json.dumps({"slug": "badbox", "status": "active", "created": "2020-01-01T00:00:00+00:00", "timebox_days": "soon"}),
+            "good": json.dumps({"slug": "good", "status": "closed", "created": "2020-01-01T00:00:00+00:00", "timebox_days": 7}),
+        }
+        for slug, raw in payloads.items():
+            (base / slug).mkdir(parents=True)
+            (base / slug / "state.json").write_text(raw, encoding="utf-8")
+        out = sec.spikes(self.ws, {})
+        self.assertEqual(out["lines"][0], "active=1 closed=1 promoted=0 stale=1")
+        self.assertEqual(out["data"]["stale"], ["badbox"])
+        by = {s["key"]: s for s in brief.build(self.ws)["sections"]}
+        self.assertEqual(by["spikes"]["status"], "ok")
 
     def test_collector_crash_does_not_stop_others(self):
         with mock.patch.object(sec, "plans", side_effect=RuntimeError("boom")):

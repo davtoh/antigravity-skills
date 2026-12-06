@@ -10,7 +10,7 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 - Loopback clients only (`127.0.0.1`, `::1`); anything else gets `403`.
 - Every response carries `X-Diagnostics-Contract: 1`.
 - Errors are JSON `{"error": "<code>", "message": "..."}` with codes `invalid_json`, `invalid_record`, `payload_too_large`, `forbidden`, `not_found`, `unsupported_media_type`.
-- The server drops any field named `value`, `password`, `authorization` or `cookie`, caps a record at 64 KB, `message` at 500 chars, `timeline` at 50 events, `elements` at 20 selectors and `related_ids` at 30 `OBS-NNN` links.
+- The server drops any field named `value`, `password`, `authorization` or `cookie`, caps a record at 64 KB, `message` at 4000 chars (raised from 500, OBS-101), `traces[]` at 10 attached recordings (append-only; newest mirrors legacy `recording_id`/`window`/`timeline`, OBS-109), `timeline` at 50 events, `elements` at 20 selectors and `related_ids` at 30 `OBS-NNN` links.
 
 ## Routes
 
@@ -18,13 +18,15 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 | :--- | :--- | :--- |
 | `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok"}` | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
-| `GET /observations` | `200` list (`status` default `active`, `kind`, `limit` default 20, max 200) | `400 invalid_record`, `403` |
+| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); rows include `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`) | `400 invalid_record`, `403` |
 | `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`) | `400 invalid_record`, `403` |
 | `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"total":T}` validated/redacted merge | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
 | `DELETE /observations/{id_or_fingerprint}` | `200 {"deleted":true,"id":"OBS-001"}` | `404`, `403` |
 | `GET /hud.js` | `200 application/javascript`, `Cache-Control: no-store` | `403` |
+
+`PATCH` trace ops: `{"add_trace": {"recording_id", "window", "timeline"}}` appends (deduped by `recording_id`), `{"remove_trace": "<recording_id>"}` removes one, `{"traces": [...]}` replaces the list. Patching legacy `recording_id`/`window`/`timeline` keeps `traces[]` in step; a deduplicated `POST` adopts the first trace and merges `related_ids`. `traces` is also exported, imported and pulled.
 
 The HUD sends `X-Debug-Recording-Id: rec-<6hex>` on every same-origin fetch/XHR while recording. An app that wants exact correlation stamps that value into its exception traces.
 

@@ -4,6 +4,7 @@ H.endpoint = win.__FRONTIER_OBS_ENDPOINT__ || '/api/diagnostics/observation';
 H.baseEndpoint = H.endpoint.replace(/\/observation$/, '');
 H.roots = [doc]; H.recordingId = null; H.finished = null; H.traceCleared = false; H.timeline = []; H.t0 = 0;
 H.lastPick = null; H.picks = []; H.editingId = null; H.panelOpen = false; H.MAX_ELEMENTS = 20;
+H.MAX_MESSAGE = 4000; H.pendingRelated = []; H.editTraces = []; H.removedTraces = [];
 var FORBIDDEN = { value: 1, password: 1, authorization: 1, cookie: 1 };
 
 H.isHud = function (el) {
@@ -113,8 +114,9 @@ H.clearPicks = function () { H.picks = []; H.lastPick = null; };
 H.buildRecord = function (kind, message) {
   var picks = H.activePicks(), rec = {
     schema: 1, ts: new Date().toISOString(), kind: kind, page_path: H.pagePath(),
-    message: String(message || '').slice(0, 500)
+    message: String(message || '').slice(0, H.MAX_MESSAGE)
   };
+  if (H.pendingRelated.length) rec.related_ids = H.pendingRelated.slice();
   if (picks.length) {
     rec.elements = picks;
     rec.selector = picks[0].selector; rec.rect = picks[0].rect; rec.attrs = picks[0].attrs;
@@ -143,13 +145,14 @@ H.openInComposer = function (entry) {
   if (!entry || !entry.id) return;
   var p = H.panelEl, card = p && p.querySelector('[data-a=card]'), kindEl = p && p.querySelector('[data-a=kind]'), msg = p && p.querySelector('[data-a=msg]');
   var els = Array.isArray(entry.elements) && entry.elements.length ? entry.elements : (entry.selector ? [{ selector: entry.selector, rect: entry.rect || null, attrs: entry.attrs || {} }] : []);
-  H.editingId = entry.id;
+  H.editingId = entry.id; H.pendingRelated = [];
+  H.editTraces = Array.isArray(entry.traces) ? entry.traces.slice() : []; H.removedTraces = [];
   H.picks = els.map(H.normalizePick).filter(Boolean).slice(0, H.MAX_ELEMENTS);
   H.lastPick = H.picks.length ? H.picks[0] : null;
   var tl = Array.isArray(entry.timeline) ? entry.timeline.slice() : [], tc = typeof entry.trace_count === 'number' ? entry.trace_count : tl.length;
   H.finished = (entry.recording_id || entry.window || tl.length || tc > 0) ? { id: entry.recording_id || 'trace', window: entry.window || {}, timeline: tl, count: tc, restored: true } : null; H.traceCleared = false;
-  H.panelOpen = true;
-  if (card) card.hidden = false;
+  function showCard() { H.panelOpen = true; if (card) card.hidden = false; }
+  if (H.anchorPill && p) H.anchorPill(p, showCard); else showCard();
   if (kindEl) kindEl.value = entry.kind || 'note';
   if (msg) { msg.value = entry.message || ''; if (msg.focus) msg.focus(); }
   if (H.toggleDrawer) H.toggleDrawer(false);
@@ -157,7 +160,7 @@ H.openInComposer = function (entry) {
 };
 H.cancelEdit = function () {
   var p = H.panelEl, msg = p && p.querySelector('[data-a=msg]'), kindEl = p && p.querySelector('[data-a=kind]');
-  H.editingId = null; H.clearPicks(); H.finished = null; H.traceCleared = false;
+  H.editingId = null; H.clearPicks(); H.finished = null; H.traceCleared = false; H.pendingRelated = []; H.editTraces = []; H.removedTraces = [];
   if (msg) msg.value = ''; if (kindEl) kindEl.value = 'note';
   if (H.updateUi) H.updateUi('Edit cancelled');
 };
@@ -165,13 +168,25 @@ H.logObservation = function (kind, message) {
   if (H.isRecording && H.isRecording() && H.stop) H.stop();
   var picks = H.activePicks(), text = String(message || '').replace(/^\s+|\s+$/g, '');
   var resolvedKind = kind || (picks.length ? 'element' : 'note');
+  if (text.length > H.MAX_MESSAGE) {
+    var over = 'Message is ' + text.length + '/' + H.MAX_MESSAGE + ' chars: shorten it before saving (nothing was truncated)';
+    if (H.updateUi) H.updateUi(over, true);
+    return Promise.resolve({ http: 0, error: 'too_long', message: over });
+  }
   if (H.editingId) {
-    var editId = H.editingId, patch = { kind: resolvedKind, message: text.slice(0, 500), elements: picks };
-    if (H.finished && !H.finished.restored) { patch.recording_id = H.finished.id; patch.window = H.finished.window || {}; patch.timeline = H.finished.timeline.slice(-50); }
-    else if (!H.finished && H.traceCleared) { patch.recording_id = null; patch.window = null; patch.timeline = []; }
-    return H.patchObservation(editId, patch).then(function (res) {
+    if (!text) {
+      var blank = 'Message cannot be empty while editing ' + H.editingId;
+      if (H.updateUi) H.updateUi(blank, true);
+      return Promise.resolve({ http: 0, error: 'empty', message: blank });
+    }
+    var editId = H.editingId, patch = { kind: resolvedKind, message: text, elements: picks };
+    if (H.finished && !H.finished.restored) { patch.add_trace = { recording_id: H.finished.id, window: H.finished.window || {}, timeline: H.finished.timeline.slice(-50) }; }
+    else if (!H.finished && H.traceCleared && !H.removedTraces.length) { patch.recording_id = null; patch.window = null; patch.timeline = []; }
+    return H.removeTraces(editId, H.removedTraces.slice()).then(function (bad) {
+      return bad || H.patchObservation(editId, patch);
+    }).then(function (res) {
       if (res && res.http >= 200 && res.http < 300) {
-        H.editingId = null; H.finished = null; H.traceCleared = false; H.clearPicks();
+        H.editingId = null; H.finished = null; H.traceCleared = false; H.clearPicks(); H.editTraces = []; H.removedTraces = [];
         if (H.onSaved) H.onSaved(res);
         if (H.updateUi) H.updateUi('Saved ' + editId);
       } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -189,7 +204,7 @@ H.logObservation = function (kind, message) {
   }
   return H.post(H.buildRecord(resolvedKind, text)).then(function (res) {
     if (res && res.http >= 200 && res.http < 300) {
-      H.finished = null; H.clearPicks();
+      H.finished = null; H.clearPicks(); H.pendingRelated = [];
       if (H.onSaved) H.onSaved(res);
       if (H.updateUi) H.updateUi((res.deduplicated ? 'Updated ' : 'Saved ') + (res.id || 'observation'));
     } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -208,32 +223,6 @@ H.attachFrames = function () {
     if (d) { H.addRoot(d); if (H.onRoot) H.onRoot(d); }
   }
 };
-H.attachDrag = function (p) {
-  var drag = null;
-  function onMove(e) {
-    if (!drag || (drag.id !== undefined && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
-    var vw = win.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 1280;
-    var vh = win.innerHeight || (doc.documentElement && doc.documentElement.clientHeight) || 720;
-    var nx = Math.min(Math.max(0, vw - Math.min(drag.w, vw)), Math.max(0, drag.ox + ((e.clientX || 0) - drag.sx)));
-    var ny = Math.min(Math.max(0, vh - Math.min(drag.h, vh)), Math.max(0, drag.oy + ((e.clientY || 0) - drag.sy)));
-    p.style.left = Math.round(nx) + 'px'; p.style.top = Math.round(ny) + 'px'; p.style.right = 'auto'; p.style.bottom = 'auto';
-  }
-  function onUp(e) {
-    if (!drag || (drag.id !== undefined && e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
-    if (drag.cap && drag.cap.releasePointerCapture && drag.id !== undefined) { try { drag.cap.releasePointerCapture(drag.id); } catch (err) { /* ignore */ } }
-    drag = null;
-  }
-  p.addEventListener('pointerdown', function (e) {
-    var t = e.target, h = t && t.closest ? t.closest('[data-a="title"],[data-a="card-head"]') : null;
-    if (!h || (t && t.tagName && /^(SELECT|OPTION|BUTTON|INPUT|TEXTAREA)$/i.test(t.tagName)) || (e.button !== undefined && e.button !== 0)) return;
-    var r = p.getBoundingClientRect ? p.getBoundingClientRect() : { left: 0, top: 0, width: 320, height: 180 };
-    drag = { id: e.pointerId, sx: e.clientX || 0, sy: e.clientY || 0, ox: typeof r.left === 'number' ? r.left : (r.x || 0), oy: typeof r.top === 'number' ? r.top : (r.y || 0), w: r.width || 320, h: r.height || 180, cap: h };
-    if (h.setPointerCapture && e.pointerId !== undefined) { try { h.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } }
-    if (e.preventDefault) e.preventDefault();
-  });
-  p.addEventListener('pointermove', onMove); p.addEventListener('pointerup', onUp); p.addEventListener('pointercancel', onUp);
-  if (win.addEventListener) { win.addEventListener('pointermove', onMove); win.addEventListener('pointerup', onUp); win.addEventListener('pointercancel', onUp); }
-};
 H.buildPanel = function () {
   var p = doc.createElement('div'), css = '';
   p.id = '__frontier_hud__';
@@ -251,7 +240,7 @@ H.buildPanel = function () {
   html += '<div class="fh-row fh-drag" data-a="card-head"><strong class="fh-drag" style="font-size:12px;color:#fbbf24" data-a="title">Debug Observation</strong><select class="fh-select" data-a="kind" title="Observation kind: pick what you are logging" style="width:auto;padding:3px 6px"><option value="note" title="note: a general remark about this page">note</option><option value="element" title="element: a problem with a specific element (use Pick)">element</option><option value="idea" title="idea: a UX or feature suggestion">idea</option><option value="error" title="error: something broken, crashing or throwing">error</option><option value="network" title="network: a failed or slow request or API response">network</option></select></div>';
   html += '<div class="fh-row"><button type="button" class="fh-btn" data-a="pick" title="Pick: click any page element to attach it (click again or Esc to cancel)">Pick</button><button type="button" class="fh-btn" data-a="rec" title="Record: capture clicks and page activity as a trace (click again to stop)">Record</button><button type="button" class="fh-btn" data-a="drawer" title="History: review, edit and export logged observations">History <span data-a="count"></span></button></div>';
   html += '<div class="fh-chips" data-a="chips"></div><textarea class="fh-input" data-a="msg" placeholder="Describe bug or idea (or attach Pick/Trace)..."></textarea>';
-  html += '<div class="fh-row"><span class="fh-status" data-a="status">Ready</span><div class="fh-bar"><button type="button" class="fh-btn" data-a="cancel-edit" hidden>Cancel</button><button type="button" class="fh-pill" data-a="log">Log</button></div></div></div>';
+  html += '<div class="fh-muted" data-a="msg-count" style="text-align:right"></div><div class="fh-row"><span class="fh-status" data-a="status">Ready</span><div class="fh-bar"><button type="button" class="fh-btn" data-a="cancel-edit" hidden>Cancel</button><button type="button" class="fh-pill" data-a="log">Log</button></div></div></div>';
   html += '<div class="fh-bar"><button type="button" class="fh-btn" data-a="drawer-quick">Observations <span data-a="qcount"></span></button><button type="button" class="fh-pill" data-a="toggle">Log Observation</button></div>';
   p.innerHTML = html;
   H.panelEl = p;
@@ -264,13 +253,16 @@ H.buildPanel = function () {
     if (titleEl) titleEl.textContent = H.editingId ? ('Editing ' + H.editingId) : 'Debug Observation';
     if (logBtn) logBtn.textContent = H.editingId ? 'Save' : 'Log';
     if (cancelBtn) cancelBtn.hidden = !H.editingId;
+    if (H.updateMsgCount) H.updateMsgCount(p);
     if (chips) {
-      var chtml = '', picks = H.activePicks(), i;
+      var chtml = (H.relatedChips ? H.relatedChips() : ''), picks = H.activePicks(), i;
       for (i = 0; i < picks.length; i++) {
         chtml += '<span class="fh-chip" title="' + H.htmlEsc(picks[i].selector) + '"><span class="fh-chip-label">Target: ' + H.htmlEsc(picks[i].selector) + '</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="remove-pick" data-idx="' + i + '">x</button></span>';
       }
+      var trs = H.editingId ? H.editTraces : [];
+      chtml += H.traceChips(trs);
       if (H.recordingId) chtml += '<span class="fh-chip"><span class="fh-dot"></span> <span class="fh-chip-label">' + H.htmlEsc(H.recordingId) + ' (' + H.timeline.length + ')</span></span>';
-      else if (H.finished) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
+      else if (H.finished && !(trs.length && H.finished.restored)) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
       chips.innerHTML = chtml;
     }
   };
@@ -284,6 +276,13 @@ H.buildPanel = function () {
     else if (a === 'cancel-edit') H.cancelEdit();
     else if (a === 'remove-pick') { H.removePick(parseInt(btn.getAttribute('data-idx'), 10)); H.updateUi('Removed picked element'); }
     else if (a === 'clear-pick') { H.clearPicks(); H.updateUi('Cleared picked elements'); }
+    else if (a === 'unrelate') { H.pendingRelated = H.pendingRelated.filter(function (r) { return r !== btn.getAttribute('data-rel'); }); H.updateUi('Removed link'); }
+    else if (a === 'remove-trace') {
+      var rid = btn.getAttribute('data-rid');
+      H.removedTraces.push(rid); H.editTraces = H.editTraces.filter(function (t) { return t.recording_id !== rid; });
+      if (!H.editTraces.length && H.finished && H.finished.restored) { H.finished = null; H.traceCleared = true; }
+      H.updateUi('Removed trace ' + rid + ' (applied on Save)');
+    }
     else if (a === 'clear-trace') { H.finished = null; if (H.editingId) H.traceCleared = true; H.updateUi('Cleared recorded trace'); }
     else if (a === 'drawer' || a === 'drawer-quick') { if (H.toggleDrawer) H.toggleDrawer(); }
     else if (a === 'log') {
@@ -292,6 +291,7 @@ H.buildPanel = function () {
       }, function () { /* keep text for retry */ });
     }
   });
+  p.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'msg' && H.updateMsgCount) H.updateMsgCount(p); });
   H.attachDrag(p);
   (doc.body || doc.documentElement).appendChild(p);
   return p;

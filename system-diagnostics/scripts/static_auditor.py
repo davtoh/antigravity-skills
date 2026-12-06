@@ -24,9 +24,11 @@ from pathlib import Path
 from typing import Any
 
 try:
+    import audit_stages
     from defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS
     from platform_smells import audit_cross_os_smells
 except ImportError:
+    from . import audit_stages  # type: ignore[no-redef]
     from .defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS  # type: ignore[no-redef]
     from .platform_smells import audit_cross_os_smells  # type: ignore[no-redef]
 
@@ -164,46 +166,9 @@ def audit_platform_smells(target: Path) -> list[dict[str, Any]]:
     return smells
 
 
-def _run_linter(py_bin: str, mod: str, args: list[str], cwd: Path, match_fn: Any, label: str) -> tuple[bool, int, list[str]]:
-    """Run one optional linter/typechecker module and return (ran, exit_code, logs)."""
-    env = {**os.environ, "PYTHONSAFEPATH": "1"}
-    try:
-        if subprocess.run([py_bin, "-m", mod, "--version"], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False).returncode != 0:
-            return False, 0, []
-        proc = subprocess.run([py_bin, "-m", mod, *args], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-    except Exception:
-        return False, 0, []
-    if proc.returncode == 0:
-        return True, 0, [f"[{mod}] PASS: 0 {label} found in {cwd.name if cwd.is_dir() else ''}{'' if cwd.is_dir() else ''}".rstrip() + ("." if cwd.is_dir() else "")]
-    lines = [ln for ln in proc.stdout.splitlines() if match_fn(ln)]
-    logs = [f"[{mod}] Flagged {len(lines)} {label}(s) (top 5 shown):"] + [f"  {ln}" for ln in lines[:5]]
-    if len(lines) > 5:
-        logs.append(f"  ... and {len(lines) - 5} more issues omitted to conserve tokens.")
-    return True, 1, logs
-
-
-def run_static_typecheckers(target: Path, py_bin: str) -> tuple[int, list[str]]:
-    """Execute ruff, mypy, or pyright on Python targets with token-capped output."""
-    if target.is_file() and target.suffix.lower() != ".py":
-        return 0, [f"[typecheck] SKIPPED: Non-Python target {target.name}."]
-    cwd = target if target.is_dir() else target.parent
-    while (cwd / "__init__.py").is_file() and cwd.parent != cwd:
-        cwd = cwd.parent
-    t_str = str(target)
-    logs: list[str] = []
-    has_run, exit_code = False, 0
-    for mod, args, fn, lbl in (
-        ("ruff", ["check", "--no-cache", "--select", "E,F,W", "--ignore", "E501,E701,E402", "--output-format", "concise", t_str], lambda ln: bool(ln.strip()) and not ln.startswith("Found "), "lint issue"),
-        ("mypy", ["--no-incremental", "--cache-dir", os.devnull, "--no-error-summary", "--ignore-missing-imports", "--follow-imports=silent", t_str], lambda ln: "error:" in ln, "type error"),
-    ):
-        ran, rc, m_logs = _run_linter(py_bin, mod, args, cwd, fn, lbl)
-        if ran:
-            has_run = True
-            exit_code = max(exit_code, rc)
-            logs.extend([f"[{mod}] PASS: 0 {lbl}s found in {target.name}." if rc == 0 else m_logs[0], *([] if rc == 0 else m_logs[1:])])
-    if not has_run:
-        logs.append(f"[typecheck] SKIPPED: No ruff/mypy installed in {py_bin}.")
-    return exit_code, logs
+def run_static_typecheckers(target: Path, py_bin: str, only: str | None = None, timeout: float = 120.0) -> tuple[int, list[str]]:
+    """Execute ruff/mypy stages (see audit_stages) on Python targets with token-capped output."""
+    return audit_stages.run_typecheck_stages(target, py_bin, only, timeout)
 
 
 def _opt_int(args: Any, name: str) -> int | None:
@@ -267,9 +232,22 @@ def _print_audit_report(target: Path, results: dict[str, Any], line_cnt: int | N
     print(f"\nAudit Result: {results['status']}\n")
 
 
+def _stage_timeout(args: Any) -> float:
+    val = getattr(args, "stage_timeout", None)
+    return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0 else audit_stages.DEFAULT_STAGE_TIMEOUT
+
+
+def _smells_stage(target: Path) -> list[dict[str, Any]]:
+    audit_stages.mark_stage("smells")
+    return audit_platform_smells(target)
+
+
 def cmd_audit(target: Path, py_bin: str, args: Any) -> int:
     """Entrypoint for `diagnose.py audit` subcommand."""
-    do_all = not (getattr(args, "callable_smoke", False) or getattr(args, "smells", False) or getattr(args, "typecheck", False))
+    only = getattr(args, "only", None) if isinstance(getattr(args, "only", None), str) else None
+    do_all = not (getattr(args, "callable_smoke", False) or getattr(args, "smells", False) or getattr(args, "typecheck", False) or only)
+    tc_on = do_all or getattr(args, "typecheck", False) or only in ("ruff", "mypy")
+    smells_on = do_all or getattr(args, "smells", False) or only == "smells"
     results: dict[str, Any] = {"target": str(target), "issues": [], "typecheck_logs": [], "status": "PASS"}
     line_cnt = len(target.read_text(encoding="utf-8", errors="replace").splitlines()) if target.is_file() else None
     if line_cnt is not None:
@@ -278,15 +256,16 @@ def cmd_audit(target: Path, py_bin: str, args: Any) -> int:
     if not target.exists():
         results["issues"].append({"type": "missing_file", "file": str(target), "line": 0, "message": "Target path does not exist."})
         results["status"], overall_code = "DEFECTS_FOUND", 1
-    elif do_all or getattr(args, "typecheck", False):
-        tc_code, results["typecheck_logs"] = run_static_typecheckers(target, py_bin)
+    elif tc_on:
+        tc_only = only if only in ("ruff", "mypy") else None
+        tc_code, results["typecheck_logs"] = run_static_typecheckers(target, py_bin, tc_only, _stage_timeout(args))
         if tc_code != 0:
             overall_code, results["status"] = max(overall_code, tc_code), "DEFECTS_FOUND"
     max_l, max_fn = _opt_int(args, "max_lines"), _opt_int(args, "max_fn_lines")
     checks = (
-        (do_all or getattr(args, "smells", False), audit_platform_smells(target), getattr(args, "strict", False)),
+        (smells_on, _smells_stage(target), getattr(args, "strict", False)),
         (do_all or getattr(args, "callable_smoke", False), audit_callable_smoke(target), True),
-        (do_all or max_l is not None or max_fn is not None, audit_modularity_budgets(target, max_lines=max_l or 350, max_fn_lines=max_fn or 40), getattr(args, "strict", False) or max_l is not None or max_fn is not None),
+        (do_all and only is None or max_l is not None or max_fn is not None, audit_modularity_budgets(target, max_lines=max_l or 350, max_fn_lines=max_fn or 40), getattr(args, "strict", False) or max_l is not None or max_fn is not None),
     )
     for enabled, found, fail_on in checks:
         if enabled and found:
@@ -308,6 +287,8 @@ def register_parser(subparsers: Any) -> Any:
     p_aud.add_argument("--no-typecheck", action="store_false", dest="typecheck", help="Skip typecheckers (default)")
     p_aud.add_argument("--smells", action="store_true", help="Scan for platform import smells")
     p_aud.add_argument("--callable-smoke", action="store_true", help="Run callable signature and constructor smoke checks")
+    p_aud.add_argument("--only", choices=("smells", "ruff", "mypy"), default=None, help="Run a single stage only")
+    p_aud.add_argument("--stage-timeout", type=float, default=120.0, help="Per-stage timeout in seconds (default 120)")
     p_aud.add_argument("--json", action="store_true", help="Output JSON report")
     p_aud.add_argument("--strict", action="store_true", help="Exit code 1 if any smells or defects found")
     p_aud.add_argument("--max-lines", type=int, default=None, help="Custom file line-count ceiling (fails if >= N)")

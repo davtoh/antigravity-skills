@@ -55,6 +55,10 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" debug-retro 
 # Pre-test modularity & function-length audit (catches >40L functions and >N line overruns before unittest)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" audit --path <files...> --max-lines 350 --max-fn-lines 40
 
+# Branch-vs-base regression audit (read-only; test delta in temp worktrees). branch defaults to HEAD, base to merge-base with main (commit/tag/branch/PR number/URL)
+# Exit: 0 clean, 1 findings, 2 usage/ref error (e.g. gh unavailable for a PR base: pass a commit). Recipe: references/regress-audit-recipe.md
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" regress-audit [<branch>] [<base>] --root . [--test-cmd "<cmd>"] [--no-tests] [--timeout 900] [--json]
+
 # Polyglot defect scan across one or multiple paths
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" scan --path <paths...>
 
@@ -76,16 +80,25 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" transcript-a
 # Reconcile stale in_progress states, duplicate milestones, and uncheckboxed bullets
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" reconcile --root . [--apply]
 
+# ONE plan = `status <slug>` (bare `status` also prints a hint when several plans exist). ALL plans = `plan-status` (aliases: `plans`, `portfolio`); pending = `--state in_progress` + `--state not_started`.
 # Read-only portfolio overview: which plans are not_started / in_progress / completed (+ drift between ledger, **Status:** header and checkboxes)
 # States: not_started, in_progress, completed, stale, unknown, artifact. JSON: {total, counts, drifted, plans:[{slug, kind, state, ledger, header, done, total, drift[], path}]}
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-status --root . [--state in_progress] [--all] [--json] [--strict]
 
+# `next` and `plan-doctor` also print warn-only advisories: TARGET REPO WARNING (target folder absent here, likely another repo), PLAN FORMAT WARNING (prose bullets inside a task list), PLAN LABEL WARNING (next milestone still labeled Deferred).
 # Repair plan drift. Dry run by default; --fix applies one category (header-sync | classify | stale-ledger | checkbox | all) and writes an undo record to .frontier/doctor_backup/<run_id>/
 # header-sync: **Status:** header (and in_progress ledger) follow the derived state · classify: artifact-named plans get kind=artifact and are closed · stale-ledger: ledger without plan file is closed · checkbox: unchecked boxes of completed plans are checked
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" plan-doctor --root . [--fix <category|all>] [--undo <run_id|latest>] [--json]
 
 # Lookup historical plans, commit SHAs, and retrospective lessons
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" lookup "<keyword_or_sha>" --root .
+
+# SPIKE ledger (.frontier/spikes/<slug>/; protocol: spike-protocol.md §5). Subcommands: init | list | status | verdict | promote
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike init <slug> --sra "<falsifiable assumption>" [--metric M] [--pass-threshold P] [--fail-threshold F] [--fixture X] [--decision-rule R] [--timebox-days N] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike verdict <slug> --result pass|fail|inconclusive [--measured M] [--evidence E] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike promote <slug> [--force] [--json] --root .   # scaffolds .TODO/<slug>_plan.md
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" spike status [<slug>] [--json] --root .          # read-only; `spike list` likewise
+# `expose` decision: no `spike-status` PATH shim. It passes Gates 1-3 but fails Gate 4's value test: `plan-status` (already exposed) and `repo-brief` surface the same SPIKE counts and stale warnings.
 ```
 
 ---

@@ -8,7 +8,7 @@ This document serves as persistent operational memory across conversations for A
 
 ## 1. Architecture & Repository Topology
 
-- **`frontier-architect/`**: SOTA system architecture, SPIKE protocols, cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
+- **`frontier-architect/`**: SOTA system architecture, SPIKE protocols (tracked via `plan_engine.py spike init|verdict|promote|status|list`, ledger in `.frontier/spikes/`), cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
   - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `expose`, `commit-hint`, `package-skill`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.
@@ -90,3 +90,5 @@ Plan: .TODO/<plan_file>.md#<section>
 Milestone Status: <Slice X of Y / Status>
 Verification: <exact command run>
 ```
+
+**Paste-ready contract:** both `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--message-only`, `--copy`, `--json`) emit one `git commit -F - <<'EOF' ... EOF` heredoc with no indentation or prose inside, and work with zero arguments (title, bullets, `Verification:` are inferred from the plan or the diff). Echo the block verbatim; never re-author it. `Co-Authored-By` is not engine output: the harness adds it where it applies (Claude yes, Gemini no). Subjects carry a bracket tag: `[M<i>/<n>]` from `advance` (scope already names the plan), `[<plan stem>]` from `commit-hint`. `commit-hint` also prints a `Next:` line on stderr (`/frontier-architect continue <slug>` for plan work, a register/retro nudge otherwise).

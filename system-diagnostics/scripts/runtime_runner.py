@@ -8,9 +8,10 @@ via Python's sitecustomize mechanism.
 import argparse
 import os
 from pathlib import Path
-import subprocess
 import sys
 from typing import Any
+
+from native_exec import run_native
 
 
 def register_parser(sub: Any) -> None:
@@ -42,8 +43,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"  Command: {' '.join(cmd)}")
 
     try:
-        res = subprocess.run(cmd, env=env)
-        return res.returncode
+        return run_native(cmd, env=env)
     except Exception as exc:
         print(f"[diagnose run] Failed to spawn process: {exc}", file=sys.stderr)
         return 1

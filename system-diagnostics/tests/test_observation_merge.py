@@ -57,9 +57,9 @@ class TestMerge(unittest.TestCase):
 
     def test_remote_data_is_resanitized(self):
         cat = empty()
-        M.merge_remote(cat, remote(message="m" * 900, attrs={"password": "x", "id": "a"}, timeline=list(range(80))), URL)
+        M.merge_remote(cat, remote(message="m" * 4500, attrs={"password": "x", "id": "a"}, timeline=list(range(80))), URL)
         e = cat["observations"][0]
-        self.assertEqual(len(e["message"]), 500)
+        self.assertEqual(len(e["message"]), 4000)
         self.assertNotIn("password", e["attrs"])
         self.assertEqual(len(e["timeline"]), store.MAX_TIMELINE)
 
@@ -89,6 +89,32 @@ class TestMerge(unittest.TestCase):
         self.assertEqual(res, "updated")
         self.assertEqual((local["status"], local["confirmed_note"]), ("confirmed", "verified remote"))
         self.assertTrue(local["confirmed_at"])
+
+
+class TestMergeTraces(unittest.TestCase):
+    """`observations pull` of `traces[]`: new entries keep them (capped, validated); legacy entries are seeded."""
+
+    @staticmethod
+    def _trace(i):
+        return {"recording_id": f"rec-{i}", "window": None, "timeline": [{"t": i, "type": "click"}]}
+
+    def test_pulled_new_entry_keeps_traces_capped_with_primary_mirrored(self):
+        cat = empty()
+        M.merge_remote(cat, remote(traces=[self._trace(i) for i in range(12)]), URL)
+        e = cat["observations"][0]
+        self.assertEqual([t["recording_id"] for t in e["traces"]], [f"rec-{i}" for i in range(2, 12)])
+        self.assertEqual((e["recording_id"], e["timeline"]), ("rec-11", [{"t": 11, "type": "click"}]))
+
+    def test_pulled_legacy_entry_is_seeded_into_traces(self):
+        cat = empty()
+        M.merge_remote(cat, remote(recording_id="rec-L", timeline=[{"t": 1, "type": "nav"}]), URL)
+        self.assertEqual([t["recording_id"] for t in cat["observations"][0]["traces"]], ["rec-L"])
+
+    def test_pulled_malformed_traces_are_rejected(self):
+        with self.assertRaises(ValueError):
+            M.merge_remote(empty(), remote(traces=[{"window": {}}]), URL)
+        with self.assertRaises(ValueError):
+            M.merge_remote(empty(), remote(traces="nope"), URL)
 
 
 if __name__ == "__main__":

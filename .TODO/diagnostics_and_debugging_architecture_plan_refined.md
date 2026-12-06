@@ -148,11 +148,11 @@ Per `executable_documentation.md`, this matrix pairs user intent with the exact 
 - [x] Verify `refactor-monolith` tests remain 100% passing (43/43).
 
 ### Phase 5: Verification, Packaging Audit & Pre-Commit Sanitization
-*(Deferred to Subsequent Turn / Milestone)*
-- [ ] Run full test suite across all 4 skills.
-- [ ] Audit all committable files for zero `file:///` URLs or local machine absolute paths.
-- [ ] Verify modularity budgets ($\le$ 350-500 lines per file).
-- [ ] Provide atomic git commit command.
+*(Completed)*
+- [x] Run full test suite across all 4 skills.
+- [x] Audit all committable files for zero `file:///` URLs or local machine absolute paths.
+- [x] Verify modularity budgets ($\le$ 350-500 lines per file).
+- [x] Provide atomic git commit command.
 
 ---
 

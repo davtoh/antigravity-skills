@@ -31,7 +31,7 @@ CLOSED_STATUSES = ("resolved", "confirmed", "dismissed")
 KINDS = ("element", "error", "network", "note", "idea")
 MISSED_BY = ("tests", "surface", "scan", "audit", "ui", "probes", "trace", "other")
 MAX_RECORD_BYTES = 65536
-MAX_MESSAGE = 500
+MAX_MESSAGE = 4000  # OBS-101: raised from 500; a 4000-char message stays far under MAX_RECORD_BYTES
 MAX_TIMELINE = 50
 MAX_ELEMENTS = observation_fields.MAX_ELEMENTS
 MAX_RELATED = observation_fields.MAX_RELATED
@@ -95,6 +95,7 @@ def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
     if has_el or rec["elements"]:
         observation_fields.sync_primary_element(rec)
     rec["related_ids"] = observation_fields.normalize_related_ids(rec.get("related_ids"))
+    observation_fields.hydrate_traces(rec, MAX_TIMELINE)
     rec.setdefault("schema", 1)
     rec.setdefault("ts", _now())
     return rec
@@ -174,7 +175,7 @@ def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
         "elements": rec.get("elements", []), "related_ids": rec.get("related_ids", []),
         "message": rec["message"],
         "recording_id": rec.get("recording_id"), "window": rec.get("window"),
-        "timeline": rec["timeline"], "correlated_traces": [], "root_cause": "", "missed_by": [],
+        "traces": rec.get("traces", []), "timeline": rec["timeline"], "correlated_traces": [], "root_cause": "", "missed_by": [],
         "proposed_guard": "", "resolution": "", "linked_plan": "", "linked_commit": "",
         **{k: str(rec.get(k) or "") for k in observation_fields.PROVENANCE_FIELDS},
         "source_url": rec.get("source_url", ""), "history": [],
@@ -204,8 +205,7 @@ def add_observation(workspace: Path, raw: dict[str, Any]) -> tuple[dict[str, Any
     else:
         entry["occurrence_count"] = entry.get("occurrence_count", 1) + 1
         entry["last_seen"] = rec["ts"]
-        if entry.get("recording_id") is None and rec.get("recording_id"):
-            entry["recording_id"], entry["window"] = rec["recording_id"], rec.get("window")
+        observation_fields.merge_dedup_record(entry, rec)
         if entry["status"] in ("resolved", "confirmed"):
             entry["history"].append({"ts": rec["ts"], "from": entry["status"], "to": "open", "note": "recurrence"})
             entry["status"] = "open"

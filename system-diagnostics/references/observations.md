@@ -28,6 +28,12 @@ For an audit (`/frontier-architect audit`, or the project's FOR AUDITS prompt):
 
 Under Claude Code, `ask_question` is `AskUserQuestion` and `Model: 'flash'` research subagents are `Explore` agents.
 
+## Bug-Class Guards, Brief SPIKEs & HUD Contract
+
+- `diagnose.py scan` runs bug-class guards: `SILENT_SHAPE_SKIP`, `UNSAFE_IMWRITE_FILENAME` and `WIN_DSHOW_REGISTRY_ONLY_ENUM` (Python AST, `ast_guard_rules.py`) plus the `JS_*` runtime rules such as `JS_RAF_DPR_RESIZE` and `JS_VIDEO_SEEK_BEFORE_READY` (`js_guard_rules.py`). Findings carry dual-key IDs and persist to `.diagnostics/defect_catalog.json`.
+- `diagnose.py brief` appends a read-only SPIKEs section from `.frontier/spikes/*/state.json` (active, closed, promoted, stale past the timebox); a malformed ledger entry is skipped, and an empty ledger prints `no SPIKEs recorded`.
+- HUD contract v1: `MAX_MESSAGE=4000` characters per observation message and a `traces[]` array of timelines (`PATCH` `add_trace`, deduped by `recording_id`); see `observation-connector-contract.md`.
+
 ## Privacy
 
 Observations stay in `.diagnostics/` (gitignored) and never leave the machine. The server drops `value`, `password`, `authorization` and `cookie` fields and stores no request or response bodies. `pull` refuses non-loopback URLs unless `--allow-remote`, and then warns. Never enable the flag outside local development, and do not paste raw observation data into external services.

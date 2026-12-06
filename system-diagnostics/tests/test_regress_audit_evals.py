@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Eval parity findings (``regress_checks.eval_parity``)."""
+
+import json
+import unittest
+
+from _regress_fixtures import RepoCase, commit, needs_git, write
+import regress_checks as rc
+
+CASE = {"id": 0, "prompt": "p", "expectations": ["a", "b"]}
+
+
+def evals(*cases: dict) -> str:
+    return json.dumps({"skill_name": "s", "evals": list(cases)})
+
+
+@needs_git
+class TestEvalParity(RepoCase):
+    def run_parity(self, base_evals: str, head_evals: str, base_trig: str = "[]", head_trig: str = "[]", modes: dict | None = None) -> set[str]:
+        write(self.root, "s/SKILL.md", "# s\n")
+        write(self.root, "s/evals/evals.json", base_evals)
+        write(self.root, "s/evals/trigger_eval.json", base_trig)
+        base = commit(self.root)
+        write(self.root, "s/evals/evals.json", head_evals)
+        write(self.root, "s/evals/trigger_eval.json", head_trig)
+        head = commit(self.root)
+        return {f["kind"] for f in rc.eval_parity(self.root, base, head, ["s"], "skills", modes or {})}
+
+    def test_removed_eval(self) -> None:
+        self.assertIn("removed-eval", self.run_parity(evals(CASE), evals()))
+
+    def test_loosened_eval(self) -> None:
+        loose = {**CASE, "expectations": ["a"]}
+        self.assertEqual(self.run_parity(evals(CASE), evals(loose)), {"loosened-eval"})
+
+    def test_trigger_shrank(self) -> None:
+        self.assertEqual(self.run_parity(evals(CASE), evals(CASE), '[{"q":1},{"q":2}]', '[{"q":1}]'), {"trigger-shrank"})
+
+    def test_uncovered_mode_and_covered_mode(self) -> None:
+        self.assertEqual(self.run_parity(evals(CASE), evals(CASE), modes={"s": ["brandnew"]}), {"uncovered-mode"})
+        covered = {**CASE, "prompt": "run the brandnew mode"}
+        self.assertEqual(self.run_parity(evals(CASE), evals(covered), modes={"s": ["brandnew"]}), set())
+
+    def test_new_cli_modes_attributed_to_skill(self) -> None:
+        write(self.root, "s/SKILL.md", "# s\n")
+        write(self.root, "s/scripts/cli.py", 'sub.add_parser("old")\n')
+        base = commit(self.root)
+        write(self.root, "s/scripts/cli.py", 'sub.add_parser("old")\nsub.add_parser(\n    "fresh-mode")\n')
+        head = commit(self.root)
+        self.assertEqual(rc.new_cli_modes(self.root, base, head, ["s"]), {"s": ["fresh-mode"]})
+
+
+if __name__ == "__main__":
+    unittest.main()

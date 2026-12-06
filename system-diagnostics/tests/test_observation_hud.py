@@ -114,7 +114,7 @@ if (mode === 'pick') {
   for (let i = 0; i < 60; i++) H.log('click', '#b' + i);
   out.tlLen = H.timeline.length; out.tlFirst = H.timeline[0].target;
   H.lastPick = { selector: '#b', rect: {x: 0, y: 0, w: 1, h: 1}, attrs: { tag: 'button' } };
-  const rec = H.buildRecord('element', 'm'.repeat(900));
+  const rec = H.buildRecord('element', 'm'.repeat(4500));
   out.rec = { kind: rec.kind, msgLen: rec.message.length, rid: rec.recording_id, tl: rec.timeline.length, page: rec.page_path, schema: rec.schema };
   win.fetch('/api/x?k=v', { headers: { A: 'b' } }).then(() => {
     const tagged = calls[calls.length - 1][1].headers.m;
@@ -204,7 +204,7 @@ class HudLogicTests(unittest.TestCase):
         self.assertEqual(o["attrs"], {"tag": "input", "class": "c", "type": "text", "name": "q", "value_length": 11})
         self.assertRegex(o["rid"], r"^rec-[0-9a-f]{6}$")
         self.assertEqual((o["tlLen"], o["tlFirst"]), (50, "#b10"))
-        self.assertEqual(o["rec"], {"kind": "element", "msgLen": 500, "rid": o["rid"], "tl": 50, "page": "/dash", "schema": 1})
+        self.assertEqual(o["rec"], {"kind": "element", "msgLen": 4000, "rid": o["rid"], "tl": 50, "page": "/dash", "schema": 1})
 
     def test_fetch_tagging_restore_and_post(self):
         o = self.run_mode("enabled")
