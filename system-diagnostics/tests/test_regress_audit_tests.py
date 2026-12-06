@@ -50,6 +50,20 @@ class TestDiscovery(unittest.TestCase):
         found = rp.discover_test_command(self.root)
         self.assertEqual((found["command"], found["status"]), (None, "UNVERIFIED"))
 
+    def test_split_command_preserves_windows_backslashes_and_strips_quotes(self) -> None:
+        self.assertEqual(
+            rp.split_command(r"C:\hostedtoolcache\Python\3.12\python.exe -m unittest", posix=False),
+            [r"C:\hostedtoolcache\Python\3.12\python.exe", "-m", "unittest"],
+        )
+        self.assertEqual(
+            rp.split_command(r'"C:\Program Files\Python312\python.exe" -m unittest', posix=False),
+            [r"C:\Program Files\Python312\python.exe", "-m", "unittest"],
+        )
+        self.assertEqual(
+            rp.split_command('"/usr/local/bin/python 3" -m unittest', posix=True),
+            ["/usr/local/bin/python 3", "-m", "unittest"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,7 +7,6 @@ Never edits skills, never commits, never touches the user's working tree (worktr
 
 import argparse
 import json
-import shlex
 import shutil
 import sys
 import tempfile
@@ -69,7 +68,7 @@ def _test_section(root: Path, resolved: dict[str, Any], args: argparse.Namespace
     """``(test_command, tests, findings)``: discovery (D6), then runs on both refs unless skipped."""
     discovered = profile_mod.discover_test_command(root)
     if args.test_cmd:
-        discovered = {"command": shlex.split(args.test_cmd), "source": "--test-cmd", "status": "detected"}
+        discovered = {"command": profile_mod.split_command(args.test_cmd), "source": "--test-cmd", "status": "detected"}
     tests: dict[str, Any] = {"status": "UNVERIFIED", "reason": "skipped (--no-tests)" if args.no_tests else "no test command discovered"}
     if not discovered["command"] or args.no_tests:
         return discovered, tests, []

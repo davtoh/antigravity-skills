@@ -38,7 +38,7 @@ class TestCli(RepoCase):
 
     def test_new_failure_exit_1_and_worktrees_gone(self) -> None:
         self.feature(FAIL)
-        cmd = f"{sys.executable} -m unittest"
+        cmd = f'"{sys.executable}" -m unittest'
         code, out, _ = run(args(self.root, test_cmd=cmd))
         report = json.loads(out)
         self.assertEqual((code, report["tests"]["delta"], report["profile"]["profile"]), (1, "new failure", "generic"))
@@ -47,7 +47,7 @@ class TestCli(RepoCase):
 
     def test_clean_run_exit_0(self) -> None:
         self.feature(PASS + "\n# tweak\n")
-        code, out, _ = run(args(self.root, test_cmd=f"{sys.executable} -m unittest"))
+        code, out, _ = run(args(self.root, test_cmd=f'"{sys.executable}" -m unittest'))
         self.assertEqual((code, json.loads(out)["findings"]), (0, []))
 
     def test_no_test_command_is_unverified_not_pass(self) -> None:

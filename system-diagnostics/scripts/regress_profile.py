@@ -2,6 +2,7 @@
 """Profile detection, changed-unit listing and test-command discovery for ``regress-audit`` (decision D5/D6)."""
 
 import json
+import os
 import re
 import shlex
 import sys
@@ -84,6 +85,15 @@ def _probe_node(root: Path) -> list[str] | None:
     return ["npm", "test", "--silent"] if script and _NO_TEST not in script else None
 
 
+def split_command(cmd: str, *, posix: bool | None = None) -> list[str]:
+    """Split a CLI command string into argv tokens, preserving Windows backslashes."""
+    use_posix = (os.name != "nt") if posix is None else posix
+    parts = shlex.split(cmd, posix=use_posix)
+    if not use_posix:
+        parts = [p[1:-1] if len(p) >= 2 and p[0] == p[-1] and p[0] in ('"', "'") else p for p in parts]
+    return parts
+
+
 def _probe_agents(root: Path) -> list[str] | None:
     """First command line of the fenced block under an AGENTS.md ``Verification Commands`` heading."""
     text = _read(root / "AGENTS.md")
@@ -92,7 +102,7 @@ def _probe_agents(root: Path) -> list[str] | None:
     for line in (block.group(1).splitlines() if block else []):
         cmd = line.split(" #")[0].strip()
         if cmd and not cmd.startswith("#"):
-            parts = shlex.split(cmd)
+            parts = split_command(cmd)
             if len(parts) > 1 and parts[0] == "sh" and parts[1].endswith(".py"):
                 parts[0] = sys.executable  # AGENTS.md writes `sh x.py`; run Python scripts with Python
             return parts
