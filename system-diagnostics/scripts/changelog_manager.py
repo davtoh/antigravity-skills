@@ -177,7 +177,8 @@ def cmd_changelog_add(args: argparse.Namespace) -> int:
     if shards:
         print(f"[changelog add] Overflow rotated to archive: {rel_arch}/{', '.join(s.name for s in shards)}")
         print(f"  (Tip: Archive location can be customized via '--archive-dir <path>' or by placing archives in 'archive/changelogs' or 'docs/changelogs')")
-    if getattr(args, "commit_hint", True):
+    emit_hint = getattr(args, "commit_hint", True) and not getattr(args, "plan", None)
+    if emit_hint:
         _emit_commit_hint(c_type, c_title, c_summary, clean_files, is_git=is_git)
     return 0
 

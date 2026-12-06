@@ -171,8 +171,22 @@ class TestCliSubcommands(unittest.TestCase):
         self.assertEqual(args.type, "added")
         self.assertEqual(args.scope, "timestamps")
         self.assertEqual(args.plan, "demo_plan")
-        with patch("sys.stdout", new_callable=io.StringIO):
+        with patch("sys.stdout", new_callable=io.StringIO) as out_plan:
             self.assertEqual(changelog_manager.cmd_changelog(args), 0)
+            self.assertNotIn("=== Suggested Git Commit ===", out_plan.getvalue())
+
+    def test_add_suppresses_commit_hint_only_when_plan_is_set(self):
+        parser = changelog_manager.argparse.ArgumentParser()
+        sub = parser.add_subparsers(dest="subcommand")
+        changelog_manager.register_parser(sub)
+        args_no_plan = parser.parse_args(["changelog", "add", "--path", str(self.root), "--title", "No plan"])
+        with patch("sys.stdout", new_callable=io.StringIO) as out_default:
+            self.assertEqual(changelog_manager.cmd_changelog(args_no_plan), 0)
+            self.assertIn("=== Suggested Git Commit ===", out_default.getvalue())
+        args_with_plan = parser.parse_args(["changelog", "add", "--path", str(self.root), "--plan", "my_plan", "--title", "With plan"])
+        with patch("sys.stdout", new_callable=io.StringIO) as out_plan:
+            self.assertEqual(changelog_manager.cmd_changelog(args_with_plan), 0)
+            self.assertNotIn("=== Suggested Git Commit ===", out_plan.getvalue())
 
 
 if __name__ == "__main__":
