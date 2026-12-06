@@ -74,6 +74,25 @@ class TestRetroHistory(unittest.TestCase):
         args = plan_engine.build_parser().parse_args(["retrospective", "demo", "--learn-project", "Export window globals"])
         self.assertEqual(args.learn, "Export window globals")
 
+    def test_evidence_alias_and_runtime_trace_digest_merge(self) -> None:
+        import plan_digest as pd
+        p = plan_engine.build_parser()
+        self.assertEqual(p.parse_args(["advance", "demo", "--evidence", "34 passed"]).note, "34 passed")
+        self.assertEqual(p.parse_args(["retrospective", "demo", "--evidence", "clean run"]).went_well, "clean run")
+        (self.root / ".TODO").mkdir()
+        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
+        plan_engine.main(["init", ".TODO/demo.md"], root=self.root)
+        diag = self.root / ".diagnostics"
+        (diag / "runs" / "r1").mkdir(parents=True)
+        (diag / "runs" / "r1" / "state.json").write_text(json.dumps({"id": "r1", "command": "ci", "status": "timeout", "exit_code": 124}), encoding="utf-8")
+        (diag / "trace_catalog.json").write_text(json.dumps({"issues": [
+            {"id": "TRC-001", "status": "active", "origin": "live", "exception_type": "TimeoutError",
+             "culprit_file": "app/probe.py", "culprit_line": 42, "sample_messages": ["Camera probe timed out"]},
+        ]}), encoding="utf-8")
+        d = pd.build_digest(self.root, "demo")
+        self.assertTrue(any("Runtime trace (TRC-001)" in e for e in d["escalations"]))
+        self.assertTrue(any("Tracked run timeout (r1)" in g for g in d["tool_gaps"]))
+
 
 if __name__ == "__main__":
     unittest.main()

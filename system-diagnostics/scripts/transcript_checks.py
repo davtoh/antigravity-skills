@@ -147,6 +147,14 @@ def extract_user_correction(content: str, idx: int, acc: dict[str, Any], cues: d
         acc["user_corrections"].append(f"step {idx}: {clean_req[:110]}")
 
 
+def _append_commit_hint_flag(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
+    """Flag sessions that edited or wrote files without emitting a commit-hint block."""
+    tc = r.get("tool_calls") or {}
+    edits = sum(int(tc.get(k, 0)) for k in ("edit_file", "write_file", "Edit", "Write"))
+    if edits > 0 and not r.get("has_commit_hint") and not r.get("awaiting_user_answer"):
+        notes.append(f"- FLAG {cid8}: {edits} file edit/write call(s) without commit-hint block")
+
+
 def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     """Append waste flags, failure samples, repeated reads, and user corrections for one row."""
     if r.get("awaiting_user_answer"):
@@ -164,6 +172,7 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
         notes.append(f"- FLAG {cid8}: {r['cdp_live_failures']} CDP --live handshake failure(s) (Chrome Allow prompt missed/stale DevToolsActivePort)")
     if r.get("changelog_adds", 0) >= 2:
         notes.append(f"- FLAG {cid8}: {r['changelog_adds']} changelog add calls in one session (premature fix clutter)")
+    _append_commit_hint_flag(r, cid8, notes)
     if (r.get("failures") or {}).get("read_fail", 0) >= 2:
         notes.append(f"- FLAG {cid8}: {r['failures']['read_fail']} read_fail path-guess errors (use git grep/surface first)")
     cli_errs = max(int(r.get("tooling_cli_fails") or 0), sum(1 for s in (r.get("failure_samples") or []) if "plan_engine.py" in s and "error:" in s))

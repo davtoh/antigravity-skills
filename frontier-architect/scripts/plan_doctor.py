@@ -184,6 +184,6 @@ def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
 def register_plan_doctor_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
     """Register the ``plan-doctor`` subcommand on plan_engine."""
     p = sub.add_parser("plan-doctor", parents=[root_parent], help="Dry-run report of plan drift; --fix applies with undo records")
-    p.add_argument("--fix", choices=(*FIXES, "all"), default=None, help="Apply this fix category (omit for dry run)")
+    p.add_argument("--fix", nargs="?", const="all", choices=(*FIXES, "all"), default=None, help="Apply this fix category (default 'all' when flag given bare; omit for dry run)")
     p.add_argument("--undo", metavar="RUN_ID", default=None, help="Restore a previous run ('latest' for newest)")
     p.add_argument("--json", action="store_true", help="Output JSON")

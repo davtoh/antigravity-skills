@@ -30,8 +30,8 @@ The recipe follows the **runtime**, not the logs: a Claude session may audit Ant
 
 ## 3. The five parts (same in both recipes)
 
-1. Chronology and before/after skill evolution.
-2. Root-cause matrix: agent mistakes vs tooling bugs vs real product bugs.
-3. Learning scaffold audit (`LEARNING_SCAFFOLD.md`, `LEARN_QUEUE.md`, `/learn` candidates) with the rules-file size check.
-4. Plan granularity and master-roadmap alignment.
-5. Deliverable `learning_proposal*.md` plus the decision questions.
+1. **Chronology, before/after skill evolution, and Prior-Retro Closure Audit:** compare `retro-history trend` tags and the prior retrospective's proposals against the audited sessions, marking each prior defect `Fixed` vs `Recurring (ESCALATE)`.
+2. **Root-cause matrix & Token-Waste vs Effectiveness Ledger:** classify agent mistakes vs tooling bugs vs real product bugs vs tooling false positives, and break down effective work vs token waste (repeated reads `>= 3x`, subagent overlap reads, verifier timeouts, CLI arg errors, single-milestone bloat).
+3. **Learning scaffold & Unsolicited Runtime Telemetry Sweep:** audit `LEARNING_SCAFFOLD.md`, `LEARN_QUEUE.md`, and the rules-file size cap (`24,000` bytes). **Even when the user did not ask**, run `diagnose.py traces --path <repo>`, `diagnose.py runs list --path <repo>` (flagging `timeout`/`exit=124` and orphaned `running` runs), `diagnose.py observations list --path <repo>`, `diagnose.py scan --path <repo>`, and `git status -s` across touched repos so runtime crashes, deadlocks/hangs, quarantined defects, and uncommitted fixes are surfaced automatically.
+4. **Plan granularity, master-roadmap alignment, and Adaptive Signal Probes:** check milestone step budgets (`~40–90` ideal vs `> 120` bloated), pre-plan separation, and auto-investigate every `CORRECTION`, `TIMEOUT`, `has_commit_hint: false` on file-editing sessions, and `Retrospective integrity` warning.
+5. **Deliverable `learning_proposal*.md`, Coverage Check & Recipe Evolution Gate:** ask one decision per proposed diff, **ask whether automated checks captured every issue experienced in the sessions (inspecting any uncaptured gap and proposing a permanent check in `retrospective-recipe.md` or SSOT scripts)**, and close with the open-review question.

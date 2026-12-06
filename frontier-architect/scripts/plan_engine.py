@@ -309,7 +309,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_adv = sub.add_parser("advance", parents=[plan_parent], help="Check off tasks and advance milestone")
     p_adv.add_argument("--milestone", type=int, help="Milestone number to complete")
     p_adv.add_argument("--commit", help="Commit SHA to record")
-    p_adv.add_argument("--note", "--notes", "--summary", dest="note", default=None, help="Optional milestone completion summary note")
+    p_adv.add_argument("--note", "--notes", "--summary", "--evidence", dest="note", default=None, help="Optional milestone completion summary note")
     p_adv.add_argument("--no-sync-parent", action="store_true", help="Skip auto-advancing parent master milestone when child plan completes")
     add_retrospective_parser(sub, plan_parent)
     p_look = sub.add_parser("lookup", parents=[root_parent], help="Search past plans and decisions")

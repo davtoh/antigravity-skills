@@ -172,11 +172,24 @@ def _install_sigterm() -> Any:
     return None
 
 
-def _start_timer(run: Run, timeout: float | None) -> threading.Timer | None:
+def _record_timeout_trace(root: Path, run: Run, timeout: float | None = None) -> None:
+    """Persist timed-out tracked runs into `.diagnostics/trace_catalog.json` for retro discovery."""
+    try:
+        import trace_recorder
+
+        exc = TimeoutError(f"Tracked command '{run.state.get('command')}' timed out" + (f" after {timeout}s" if timeout else ""))
+        ctx = {"run_id": run.id, "command": run.state.get("command"), "log": str(run.log_path), "exit_code": 124}
+        trace_recorder.record_exception(exc, context=ctx, workspace_root=root)
+    except Exception:
+        pass
+
+
+def _start_timer(root: Path, run: Run, timeout: float | None) -> threading.Timer | None:
     if not timeout:
         return None
     def _expire() -> None:
         run.finish("timeout", 124)
+        _record_timeout_trace(root, run, timeout)
         fd = run.out_fd if run.out_fd is not None else 1  # caller's stdout, even under quiet
         try:
             os.write(fd, (format_summary(run) + "\n").encode("utf-8", "replace"))
@@ -211,7 +224,7 @@ def run_tracked(
     run = Run(root, command)
     prior_active, ACTIVE = ACTIVE, run
     run.update(status="running", stage="running")
-    timer = _start_timer(run, timeout)
+    timer = _start_timer(root, run, timeout)
     old_handler = _install_sigterm()
     try:
         with _capture(run.log_path, quiet, run):
@@ -223,6 +236,8 @@ def run_tracked(
         if old_handler is not None:
             signal.signal(signal.SIGTERM, old_handler)
     run.finish(status, code)
+    if status == "timeout":
+        _record_timeout_trace(root, run, timeout)
     if quiet:
         print(format_summary(run), file=summary_out or sys.stdout)
     return code

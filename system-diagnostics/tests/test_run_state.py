@@ -91,6 +91,8 @@ class TestRunState(unittest.TestCase):
         self.assertEqual(proc.returncode, 124)
         s = self._only_state()
         self.assertEqual((s["status"], s["exit_code"]), ("timeout", 124))
+        tc = json.loads((self.root / ".diagnostics" / "trace_catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(tc["issues"][0]["exception_type"], "TimeoutError")
 
     def test_list_runs_skips_corrupt_state(self) -> None:
         run_state.run_tracked(self.root, "good", lambda r: 0)
@@ -131,6 +133,8 @@ class TestRunState(unittest.TestCase):
         self.assertEqual(run_state.run_tracked(self.root, "tests", lambda r: 124), 124)
         s = self._only_state()
         self.assertEqual((s["status"], s["exit_code"]), ("timeout", 124))
+        tc = json.loads((self.root / ".diagnostics" / "trace_catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(tc["issues"][0]["exception_type"], "TimeoutError")
 
 
 class TestRunsCli(unittest.TestCase):
@@ -173,7 +177,9 @@ class TestRunsCli(unittest.TestCase):
         runs_cli.register_parser(sub)
         for argv in (
             ["runs", "list", "--root", str(self.root), "--json"],
+            ["runs", "list", "--path", str(self.root), "--json"],
             ["runs", "--root", str(self.root), "--json", "list"],
+            ["runs", "--path", str(self.root), "list"],
             ["runs", "status", "rid1", "--root", str(self.root), "--json"],
             ["runs", "tail", "rid1", "--lines", "10", "--root", str(self.root)],
         ):

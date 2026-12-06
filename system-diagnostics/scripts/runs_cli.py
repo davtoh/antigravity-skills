@@ -13,10 +13,10 @@ import run_state
 
 def register_parser(sub: Any) -> None:
     p = sub.add_parser("runs", help="Inspect tracked runs (.diagnostics/runs/<id>/state.json)")
-    p.add_argument("--root", default=".", help="Repo root holding .diagnostics/ (default: cwd)")
+    p.add_argument("--root", "--path", dest="root", default=".", help="Repo root holding .diagnostics/ (default: cwd)")
     p.add_argument("--json", action="store_true", help="Output JSON")
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--root", default=argparse.SUPPRESS, help="Repo root holding .diagnostics/ (default: cwd)")
+    common.add_argument("--root", "--path", dest="root", default=argparse.SUPPRESS, help="Repo root holding .diagnostics/ (default: cwd)")
     common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output JSON")
     rs = p.add_subparsers(dest="runs_action")
     rs.add_parser("list", parents=[common], help="List runs, newest first")

@@ -214,6 +214,47 @@ def _load_entries(root: Path, ps: dict[str, Any]) -> list[dict[str, Any]]:
     return entries
 
 
+def _merge_runtime_diagnostics(root: Path, escalations: list[str], tool_gaps: list[str]) -> None:
+    """Fold active `.diagnostics/trace_catalog.json` crashes and timed-out `runs/` into digest lists."""
+    tc_path = root / ".diagnostics" / "trace_catalog.json"
+    if tc_path.is_file():
+        issues = sorted([
+            i for i in (load_json(tc_path, {}).get("issues") or [])
+            if i.get("status") == "active" and i.get("origin") != "test"
+            and not str(i.get("culprit_file") or "").replace("\\", "/").startswith("tests/")
+            and "unittest/mock.py" not in str(i.get("culprit_file") or "").replace("\\", "/")
+            and "MagicMock" not in str((i.get("sample_messages") or [""])[-1])
+        ], key=lambda x: str(x.get("last_seen") or ""), reverse=True)
+        for i in issues[:2]:
+            msg = str((i.get("sample_messages") or [""])[-1])[:80]
+            line = f"Runtime trace ({i.get('id')}): {i.get('exception_type')} at {i.get('culprit_file')}:{i.get('culprit_line')} — {msg}"
+            if line not in escalations:
+                escalations.append(line)
+        if len(issues) > 2:
+            more = f"Runtime traces: +{len(issues) - 2} additional active TRC-* issue(s) in .diagnostics/trace_catalog.json"
+            if more not in escalations:
+                escalations.append(more)
+    runs_dir = root / ".diagnostics" / "runs"
+    if runs_dir.is_dir():
+        for sp in sorted(runs_dir.glob("*/state.json"), reverse=True)[:15]:
+            st = load_json(sp, {})
+            if st.get("status") == "timeout" or st.get("exit_code") == 124:
+                gap = f"Tracked run timeout ({st.get('id')}): '{st.get('command')}' exited 124 (run `diagnose.py runs tail {st.get('id')}`)"
+                if gap not in tool_gaps:
+                    tool_gaps.append(gap)
+
+
+def _persist_followup_cids(root: Path, ps: dict[str, Any], entry_cids: list[str], saved_followups: list[str], cids: list[str] | None, rows: list[dict[str, Any]] | None, backfill: bool) -> list[str]:
+    """Persist new valid followup CIDs into active plan state when backfilling."""
+    if not (backfill and cids and ps["status"] != "completed" and rows):
+        return saved_followups
+    merged = _dedupe_cids([*saved_followups, *[r["cid"] for r in rows if not r.get("missing") and r.get("cid") and r["cid"] not in entry_cids]])
+    if merged != saved_followups:
+        ps["followup_cids"] = merged
+        save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
+    return merged
+
+
 def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, brain_dir: str | None = None, backfill: bool = False) -> dict[str, Any] | None:
     """Assemble the digest dict, or None when the plan cannot be resolved."""
     plan_p = resolve_plan_path(root, plan)
@@ -233,15 +274,10 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
     saved_followups = [str(c) for c in (ps.get("followup_cids") or []) if c]
     extra_cids = _dedupe_cids([*saved_followups, *([] if (ps["status"] == "completed" and all_recorded) else (cids or []))])
     rows = _transcript_rows(_dedupe_cids([*entry_cids, *extra_cids]), brain_dir)
-    active_fcids = saved_followups
-    if backfill and cids and ps["status"] != "completed" and rows:
-        valid_cids = [r["cid"] for r in rows if not r.get("missing") and r.get("cid")]
-        merged_fcids = _dedupe_cids([*saved_followups, *[c for c in valid_cids if c not in entry_cids]])
-        if merged_fcids != saved_followups:
-            ps["followup_cids"] = active_fcids = merged_fcids
-            save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
+    active_fcids = _persist_followup_cids(root, ps, entry_cids, saved_followups, cids, rows, backfill)
     promote_transcript_findings(rows, skill_learns, escalations)
     merge_debug_retro_items(root, learns, skill_learns, escalations, cids=_dedupe_cids([*entry_cids, *active_fcids]))
+    _merge_runtime_diagnostics(root, escalations, tool_gaps)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
     return {
         "slug": ps["slug"], "title": ps["title"], "status": ps["status"],
