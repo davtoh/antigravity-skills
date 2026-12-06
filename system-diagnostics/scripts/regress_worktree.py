@@ -49,10 +49,10 @@ def collect_tests(tree: Path) -> set[str]:
 def parse_counts(log: str) -> dict[str, int]:
     """Pass/fail/skip counts from unittest or pytest summaries (zeros when neither is recognised)."""
     counts = {"passed": 0, "failed": 0, "skipped": 0}
-    ran = re.search(r"^Ran (\d+) tests?", log, re.M)
+    ran = re.findall(r"^Ran (\d+) tests?", log, re.M)
     if ran:
-        total = int(ran.group(1))
-        bad = sum(int(n) for k, n in re.findall(r"(failures|errors)=(\d+)", log))
+        total = sum(int(n) for n in ran)
+        bad = sum(int(n) for _k, n in re.findall(r"(failures|errors)=(\d+)", log))
         skipped = sum(int(n) for n in re.findall(r"skipped=(\d+)", log))
         counts.update(failed=bad, skipped=skipped, passed=max(total - bad - skipped, 0))
         return counts
@@ -93,14 +93,33 @@ def classify_delta(base: dict[str, Any], head: dict[str, Any]) -> str:
     return "unchanged" if b_ok else "still failing"
 
 
+def _partition_relocations(removed: list[str], added: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """Separate moved/split tests (same test name in a different file) from true removals/additions."""
+    added_by_name: dict[str, list[str]] = {}
+    for item in added:
+        added_by_name.setdefault(item.rsplit("::", 1)[-1], []).append(item)
+    truly_removed: list[str] = []
+    relocated: list[str] = []
+    for item in removed:
+        name = item.rsplit("::", 1)[-1]
+        targets = added_by_name.get(name)
+        if targets:
+            relocated.append(f"{item} -> {targets.pop(0)}")
+        else:
+            truly_removed.append(item)
+    truly_added = sorted(item for items in added_by_name.values() for item in items)
+    return truly_removed, truly_added, relocated
+
+
 def compute_delta(base_tests: set[str], head_tests: set[str], base_run: dict[str, Any], head_run: dict[str, Any]) -> dict[str, Any]:
-    """Delta table row: status class, tests added/removed and the weakened flag (removed or more skips)."""
-    removed, added = sorted(base_tests - head_tests), sorted(head_tests - base_tests)
+    """Delta table row: status class, tests added/removed/relocated and the weakened flag (removed or more skips)."""
+    removed, added, relocated = _partition_relocations(sorted(base_tests - head_tests), sorted(head_tests - base_tests))
     more_skips = head_run.get("counts", {}).get("skipped", 0) > base_run.get("counts", {}).get("skipped", 0)
     return {
         "delta": classify_delta(base_run, head_run),
         "tests_added": added,
         "tests_removed": removed,
+        "tests_relocated": relocated,
         "weakened": bool(removed) or more_skips,
         "more_skips": more_skips,
     }

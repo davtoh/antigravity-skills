@@ -22,7 +22,7 @@ This skill was authored in Antigravity (Gemini) vocabulary. When running under C
 | `AGENTS.md` / `.agents/rules/` | `CLAUDE.md` (a one-line `@AGENTS.md` import keeps one source of truth) |
 | "no interactive user" / `/goal` / subagent mode | Headless `claude -p`, `/loop`, cron or any subagent: state assumptions in 1–2 lines, keep destructive actions as proposals |
 | `/boost`, `Opus`/`Neon` escalation | Switch tier per [`reasoning-harness.md`](./reasoning-harness.md#5-tier-escalation-which-model-tier-does-what) (`/model`) |
-| `regress-audit-recipe.md` vocabulary: `research` sweep, question tool, backlog | `Agent` `subagent_type: Explore`; `AskUserQuestion` (unattended: state as proposal); backlog is `.TODO/<slug>.md` registered with `plan_engine.py init --backlog --verify "<cmd>"` |
+| `regress-audit-recipe.md` vocabulary: `research` sweep, question tool, backlog | `Agent` `subagent_type: Explore`; `AskUserQuestion` (unattended: state as proposal); backlog is `.TODO/<slug>.md` registered with `plan_engine.py init .TODO/<slug>.md --backlog --verify "<cmd>"` |
 | `TaskCreate` | Optional mirror of `plan_engine.py next` tasks for visibility; `plan_engine.py` stays the source of truth for status |
 
 ## Python interpreter (`<py>`)

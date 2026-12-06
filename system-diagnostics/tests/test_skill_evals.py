@@ -119,6 +119,9 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("max_message=4000",), (r"MAX_MESSAGE=4000",), "HUD MAX_MESSAGE=4000"),
     (("traces[] timelines",), (r"traces\[\]", r"add_trace", r"recording_id"), "HUD traces[] add_trace"),
     (("observation-connector-contract.md",), (r"observation-connector-contract\.md",), "HUD wire contract reference"),
+    (("diagnose.py regress-audit",), (r"regress-audit", r"branch", r"base"), "regress-audit branch-vs-base"),
+    (("detached git worktrees",), (r"worktrees?", r"eval parity", r"contract diff", r"budget delta"), "regress-audit worktree checks"),
+    (("--test-cmd",), (r"--test-cmd", r"--no-tests", r"--timeout", r"--json"), "regress-audit flags & exit codes"),
 ]
 
 

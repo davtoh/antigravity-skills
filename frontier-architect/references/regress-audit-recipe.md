@@ -8,10 +8,10 @@ Audits a branch against a base for **improvements and regressions**: tests, eval
 
 ## Steps
 
-1. **Run the engine** (never ad-hoc `git diff` scripts): `diagnose.py regress-audit [<branch>] [<base>] --root . --json > <scratch>/regress.json`, then read the file (Rule 12: never pipe the verifier). Flags: `--test-cmd`, `--no-tests`, `--timeout`. Exit `0` clean, `1` findings, `2` usage/ref error (report the message; never guess a base).
+1. **Run the engine** (never ad-hoc `git diff` scripts): `diagnose.py regress-audit [<branch>] [<base>] --root . --json > <scratch>/regress.json`, then read the file (Rule 12: never pipe the verifier). Flags: `--test-cmd`, `--no-tests`, `--timeout`. Exit `0` clean or info-only findings, `1` non-info findings (`high`/`medium`/`low`), `2` usage/ref error (report the message; never guess a base).
 2. **Sweep what the engine cannot see**: delegate changed `SKILL.md` and reference files (`> 3-4`) to `research`, `Model: 'flash'` / Claude: `Explore` agent (read-only), looking for edge cases, prose that contradicts a script, and gates described but never wired. Do not re-read what it swept.
 3. **Judge every finding** `Verified` (you re-ran the check or read the cited `file:line` at both refs) or `UNVERIFIED` (assumed, tooling could not run, or `N/A`).
-4. **Per-skill verdict**, one of `Improved` / `Neutral` / `Regressed` / `Unverified`. `Regressed` needs at least one `Verified` finding of severity error or a `new failure` / `tests removed` / `weakened` test delta. `Improved` needs `fixed` tests or added evals with no regressions. Missing evidence is `Unverified`, never `Neutral`.
+4. **Per-skill verdict**, one of `Improved` / `Neutral` / `Regressed` / `Unverified`. `Regressed` needs at least one `Verified` finding of severity `high` (or a `new failure` / `tests removed` / `weakened` test delta); engine severities are `high`, `medium`, `low`, and `info`. `Improved` needs `fixed` tests or added evals with no regressions. Missing evidence is `Unverified`, never `Neutral`.
 5. **Report, then offer a backlog**: findings table (`id`, `check`, `skill`, `kind`, evidence `file:line@ref`), verdicts, test delta. If findings exist, offer (interactive: `ask_question` / `AskUserQuestion`; unattended: state it as a proposal) to write `.TODO/<slug>.md` and register it with `plan_engine.py init .TODO/<slug>.md --backlog --verify "<cmd>"`.
 
 ## Non-skill repos (profile `generic`)

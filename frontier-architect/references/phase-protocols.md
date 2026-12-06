@@ -12,21 +12,21 @@ Loaded on demand from `SKILL.md`. Tool names are Antigravity vocabulary; transla
    - **Bucket D (Multi-Symptom Bug / UI Regression / CPU)** $\rightarrow$ **Phase 1B** (never Bucket A).
    - **Bucket E (Plan Handoff / `continue`)** $\rightarrow$ **Phase 6** (Milestone 1 only, no duplicate artifact).
    - **Non-Plan Large Task Gate**: Touching `>= 3` files or `> 50` steps without `.frontier/` requires `diagnose.py transcript-audit --latest 1 --workspace .` and `### Continuous Learning & Introspective Options`.
-3. **Triage Edge Cases** *(full gates & handoff rules: [`references/triage-protocols.md`](./references/triage-protocols.md))*:
+3. **Triage Edge Cases** *(full gates & handoff rules: [`triage-protocols.md`](./triage-protocols.md))*:
    - **Execution Intent (`implement`, `continue`, `execute`, `run`)**:
-     - **Zero-Plan-Re-Read Gate**: Run `plan_engine.py status` / `next` (auto-resolves `.frontier/state.json`) and read [`references/cli-cheatsheet.md`](./references/cli-cheatsheet.md) *before* dispatching any `plan_engine.py` shell command or reading the full plan; never call `enter_plan_mode`/`exit_plan_mode` (`EnterPlanMode`/`ExitPlanMode` in Claude), never manually edit checkboxes, and never emit duplicate `RequestFeedback: true` (`.TODO/*.md`) artifacts.
+     - **Zero-Plan-Re-Read Gate**: Run `plan_engine.py status` / `next` (auto-resolves `.frontier/state.json`) and read [`cli-cheatsheet.md`](./cli-cheatsheet.md) *before* dispatching any `plan_engine.py` shell command or reading the full plan; never call `enter_plan_mode`/`exit_plan_mode` (`EnterPlanMode`/`ExitPlanMode` in Claude), never manually edit checkboxes, and never emit duplicate `RequestFeedback: true` (`.TODO/*.md`) artifacts.
      - **Plan-Then-Switch-Model Gate**: Stop immediately after `plan_engine.py init` (`RequestFeedback: true` / Claude: `.TODO/<slug>.md` + `ExitPlanMode`)—**never roll into Milestone 1 code edits in the same turn that scaffolds a Step/child plan**. In Antigravity IDE Plan Mode (`write_file` is blocked until `exit_plan_mode`), finish all read-only audits first, pass the **complete verified plan text** into `exit_plan_mode` **once** (never re-enter Plan Mode) to authorize Step 1 `.TODO/` plan-file creation + `init` ONLY (writing `.TODO/<slug>.md` + `<appDataDir>/brain/<cid>/<slug>.md` with `RequestFeedback: true` and **zero duplicate `read_file`/`Read` sweeps** of subagent-audited files), then emit `/frontier-architect continue <slug>`.
      - **`MASTER STEP PRE-PLAN GATE`**: Read `AGENTS.md` + `docs/architecture/`, run `diagnose.py arch-map --path .`, sweep imports via `research`, create `.TODO/step_<N>_<slug>.md` (`RequestFeedback: true`), register `--parent <master_slug> --milestone <N>`, and include live wiring (`PipelineEngine`/`CameraPool`).
      - **Active Milestone Hygiene**: Delegate `> 3–4` unfamiliar files (or `>= 3` packages) to `research` (`flash`); keep main-thread `read_file < 15` and steps `<= 60`.
-   - **Improvement Intent (`improve`, `enhance`, `refine`, `elevate`)**: **Deepen and detail**—preserve all contracts/parameters and enrich failure recovery, edge cases, lifecycle states, and modularity ([`triage-protocols.md`](./references/triage-protocols.md#1-improvement-intent-improve-enhance-refine-review-elevate)).
-   - **Multi-Skill Co-Invocation (`/app-debugger` / `/refactor-monolith`)**: Act as **Orchestrator of Intent** under a **3 to 5 tool-call ceiling**; share `.refactor/plan.md` with `/refactor-monolith` and enforce the **In-Flight Tool Elevation Protocol** ([`triage-protocols.md`](./references/triage-protocols.md#2-multi-skill-co-invocation-protocol)).
+   - **Improvement Intent (`improve`, `enhance`, `refine`, `elevate`)**: **Deepen and detail**—preserve all contracts/parameters and enrich failure recovery, edge cases, lifecycle states, and modularity ([`triage-protocols.md`](./triage-protocols.md#1-improvement-intent-improve-enhance-refine-review-elevate)).
+   - **Multi-Skill Co-Invocation (`/app-debugger` / `/refactor-monolith`)**: Act as **Orchestrator of Intent** under a **3 to 5 tool-call ceiling**; share `.refactor/plan.md` with `/refactor-monolith` and enforce the **In-Flight Tool Elevation Protocol** ([`triage-protocols.md`](./triage-protocols.md#2-multi-skill-co-invocation-protocol)).
    - **Mixed / Escalated / Unattended / Read-Only**: Split empirical baseline (`app-debugger`) from new design (Phase 2/5); if **Bucket A that grows** (`> 2–3` files, API change, or failed check), stop and **re-triage**; unattended/no interactive user $\rightarrow$ state working assumptions in 1–2 lines and keep Axiom 8 destructive actions as proposals; **read-only or review requests** $\rightarrow$ report without editing.
 
 ---
 
 ### Phase 5: Plan-First Gate, Modularity Budgets & Persistent Memory (`AGENTS.md`)
 
-Before multi-step edits *(full contracts & templates: [`references/plan-contracts.md`](./references/plan-contracts.md))*:
+Before multi-step edits *(full contracts & templates: [`plan-contracts.md`](./plan-contracts.md))*:
 1. **Dual-Write Implementation Plan (`RequestFeedback: true`)**:
    - Use `- [ ] **<file_path>**: <action>` checkboxes; enforce **1-Phase-Per-Turn** (Phase 1 active; Phases 2..N *Deferred to Next Turn / Milestone*).
    - Dual-write to `<appDataDir>/brain/<conversation-id>/<slug>.md` (`RequestFeedback: true`) and `<workspace>/.TODO/<slug>.md` (never `enter_plan_mode`), and register via `plan_engine.py init .TODO/<slug>.md`.
@@ -42,7 +42,7 @@ Before multi-step edits *(full contracts & templates: [`references/plan-contract
 
 ### Phase 6: Plan Execution, Continuation Engine & Closed-Loop Verification
 
-*(Harness: [`references/reasoning-harness.md`](./references/reasoning-harness.md); CLI: [`references/cli-cheatsheet.md`](./references/cli-cheatsheet.md); rubric/sign-off: [`references/plan-contracts.md`](./references/plan-contracts.md).)*
+*(Harness: [`reasoning-harness.md`](./reasoning-harness.md); CLI: [`cli-cheatsheet.md`](./cli-cheatsheet.md); rubric/sign-off: [`plan-contracts.md`](./plan-contracts.md).)*
 
 1. **Plan Continuation (`/frontier-architect continue [plan_or_slug]`)**: Run `plan_engine.py status` and `next` first (never `.frontier/plan_engine.py` or raw `.frontier/state.json`); use `lookup` for history/SHAs. For un-synced master roadmaps, run `plan_engine.py advance <master_slug> --milestone <N>` *before* `next <master_slug>`.
 2. **Pre-Flight Critic Gate**: Audit (1) **Public Surface Invariants & Runtime Types** (avoid `| None` on factory functions like `threading.RLock`—use `Optional[Any]` or string forward-refs), (2) **Defensive Edge Cases**, (3) **Signature-First Test & Probe Rule** (`read_file`/`Read` or `git grep -n "def "` target `__init__`/mixin/service signatures before writing unit tests or `.diagnostics/probes/*.py`, and check existence before reading planned new files), (4) **Modularity Budgets** (run `diagnose.py audit --path <target_files>` *before* editing near-limit files/classes), and (5) **Scenario Verifiers**.

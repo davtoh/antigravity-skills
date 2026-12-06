@@ -85,6 +85,26 @@ class TestDelta(unittest.TestCase):
         self.assertEqual(wt.parse_counts(ut), {"passed": 2, "failed": 2, "skipped": 1})
         self.assertEqual(wt.parse_counts("== 3 passed, 1 failed, 2 skipped in 0.2s =="), {"passed": 3, "failed": 1, "skipped": 2})
 
+    def test_parse_counts_sums_multi_suite_unittest_logs(self) -> None:
+        multi = (
+            "Ran 10 tests in 0.2s\n\nOK (skipped=1)\n"
+            "Ran 25 tests in 0.4s\n\nFAILED (failures=2)\n"
+            "Ran 5 tests in 0.1s\n\nOK\n"
+        )
+        self.assertEqual(wt.parse_counts(multi), {"passed": 37, "failed": 2, "skipped": 1})
+
+    def test_relocated_tests_do_not_flag_weakened(self) -> None:
+        d = wt.compute_delta({"a.py::t1", "a.py::t2"}, {"a.py::t1", "b.py::t2"}, self.run_of("pass"), self.run_of("pass"))
+        self.assertFalse(d["weakened"])
+        self.assertEqual(d["tests_removed"], [])
+        self.assertEqual(d["tests_added"], [])
+        self.assertEqual(d["tests_relocated"], ["a.py::t2 -> b.py::t2"])
+        # 2 removed with same name, only 1 added -> 1 relocated, 1 truly removed -> weakened
+        d2 = wt.compute_delta({"a.py::t1", "c.py::t1"}, {"b.py::t1"}, self.run_of("pass"), self.run_of("pass"))
+        self.assertTrue(d2["weakened"])
+        self.assertEqual(d2["tests_removed"], ["c.py::t1"])
+        self.assertEqual(d2["tests_relocated"], ["a.py::t1 -> b.py::t1"])
+
 
 if __name__ == "__main__":
     unittest.main()

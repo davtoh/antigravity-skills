@@ -199,7 +199,7 @@ def _execute(fn: Callable[[Run], int], run: Run) -> tuple[int, str]:
     except Exception as exc:  # noqa: BLE001 - recorded in the log
         print(f"{type(exc).__name__}: {exc}")
         return 1, "error"
-    return code, ("done" if code == 0 else "error")
+    return code, ("done" if code == 0 else ("timeout" if code == 124 else "error"))
 
 
 def run_tracked(

@@ -52,6 +52,7 @@ class TestSpikeInitAndStatus(SpikeTestBase):
         self.assertEqual(sum(1 for ln in spec.splitlines() if ln[:2] in {f"{i}." for i in range(1, 7)}), 6)
         self.assertNotIn("\r", spec)
         self.assertFalse((self.root / ".TODO").exists())
+        self.assertTrue((self.root / ".frontier" / ".gitignore").is_file())
 
     def test_duplicate_slug_rejected_and_original_untouched(self) -> None:
         self.init()

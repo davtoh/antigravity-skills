@@ -92,41 +92,6 @@ class TestRunState(unittest.TestCase):
         s = self._only_state()
         self.assertEqual((s["status"], s["exit_code"]), ("timeout", 124))
 
-    def test_runs_cli(self) -> None:
-        run_state.run_tracked(self.root, "audit", lambda r: print("x\ny\nz") or 0)
-        rid = self._only_state()["id"]
-        def call(**kw):
-            ns = argparse.Namespace(root=str(self.root), json=False, **kw)
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                rc = runs_cli.cmd_runs(ns)
-            return rc, buf.getvalue()
-        rc, out = call(runs_action="list")
-        self.assertIn(rid, out)
-        rc, out = call(runs_action="status", run_id=rid)
-        self.assertIn('"status": "done"', out)
-        rc, out = call(runs_action="tail", run_id=rid, lines=2)
-        self.assertEqual(out.strip().splitlines(), ["y", "z"])
-        self.assertEqual(call(runs_action="status", run_id="nope")[0], 1)
-
-    def _cli(self, **kw) -> tuple[int, str]:
-        ns = argparse.Namespace(root=str(self.root), json=False, **kw)
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = runs_cli.cmd_runs(ns)
-        return rc, buf.getvalue()
-
-    def test_runs_cli_rejects_traversal_ids(self) -> None:
-        outside = self.root / ".diagnostics" / "secret"
-        outside.mkdir(parents=True)
-        (outside / "state.json").write_text('{"id": "secret"}', encoding="utf-8")
-        run_state.runs_root(self.root).mkdir(parents=True, exist_ok=True)
-        for bad in ("../secret", "..", "a/b", "a\\b", ""):
-            rc, out = self._cli(runs_action="status", run_id=bad)
-            self.assertEqual(rc, 1, bad)
-            self.assertIn("invalid run id", out)
-            self.assertNotIn('"secret"', out)
-
     def test_list_runs_skips_corrupt_state(self) -> None:
         run_state.run_tracked(self.root, "good", lambda r: 0)
         for name, body in (("20000101-000000-bad", "{not json"), ("20000101-000001-arr", "[1, 2]")):
@@ -135,7 +100,6 @@ class TestRunState(unittest.TestCase):
             (d / "state.json").write_text(body, encoding="utf-8")
         runs = run_state.list_runs(self.root)
         self.assertEqual([r["command"] for r in runs], ["good"])
-        self.assertEqual(self._cli(runs_action="list")[0], 0)
 
     def test_quiet_timeout_summary_goes_to_caller_stdout(self) -> None:
         code = (
@@ -162,6 +126,61 @@ class TestRunState(unittest.TestCase):
         run_state.run_tracked(self.root, "outer", outer)
         self.assertEqual(seen, {"inner": True, "outer": True})
         self.assertIsNone(run_state.ACTIVE)
+
+    def test_exit_124_records_timeout_status(self) -> None:
+        self.assertEqual(run_state.run_tracked(self.root, "tests", lambda r: 124), 124)
+        s = self._only_state()
+        self.assertEqual((s["status"], s["exit_code"]), ("timeout", 124))
+
+
+class TestRunsCli(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+
+    def _cli(self, **kw) -> tuple[int, str]:
+        ns = argparse.Namespace(root=str(self.root), json=False, **kw)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = runs_cli.cmd_runs(ns)
+        return rc, buf.getvalue()
+
+    def test_runs_cli(self) -> None:
+        run_state.run_tracked(self.root, "audit", lambda r: print("x\ny\nz") or 0)
+        rid = run_state.list_runs(self.root)[0]["id"]
+        rc, out = self._cli(runs_action="list")
+        self.assertIn(rid, out)
+        rc, out = self._cli(runs_action="status", run_id=rid)
+        self.assertIn('"status": "done"', out)
+        rc, out = self._cli(runs_action="tail", run_id=rid, lines=2)
+        self.assertEqual(out.strip().splitlines(), ["y", "z"])
+        self.assertEqual(self._cli(runs_action="status", run_id="nope")[0], 1)
+
+    def test_runs_cli_rejects_traversal_ids(self) -> None:
+        outside = self.root / ".diagnostics" / "secret"
+        outside.mkdir(parents=True)
+        (outside / "state.json").write_text('{"id": "secret"}', encoding="utf-8")
+        run_state.runs_root(self.root).mkdir(parents=True, exist_ok=True)
+        for bad in ("../secret", "..", "a/b", "a\\b", ""):
+            rc, out = self._cli(runs_action="status", run_id=bad)
+            self.assertEqual(rc, 1, bad)
+            self.assertIn("invalid run id", out)
+            self.assertNotIn('"secret"', out)
+
+    def test_runs_subparsers_accept_root_and_json_after_action(self) -> None:
+        parser = argparse.ArgumentParser()
+        sub = parser.add_subparsers(dest="subcommand")
+        runs_cli.register_parser(sub)
+        for argv in (
+            ["runs", "list", "--root", str(self.root), "--json"],
+            ["runs", "--root", str(self.root), "--json", "list"],
+            ["runs", "status", "rid1", "--root", str(self.root), "--json"],
+            ["runs", "tail", "rid1", "--lines", "10", "--root", str(self.root)],
+        ):
+            args = parser.parse_args(argv)
+            self.assertEqual(args.root, str(self.root), argv)
+            if "--json" in argv:
+                self.assertTrue(args.json, argv)
 
 
 if __name__ == "__main__":
