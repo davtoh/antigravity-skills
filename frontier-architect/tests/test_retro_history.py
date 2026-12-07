@@ -79,6 +79,7 @@ class TestRetroHistory(unittest.TestCase):
         p = plan_engine.build_parser()
         self.assertEqual(p.parse_args(["advance", "demo", "--evidence", "34 passed"]).note, "34 passed")
         self.assertEqual(p.parse_args(["retrospective", "demo", "--evidence", "clean run"]).went_well, "clean run")
+        self.assertEqual(p.parse_args(["retrospective", "demo", "--worked", "helper split"]).went_well, "helper split")
         (self.root / ".TODO").mkdir()
         (self.root / ".TODO" / "demo.md").write_text("# Demo\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
         plan_engine.main(["init", ".TODO/demo.md"], root=self.root)

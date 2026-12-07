@@ -155,7 +155,7 @@ def run_all_tiers(diag: Any, args: argparse.Namespace) -> int:
 
 def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
     """Register `scan`, `scaffold-defect`, `resolve-defect`, and `dismiss-defect` subparsers."""
-    p_scan = subparsers.add_parser("scan", help="Polyglot scan for latent defects, smells, and vulnerabilities")
+    p_scan = subparsers.add_parser("scan", aliases=["defects"], help="Polyglot scan for latent defects, smells, and vulnerabilities")
     p_scan.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Directory or file path(s) to scan (default: current directory)")
     for flag, dest, h in (("--deep", "deep", "Include CSS/SCSS and deeper AST rules"), ("--all", "deep", "Alias for --deep"),
                           ("--prune", "prune", "Purge closed/vanished defects"), ("--json", "json", "Output JSON catalog"),

@@ -302,6 +302,7 @@ def _build_dispatch() -> dict:
         "probe": cmd_probe,
         "audit": cmd_audit,
         "scan": cmd_scan,
+        "defects": cmd_scan,
         "scaffold-defect": cmd_scaffold_defect,
         "resolve-defect": cmd_resolve_defect,
         "dismiss-defect": cmd_dismiss_defect,

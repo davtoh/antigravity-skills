@@ -295,6 +295,19 @@ class TestDualTrackScaffoldingIntegration(unittest.TestCase):
         # No unit test generated for architectural elevation
         self.assertFalse((self.ws / "tests" / "quarantine" / "test_defect_001.py").exists())
 
+    def test_defects_alias_and_relative_catalog_paths(self):
+        import diagnose
+        args = diagnose.build_parser().parse_args(["defects", "--path", str(self.ws)])
+        self.assertEqual(args.subcommand, "defects")
+        self.assertIn("defects", diagnose._build_dispatch())
+        proc = subprocess.run(
+            [sys.executable, str(Path(diagnose.__file__).resolve()), "defects", "--path", str(self.ws)],
+            cwd=self.ws, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(".diagnostics/defect_catalog.json", proc.stdout)
+        self.assertIn(".diagnostics/DEFECT_CATALOG.md", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
