@@ -23,7 +23,7 @@ description: >-
 ### Step 0: Intelligent Architectural Triage Gate & Co-Invocation Protocol
 
 > [!NOTE]
-> **Cross-Conversation Context Inheritance**: Check existence first (`Test-Path .frontier/DEBUG_RETRO.md; Test-Path .diagnostics/DEBUG_RETRO.md` or `ls`) before calling `read_file`—read the last 3 entries if present (prefer `.frontier/DEBUG_RETRO.md`) to avoid `read_fail` turns. From a product workspace, prefix `<config_dir>/` (`%USERPROFILE%\.gemini\config` on Windows, `~/.gemini/config` on POSIX) before `skills/...`.
+> **Cross-Conversation Context Inheritance**: Check existence first (`Test-Path .frontier/DEBUG_RETRO.md; Test-Path .diagnostics/DEBUG_RETRO.md` or `ls`) before calling `read_file`—read the last 3 entries if present (prefer `.frontier/DEBUG_RETRO.md`) to avoid `read_fail` turns. Run `run_diagnose.py brief` and `git log -n 10 --oneline` (record `HEAD` for `--baseline-commit`; see [`references/environment-and-reporting.md`](./references/environment-and-reporting.md)). Prefix `<config_dir>/` before `skills/...` in product repos.
 
 Classify the request before editing:
 - **Pure Bug / Regressed State**: Isolated typo, broken selector, null-check, or layout overflow $\rightarrow$ **Step 1**.
@@ -44,7 +44,7 @@ Present mode options when unspecified:
 - `Backend & Runtime Only - Audit container stats, logs, tracebacks, and tests without browser CDP`
 
 > [!NOTE]
-> If the user already specified the mode (e.g., `"debug the live tab"`, `"headless"`, `"container"`), **skip** `ask_question` and proceed to Step 2. Inside subagents or `/goal` (no user access), never call `ask_question`—use `--headless` or report `UNVERIFIED`. In an interactive parent coordinator, never chain `ui --live` behind another command or background it silently; probe `ui --live --list-tabs` upfront or run `--headless` during edits and call `ask_question` before `--live` (and on handshake `TimeoutError`).
+> If the user already specified the mode (e.g., `"debug the live tab"`, `"headless"`, `"container"`), **skip** `ask_question` and proceed to Step 2. Inside subagents or `/goal` (no user access), never call `ask_question`—use `--headless` or report `UNVERIFIED`. In an interactive parent coordinator, never chain `ui --live` behind another command or background it silently; finish `ask_question` before `ui --live` (30s timeout starts after user reply), check `observations list`, and offer HUD capture or `scaffold-connector --with-observations`.
 
 ### Step 2: Reproduce First (3-Tier & Dynamic Domain Probes)
 
@@ -57,7 +57,7 @@ Establish a failing baseline with `run_diagnose.py` before editing *(full comman
 2. **Tier 2 (Container Runtime & Sync)**:
    - `python skills/app-debugger/scripts/run_diagnose.py container --lines 100 --sync-check <files>` (checks tracebacks, CPU, and host-vs-container MD5 drift).
 3. **Tier 3 (Browser UI & CDP)**:
-   - `run_diagnose.py ui --live --capture-runtime --audit-layout`, `--wait 2.0` (scroll-snap / resting offset settle), `--selectors`, `--eval-file scratch/probe.js`, or `--headless --screenshot scratch/bug_before.jpg`.
+   - `run_diagnose.py ui --live --capture-runtime --audit-layout`, `--wait 2.0`, `--selectors`, `--eval-file scratch/probe.js`, or `--headless --screenshot scratch/bug_before.jpg`. Batch `--live` checks into one `--eval-file` call; delegate multi-step UI manipulation to the `browser` subagent.
 4. **Dynamic Domain Probes & Hardware Diagnostic Routing**:
    - **Discover Workspace Probes First**: Run `run_diagnose.py probe list` in Step 2 to discover `.diagnostics/probes/` (and global probes) and execute via `probe run <name>` before writing ad-hoc checks; promote new probes via `probe new` / `probe save` (never disposable `scratch/` scripts).
    - **Hardware & Device Diagnostic Routing**: For DirectShow locks, OpenCV indices, COM ports, or audio capture, **do NOT invoke browser `ui` CDP**—run native device status or `probe run camera_hardware` under `.venv` (if absent, prompt with [`references/environment-and-reporting.md`](./references/environment-and-reporting.md)). Bound OS driver probes in a daemon thread with an `Event.wait` deadline and record `TimeoutError` in `trace_catalog.json`.
@@ -80,11 +80,11 @@ Verify every target path exists (`os.path.isfile` / `Test-Path`) before filling 
    - Re-run diagnostics (`--capture-runtime`, `hasOverflow: false`, `tests`). Never rely solely on synthetic mocks, blank `--headless` profiles, or `now=100.0` stubs—verify real-clock **single clock-domain parity** (`time.monotonic()` vs `time.time()`) and clean resource release (no lingering DirectShow COM locks, leaked sockets, or orphaned background Python processes).
    - **Test Job & Daemon Cleanup**: Query `manage_task list` and active API job ledgers (`GET /api/.../jobs`), cancel unfinished test jobs, and kill test daemons (`manage_task kill`) before finishing.
    - **Pending User-Verification Gate**: For interactive UI/live-browser/hardware bugs (or retry $\ge 1$, exempting pure deterministic backend/unit-test bugs), report `"Patch Applied — Ready for Live Verification"` with a 1-line check recipe, suppress `Introspective Options` until confirmed, and confirm via `--live` or 1-click `ask_question` before running `diagnose.py changelog add` or claiming `"FIXED"`.
-3. **Resolve Observations After Verification**: Once the fix is `VERIFIED`, close each observation it addressed with `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha>` (triage first with `--root-cause`); never resolve on an unverified patch.
+3. **Observations Lifecycle**: Once a fix is `VERIFIED`, close addressed items via `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha>` (triage first with `--root-cause`); never resolve on an unverified patch. Agents may log unresolved follow-ups with `--source agent --cid <cid>` (`observations confirm` remains human-only).
 4. **Axiom 9 Reporting, `debug-retro` & Continuous Learning**:
-   - Report each tier honestly (`VERIFIED`, `PARTIALLY_VERIFIED (Synthetic Only)`, or `UNVERIFIED`). Run `diagnose.py scan --path <modified_files>` and `diagnose.py commit-hint` (paste `Suggested Commit` verbatim without committing; detail in [`environment-and-reporting.md`](./references/environment-and-reporting.md)).
-   - For non-trivial sessions (`>= 20` steps, `>= 1` retry, or Mac/cross-platform RCA), execute in exact order: (1) `run_diagnose.py debug-retro --symptom ... --cause ... --status <verified|unconfirmed> --cid <cid>` (pass `--plan <slug>` to auto-persist `followup_cids` and backfill `LEARNING_SCAFFOLD.md`; updates `DEBUG_RETRO.md`, `.diagnostics/LEARNING_SCAFFOLD.md`, and `LEARN_QUEUE.md` for `plan_engine.py digest`, and prints `--- Turn-End Echo ---`), then (2) `diagnose.py transcript-audit --latest 1 --workspace .` (never run `transcript-audit` or `digest` *before* `debug-retro`), and echo `### Continuous Learning & Introspective Options` (`transcript-audit`, `plan_engine.py digest`, `/learn`).
-   - Promote reusable CDP/runtime scripts into Chrome-gated `tests/test_*_e2e*.py` tests or `run_diagnose.py probe save` rather than leaving them in `scratch/`.
+   - Report each tier honestly (`VERIFIED`, `PARTIALLY_VERIFIED (Synthetic Only)`, or `UNVERIFIED`). Run `diagnose.py scan --path <modified_files>` and `diagnose.py commit-hint` (paste `Suggested Commit` verbatim; detail in [`environment-and-reporting.md`](./references/environment-and-reporting.md)).
+   - For non-trivial sessions (`>= 20` steps, `>= 1` retry, or Mac/cross-platform RCA), execute in exact order: (1) `run_diagnose.py debug-retro --symptom ... --cause ... --status <verified|unconfirmed> --cid <cid> --baseline-commit <sha>` (`--plan <slug>` persists `followup_cids`, backfills `LEARNING_SCAFFOLD.md`, updates `DEBUG_RETRO.md` & `LEARN_QUEUE.md`, prints `--- Turn-End Echo ---`), then (2) `diagnose.py transcript-audit --latest 1 --workspace .` (never run `transcript-audit` before `debug-retro`), and echo `### Continuous Learning & Introspective Options` (`transcript-audit`, `plan_engine.py digest`, `/learn`).
+   - Promote reusable CDP scripts into Chrome-gated `tests/test_*_e2e*.py` tests or `run_diagnose.py probe save` rather than leaving them in `scratch/`.
 
 ---
 
@@ -92,6 +92,5 @@ Verify every target path exists (`os.path.isfile` / `Test-Path`) before filling 
 
 *(Full protocols: [`references/environment-and-reporting.md`](./references/environment-and-reporting.md); full 18-scenario matrix: [`references/command-matrix.md`](./references/command-matrix.md).)*
 
-- **Dev Server & Watcher Safety**: When `StatReload` / `uvicorn --reload` / `vite` is active, isolate test fixtures, batch **single-pass atomic edits**, use `--headless` for iterative layout audits to avoid repeated permission popups, and follow **reactive task discipline** (never poll `manage_task status`).
-- **Windows & File Hygiene**: Use `cmd /c npx -y ...`, `git grep -n`, inspect `CRLF` vs `LF` line endings before multi-line edits, and never write disposable `scratch/` file-patching scripts on whitespace mismatches.
-- **Dual Output Rules**: Simple single-step bugs $\rightarrow$ concise **inline Markdown** (no artifact overhead); complex multi-symptom bugs $\rightarrow$ **Markdown Artifact** (`RequestFeedback: true`, `UserFacing: true`) with Symptom Matrix and Axiom 9 verification.
+- **Dev Server & Windows Hygiene**: Isolate test fixtures, batch atomic edits, use `--headless` for layout audits, never poll `manage_task status`, use `cmd /c npx -y`, `git grep -n`, and inspect `CRLF` vs `LF` before edits.
+- **Dual Output**: Simple bugs $\rightarrow$ concise inline Markdown; complex multi-symptom bugs $\rightarrow$ **Markdown Artifact** (`RequestFeedback: true`, `UserFacing: true`) with Symptom Matrix and Axiom 9 verification.

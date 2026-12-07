@@ -31,6 +31,24 @@ _USER_REJECTED_RE = re.compile(
     r"|user (?:rejected|declined|cancel+ed) (?:the |this )?(?:tool|command|action|edit)",
     re.I,
 )
+_DEBUG_RETRO_CMD_RE = re.compile(r'(?:^|[\s&;|("\'/\\])(?:run_diagnose|diagnose)\.py["\']?\s+debug-retro(?:\s|$)', re.I)
+_RETRO_META_PROMPT_RE = re.compile(r"^\s*/frontier-architect\s+(?:retrospect(?:ive)?|audit|regress-audit)\b", re.I)
+
+
+def is_debug_retro_cmd(cmd_line: str) -> bool:
+    """Return True only for actual diagnose/run_diagnose debug-retro executions (not grep/help/prose)."""
+    if not cmd_line or re.search(r"(?:--help|\s-h\b|\bgit\s+grep\b|\bSelect-String\b)", cmd_line, re.I):
+        return False
+    return bool(_DEBUG_RETRO_CMD_RE.search(cmd_line))
+
+
+def is_debug_slash_prompt(content: str) -> bool:
+    """Return True when USER_REQUEST invokes /app-debugger (ignoring retrospect/audit meta-prompts)."""
+    m = _USER_REQ_RE.search(content)
+    req = (m.group(1) if m else content).strip()
+    if not req or _RETRO_META_PROMPT_RE.search(req):
+        return False
+    return bool(re.search(r"(?:^|\s)/app-debugger\b", req, re.I))
 
 
 def is_user_rejected(content: str, status: str = "") -> bool:
@@ -180,8 +198,10 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     samples = r.get("failure_samples") or []
     non_tdd_fails = sum(1 for s in samples if not re.search(r"unittest|AssertionError|FAILED\s*\(|plan_engine\.py", s))
     cmd_fails = (int(raw_cmd) if raw_cmd is not None else int(r.get("total_failures") or 0)) - cli_errs
-    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("has_debug_retro"):
+    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("has_debug_retro") and not r.get("is_debug_session"):
         notes.append(f"- FLAG {cid8}: {r['total_failures']} failures without /app-debugger or debug-retro (unescalated thrash)")
+    if r.get("is_debug_session") and int(r.get("steps") or 0) >= 20 and not r.get("has_debug_retro"):
+        notes.append(f"- FLAG {cid8}: /app-debugger session ({r['steps']} steps) missing diagnose.py debug-retro closeout")
     notes += [f"- FAIL {cid8}: {s}" for s in r.get("failure_samples", [])]
     if r.get("plan_mode_calls"):
         notes.append(f"- FLAG {cid8}: called enter/exit_plan_mode ({r['plan_mode_calls']}x)")

@@ -12,7 +12,9 @@ Consult this reference for **dev server reload safety**, **Windows PowerShell/CR
    - Modifying backend or test files in watched directories triggers auto-reloaders (`StatReload`, `uvicorn --reload`, `vite`, `nodemon`), aborting in-flight HTTP/WebSocket requests, disrupting containers, and flooding the user with browser permission prompts.
    - **Isolate Test Fixtures**: Keep test fixtures outside watched application trees.
    - **Single-Pass Atomic Edits**: Batch multi-line edits into a single atomic turn rather than triggering successive reloads.
-   - **Headless Sandbox for Multi-Step Audits**: Use `--headless` for iterative automated layout audits to avoid repeated desktop permission prompts.
+   - **Headless Sandbox & Live CDP Batching**: Use `--headless` for iterative automated layout audits. When `--live` is required, always complete `ask_question` first (so the 30s `--connect-timeout` starts after the user answers), batch all checks into a single `--eval-file` call (1 WebSocket = at most 1 Chrome consent prompt), and delegate multi-step interactive UI manipulation (opening modals/dialogs, clicking tabs) to the persistent `browser` subagent.
+   - **Step 0 Context & Save Points**: Always run `run_diagnose.py brief` and `git log -n 10 --oneline` alongside `DEBUG_RETRO.md`, and pass `--baseline-commit <sha>` to `debug-retro` on closeout.
+   - **Observations Provenance**: Check `observations list` upfront; offer HUD observation capture (`FRONTIER_DEBUG_OBSERVATIONS=1`) or `scaffold-connector --with-observations` when absent. Agents may log unresolved findings via `observations add --kind <error|element|note> --source agent --cid <cid> ...`, while `observations confirm` stays strictly human-only.
 2. **Reactive Task Discipline**:
    - Never poll `manage_task status` or sleep in a loop; background tasks wake up the agent reactively upon completion.
 

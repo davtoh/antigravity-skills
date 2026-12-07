@@ -181,7 +181,7 @@ async def pick_page_target(cdp: CDPSession, target_url: str) -> str:
 
 async def attach_and_run(browser_ws_url: str, args, viewport: tuple[int, int] | None = None) -> int:
     """Connect to a browser-level endpoint, select a page, attach, and run the audit."""
-    connect_timeout = float(getattr(args, "connect_timeout", 15.0) or 15.0)
+    connect_timeout = float(getattr(args, "connect_timeout", 30.0) or 30.0)
     async with await connect_ws(browser_ws_url, timeout=connect_timeout) as ws:
         cdp = CDPSession(ws)
         if args.list_tabs:
@@ -231,15 +231,21 @@ async def run_live(args) -> int | None:
         return None
     port, ws_path = active_port
     browser_ws_url = f"ws://127.0.0.1:{port}{ws_path}"
+    timeout_s = float(getattr(args, "connect_timeout", 30.0) or 30.0)
     try:
         print(f"[CDP] Connecting to live browser ({browser_ws_url})...", file=sys.stderr)
-        print("[CDP] If the browser shows an 'Allow remote debugging?' prompt, click 'Allow'.", file=sys.stderr)
+        print(
+            f"[CDP] If Chrome shows 'Allow remote debugging?', click 'Allow' within {timeout_s:.0f}s "
+            "(batch checks with --eval-file to avoid re-prompting).",
+            file=sys.stderr,
+        )
         return await attach_and_run(browser_ws_url, args)
     except Exception as e:
         reason = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
         print(
-            f"[CDP] Live connection failed ({reason}). Likely causes: the 'Allow remote debugging?' prompt "
-            "was not accepted, or DevToolsActivePort is stale from an earlier session.",
+            f"[CDP] Live connection failed on port {port} after up to {timeout_s:.0f}s ({reason}). "
+            "Likely causes: 'Allow remote debugging?' prompt missed, multiple Chrome profiles/prompts, "
+            "or DevToolsActivePort is stale from an earlier session.",
             file=sys.stderr,
         )
         if args.fallback_headless:
@@ -318,7 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--navigate", action="store_true", help="Force (re)navigation to target URL, e.g. a hard reload after a fix")
     parser.add_argument("--wait", type=float, default=1.5, help="Seconds to wait before inspection")
     parser.add_argument("--stability-ms", type=float, default=0, help="Sample DOMRect layout jitter over N ms during --audit-layout")
-    parser.add_argument("--connect-timeout", type=float, default=15.0, help="Live CDP handshake timeout (seconds)")
+    parser.add_argument("--connect-timeout", type=float, default=30.0, help="Live CDP handshake timeout (seconds)")
     parser.add_argument("--strict", action="store_true", help="Exit code 1 if layout audit contains warnings or horizontal window scroll")
     parser.add_argument("--headless", action="store_true", help="Use isolated auto-cleaned headless browser")
     parser.add_argument("--no-fallback-headless", dest="fallback_headless", action="store_false", help="Fail if live browser unreachable")
