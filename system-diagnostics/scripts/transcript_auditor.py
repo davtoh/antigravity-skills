@@ -249,6 +249,7 @@ def audit_conversation(brain_dir: Path, cid: str) -> dict[str, Any]:
     sub_reads = _collect_subagent_reads(brain_dir, acc["subagent_cids"])
     raw_overlap = sum(1 for p in acc["post_dispatch_reads"] if _matches_any(p, sub_reads) and not _matches_any(p, acc["edited_paths"]))
     doc_only = all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/", "/docs/", "/brain/", "/agents.md", "/.agents/", "/claude.md")) for ep in acc["edited_paths"])
+    acc["plan_only_edits"] = bool(acc["edited_paths"]) and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/", "/brain/")) for ep in acc["edited_paths"])
     acc["overlap_reads"] = 0 if (doc_only and raw_overlap <= 8) else raw_overlap
     return _summarize(cid, steps, planner, acc)
 
@@ -265,8 +266,7 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         "workflow_redirects": acc["workflow_redirects"], "subagents": acc["subagents"],
         "reads_after_subagent": dupes, "reads_while_pending": acc["reads_while_pending"], "subagent_overlap_reads": acc["overlap_reads"],
         "repeated_reads": dict(sorted(repeats.items(), key=lambda kv: -kv[1])[:5]),
-        "parallel_same_file_edits": acc["parallel_same_file_edits"],
-        "plan_mode_calls": max(0, acc["plan_mode_calls"] - 3),
+        "parallel_same_file_edits": acc["parallel_same_file_edits"], "plan_mode_calls": max(0, acc["plan_mode_calls"] - 3),
         "schedule_while_subagent": acc["schedule_while_subagent"], "has_debug_retro": acc["has_debug_retro"],
         "has_commit_hint": acc["has_commit_hint"], "has_learning_block": acc["has_learning_block"],
         "cdp_live_fallbacks": acc["cdp_live_fallbacks"], "cdp_live_failures": acc["cdp_live_failures"], "changelog_adds": acc["changelog_adds"],
@@ -274,7 +274,7 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         **({"user_rejected": acc["user_rejected"]} if acc["user_rejected"] else {}),
         **({"last_tool": acc["last_tool"]} if acc["last_tool"] else {}),
         **({"is_debug_session": True} if acc["is_debug_session"] else {}),
-        **({"awaiting_user_answer": True} if acc["awaiting_user_answer"] else {}),
+        **({"awaiting_user_answer": True} if acc["awaiting_user_answer"] else {}), **({"plan_only_edits": True} if acc.get("plan_only_edits") else {}),
     }
 
 

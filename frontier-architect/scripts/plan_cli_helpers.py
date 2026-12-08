@@ -50,6 +50,8 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
             "Suggested Commit is emitted.\n  Run 'init <path> --backlog --verify \"<cmd>\"' to wrap it, or add "
             "'## Milestone 1' tasks and a verifier by hand. Never hand-write [x] status blocks."
         )
+    empty_m = [f"M{m['index']}" for m in milestones if not m.get("tasks")]
+    zero_warn = f"[plan_engine] ZERO-TASK WARNING: '{ps['slug']}' milestone(s) {', '.join(empty_m)} parsed 0 tasks — check heading levels or task bullets." if empty_m else None
     total_tasks = sum(len(m.get("tasks", [])) for m in milestones)
     unique_files = {p for ms in milestones for t in ms.get("tasks", []) for p in _TASK_PATH_RE.findall(t.get("text", ""))}
     is_master = bool(ps.get("child_plans")) or any(
@@ -62,7 +64,7 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
                 f"with {total_tasks} tasks and {len(unique_files)} files (>6 files / >=10 tasks).\n"
                 "  Split into 2-3 cohesive milestones (~40-70 steps, <=6-8 files each) before execution."
             )
-        return None if is_master else _milestone_overload_warning(ps["slug"], milestones)
+        return zero_warn or (None if is_master else _milestone_overload_warning(ps["slug"], milestones))
     dirs = {path.split("/", 1)[0] for path in unique_files}
     if len(milestones) >= 4 or (len(dirs) >= 3 and total_tasks >= 10):
         return (
@@ -70,7 +72,7 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
             f"{total_tasks} tasks, and {len(dirs)} subsystem prefixes ({', '.join(sorted(dirs)[:4]) or 'multi-area'}).\n"
             f"  Promote to Master Roadmap + Step 1 child plan: plan_engine.py init .TODO/step_1_<slug>.md --parent {ps['slug']} --milestone 1"
         )
-    return _milestone_overload_warning(ps["slug"], milestones)
+    return zero_warn or _milestone_overload_warning(ps["slug"], milestones)
 
 
 def _suggest_slice_tools(target_m: dict[str, Any]) -> list[str]:
@@ -250,6 +252,8 @@ def print_advance_summary(
     """Print the milestone-advance result, turn gate, and user-selectable introspective commands."""
     plan_ref = ps.get("plan_path") or ps.get("slug", "plan")
     print(f"[plan_engine] Advanced Milestone {target_idx} (checked {patched} tasks in {plan_ref}).")
+    if patched == 0 and next((m.get("total_tasks", 0) for m in ps.get("milestones", []) if m.get("index") == target_idx), 0) == 0:
+        print(f"[plan_engine] WARNING: Milestone {target_idx} patched 0 checkboxes (0 parsed tasks) — verify markdown headings/tasks.")
     block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
     shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
@@ -300,7 +304,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--cid", default=None, help="Conversation ID to auto-populate --steps and --retries from transcript")
     p_retro.add_argument("--brain-dir", default=None, help="Optional brain dir override for --cid")
     p_retro.add_argument("--escalate", help="Root cause escalated to /app-debugger")
-    p_retro.add_argument("--learn", "--learn-project", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
+    p_retro.add_argument("--learn", "--learn-project", "--lesson", "--lessons", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
     p_retro.add_argument("--went-well", "--worked", "--did-well", "--notes", "--summary", "--decisions", "--evidence", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")

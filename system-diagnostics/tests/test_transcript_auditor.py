@@ -581,6 +581,25 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         md = ta.format_markdown([row])
         self.assertIn("multi-milestone collapse risk", md)
 
+    def test_plan_only_edits_suppress_missing_commit_hint_flag(self) -> None:
+        _write(self.brain, "preplan-only", [
+            _planner(("write_file", {"Path": ".TODO/step_4.md"})),
+            {"type": "GENERIC", "content": "Created file.", "status": "DONE"},
+            _planner(("write_file", {"Path": "C:\\Users\\User\\.gemini\\antigravity\\brain\\b1\\preplan.md"})),
+            {"type": "GENERIC", "content": "Created file.", "status": "DONE"},
+        ])
+        _write(self.brain, "code-no-hint", [
+            _planner(("edit_file", {"Path": "dashboard/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+        ])
+        row_pre = ta.audit_conversation(self.brain, "preplan-only")
+        row_code = ta.audit_conversation(self.brain, "code-no-hint")
+        self.assertTrue(row_pre.get("plan_only_edits"))
+        self.assertFalse(row_code.get("plan_only_edits", False))
+        md = ta.format_markdown([row_pre, row_code])
+        self.assertNotIn("FLAG preplan-", md)
+        self.assertIn("FLAG code-no-: 1 file edit/write call(s) without commit-hint block", md)
+
 
 if __name__ == "__main__":
     unittest.main()

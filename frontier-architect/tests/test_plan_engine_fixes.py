@@ -209,6 +209,64 @@ class TestPlanEngineFixes(unittest.TestCase):
         master_ps = {"slug": "demo_master_roadmap", "title": "Demo Master", "child_plans": {}}
         self.assertIsNone(assess_plan_scope(overloaded_two_m, master_ps, parent_arg=None))
 
+    def test_h3_subheadings_inside_h2_milestone_parse_and_patch_without_checking_verifier_bullets(self):
+        import io
+        from contextlib import redirect_stdout
+        import plan_engine
+        from plan_parser import parse_plan_markdown, patch_milestone_checkboxes
+
+        md = (
+            "# Step 4 Plan\n\n"
+            "## Milestone 1: First\n\n"
+            "### Goal\nDo first thing.\n\n"
+            "### Tasks\n"
+            "- [ ] **a.py**: task one\n"
+            "- [ ] **b.py**: task two\n\n"
+            "### Verifier\n"
+            "- `diagnose.py tests tests/test_a.py`\n\n"
+            "## Milestone 2: Second\n\n"
+            "### Tasks\n"
+            "- [ ] **c.py**: task three\n\n"
+            "## Scenario Combinations Matrix\n"
+            "| S | T | E |\n|---|---|---|\n| x | y | z |\n"
+        )
+        parsed = parse_plan_markdown(md)
+        self.assertEqual([len(m["tasks"]) for m in parsed["milestones"]], [2, 1])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p = root / ".TODO" / "h3_plan.md"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(md.encode("utf-8"))
+            patched = patch_milestone_checkboxes(p, 1)
+            self.assertEqual(patched, 2)
+            out_md = p.read_text(encoding="utf-8")
+            self.assertIn("- [x] **a.py**: task one", out_md)
+            self.assertIn("- `diagnose.py tests tests/test_a.py`", out_md)
+            self.assertNotIn("- [x] `diagnose.py tests", out_md)
+            self.assertIn("- [ ] **c.py**: task three", out_md)
+
+    def test_retrospective_accepts_lesson_alias_and_zero_task_warns(self):
+        import io
+        from contextlib import redirect_stdout
+        import plan_engine
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p = root / ".TODO" / "empty_m.md"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes("# Empty M\n\n## Milestone 1: Blank\n\nJust prose.\n".encode("utf-8"))
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(plan_engine.main(["init", str(p)], root=root), 0)
+                self.assertEqual(plan_engine.main(["advance", "empty_m", "--milestone", "1"], root=root), 0)
+                self.assertEqual(
+                    plan_engine.main(["retrospective", "empty_m", "--milestone", "1", "--tri", "5", "--steps", "10", "--retries", "0", "--lesson", "Keep it clean"], root=root),
+                    0,
+                )
+            out = buf.getvalue()
+            self.assertIn("ZERO-TASK WARNING", out)
+            self.assertIn("patched 0 checkboxes (0 parsed tasks)", out)
+            self.assertIn("Keep it clean", out)
 
 
 if __name__ == "__main__":

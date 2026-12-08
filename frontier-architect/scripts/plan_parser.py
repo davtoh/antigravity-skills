@@ -26,14 +26,17 @@ VERIFIER_PREFIXES = (
     "python", "pytest", "npm", "cargo", "go test", "unittest",
     "node", "deno", "bun", "mvn", "gradle", "flutter", "dotnet", ".venv",
 )
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+_VERIFIER_SUBHEADING_RE = re.compile(r"^#{3,6}\s+verif", re.IGNORECASE)
 
 
-def _is_section_boundary(line: str) -> bool:
-    """Check if line is a non-milestone section boundary that ends milestone tasks."""
+def _is_section_boundary(line: str, milestone_level: int = 3) -> bool:
+    """Check if line is a non-milestone section boundary at or above ``milestone_level``."""
     if M_REGEX.match(line):
         return False
-    if re.match(r"^#{1,3}\s+", line):
-        return not line.lower().lstrip("#").strip().startswith("scenario")
+    if m := _HEADING_RE.match(line):
+        if len(m.group(1)) <= milestone_level:
+            return not m.group(2).strip().lower().startswith("scenario")
     return False
 
 
@@ -69,13 +72,15 @@ def discover_plans(root: Path) -> list[Path]:
     return unique
 
 
-def _append_milestone_line(line: str, idx: int, current_m: dict[str, Any]) -> bool:
+def _append_milestone_line(
+    line: str, idx: int, current_m: dict[str, Any], milestone_level: int = 3, in_verifier_sub: bool = False,
+) -> bool:
     """Append child plan or task entry to ``current_m``; return True if section boundary ends milestone."""
     if cp_match := CHILD_PLAN_REGEX.match(line):
         current_m["child_plan"] = (cp_match.group(1) or cp_match.group(2)).strip()
         return False
     t_match = TASK_REGEX.match(line)
-    b_match = BULLET_TASK_REGEX.match(line) if not t_match else None
+    b_match = BULLET_TASK_REGEX.match(line) if (not t_match and not in_verifier_sub) else None
     if t_match:
         current_m["tasks"].append({
             "text": t_match.group(4).strip(), "checked": t_match.group(2).lower() == "x",
@@ -86,7 +91,7 @@ def _append_milestone_line(line: str, idx: int, current_m: dict[str, Any]) -> bo
             "text": b_match.group(2).strip(), "checked": False,
             "has_checkbox": False, "line_index": idx,
         })
-    elif _is_section_boundary(line):
+    elif _is_section_boundary(line, milestone_level):
         return True
     return False
 
@@ -97,21 +102,30 @@ def parse_plan_markdown(content: str) -> dict[str, Any]:
     title = next((ln[2:].strip() for ln in lines if ln.startswith("# ")), "Architectural Implementation Plan")
     milestones: list[dict[str, Any]] = []
     current_m: dict[str, Any] | None = None
+    m_level, in_verifier_sub = 3, False
 
     for idx, line in enumerate(lines):
         if m_match := M_REGEX.match(line):
             if current_m:
                 _finalize_milestone(current_m)
                 milestones.append(current_m)
+            m_level, in_verifier_sub = len(m_match.group(1)), False
             current_m = {
                 "index": int(m_match.group(2)), "title": m_match.group(3).strip(),
                 "raw_heading": line, "line_index": idx, "tasks": [],
                 "child_plan": None, "is_complete": False,
             }
-        elif current_m and _append_milestone_line(line, idx, current_m):
-            _finalize_milestone(current_m)
-            milestones.append(current_m)
-            current_m = None
+        elif current_m:
+            if _is_section_boundary(line, m_level):
+                _finalize_milestone(current_m)
+                milestones.append(current_m)
+                current_m = None
+            elif _HEADING_RE.match(line):
+                in_verifier_sub = bool(_VERIFIER_SUBHEADING_RE.match(line))
+            elif _append_milestone_line(line, idx, current_m, m_level, in_verifier_sub):
+                _finalize_milestone(current_m)
+                milestones.append(current_m)
+                current_m = None
 
     if current_m:
         _finalize_milestone(current_m)
@@ -176,29 +190,29 @@ def patch_milestone_checkboxes(plan_path: Path, milestone_index: int) -> int:
     lines = raw.splitlines(keepends=True)
     done_idx = {m["index"] for m in parse_plan_markdown(raw)["milestones"] if m["is_complete"]}
 
-    in_target = False
-    patched_count = 0
-    new_lines = []
+    in_target, m_level, in_verifier_sub = False, 3, False
+    patched_count, new_lines = 0, []
 
     for line in lines:
-        m_match = M_REGEX.match(line)
-        if m_match:
+        if m_match := M_REGEX.match(line):
             idx = int(m_match.group(2))
-            in_target = (idx == milestone_index)
+            in_target, m_level, in_verifier_sub = (idx == milestone_index), len(m_match.group(1)), False
             if in_target:
                 eol = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
                 line = STATUS_TAG_REGEX.sub("", line.rstrip("\r\n")) + eol
             elif idx == milestone_index + 1 and idx not in done_idx and _DEFERRED_TAG_RE.search(line):
                 eol = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
                 line = STATUS_TAG_REGEX.sub("", line.rstrip("\r\n")) + " *(Active)*" + eol
-        elif in_target and _is_section_boundary(line):
+        elif in_target and _is_section_boundary(line, m_level):
             in_target = False
+        elif in_target and _HEADING_RE.match(line):
+            in_verifier_sub = bool(_VERIFIER_SUBHEADING_RE.match(line))
 
         if in_target:
             if TASK_UNCHECKED_REGEX.match(line):
                 line = TASK_UNCHECKED_REGEX.sub(r"\g<1>x\g<2>", line)
                 patched_count += 1
-            elif BULLET_TASK_REGEX.match(line) and not line.strip().startswith(("#", "```", "---", "***")):
+            elif not in_verifier_sub and BULLET_TASK_REGEX.match(line) and not line.strip().startswith(("#", "```", "---", "***")):
                 line = BULLET_TASK_REGEX.sub(r"\g<1>[x] \g<2>", line)
                 patched_count += 1
         new_lines.append(line)

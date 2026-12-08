@@ -167,6 +167,8 @@ def extract_user_correction(content: str, idx: int, acc: dict[str, Any], cues: d
 
 def _append_commit_hint_flag(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     """Flag sessions that edited or wrote files without emitting a commit-hint block."""
+    if r.get("plan_only_edits"):
+        return
     tc = r.get("tool_calls") or {}
     edits = sum(int(tc.get(k, 0)) for k in ("edit_file", "write_file", "Edit", "Write"))
     if edits > 0 and not r.get("has_commit_hint") and not r.get("awaiting_user_answer"):
