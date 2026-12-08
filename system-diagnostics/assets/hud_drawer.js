@@ -1,5 +1,5 @@
 /* Frontier debug HUD, part 4 of 4: Right-side observation drawer + install. */
-var drawerState = { open: false, filter: 'active', sort: 'id_desc', page: 'all', query: '', selectedId: null, items: [], pendingPickObsId: null, drafts: {}, confirmDeleteId: null, lastUndo: null };
+var drawerState = { open: false, filter: 'active', sort: 'id_desc', page: 'all', query: '', selectedId: null, items: [], pendingPickObsId: null, drafts: (H.loadDrawerDrafts ? H.loadDrawerDrafts() : {}), confirmDeleteId: null, lastUndo: null };
 H.drawerState = drawerState;
 
 function findItem(id) {
@@ -42,6 +42,7 @@ function syncDraft(drawer, card) {
   H.drawerUi.updateCount(card, m);
   if (dirty) drawerState.drafts[id] = { kind: k, message: m };
   else delete drawerState.drafts[id];
+  if (H.saveDrawerDrafts) H.saveDrawerDrafts(drawerState.drafts);
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
 }
 H.refreshCounts = function () {
@@ -79,7 +80,7 @@ H.toggleDrawer = function (forceOpen) {
   if (drawerState.open) H.refreshDrawer();
 };
 H.onSaved = function (res) {
-  if (res && res.id) delete drawerState.drafts[res.id];
+  if (res && res.id) { if (H.clearDrawerDraft) H.clearDrawerDraft(res.id); else delete drawerState.drafts[res.id]; }
   if (drawerState.open) H.refreshDrawer();
   else H.refreshCounts();
 };
@@ -161,7 +162,7 @@ function handleDrawerAction(d, act, id, btn) {
     if (mLen > H.MAX_MESSAGE) { setStatus(d, 'Message is ' + mLen + '/' + H.MAX_MESSAGE + ' chars: shorten it before saving (nothing was truncated)'); return; }
     H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mVal }).then(function (res) {
       if (!ok(res)) { setStatus(d, failText(res, 'Save')); return; }
-      delete drawerState.drafts[id];
+      if (H.clearDrawerDraft) H.clearDrawerDraft(id); else delete drawerState.drafts[id];
       setStatus(d, 'Updated ' + id);
       H.refreshDrawer(true);
     });
@@ -248,7 +249,7 @@ function handleDrawerAction(d, act, id, btn) {
   } else if (act === 'delete-confirm') {
     drawerState.confirmDeleteId = null;
     H.deleteObservation(id).then(function () {
-      delete drawerState.drafts[id];
+      if (H.clearDrawerDraft) H.clearDrawerDraft(id); else delete drawerState.drafts[id];
       if (drawerState.selectedId === id) drawerState.selectedId = null;
       setStatus(d, 'Deleted ' + id);
       H.refreshDrawer(true);
@@ -293,5 +294,6 @@ H.buildDrawer = function () {
 
 H.buildPanel();
 H.buildDrawer();
+if (H.initDrafts) H.initDrafts();
 H.refreshCounts();
 win.__FRONTIER_HUD__ = H;

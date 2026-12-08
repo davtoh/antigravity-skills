@@ -38,7 +38,7 @@
 
 ## Milestone 2: Dirty Card & Composer Draft Persistence Across Reloads (`OBS-160`)
 
-- [ ] **system-diagnostics/assets/hud_drawer.js**: Persist `drawerState.drafts` (keyed by origin/observation ID) in `localStorage` on every edit, clear entries on save/discard/delete, and rehydrate dirty card badges/inputs on drawer boot (`OBS-160`).
-- [ ] **system-diagnostics/assets/hud_core.js**: Persist active composer dirty state (note text, kind, picked selector, `editingId`, `parentId`, `pendingTraces`) in `localStorage` and restore on HUD initialization (`OBS-160`).
-- [ ] **system-diagnostics/tests/test_observation_hud_session6.py**: Add round-trip reload tests verifying `drawerState.drafts` and composer dirty state survive simulated page reloads and clear cleanly on save; verify `OBS-151`, `OBS-153`, `OBS-154`, `OBS-160` inside the `intelligent_tracker` workspace after HUD changes land.
-- [ ] **Verifier (HUD Milestone 2)**: Run `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"` and `python system-diagnostics/scripts/diagnose.py audit --path system-diagnostics/assets/hud_drawer.js system-diagnostics/assets/hud_core.js --max-lines 350 --max-fn-lines 40`.
+- [x] **system-diagnostics/assets/hud_drawer.js**: Persist `drawerState.drafts` (keyed by origin/observation ID) in `localStorage` on every edit, clear entries on save/discard/delete, and rehydrate dirty card badges/inputs on drawer boot (`OBS-160`).
+- [x] **system-diagnostics/assets/hud_core.js**: Persist active composer dirty state (note text, kind, picked selector, `editingId`, `parentId`, `pendingTraces`) in `localStorage` and restore on HUD initialization (`OBS-160`).
+- [x] **system-diagnostics/tests/test_observation_hud_session6.py**: Add round-trip reload tests verifying `drawerState.drafts` and composer dirty state survive simulated page reloads and clear cleanly on save; verify `OBS-151`, `OBS-153`, `OBS-154`, `OBS-160` inside the `intelligent_tracker` workspace after HUD changes land.
+- [x] **Verifier (HUD Milestone 2)**: Run `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"` and `python system-diagnostics/scripts/diagnose.py audit --path system-diagnostics/assets/hud_drawer.js system-diagnostics/assets/hud_core.js --max-lines 350 --max-fn-lines 40`.

@@ -181,7 +181,7 @@ H.logObservation = function (kind, message) {
     var editId = H.editingId, patch = { kind: resolvedKind, message: text, elements: picks };
     return H.saveEditWithTraces(editId, patch).then(function (res) {
       if (res && res.http >= 200 && res.http < 300) {
-        H.editingId = null; H.clearPendingTraces(); H.traceCleared = false; H.clearPicks(); H.editTraces = []; H.removedTraces = [];
+        H.editingId = null; H.clearPendingTraces(); H.traceCleared = false; H.clearPicks(); H.editTraces = []; H.removedTraces = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave();
         if (H.onSaved) H.onSaved(res);
         if (H.updateUi) H.updateUi('Saved ' + editId);
       } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -201,7 +201,7 @@ H.logObservation = function (kind, message) {
   }
   return H.post(H.buildRecord(resolvedKind, text)).then(function (res) {
     if (res && res.http >= 200 && res.http < 300) {
-      H.clearPendingTraces(); H.clearPicks(); H.pendingRelated = [];
+      H.clearPendingTraces(); H.clearPicks(); H.pendingRelated = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave();
       if (H.onSaved) H.onSaved(res);
       if (H.updateUi) H.updateUi((res.deduplicated ? 'Updated ' : 'Saved ') + (res.id || 'observation'));
     } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -264,6 +264,7 @@ H.buildPanel = function () {
       else if (!ptHtml && H.finished && !(trs.length && H.finished.restored)) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
       chips.innerHTML = chtml;
     }
+    if (H.saveComposerDraft) H.saveComposerDraft();
   };
   p.addEventListener('click', function (e) {
     var target = e.target, btn = target && target.closest ? target.closest('[data-a]') : target, a = btn && btn.getAttribute ? btn.getAttribute('data-a') : null;
@@ -290,7 +291,7 @@ H.buildPanel = function () {
       }, function () { /* keep text for retry */ });
     }
   });
-  p.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'msg' && H.updateMsgCount) H.updateMsgCount(p); });
+  p.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'msg') { if (H.updateMsgCount) H.updateMsgCount(p); if (H.saveComposerDraft) H.saveComposerDraft(); } });
   H.attachDrag(p);
   (doc.body || doc.documentElement).appendChild(p);
   return p;

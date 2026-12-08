@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-08] refactor: Persist HUD drawer and composer drafts across reloads
+- **Type**: refactor
+- **Files** (6):
+  - `.TODO/debug_hud_session6_backlog.md`
+  - `system-diagnostics/assets/hud_core.js`
+  - `system-diagnostics/assets/hud_drawer.js`
+  - `system-diagnostics/assets/hud_followup.js`
+  - `system-diagnostics/tests/fixtures/hud/ux_session6_drafts_driver.js`
+  - `system-diagnostics/tests/test_observation_hud_session6.py`
+
 ## [2026-12-02] fix: Harden transcript auditor, Claude bg_launch detection, and batch obs show
 - **Type**: fix
 - **Summary**: Included write_file and normalized Windows paths in parallel_same_file_edits, tracked all subagent types in schedule_while_subagent, derived Claude bg_launch from tool_use run_in_background, and aligned observation_cli _show batch error handling with _transition.
