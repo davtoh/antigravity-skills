@@ -41,9 +41,12 @@ def _worse(grade: str, cap: str) -> bool:
     return _GRADE_ORDER.index(base) < _GRADE_ORDER.index(cap)
 
 
-def check_retro_integrity(entries: list[dict[str, Any]]) -> list[str]:
+def check_retro_integrity(entries: list[dict[str, Any]], completed_milestones: int = 0, scope: str = "") -> list[str]:
     """Return human-readable integrity warnings for retrospective entries."""
     issues: list[str] = []
+    if completed_milestones > 0 and len(entries) < completed_milestones:
+        prefix = f"{scope}: " if scope else ""
+        issues.append(f"{prefix}missing retrospective entries ({len(entries)}/{completed_milestones} completed milestones logged)")
     for e in entries:
         tag = (f"{e['_plan']}:" if e.get("_plan") else "") + f"M{e.get('milestone_index')}"
         steps, retries = e.get("steps"), e.get("retries")
@@ -279,11 +282,12 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
     merge_debug_retro_items(root, learns, skill_learns, escalations, cids=_dedupe_cids([*entry_cids, *active_fcids]))
     _merge_runtime_diagnostics(root, escalations, tool_gaps)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
+    completed_count = sum(1 for m in ps["milestones"] if m["status"] == "completed") if not ps.get("child_plans") else 0
     return {
         "slug": ps["slug"], "title": ps["title"], "status": ps["status"],
         "milestones": [{"index": m["index"], "title": m["title"], "status": m["status"], "sha": m.get("commit_sha")} for m in ps["milestones"]],
         "children": [c.get("slug") for c in (ps.get("child_plans") or {}).values()],
-        "retro_entries": len(entries), "backfilled_entries": backfilled, "integrity_issues": check_retro_integrity(entries),
+        "retro_entries": len(entries), "backfilled_entries": backfilled, "integrity_issues": check_retro_integrity(entries, completed_count, ps["slug"]),
         "went_well": went_well, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
         "tool_gaps": tool_gaps, "escalations": escalations,
         "latest_retro_at": max((str(e.get("timestamp") or "") for e in entries), default=""),

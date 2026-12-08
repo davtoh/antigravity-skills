@@ -162,22 +162,20 @@ def load_catalog(workspace: Path) -> dict[str, Any]:
 
 
 def update_defect_status(
-    workspace: Path, defect_id_or_fp: str, new_status: str, note: str = ""
+    workspace: Path, defect_id_or_fp: str, new_status: str, note: str = "", include_resolved: bool = False
 ) -> list[dict[str, Any]]:
-    """Mark one or more comma-separated defect IDs/fingerprints as resolved or dismissed."""
+    """Mark one or more comma-separated defect IDs/fingerprints (or active rule_ids) as resolved or dismissed."""
     defects = load_catalog(workspace).get("defects", [])
     keys = {k.strip().upper() for k in defect_id_or_fp.split(",") if k.strip()}
-    now_iso = datetime.now(timezone.utc).isoformat()
-    updated: list[dict[str, Any]] = []
-
+    now_iso, updated = datetime.now(timezone.utc).isoformat(), []
     for d in defects:
-        if d.get("id", "").upper() in keys or d.get("fingerprint", "").upper() in keys or d.get("rule_id", "").upper() in keys:
-            d["status"] = new_status
-            d["resolved_at"] = now_iso
-            d["resolution"] = note or f"Marked {new_status} via CLI."
-            d["explicit_resolution"] = True
-            updated.append(d)
-
+        explicit = d.get("id", "").upper() in keys or d.get("fingerprint", "").upper() in keys
+        if not (explicit or d.get("rule_id", "").upper() in keys):
+            continue
+        if not explicit and not include_resolved and d.get("status", "quarantined") not in ACTIVE_STATUSES:
+            continue
+        d.update({"status": new_status, "resolved_at": now_iso, "resolution": note or f"Marked {new_status} via CLI.", "explicit_resolution": True})
+        updated.append(d)
     if not updated:
         raise ValueError(f"Defect '{defect_id_or_fp}' not found in catalog ({len(defects)} tracked).")
     save_catalog(workspace, defects, reconcile_scan=False)
@@ -335,7 +333,10 @@ def cmd_status_transition(args: Any, target_status: str) -> int:
     workspace = Path(args.path).resolve() if getattr(args, "path", None) else Path.cwd()
     note = getattr(args, "note", None) or getattr(args, "reason", None) or ""
     try:
-        updated = update_defect_status(workspace, args.id, target_status, note=note)
+        updated = update_defect_status(
+            workspace, args.id, target_status, note=note,
+            include_resolved=getattr(args, "include_resolved", False),
+        )
     except Exception as exc:
         print(f"[diagnose {target_status}-defect] Error: {exc}", file=sys.stderr)
         return 1

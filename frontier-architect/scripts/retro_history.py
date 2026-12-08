@@ -6,6 +6,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+from retro_issues import (
+    close_issue,
+    filter_issues,
+    format_issues_lines,
+    load_issues,
+    parse_metrics,
+    record_corrective,
+    sync_from_record,
+)
+
 HISTORY_REL = Path(".frontier") / "retro_history.jsonl"
 
 
@@ -81,6 +91,7 @@ def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser
     rec.add_argument("--scope", required=True, help="Retrospective scope/slug")
     rec.add_argument("--cids", nargs="+", required=True, help="Audited conversation IDs")
     rec.add_argument("--findings", nargs="*", default=[], help="Normalized defect/finding tags")
+    rec.add_argument("--metrics", nargs="*", default=[], help="Per-finding baseline metrics (e.g. cli_ergonomics_gap=5/11)")
     rec.add_argument("--steps-avg", type=float, default=None, help="Mean execution steps")
     rec.add_argument("--fails-avg", type=float, default=None, help="Mean execution failures")
     rec.add_argument("--audit-json", default="", help="transcript-audit --json output; fills --steps-avg/--fails-avg when omitted")
@@ -93,6 +104,22 @@ def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser
     trd = rsub.add_parser("trend", parents=[root_parent], help="Aggregate finding frequencies and escalate >=2 recurrences")
     trd.add_argument("--window", type=int, default=5, help="Trailing record window (default: 5)")
     trd.add_argument("--json", action="store_true", help="Output JSON")
+    iss = rsub.add_parser("issues", parents=[root_parent], help="List tracked recurring issues, metric history, and clean streaks")
+    iss.add_argument("--status", default="active", choices=["active", "open", "monitoring", "regressed", "closed", "all"], help="Filter issues by status (default: active)")
+    iss.add_argument("--json", action="store_true", help="Output JSON")
+    cor = rsub.add_parser("corrective", parents=[root_parent], help="Record a corrective action against a tracked issue tag")
+    cor.add_argument("--tag", required=True, help="Issue tag (e.g. cli_ergonomics_gap)")
+    cor.add_argument("--action", required=True, help="Corrective action applied")
+    cor.add_argument("--date", default="", help="ISO date (YYYY-MM-DD, defaults to today UTC)")
+    cor.add_argument("--scope", default="", help="Optional retro scope/slug")
+    cor.add_argument("--commit", default="", help="Optional commit SHA")
+    cor.add_argument("--files", nargs="*", default=[], help="Optional modified files")
+    cor.add_argument("--json", action="store_true", help="Output JSON")
+    cls = rsub.add_parser("close", parents=[root_parent], help="Close a tracked issue once clean_streak meets threshold")
+    cls.add_argument("--tag", required=True, help="Issue tag to close")
+    cls.add_argument("--note", default="", help="Optional closure evidence note")
+    cls.add_argument("--force", action="store_true", help="Force closure even if clean_streak < close_threshold")
+    cls.add_argument("--json", action="store_true", help="Output JSON")
 
 
 def audit_averages(path: str) -> tuple[float | None, float | None]:
@@ -122,6 +149,8 @@ def _cmd_record(root: Path, args: argparse.Namespace) -> int:
         "notes": args.notes,
     }
     written, path = record_entry(root, entry, force=args.force)
+    if written:
+        sync_from_record(root, entry, parse_metrics(getattr(args, "metrics", [])))
     payload = {"recorded": written, "path": str(path), "entry": entry}
     if getattr(args, "json", False):
         print(json.dumps(payload, indent=2))
@@ -148,23 +177,61 @@ def _cmd_show(root: Path, args: argparse.Namespace) -> int:
 
 def _cmd_trend(root: Path, args: argparse.Namespace) -> int:
     report = compute_trend(load_entries(root), window=args.window)
+    active_issues = filter_issues(load_issues(root), "active")
+    report["tracked_issues"] = active_issues
     if getattr(args, "json", False):
         print(json.dumps(report, indent=2))
         return 0
     print(f"[retro_history] Trend across {report['inspected']}/{report['total_entries']} record(s) (window={report['window']}):")
     if not report["frequencies"]:
         print("  No finding tags recorded.")
-        return 0
-    for tag, cnt in report["frequencies"].items():
-        flag = "  ESCALATE (recurrence >= 2: fix SSOT tool or recipe rule)" if cnt >= 2 else ""
-        print(f"  {tag:<32} {cnt}{flag}")
+    else:
+        for tag, cnt in report["frequencies"].items():
+            flag = "  ESCALATE (recurrence >= 2: fix SSOT tool or recipe rule)" if cnt >= 2 else ""
+            print(f"  {tag:<32} {cnt}{flag}")
+    if active_issues:
+        print(f"[retro_history] Active tracked issues ({len(active_issues)}):")
+        for ln in format_issues_lines(active_issues):
+            print(ln)
     return 0
+
+
+def _cmd_issues(root: Path, args: argparse.Namespace) -> int:
+    items = filter_issues(load_issues(root), getattr(args, "status", "active"))
+    if getattr(args, "json", False):
+        print(json.dumps(items, indent=2))
+        return 0
+    if not items:
+        print(f"[retro_history] No tracked issues matching status='{args.status}'.")
+        return 0
+    print(f"[retro_history] Tracked issues ({len(items)}, status={args.status}):")
+    for ln in format_issues_lines(items):
+        print(ln)
+    return 0
+
+
+def _cmd_corrective(root: Path, args: argparse.Namespace) -> int:
+    from datetime import datetime, timezone
+    date = (args.date or "").strip() or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    rec = record_corrective(root, args.tag, args.action, date, scope=args.scope, commit=args.commit, files=args.files)
+    if getattr(args, "json", False):
+        print(json.dumps(rec, indent=2))
+        return 0
+    print(f"[retro_history] Recorded corrective for '{rec['tag']}' (status={rec['status']}, fixes={len(rec['correctives'])}).")
+    return 0
+
+
+def _cmd_close(root: Path, args: argparse.Namespace) -> int:
+    ok, msg = close_issue(root, args.tag, note=args.note, force=getattr(args, "force", False))
+    if getattr(args, "json", False):
+        print(json.dumps({"closed": ok, "message": msg}, indent=2))
+    else:
+        print(f"[retro_history] {msg}")
+    return 0 if ok else 1
 
 
 def cmd_retro_history(root: Path, args: argparse.Namespace) -> int:
     action = getattr(args, "retro_action", None) or "show"
-    if action == "record":
-        return _cmd_record(root, args)
-    if action == "trend":
-        return _cmd_trend(root, args)
-    return _cmd_show(root, args)
+    dispatch = {"record": _cmd_record, "trend": _cmd_trend, "issues": _cmd_issues, "corrective": _cmd_corrective, "close": _cmd_close}
+    handler = dispatch.get(action, _cmd_show)
+    return handler(root, args)

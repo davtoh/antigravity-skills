@@ -324,6 +324,29 @@ class TestDefectCatalog(unittest.TestCase):
         proc_green = subprocess.run([sys.executable, "-m", "unittest", str(test_file)], cwd=self.ws, capture_output=True, text=True, check=False)
         self.assertEqual(proc_green.returncode, 0)
 
+    def test_dismiss_by_rule_id_preserves_resolved_unless_include_resolved(self):
+        from defect_catalog import update_defect_status
+
+        d_res = DefectFinding(
+            id="DEFECT-001", fingerprint="DEF-R-1", rule_id="LONG_FUNCTION",
+            category="MODULARITY", severity="MEDIUM", track="tactical", file="a.py", line=1,
+            symbol="fn1", message="m1", suggested_fix="f1", status="resolved",
+        )
+        d_act = DefectFinding(
+            id="DEFECT-002", fingerprint="DEF-R-2", rule_id="LONG_FUNCTION",
+            category="MODULARITY", severity="MEDIUM", track="tactical", file="b.py", line=10,
+            symbol="fn2", message="m2", suggested_fix="f2", status="quarantined",
+        )
+        save_catalog(self.ws, [d_res, d_act])
+
+        updated = update_defect_status(self.ws, "LONG_FUNCTION", "dismissed", note="skip active")
+        self.assertEqual([d["id"] for d in updated], ["DEFECT-002"])
+        cat = {d["id"]: d["status"] for d in load_catalog(self.ws)["defects"]}
+        self.assertEqual(cat, {"DEFECT-001": "resolved", "DEFECT-002": "dismissed"})
+
+        updated_all = update_defect_status(self.ws, "LONG_FUNCTION", "dismissed", note="force all", include_resolved=True)
+        self.assertEqual({d["id"] for d in updated_all}, {"DEFECT-001", "DEFECT-002"})
+
 
 if __name__ == "__main__":
     unittest.main()

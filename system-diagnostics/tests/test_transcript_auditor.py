@@ -572,6 +572,15 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertTrue(row_logged["has_debug_retro"])
         self.assertTrue(row_logged["is_debug_session"])
 
+    def test_flags_multi_milestone_collapse_risk_over_200_steps(self) -> None:
+        _write(self.brain, "collapse-1", [
+            *[_planner(("enter_plan_mode", {})) for _ in range(4)],
+            *[{"type": "GENERIC", "content": "ok"} for _ in range(200)],
+        ])
+        row = ta.audit_conversation(self.brain, "collapse-1")
+        md = ta.format_markdown([row])
+        self.assertIn("multi-milestone collapse risk", md)
+
 
 if __name__ == "__main__":
     unittest.main()

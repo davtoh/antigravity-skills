@@ -303,7 +303,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--learn", "--learn-project", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
-    p_retro.add_argument("--went-well", "--worked", "--notes", "--summary", "--decisions", "--evidence", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
+    p_retro.add_argument("--went-well", "--worked", "--did-well", "--notes", "--summary", "--decisions", "--evidence", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
 
 
 def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: str | None) -> None:
@@ -330,4 +330,12 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
             print(f"- **`/learn` candidate ({label})**: {entry[key][0]}")
     target = scaffold_rel or f".frontier/plans/{slug}/LEARNING_SCAFFOLD.md"
     print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
-    print("- **Commit Reminder**: Echo the `Suggested Commit` block from `plan_engine.py advance` verbatim when code changed (never run `git commit` before `advance` or without user consent).")
+    print("- **Commit Reminder (MANDATORY if files changed)**: Paste the `Suggested Commit` `git commit -m ...` block from `plan_engine.py advance` (or `diagnose.py commit-hint`) verbatim into your closing reply; never run `git commit` before `advance` or without user consent.")
+
+
+def print_child_init_gate(ps: dict[str, Any]) -> None:
+    """Print parent link and strict 1-milestone turn gate when initializing a child plan."""
+    if p := ps.get("parent_plan"):
+        print(f"  Parent Master Plan: {p['slug']} (Step/Milestone {p['milestone']})")
+        if ps.get("total_milestones", 0) > 1:
+            print(f"[plan_engine] 1-MILESTONE TURN GATE: Execute Milestone 1/{ps['total_milestones']} ONLY, then run verify -> advance -> retrospective -> STOP. Never execute M2..{ps['total_milestones']} in this conversation.")

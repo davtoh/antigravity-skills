@@ -188,6 +188,26 @@ class TestCliSubcommands(unittest.TestCase):
             self.assertEqual(changelog_manager.cmd_changelog(args_with_plan), 0)
             self.assertNotIn("=== Suggested Git Commit ===", out_plan.getvalue())
 
+    def test_add_summary_fallback_message_alias_and_missing_title_error(self):
+        parser = changelog_manager.argparse.ArgumentParser()
+        sub = parser.add_subparsers(dest="subcommand")
+        changelog_manager.register_parser(sub)
+        args_sum = parser.parse_args(["changelog", "add", "--path", str(self.root), "--summary", "Derived from summary"])
+        with patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(changelog_manager.cmd_changelog(args_sum), 0)
+        text = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("Derived from summary", text)
+
+        args_msg = parser.parse_args(["changelog", "add", "--path", str(self.root), "-m", "Short title"])
+        with patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(changelog_manager.cmd_changelog(args_msg), 0)
+        self.assertIn("Short title", (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+        args_empty = parser.parse_args(["changelog", "add", "--path", str(self.root)])
+        with patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(changelog_manager.cmd_changelog(args_empty), 2)
+            self.assertIn("--title (or --summary) is required", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

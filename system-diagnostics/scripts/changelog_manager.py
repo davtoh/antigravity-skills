@@ -161,9 +161,13 @@ def cmd_changelog_add(args: argparse.Namespace) -> int:
 
     tgt_file = root / tgt_name
     prologue, entries = parse_changelog(tgt_file.read_text(encoding="utf-8")) if tgt_file.exists() else ("# Changelog\n\n", [])
+    raw_title = (getattr(args, "title", "") or getattr(args, "summary", "")).strip()
+    if not raw_title:
+        print("[diagnose changelog add] Error: --title (or --summary) is required.", file=sys.stderr)
+        return 2
     c_type = sanitize_text(args.type or "refactor", root).strip()
-    c_title = sanitize_text(args.title or "Milestone Update", root).strip()
-    c_summary = sanitize_text(args.summary or "", root).strip()
+    c_title = sanitize_text(raw_title, root).strip()
+    c_summary = sanitize_text(args.summary or "", root).strip() if (getattr(args, "title", "") or "").strip() else ""
     raw_files, is_git = (args.files, True) if args.files else _get_git_modified_files(root)
     clean_files = [sanitize_text(f, root).strip() for f in raw_files]
     _warn_same_day_fixes(entries, c_type, clean_files)
@@ -237,7 +241,7 @@ def register_parser(sub: Any) -> None:
     p_add.add_argument("--type", "--category", dest="type", default="refactor", help="Change type (refactor, feat, fix, etc.)")
     p_add.add_argument("--scope", default=None, help="Optional scope metadata (accepted for CLI ergonomics)")
     p_add.add_argument("--plan", default=None, help="Optional plan slug metadata (accepted for CLI ergonomics)")
-    p_add.add_argument("--title", required=True, help="Milestone title")
+    p_add.add_argument("--title", "--message", "-m", dest="title", default="", help="Milestone title (falls back to --summary if omitted)")
     p_add.add_argument("--summary", default="", help="Summary description")
     p_add.add_argument("--files", nargs="*", default=None, help="Modified files")
     p_add.add_argument("--verify", default="", help="Verification evidence string")

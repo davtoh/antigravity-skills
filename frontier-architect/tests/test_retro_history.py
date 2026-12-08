@@ -94,6 +94,53 @@ class TestRetroHistory(unittest.TestCase):
         self.assertTrue(any("Runtime trace (TRC-001)" in e for e in d["escalations"]))
         self.assertTrue(any("Tracked run timeout (r1)" in g for g in d["tool_gaps"]))
 
+    def test_aliases_m1_stop_gate_and_retro_issues_lifecycle(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        import retro_issues
+
+        p = plan_engine.build_parser()
+        self.assertEqual(p.parse_args(["retrospective", "demo", "--did-well", "fast"]).went_well, "fast")
+        self.assertEqual(p.parse_args(["init", "x.md", "--backlog", "--verify-cmd", "pytest"]).verify, "pytest")
+
+        (self.root / ".TODO").mkdir()
+        (self.root / ".TODO" / "master.md").write_text("# Master\n\n## Milestone 1: A\n- [ ] **a.py**: x\n", encoding="utf-8")
+        (self.root / ".TODO" / "step_1_child.md").write_text(
+            "# Child\n\n## Milestone 1: M1\n- [ ] **a.py**: x\n\n## Milestone 2: M2\n- [ ] **b.py**: y\n", encoding="utf-8"
+        )
+        plan_engine.main(["init", ".TODO/master.md"], root=self.root)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            plan_engine.main(["init", ".TODO/step_1_child.md", "--parent", "master", "--milestone", "1"], root=self.root)
+        self.assertIn("1-MILESTONE TURN GATE: Execute Milestone 1/2 ONLY", buf.getvalue())
+
+        # Lifecycle: open -> corrective (monitoring) -> close refused -> 1 clean -> 2 clean (closed) -> regressed
+        self.assertEqual(plan_engine.main([
+            "retro-history", "record", "--date", "2026-12-01", "--scope", "s1",
+            "--cids", "c1", "--findings", "cli_ergonomics_gap", "--metrics", "cli_ergonomics_gap=4/10",
+        ], root=self.root), 0)
+        issues = retro_issues.load_issues(self.root)["issues"]
+        self.assertEqual(issues["cli_ergonomics_gap"]["status"], "open")
+        self.assertEqual(issues["cli_ergonomics_gap"]["metric_history"][-1]["total"], 10)
+
+        self.assertEqual(plan_engine.main([
+            "retro-history", "corrective", "--tag", "cli_ergonomics_gap",
+            "--action", "Added --limit alias", "--date", "2026-12-01", "--files", "trace_cli.py",
+        ], root=self.root), 0)
+        self.assertEqual(retro_issues.load_issues(self.root)["issues"]["cli_ergonomics_gap"]["status"], "monitoring")
+        self.assertEqual(plan_engine.main(["retro-history", "close", "--tag", "cli_ergonomics_gap"], root=self.root), 1)
+
+        plan_engine.main(["retro-history", "record", "--date", "2026-12-02", "--scope", "s2", "--cids", "c2"], root=self.root)
+        self.assertEqual(retro_issues.load_issues(self.root)["issues"]["cli_ergonomics_gap"]["clean_streak"], 1)
+        plan_engine.main(["retro-history", "record", "--date", "2026-12-03", "--scope", "s3", "--cids", "c3"], root=self.root)
+        self.assertEqual(retro_issues.load_issues(self.root)["issues"]["cli_ergonomics_gap"]["status"], "closed")
+
+        plan_engine.main([
+            "retro-history", "record", "--date", "2026-12-04", "--scope", "s4",
+            "--cids", "c4", "--findings", "cli_ergonomics_gap",
+        ], root=self.root)
+        self.assertEqual(retro_issues.load_issues(self.root)["issues"]["cli_ergonomics_gap"]["status"], "regressed")
+
 
 if __name__ == "__main__":
     unittest.main()

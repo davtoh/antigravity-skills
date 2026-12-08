@@ -9,11 +9,11 @@ from typing import Any
 def register_parser(sub: Any) -> None:
     """Register 'traces' subparser."""
     p = sub.add_parser("traces", help="Inspect, summarize, and manage runtime crash and trace catalog")
-    p.add_argument("action", nargs="?", choices=["list", "show", "resolve"], default="list", help="Action: list (default), show, or resolve")
+    p.add_argument("action", nargs="?", default="list", help="Action: list (default), show, resolve, or recent count N")
     p.add_argument("--id", dest="issue_id", default=None, help="Trace issue ID for 'resolve' or 'show' (e.g. TRC-001)")
     p.add_argument("--note", default=None, help="Optional resolution audit note for 'resolve'")
     p.add_argument("--path", "--root", dest="path", default=None, help="Root directory (default: current directory)")
-    p.add_argument("--recent", type=int, default=5, help="Number of recent issues to display (default: 5)")
+    p.add_argument("--recent", "--limit", "-n", dest="recent", type=int, default=5, help="Number of recent issues to display (default: 5)")
     p.add_argument("--json", action="store_true", help="Output full JSON catalog")
     p.add_argument("--clear", action="store_true", help="Clear active trace catalog and logs")
     p.add_argument("--scaffold", choices=["fastapi", "flask", "generic"], help="Scaffold framework connector bridge")
@@ -69,6 +69,17 @@ def _print_trace_summary(root: Path, catalog: dict[str, Any], recent: int) -> No
     print()
 
 
+def _resolve_trace_action(args: Any) -> str | None:
+    raw = str(getattr(args, "action", "list") or "list").strip()
+    if raw.isdigit():
+        args.recent = max(1, int(raw))
+        return "list"
+    if raw in ("list", "show", "resolve"):
+        return raw
+    print(f"[diagnose traces] Error: Invalid action '{raw}' (choose from 'list', 'show', 'resolve', or pass a numeric count).", flush=True)
+    return None
+
+
 def cmd_traces(args: Any, mgr_cls: Any) -> int:
     """CLI handler for 'diagnose.py traces'."""
     if getattr(args, "with_observations", False) and not getattr(args, "scaffold", None):
@@ -78,9 +89,11 @@ def cmd_traces(args: Any, mgr_cls: Any) -> int:
         import connector_scaffolder
         setattr(args, "framework", args.scaffold)
         return connector_scaffolder.cmd_traces_scaffold(args)
+    if (action := _resolve_trace_action(args)) is None:
+        return 2
     root = Path(args.path).resolve() if getattr(args, "path", None) else Path.cwd().resolve()
     mgr = mgr_cls(root)
-    if getattr(args, "action", "list") == "resolve":
+    if action == "resolve":
         return resolve_trace_issue(mgr, getattr(args, "issue_id", None), getattr(args, "note", None))
     if getattr(args, "clear", False):
         if mgr.catalog_path.exists():

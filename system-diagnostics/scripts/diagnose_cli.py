@@ -174,5 +174,6 @@ def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
         p.add_argument("--id", required=True, help="Defect ID(s), fingerprint(s), or rule_id")
         p.add_argument(flag, default="", help="Resolution or dismissal note")
         p.add_argument("--path", "--root", dest="path", default=None, help="Target workspace directory")
+        p.add_argument("--include-resolved", action="store_true", help="Also transition already-resolved/dismissed defects when matching by rule_id")
         p.add_argument("--json", action="store_true", help="Output JSON result")
     return p_scan, p_scaf

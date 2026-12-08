@@ -205,6 +205,8 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     notes += [f"- FAIL {cid8}: {s}" for s in r.get("failure_samples", [])]
     if r.get("plan_mode_calls"):
         notes.append(f"- FLAG {cid8}: called enter/exit_plan_mode ({r['plan_mode_calls']}x)")
+    if int(r.get("steps") or 0) > 200 and r.get("plan_mode_calls"):
+        notes.append(f"- FLAG {cid8}: {r['steps']} steps with plan_mode transitions (multi-milestone collapse risk)")
     if reps := ", ".join(f"{Path(p).name} ({n}x)" for p, n in (r.get("repeated_reads") or {}).items() if n >= 2):
         notes.append(f"- REPEAT {cid8}: {reps}")
     notes += [f"- PATTERN {cid8}: {pt} (suggest /frontier-architect regress-audit)" for pt in r.get("patterns", [])]
