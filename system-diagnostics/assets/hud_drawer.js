@@ -213,13 +213,11 @@ function handleDrawerAction(d, act, id, btn) {
     });
   } else if (act === 'attach-trace') {
     if (H.isRecording && H.isRecording() && H.stop) H.stop();
-    if (!H.finished) { setStatus(d, 'Record a trace first, then click Attach Trace'); return; }
-    var rid = H.finished.id;
-    H.patchObservation(id, { add_trace: { recording_id: rid, window: H.finished.window, timeline: H.finished.timeline.slice(-50) } }).then(function (res) {
-      var saved = ok(res) && Array.isArray(res.traces) && res.traces.some(function (t) { return t && t.recording_id === rid; });
-      if (!saved) { setStatus(d, failText(res, 'Attach trace') + ' (recording kept; retry)'); return; }
-      H.finished = null;
-      setStatus(d, 'Attached trace to ' + id);
+    var pts = H.allPendingTraces ? H.allPendingTraces() : (H.finished ? [H.finished] : []);
+    if (!pts.length) { setStatus(d, 'Record a trace first, then click Attach Trace'); return; }
+    H.addTraces(id, pts).then(function (bad) {
+      if (bad) { setStatus(d, failText(bad, 'Attach trace') + ' (recording kept; retry)'); return; }
+      setStatus(d, (pts.length > 1 ? 'Attached ' + pts.length + ' traces to ' : 'Attached trace to ') + id);
       if (H.updateUi) H.updateUi();
       H.refreshDrawer(true);
     });
@@ -267,7 +265,7 @@ H.buildDrawer = function () {
     '<button type="button" class="fh-btn" data-da="export">Export</button><button type="button" class="fh-btn" data-da="import">Import</button>' +
     '<input type="file" data-da="import-file" accept="application/json,.json" hidden>' +
     '<button type="button" class="fh-btn" data-da="refresh">Refresh</button><button type="button" class="fh-btn" data-da="close">Close</button></div></div>' +
-    '<div class="fh-row"><input type="search" class="fh-input" data-da="search" placeholder="Search ID, message, selector..." style="min-height:0;width:auto;flex:1;padding:4px 6px"><select class="fh-select" data-da="page" title="Filter by page" style="width:auto;padding:3px 6px"><option value="all">All pages</option></select><button type="button" class="fh-btn" data-da="sort" title="Toggle sort order">Sort: ID ↓</button></div>' +
+    '<div class="fh-row"><input type="search" class="fh-input" data-da="search" placeholder="Search ID, message, selector..." style="min-height:0;min-width:0;width:auto;flex:1;padding:4px 6px"><select class="fh-select fh-page-select" data-da="page" title="Filter by page"><option value="all">All pages</option></select><button type="button" class="fh-btn" data-da="sort" title="Toggle sort order">Sort: ID ↓</button></div>' +
     '<div class="fh-status" data-da="dstatus" data-a="dstatus"></div><div class="fh-list" data-a="list"></div>';
   d.addEventListener('change', function (e) {
     var da = e.target && e.target.getAttribute ? e.target.getAttribute('data-da') : null;
