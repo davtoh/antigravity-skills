@@ -41,10 +41,13 @@ python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retrospec
   --milestone <N> --grade A --cid <conv_id> --steps <N> --retries <R> --tri "5,5,5,5" --hypotheses 1 \
   --went-well|--evidence "<what worked well>" --learn "<project rule>" --skill-learn "<skill/script lesson>" --tool-gap "<gap_or_none>" --escalate "none" --root .
 
-# Append-only retrospective history ledger (.frontier/retro_history.jsonl) & recurrence trends
+# Append-only retrospective history ledger (.frontier/retro_history.jsonl), recurrence trends & persistent issue tracker (.frontier/retro_issues.json)
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history trend [--window 5] [--json] --root .
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history show [--limit 10] [--json] --root .
-python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history record --date YYYY-MM-DD --scope <slug> --cids <conv_id...> [--findings <tags...>] [--audit-json <path>] [--notes "<summary>"] [--force] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history issues [--status active|open|monitoring|regressed|closed|all] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history record --date YYYY-MM-DD --scope <slug> --cids <conv_id...> [--findings <tags...>] [--metrics <tag=val/total...>] [--audit-json <path>] [--notes "<summary>"] [--force] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history corrective --tag <tag> --action "<desc>" [--date YYYY-MM-DD] [--scope <slug>] [--commit <sha>] [--files <paths...>] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history close --tag <tag> [--note "<evidence>"] [--force] [--json] --root .
 
 # Targeted Python unittest execution (enforces 180s --timeout guard against deadlocks/hangs)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" tests <modules...>

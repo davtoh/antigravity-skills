@@ -128,6 +128,10 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("portfolio overview request",), (r"plan-status", r"portfolio", r"ONE plan"), "Portfolio routing to plan-status"),
     (("status <slug> for one plan",), (r"status \[<plan_or_slug>\]|`status`", r"ONE plan"), "status <slug> single-plan routing"),
     (("repairs plan drift",), (r"plan-doctor", r"--fix", r"--undo", r"drift"), "plan-doctor drift repair"),
+    (("retro-history issues",), (r"retro-history issues", r"\.frontier/retro_issues\.json"), "retro-history issues ledger"),
+    (("retro-history record", "--metrics"), (r"retro-history record", r"--metrics"), "retro-history record --metrics"),
+    (("retro-history corrective",), (r"retro-history corrective", r"monitoring", r"\.frontier/retro_issues\.json"), "retro-history corrective lifecycle"),
+    (("retro-history close", "clean_streak >= 2"), (r"retro-history close", r"clean_streak >= 2", r"regressed"), "retro-history closure and regression tracking"),
 ]
 
 

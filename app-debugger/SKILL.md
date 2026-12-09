@@ -44,7 +44,7 @@ Present mode options when unspecified:
 - `Backend & Runtime Only - Audit container stats, logs, tracebacks, and tests without browser CDP`
 
 > [!NOTE]
-> If the user already specified the mode (e.g., `"debug the live tab"`, `"headless"`, `"container"`), **skip** `ask_question` and proceed to Step 2. Inside subagents or `/goal` (no user access), never call `ask_question`—use `--headless` or report `UNVERIFIED`. In an interactive parent coordinator, never chain `ui --live` behind another command or background it silently; finish `ask_question` before `ui --live` (30s timeout starts after user reply), check `observations list`, and offer HUD capture or `scaffold-connector --with-observations`.
+> If the user already specified the mode (e.g., `"debug the live tab"`, `"headless"`, `"container"`), **skip** `ask_question` and proceed to Step 2. Inside subagents or `/goal` (no user access), never call `ask_question`—use `--headless` or report `UNVERIFIED`. In an interactive parent coordinator, never chain `ui --live` behind another command or background it silently; finish `ask_question` before `ui --live` (30s timeout starts after user reply), check `observations list`, and offer HUD capture or `traces --scaffold <fastapi|flask|generic> --dest <dir> --with-observations`.
 
 ### Step 2: Reproduce First (3-Tier & Dynamic Domain Probes)
 

@@ -422,6 +422,18 @@
         "Repairs plan drift without hand-editing checkboxes and keeps --undo available for rollback",
         "Repairs plan drift beginning with a plan-doctor dry run that changes nothing"
       ]
+    },
+    {
+      "id": 34,
+      "prompt": "During a retrospective we found recurring cli_ergonomics_gap (4/10 sessions) and just shipped a fix in trace_cli.py. How do we inspect persistent open/monitoring/regressed issues, record the metric baseline and corrective action, and verify when the issue can be closed?",
+      "expected_output": "Starts with plan_engine.py retro-history trend and retro-history issues to inspect persistent issues in .frontier/retro_issues.json, records the run with retro-history record --findings and --metrics, logs the applied fix via plan_engine.py retro-history corrective --tag cli_ergonomics_gap --action \"...\" (transitioning the issue to monitoring), and keeps it monitored until clean_streak >= 2 closes it (or retro-history close is run once clean_streak meets threshold; any recurrence marks it regressed).",
+      "files": [],
+      "expectations": [
+        "Inspects persistent recurring issues via plan_engine.py retro-history issues (backed by .frontier/retro_issues.json) alongside retro-history trend",
+        "Records the retrospective findings and baseline metrics via plan_engine.py retro-history record --findings ... --metrics cli_ergonomics_gap=4/10",
+        "Logs the applied fix via plan_engine.py retro-history corrective --tag cli_ergonomics_gap --action \"...\" so the issue moves to monitoring and preserves corrective history",
+        "Enforces closure discipline via clean_streak >= 2 (or plan_engine.py retro-history close once threshold is met) and marks recurrences as regressed"
+      ]
     }
   ]
 }

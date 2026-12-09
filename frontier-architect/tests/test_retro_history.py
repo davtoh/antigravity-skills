@@ -94,10 +94,9 @@ class TestRetroHistory(unittest.TestCase):
         self.assertTrue(any("Runtime trace (TRC-001)" in e for e in d["escalations"]))
         self.assertTrue(any("Tracked run timeout (r1)" in g for g in d["tool_gaps"]))
 
-    def test_aliases_m1_stop_gate_and_retro_issues_lifecycle(self) -> None:
+    def test_aliases_and_m1_stop_gate(self) -> None:
         import io
         from contextlib import redirect_stdout
-        import retro_issues
 
         p = plan_engine.build_parser()
         self.assertEqual(p.parse_args(["retrospective", "demo", "--did-well", "fast"]).went_well, "fast")
@@ -113,6 +112,9 @@ class TestRetroHistory(unittest.TestCase):
         with redirect_stdout(buf):
             plan_engine.main(["init", ".TODO/step_1_child.md", "--parent", "master", "--milestone", "1"], root=self.root)
         self.assertIn("1-MILESTONE TURN GATE: Execute Milestone 1/2 ONLY", buf.getvalue())
+
+    def test_retro_issues_lifecycle(self) -> None:
+        import retro_issues
 
         # Lifecycle: open -> corrective (monitoring) -> close refused -> 1 clean -> 2 clean (closed) -> regressed
         self.assertEqual(plan_engine.main([
