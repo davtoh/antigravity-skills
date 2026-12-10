@@ -12,6 +12,15 @@
 | Long suites with `WaitMsBeforeAsync` | `Bash` `run_in_background: true`, then read the result on completion; never `sleep N; cat log` |
 | `AGENTS.md` / `.agents/rules/` | `CLAUDE.md` (a one-line `@AGENTS.md` import keeps one source of truth) |
 
+## Shared conventions for all four skills (canonical copy)
+
+Sibling skills point here instead of repeating this; a packaged skill carries it as `references/claude-adapter-shared.md`.
+
+- **Python interpreter**: bare `python` is Python 2 on some older macOS and `python3` may be the Microsoft Store stub on Windows. Use the skill's launcher (`py.sh` / `py.cmd`), which checks `$VIRTUAL_ENV`, then `python3`, `python`, `py -3` for Python 3.10+. Scripts that launch scripts already use `sys.executable`, so this only matters for the first command typed.
+- **`<skill_dir>`**: the folder holding that skill's `SKILL.md` (`.claude/skills/<name>/`, `~/.claude/skills/<name>/` or `skills/<name>/`); never assume the repo sits at `./skills/`.
+- **Shared engine lookup** (shims): `SYSTEM_DIAGNOSTICS_DIR`, the sibling folder, `.claude/skills/`, `~/.claude/skills/`, then legacy `~/.gemini/...`.
+- **Tools**: `read_file`/`view_file` is `Read`, `edit_file` is `Edit` (never parallel edits to one file), a `research` subagent is `Agent` with `subagent_type: Explore`, `AGENTS.md` is `CLAUDE.md`.
+
 ## Where the engine looks for things
 
 - Skill copies and shims search `SYSTEM_DIAGNOSTICS_DIR`, the sibling folder, `.claude/skills/`, `~/.claude/skills/`, then legacy `~/.gemini/config/skills/`.

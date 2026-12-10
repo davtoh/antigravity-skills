@@ -25,23 +25,9 @@ This skill was authored in Antigravity (Gemini) vocabulary. When running under C
 | `regress-audit-recipe.md` vocabulary: `research` sweep, question tool, backlog | `Agent` `subagent_type: Explore`; `AskUserQuestion` (unattended: state as proposal); backlog is `.TODO/<slug>.md` registered with `plan_engine.py init .TODO/<slug>.md --backlog --verify "<cmd>"` |
 | `TaskCreate` | Optional mirror of `plan_engine.py next` tasks for visibility; `plan_engine.py` stays the source of truth for status |
 
-## Python interpreter (`<py>`)
+## Python interpreter and script paths
 
-Bare `python` is Python 2 on some machines (older macOS) and `python3` does not exist or hits the Microsoft Store alias stub on others (Windows). Prefer the bundled launcher—`sh "<skill_dir>/scripts/py.sh" <script> ...` on POSIX or `& "<skill_dir>/scripts/py.cmd" <script> ...` on Windows PowerShell (`py.cmd` in `cmd.exe`)—which checks `$VIRTUAL_ENV` first, then probes `python3`, `python`, `py -3` for Python 3.10+:
-
-```bash
-<candidate> -c "import sys; sys.exit(sys.version_info < (3, 10))"
-```
-
-Use that launcher (or verified `<py>`) wherever these docs write `python "<skill_dir>/scripts/..."`. Scripts that launch other scripts already use `sys.executable`, so this only matters for the first command you type.
-
-## Script paths
-
-Never assume the repo sits at `./skills/`. Resolve scripts relative to this skill's folder:
-
-- `<skill_dir>` = the directory containing `SKILL.md` (Claude: `.claude/skills/frontier-architect/` or `~/.claude/skills/frontier-architect/`; monorepo: `skills/frontier-architect/`).
-- `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/plan_engine.py" status` (Windows PowerShell: `& "<skill_dir>/scripts/py.cmd" ...`)
-- The shared diagnostics engine is found automatically by the shims (`SYSTEM_DIAGNOSTICS_DIR` env, sibling folder, `.claude/skills/`, `~/.claude/skills/`, then legacy `~/.gemini/...`).
+Run scripts with the bundled launcher: `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/plan_engine.py" status` (Windows PowerShell: `& "<skill_dir>/scripts/py.cmd" ...`), wherever these docs write `python "<skill_dir>/scripts/..."`. `<skill_dir>` is the folder holding `SKILL.md` (`.claude/skills/frontier-architect/`, `~/.claude/skills/frontier-architect/` or `skills/frontier-architect/`). Interpreter probing, shim lookup and the other generic rows are in the shared adapter: `claude-adapter-shared.md` in this folder when packaged, otherwise `system-diagnostics/references/claude-adapter.md`.
 
 ## Context budget
 

@@ -17,9 +17,7 @@
 
 ## Script paths and interpreter
 
-- `<skill_dir>` is the folder holding `SKILL.md`: `.claude/skills/refactor-monolith/`, `~/.claude/skills/refactor-monolith/` or `skills/refactor-monolith/` in the monorepo.
-- Wherever the docs or CLI hints write `python skills/refactor-monolith/scripts/<x>.py`, run `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/<x>.py" ...` (Windows PowerShell: `& "<skill_dir>/scripts/py.cmd" ...`).
-- The shims `css_inspector.py` and `surface_scanners.py`, and `auxiliary_tool_bridge.py`, find the shared engine through `SYSTEM_DIAGNOSTICS_DIR`, the sibling `../system-diagnostics`, then `~/.claude/skills/`, `.claude/skills/` and the legacy `~/.gemini/...`.
+- Run `sh "<skill_dir>/scripts/py.sh" "<skill_dir>/scripts/<x>.py" ...` wherever the docs write `python skills/refactor-monolith/scripts/<x>.py` (Windows PowerShell: `& "<skill_dir>/scripts/py.cmd" ...`); `<skill_dir>` is the folder holding `SKILL.md`. Interpreter probing and shim lookup: shared adapter (`claude-adapter-shared.md` in this folder when packaged, otherwise `system-diagnostics/references/claude-adapter.md`).
 - State lives in `.refactor/` (`state.json`, `plan.md`, `baseline.json`); commit it only if the user wants the campaign shared.
 - Quote zsh globs; no sleep-waits.
 

@@ -77,12 +77,12 @@ Goal: cut the per-session token and tool-call cost of the four skills, wire them
 
 **Child Plan**: *Deferred to Next Turn / Milestone*
 
-- [ ] **system-diagnostics/references/claude-adapter.md**: the single shared adapter (tool map, path map, vendor flags); per-skill files shrink to a one-paragraph delta or are removed.
-- [ ] **system-diagnostics/scripts/skill_packager.py**: materialize the shared adapter into each packaged skill; add a test that a packaged standalone skill still resolves its adapter.
-- [ ] **system-diagnostics/SKILL.md**: 18 KB to <= 12 KB by moving command tables into `references/cli-reference.md`.
-- [ ] **refactor-monolith/SKILL.md**: 16.7 KB to <= 12 KB; description 976 to <= 700 chars.
-- [ ] **app-debugger/SKILL.md**: description 740 to <= 700 chars if recall holds.
-- [ ] **gate**: rerun the M1 trigger scorer after each description change; revert a trim that lowers recall.
+- [x] **system-diagnostics/references/claude-adapter.md**: the single shared adapter (tool map, path map, vendor flags); per-skill files shrink to a one-paragraph delta or are removed.
+- [x] **system-diagnostics/scripts/skill_packager.py**: materialize the shared adapter into each packaged skill; add a test that a packaged standalone skill still resolves its adapter.
+- [x] **system-diagnostics/SKILL.md**: 18 KB to <= 12 KB by moving command tables into `references/cli-reference.md`.
+- [x] **refactor-monolith/SKILL.md**: 16.7 KB to <= 12 KB; description 976 to <= 700 chars.
+- [x] **app-debugger/SKILL.md**: description 740 to <= 700 chars if recall holds.
+- [x] **gate**: rerun the M1 trigger scorer after each description change; revert a trim that lowers recall.
 
 **Verifier**: ci --fast, `test_adapter_gating`, `test_claude_paths`, `test_eval_cases`, trigger baseline check, and a `package-skill` dry run per skill.
 **Exit criteria:** routers <= 12 KB; trigger recall >= baseline; packaged skills self-contained; Gemini vocabulary still mapped once.

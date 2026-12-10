@@ -17,39 +17,25 @@ For tracked runs (`runs`, `DIAGNOSE_QUIET=1`), `audit --only`, zero-input `commi
 
 ## Core Capabilities
 
-1. **Browser UI & Layout Inspection (`diagnose.py ui`)**:
-   - Inspects DOM bounding boxes (`DOMRect`), computed styles, and scroll dimensions via zero-Node/npm pure-Python RFC 6455 WebSocket CDP.
-   - Detects layout overflows and horizontal viewport blowouts; attaches to the user's active visible Chrome tab via `DevToolsActivePort` (`--live`, with `--no-fallback-headless` enforced unless `--allow-headless-fallback`) or runs an isolated temporary headless browser (`--headless`).
-   - Supports `--eval-file <path>` (avoids Windows PowerShell quote-stripping; `--capture-runtime` defaults ON for `--eval`/`--eval-file`, opt out via `--no-capture-runtime`), `--click`, `--screenshot`, `--navigate`, `--window-size`, `--viewports`, `--wait`, and `--strict`.
-2. **Docker Runtime & Sync Audit (`diagnose.py container`)**:
-   - Snapshots container CPU, Memory, Network I/O, and PIDs (`docker stats --no-stream`) and active processes (`docker top`).
-   - Verifies host-vs-container MD5 file synchronization (`--sync-check`) to catch stale mounted files, scans recent container logs for unhandled Tracebacks/exceptions (`--lines`), and auto-probes active containers when `--container` is omitted.
-3. **AST Interactive Surface Scanner (`diagnose.py surface`)**:
-   - Statically extracts HTML element IDs, interactive `<select>` dropdowns, modals, JavaScript/TypeScript `window.*` global exports and DOM queries, backend Python HTTP routes (`@app.get`, `@app.post`), and CSS custom properties / `!important` specificity counts without running servers.
-   - Cross-verifies JS `fetch()` routes, `window.*` read/write symmetry, and HTML IDs via `--verify` and `--strict` (plus `--json` and `--include-tests`).
-4. **Automated Test Runner (`diagnose.py tests`)**:
-   - Auto-discovers local virtual environment interpreters (`.venv`, `venv`, `env`, falling back cleanly to system Python when missing), runs unit and integration tests without manual shell activation, forwards test arguments cleanly to `unittest` or `pytest`, and enforces a `--timeout` guard (default `180s`, `0` disables, returning exit code `124` on hung suites).
-5. **Unified 3-Tier Diagnostic Audit (`diagnose.py all`)**:
-   - Executes a 3-tier audit in one shot (Static Surface/Tests $\to$ Docker Container $\to$ Browser UI Layout), auto-probing local ports (`8000`, `3000`, `5000`, `8080`, `5173`) and active containers, summarizing under Axiom 9 Honest Verification Reporting (`VERIFIED`, `UNVERIFIED`, or `SKIPPED`), and supporting `--strict` (exit code `1` on failure).
-6. **Dynamic & Extensible Probes (`diagnose.py probe`)**:
-   - Discovers (`probe list`), runs (`probe run`), scaffolds (`probe new <name> --domain <domain>`), and promotes verified scratch scripts (`probe save <src> <name>`) across global and workspace `.diagnostics/probes/` registries.
-   - Built-in `camera_hardware` probe validates DirectShow, Media Foundation, and V4L2 device indices, pixel frame decoding, and Windows PnP device locks.
-7. **Static Quality, Defect & Code Smell Audit (`diagnose.py audit`)**:
-   - Runs virtualenv static typecheckers (`ruff`, `mypy`, `pyright`, `dart analyze`), flags dynamic platform import ladders (`try...except ImportError` on `win32api`/`fcntl`) via `--smells` recommending static platform guards, runs callable smoke tests (`--callable-smoke`) to catch constructor `TypeErrors`, enforces a **Strict Token-Budget Guard** truncating output to the top 5 issues per category, and supports `--max-lines`, `--max-fn-lines`, `--json`, and `--strict`.
-8. **Polyglot Defect Scanner & JIT Scaffolder (`diagnose.py scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`)**:
-   - Scans Python, JS/TS, CSS, and Dart across one or more files/directories (`--path <paths...>`) with deterministic Dual-Key IDs (`DEFECT-XXX` + `DEF-<RULE>-<6HEX>`) that survive file moves and line shifts.
-   - Persists findings in the Single Source of Truth (SSOT) catalog (`.diagnostics/defect_catalog.json` and `DEFECT_CATALOG.md`), supporting `--deep`/`--all` (extended rules: CSS `!important`, unbounded containers, blocking loops), `--prune` (purging `resolved`/`dismissed` or vanished items), and `--strict`.
-   - Dispatches **Dual-Track Remediation**: `scaffold-defect --id <ID> [--path <DIR>] [--branch]` (Track A tactical Red-to-Green test in `tests/quarantine/test_<id>.py` for `/app-debugger` with git dirty-tree safety guard) or `--elevate` (Track B Architectural Elevation Brief for `/frontier-architect` + `/grill-me`). `resolve-defect --id <id> --note` and `dismiss-defect --id <id> --reason` accept comma-separated defect IDs, fingerprints, or rule IDs.
-9. **Unified Changelog, Transcript Telemetry, Debug Retro & Skill Packager**:
-   - `changelog {add,migrate,show,status,pr-description}`: Bounded `CHANGELOG.md` ($\le 150$ lines) with path/URI sanitization, auto-migration of legacy `MIGRATION_LOG.md`, `.changelogs/` sharding, `show --recent 3`, `pr-description` PR summary generation, and default Single-Generation Echo commit snippets (`--no-commit-hint` to opt out).
-   - `transcript-audit`: Audits Antigravity `<appDataDir>/brain` and Claude Code `~/.claude/projects/` logs (`--vendor auto|gemini|claude`, `--list`, `--plan`, `--latest <N>`, `--cids <IDs...>`, `--brain-dir` / `AGY_BRAIN_DIR`, `--workspace`, `--json`) reporting steps, failures (`user_rejected` tool calls excluded from failures/grade caps and surfaced as `- NOTE`), `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule-while-subagent` flags, parallel same-file edits, subagent duplicate reads, rubric grade caps (`suggested_grade_cap` matching the `plan_digest` rubric: `>= 2` failures $\to$ `B`, `> 3` failures $\to$ `C`), and `has_debug_retro` tracking to flag unescalated thrashing when failures accumulate.
-   - `commit-hint`: Read-only `Suggested Commit` block (inferred `type(scope)`, changed files, `--title`/`--verify`/`--plan`) for a dirty tree when no `plan_engine advance` ran; never stages or commits.
-   - `expose [--install]`: allowlist PATH shims in `~/.local/bin` (`EXPOSE_BIN_DIR`); marker-tagged, never edits repo files or shell rc files; overwrites/removes only its own.
-   - `debug-retro`: Records post-debug retrospectives (`DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, `--- Turn-End Echo ---`) with `--plan`, `--learn`, and `--skill-learn` flags.
-           - `diagnose.py arch-map` (`--path <paths...>`, `--json`, `--full`, `--include-tests`, `--out`), `diagnose.py traces` (`--scaffold fastapi|flask|generic`, `--clear`, `resolve` to inspect `.diagnostics/` runtime crash and trace catalogs), `diagnose.py run <command>` (zero-code runner with automatic runtime tracing bootstrapped), and `diagnose.py package-skill <skill_or_all> --out dist/` (temp-stages skills, materializes thin SSOT shims into standalone scripts, strips `tests/` and `evals/`, and runs `package_skill.py` validation).
-10. **Project-Agnostic Local Mini-CI Runner (`diagnose.py ci`)**:
-    - Auto-detects `skills_monorepo` (`.github/scripts/validate_skills.py` + `*/tests/test_*.py`, excluding `*-workspace` and defaulting `pip_packages` to `["pyyaml"]`), `python_repo` (target `.venv` `ruff` + Django `manage.py check` + `pytest`/`unittest` via `pytest.ini`/`conftest.py`/`pyproject.toml` + recursive `-r` `requirements_files`), and non-Python stacks (`node_repo` `package.json`, `go_repo` `go.mod`, `rust_repo` `Cargo.toml`, `flutter_repo` `pubspec.yaml`), or loads optional `.diagnostics/mini_ci.json` overrides (`steps`, `requirements_files`, `editable_install`, `apt_packages`, `pip_packages`, `env`, `docker_image`, `exclude_dirs`, `wsl_distro`).
-    - Supports `--path`/`--root`, `--init [--force]` (scaffolds `.diagnostics/mini_ci.json` from `.github/workflows/*.yml` and repo markers without overwriting unless `--force`), host virtualenv execution (`--fast`, default, with clean CI env and optional `--simulate-ci-chrome`), and isolated Linux parity (`--linux` via `--backend auto|wsl|docker`, `--wsl-distro`, `--docker-image`, isolated `CLEAN_HOME`, hash-keyed venvs/images, `--clean-snapshot`, `--tests`, `--skip-lint`, `--dry-run`). Flake detection: `--repeat N` (stops on first failure), `--stress` (slow Chrome start via `CI_SIMULATE_CHROME_DELAY` + CPU burner), and a pre-run warning when the host/backend does not cover inline or multi-line `.github/workflows` `os:` matrices (`mini_ci_flake.py`).
+One line per subcommand; flags, defaults and long-form behavior are in [`references/cli-reference.md`](./references/cli-reference.md) (section 4 holds the full capability notes).
+
+| Subcommand | Purpose |
+| :--- | :--- |
+| `ui` | Pure-Python CDP layout inspection: DOMRect, styles, overflow; `--live` (active Chrome tab, no silent headless fallback) or `--headless`; `--eval-file`, `--screenshot`, `--navigate`, `--viewports`, `--strict` |
+| `container` | Docker CPU/mem/PIDs, `--sync-check` host-vs-container MD5, recent log tracebacks (`--lines`) |
+| `surface` | Static scan of HTML IDs, modals, `window.*`, backend routes, CSS `!important`; `--verify`/`--strict` cross-checks fetch routes and IDs |
+| `tests` | Auto-detected virtualenv test runner, `--timeout` guard (default 180 s, exit `124` on hang) |
+| `all` | 3-tier audit (surface/tests, Docker, browser UI) reported as `VERIFIED`/`UNVERIFIED`/`SKIPPED` (Axiom 9) |
+| `probe` | `list`, `run`, `new <name> --domain`, `save <src> <name>`; built-in `camera_hardware` |
+| `audit` | Venv ruff/mypy/pyright, `--smells`, `--callable-smoke`, token-budget guard (top 5 per category), `--max-lines`, `--max-fn-lines`, `--only`, `--json`, `--strict` |
+| `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect` | Polyglot defect catalog (`.diagnostics/defect_catalog.json`) with Dual-Key IDs; Track A red test (`--branch`) or Track B brief (`--elevate`) |
+| `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
+| `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
+| `commit-hint`, `expose`, `debug-retro` | Read-only `Suggested Commit` block; PATH shims; post-debug retrospective |
+| `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
+| `observations` / `brief` | HUD observation connector (see `references/observations.md`) |
+| `ci` | Project-agnostic mini-CI (`--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
+| `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
 
 ---
 

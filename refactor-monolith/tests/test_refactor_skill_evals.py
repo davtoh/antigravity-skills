@@ -93,7 +93,10 @@ class TestRefactorMonolithSkillEvals(unittest.TestCase):
         with open(EVALS_FILE, "r", encoding="utf-8") as f:
             cls.evals_data = json.load(f)
         cls.evals = cls.evals_data.get("evals", [])
-        cls.skill_text = SKILL_MD.read_text(encoding="utf-8")
+        # Router plus the on-demand reference that holds detail moved out of it (M3 token cut).
+        cls.skill_text = SKILL_MD.read_text(encoding="utf-8") + "\n" + (
+            SKILL_DIR / "references" / "campaign-protocols.md"
+        ).read_text(encoding="utf-8")
 
     def test_evals_json_structure(self):
         """Verify evals.json contains valid evaluation scenarios."""

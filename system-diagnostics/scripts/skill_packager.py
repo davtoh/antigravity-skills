@@ -51,6 +51,19 @@ def _ignore_dev_files(_dir: str, names: list[str]) -> set[str]:
     }
 
 
+SHARED_ADAPTER_NAME = "claude-adapter-shared.md"
+
+
+def _materialize_shared_adapter(skill_dir: Path, dest: Path, ssot_dir: Path) -> None:
+    """Bundle the canonical system-diagnostics adapter so a packaged sibling skill is self-contained."""
+    shared = ssot_dir.parent / "references" / "claude-adapter.md"
+    if skill_dir.name == "system-diagnostics" or not shared.is_file():
+        return
+    refs = dest / "references"
+    refs.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(shared, refs / SHARED_ADAPTER_NAME)
+
+
 def stage_standalone_skill(skill_dir: Path, staging_root: Path, ssot_scripts_dir: Path | None = None) -> Path:
     """Copy skill_dir into staging_root/<name> and replace SSOT shims with full scripts."""
     ssot_dir = ssot_scripts_dir or SCRIPTS_DIR
@@ -66,6 +79,7 @@ def stage_standalone_skill(skill_dir: Path, staging_root: Path, ssot_scripts_dir
             if not src_file.is_file():
                 raise FileNotFoundError(f"Missing SSOT script required for bundling: {src_file}")
             shutil.copy2(src_file, dest_scripts / fname)
+    _materialize_shared_adapter(skill_dir, dest, ssot_dir)
     for sh_file in dest.rglob("*.sh"):
         raw = sh_file.read_bytes()
         if b"\r\n" in raw:

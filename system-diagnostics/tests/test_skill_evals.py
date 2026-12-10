@@ -153,7 +153,7 @@ class TestSystemDiagnosticsEvals(unittest.TestCase):
         with open(EVALS_FILE, "r", encoding="utf-8") as f:
             cls.evals = json.load(f).get("evals", [])
         cls.router_text = SKILL_MD.read_text(encoding="utf-8")
-        refs = [SKILL_DIR / "references" / n for n in ("observations.md", "run-state-and-guards.md")]
+        refs = [SKILL_DIR / "references" / n for n in ("observations.md", "run-state-and-guards.md", "cli-reference.md")]
         extra = [r.read_text(encoding="utf-8") for r in refs if r.is_file()]
         cls.skill_text = "\n".join([cls.router_text, *extra])
 

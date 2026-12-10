@@ -1,7 +1,7 @@
 ---
 name: app-debugger
 description: >-
-  Dedicated end-to-end bug fixing and regression debugging workflow. Use whenever investigating, reproducing, or fixing application bugs, unexpected exceptions, visual UI layout overflows, video clipping, Docker container crashes, broken DOM event handlers, scroll-snap alignment issues, DirectShow/camera hardware locks, or dev server auto-reload loops. Enforces empirical reproduction first via run_diagnose.py and domain probes, interactive Pre-Flight UX selection (Live Chrome vs. Headless vs. Backend), structured Symptom-to-Root-Cause Matrix mapping, and surgical atomic fixes with closed-loop verification. Do NOT use for greenfield system architecture (use frontier-architect) or large file decomposition (use refactor-monolith).
+  End-to-end bug fixing and regression debugging. Use whenever investigating, reproducing, or fixing application bugs, unexpected exceptions, visual UI layout overflows, video clipping, Docker container crashes, broken DOM event handlers, scroll-snap alignment issues, DirectShow/camera hardware locks, or dev server auto-reload loops. Enforces empirical reproduction first via run_diagnose.py and domain probes, interactive Pre-Flight UX selection (Live Chrome vs. Headless vs. Backend), a Symptom-to-Root-Cause Matrix, and surgical atomic fixes with closed-loop verification. Do NOT use for greenfield system architecture (use frontier-architect) or large file decomposition (use refactor-monolith).
 ---
 
 # App Debugger: Dedicated Bug Fixing & Regression Suite
