@@ -16,20 +16,17 @@
       "files": [
         "frontier-architect/SKILL.md",
         "frontier-architect/references/claude-adapter.md",
-        "frontier-architect/references/audit-recipe.md",
-        "frontier-architect/references/connector-integration.md",
-        "system-diagnostics/references/observations.md"
+        "frontier-architect/references/audit-recipe.md"
       ],
-      "bytes": 27746
+      "bytes": 20695
     },
     "retro": {
       "files": [
         "frontier-architect/SKILL.md",
         "frontier-architect/references/claude-adapter.md",
-        "frontier-architect/references/retrospective-recipe.md",
-        "frontier-architect/references/retrospective-claude.md"
+        "frontier-architect/references/retrospective-recipe.md"
       ],
-      "bytes": 26890
+      "bytes": 24683
     },
     "continue": {
       "files": [
@@ -39,7 +36,7 @@
         "frontier-architect/references/cli-cheatsheet.md",
         "frontier-architect/references/plan-contracts.md"
       ],
-      "bytes": 57338
+      "bytes": 46477
     }
   }
 }

@@ -16,10 +16,8 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 SKILLS = ("app-debugger", "frontier-architect", "refactor-monolith", "system-diagnostics")
 FA = "frontier-architect"
 LOAD_SETS = {
-    "audit": [f"{FA}/SKILL.md", f"{FA}/references/claude-adapter.md", f"{FA}/references/audit-recipe.md",
-              f"{FA}/references/connector-integration.md", "system-diagnostics/references/observations.md"],
-    "retro": [f"{FA}/SKILL.md", f"{FA}/references/claude-adapter.md", f"{FA}/references/retrospective-recipe.md",
-              f"{FA}/references/retrospective-claude.md"],
+    "audit": [f"{FA}/SKILL.md", f"{FA}/references/claude-adapter.md", f"{FA}/references/audit-recipe.md"],  # offline; --pull adds connector-integration + observations
+    "retro": [f"{FA}/SKILL.md", f"{FA}/references/claude-adapter.md", f"{FA}/references/retrospective-recipe.md"],
     "continue": [f"{FA}/SKILL.md", f"{FA}/references/claude-adapter.md", f"{FA}/references/phase-protocols.md",
                  f"{FA}/references/cli-cheatsheet.md", f"{FA}/references/plan-contracts.md"],
 }

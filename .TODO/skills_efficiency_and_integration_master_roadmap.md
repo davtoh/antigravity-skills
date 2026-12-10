@@ -65,10 +65,10 @@ Goal: cut the per-session token and tool-call cost of the four skills, wire them
 
 **Child Plan**: *Deferred to Next Turn / Milestone*
 
-- [ ] **frontier-architect/references/retrospective-recipe.md**: merge `retrospective-claude.md` + `retrospective-gemini.md` into one recipe with a short vendor section; repoint all links; delete the two files. (~5 KB)
-- [ ] **frontier-architect/references/cli-cheatsheet.md**: reduce to one line per command with the flag names and a `--help`/cli-reference pointer; move long prose (e.g. `advance`) into `system-diagnostics/references/cli-reference.md` or `plan-contracts.md`. (~8 KB)
-- [ ] **frontier-architect/references/audit-recipe.md**: load `connector-integration.md` and `observations.md` only when `--pull URL` is requested; state the condition in step 1. (~7 KB on offline audits)
-- [ ] **link integrity**: update every inbound link and the `SKILL.md` Modes line.
+- [x] **frontier-architect/references/retrospective-recipe.md**: merge `retrospective-claude.md` + `retrospective-gemini.md` into one recipe with a short vendor section; repoint all links; delete the two files. (~5 KB)
+- [x] **frontier-architect/references/cli-cheatsheet.md**: reduce to one line per command with the flag names and a `--help`/cli-reference pointer; move long prose (e.g. `advance`) into `system-diagnostics/references/cli-reference.md` or `plan-contracts.md`. (~8 KB)
+- [x] **frontier-architect/references/audit-recipe.md**: load `connector-integration.md` and `observations.md` only when `--pull URL` is requested; state the condition in step 1. (~7 KB on offline audits)
+- [x] **link integrity**: update every inbound link and the `SKILL.md` Modes line.
 
 **Verifier**: ci --fast, plus `test_token_baseline` showing a shrink and no growth elsewhere.
 **Exit criteria:** audit load set <= 21 KB; retro load set smaller; no broken links; eval `audit-mode-pressure` and `regress-audit-pressure` unchanged.
