@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -34,6 +36,10 @@ jobs:
 
       - name: Run skill integrity, syntax, evals & CLI smoke checks
         run: python .github/scripts/validate_skills.py
+
+      - name: Run PR regress-audit (eval parity, contract diff, modularity budgets)
+        if: github.event_name == 'pull_request'
+        run: python system-diagnostics/scripts/diagnose.py regress-audit HEAD "origin/${{ github.base_ref }}" --root . --no-tests
 
   unit-tests:
     name: Unit & Regression Tests (${{ matrix.os }})

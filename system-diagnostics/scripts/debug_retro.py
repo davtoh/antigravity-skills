@@ -85,6 +85,7 @@ def record_debug_retro(
     learn: str | None = None,
     skill_learn: str | None = None,
     brain_dir: str | None = None,
+    baseline_commit: str | None = None,
 ) -> Path:
     """Prepend a bounded debug retrospective entry into DEBUG_RETRO.md (<= 120 lines)."""
     retro_path = _resolve_retro_path(root)
@@ -94,6 +95,8 @@ def record_debug_retro(
         f"- **Root Cause**: {cause.strip()}",
         f"- **Telemetry**: {_audit_metrics(cid, brain_dir)}",
     ]
+    if baseline_commit and baseline_commit.strip():
+        lines.append(f"- **Save Point (Baseline Commit)**: `{baseline_commit.strip()}`")
     if learn and learn.strip().lower() not in ("", "none", "n/a"):
         lines.append(f"- **Project `/learn`**: {learn.strip()}")
     if skill_learn and skill_learn.strip().lower() not in ("", "none", "n/a"):
@@ -175,6 +178,7 @@ def _run_debug_retro(args: argparse.Namespace) -> int:
         learn=args.learn,
         skill_learn=args.skill_learn,
         brain_dir=args.brain_dir,
+        baseline_commit=getattr(args, "baseline_commit", None),
     )
     rel = out.relative_to(root).as_posix() if out.is_relative_to(root) else str(out)
     print(f"[debug-retro] Recorded {args.status} entry in {rel}")
@@ -195,5 +199,6 @@ def register_parser(subparsers: Any) -> None:
     p.add_argument("--plan", default=None, help="Optional active .frontier plan slug to refresh LEARNING_SCAFFOLD.md")
     p.add_argument("--brain-dir", default=None, help="Optional brain dir override")
     p.add_argument("--vendor", choices=("auto", "gemini", "claude"), default="auto", help="Transcript format of --cid (default: auto-detect, else gemini)")
+    p.add_argument("--baseline-commit", default=None, help="Pre-fix git commit SHA save point for diffing recurrences")
     p.add_argument("--learn", default=None, help="Project-level /learn candidate")
     p.add_argument("--skill-learn", default=None, help="Skill/tooling /learn candidate")

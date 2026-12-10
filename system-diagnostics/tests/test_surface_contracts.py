@@ -145,6 +145,9 @@ class TestSurfaceContracts(unittest.TestCase):
         notes: list[str] = []
         tc.append_row_notes({"cid": "8c26213a", "failures": {"cmd_fail": 4}, "total_failures": 4, "tooling_cli_fails": 1, "failure_samples": ["s1 pytest: FAIL"], "parallel_same_file_edits": [], "subagents": []}, "8c26213a", notes)
         self.assertFalse(any("unescalated thrash" in n for n in notes))
+        hint_notes: list[str] = []
+        tc.append_row_notes({"cid": "62d426e1", "tool_calls": {"edit_file": 3, "write_file": 1}, "has_commit_hint": False, "parallel_same_file_edits": [], "subagents": []}, "62d426e1", hint_notes)
+        self.assertTrue(any("4 file edit/write call(s) without commit-hint block" in n for n in hint_notes))
 
     def test_script_wrap_order_and_query_param_warnings(self):
         with tempfile.TemporaryDirectory() as tmp:

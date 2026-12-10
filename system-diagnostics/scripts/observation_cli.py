@@ -37,6 +37,8 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--selector", default="", help="add: CSS selector")
     p.add_argument("--message", default=None, help="add: what was observed")
     p.add_argument("--recording-id", dest="recording_id", default=None)
+    p.add_argument("--source", choices=("human", "agent"), default="human", help="add: origin of observation (human|agent)")
+    p.add_argument("--cid", default="", help="add: conversation ID provenance for agent-logged observations")
     p.add_argument("--root-cause", dest="root_cause", default=None)
     p.add_argument("--plan", default=None, help="triage/resolve: linked or resolved plan slug")
     p.add_argument("--milestone", default=None, help="resolve: milestone identifier")
@@ -126,7 +128,7 @@ def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
     print(format_line(entry))
     for key in ("rect", "attrs", "recording_id", "window", "root_cause", "missed_by", "proposed_guard",
                 "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone",
-                "resolved_task", "base_commit", "confirmed_at", "confirmed_note", "source_url"):
+                "resolved_task", "base_commit", "confirmed_at", "confirmed_note", "created_source", "created_cid", "source_url"):
         if entry.get(key):
             print(f"  {key}: {entry[key]}")
     for ev in entry.get("timeline", []):
@@ -166,7 +168,8 @@ def _add(ws: Path, a: Any) -> int:
     if not a.kind or not a.message:
         return _err("add", "--kind and --message are required", 2)
     raw = {"kind": a.kind, "page_path": a.page, "selector": a.selector, "message": a.message,
-           "recording_id": a.recording_id}
+           "recording_id": a.recording_id, "created_source": getattr(a, "source", "human") or "human",
+           "created_cid": getattr(a, "cid", "") or ""}
     try:
         entry, dedup = store.add_observation(ws, raw)
     except ValueError as exc:

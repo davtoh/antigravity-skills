@@ -135,6 +135,16 @@ def extract_trace_event(
     type_name = exc_type.__name__ if isinstance(exc_type, type) else str(exc_type)
     msg_str = str(exc_value) if exc_value is not None else ""
     frames, culprit_file, culprit_line, culprit_func = _extract_tb_frames(exc_tb, msg_str, workspace_root)
+    if culprit_file == "unknown" and isinstance(context, dict):
+        if ctx_path := context.get("pathname"):
+            culprit_file = _rel_frame_path(str(ctx_path), workspace_root)
+        if context.get("lineno") is not None:
+            try:
+                culprit_line = int(context["lineno"])
+            except (TypeError, ValueError):
+                pass
+        if culprit_func == "unknown" and (ctx_fn := context.get("funcName") or context.get("logger")):
+            culprit_func = str(ctx_fn)
     return {
         "fingerprint": generate_trace_fingerprint(type_name, culprit_file, culprit_func, msg_str),
         "timestamp": datetime.now(timezone.utc).isoformat(),

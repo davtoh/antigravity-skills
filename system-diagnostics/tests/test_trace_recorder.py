@@ -240,6 +240,39 @@ class TestRecordingIdStamping(unittest.TestCase):
             rc_miss = trace_cli.cmd_traces(miss_args, trace_recorder.TraceCatalogManager)
         self.assertEqual(rc_miss, 1)
 
+    def test_traces_numeric_action_and_limit_alias(self):
+        import argparse, contextlib, io
+        import trace_cli
+
+        mgr = trace_recorder.TraceCatalogManager(self.temp_dir)
+        for idx in range(3):
+            mgr.record_trace({"fingerprint": f"TRC-N-{idx}", "timestamp": f"2026-11-06T12:0{idx}:00Z", "severity": "ERROR", "exception_type": "RuntimeError", "message": f"m{idx}", "culprit_file": "a.py", "culprit_line": idx + 1, "culprit_func": "f", "traceback": [], "environment": {}, "context": {}})
+
+        p = argparse.ArgumentParser()
+        sub = p.add_subparsers(dest="sub")
+        trace_cli.register_parser(sub)
+        parsed_num = p.parse_args(["traces", "2", "--path", str(self.temp_dir), "--json"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = trace_cli.cmd_traces(parsed_num, trace_recorder.TraceCatalogManager)
+        self.assertEqual(rc, 0)
+        self.assertEqual(parsed_num.recent, 2)
+
+        parsed_lim = p.parse_args(["traces", "--limit", "1", "-n", "1"])
+        self.assertEqual(parsed_lim.recent, 1)
+
+    def test_extract_trace_event_context_location_fallback(self):
+        ev = trace_recorder.extract_trace_event(
+            RuntimeError,
+            RuntimeError("probe failed"),
+            None,
+            context={"pathname": str(self.temp_dir / "services" / "cam.py"), "lineno": 146, "logger": "cam_boot"},
+            workspace_root=self.temp_dir,
+        )
+        self.assertEqual(ev["culprit_file"], "services/cam.py")
+        self.assertEqual(ev["culprit_line"], 146)
+        self.assertEqual(ev["culprit_func"], "cam_boot")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,12 +5,12 @@ Read this when a long `diagnose.py` command was cut off, when you need one audit
 ## Tracked runs (`diagnose.py runs {list,status,tail}`)
 
 - Long commands (`audit`, `tests`, `all`, `ci`, unless `--json`) write `.diagnostics/runs/<id>/state.json` and `output.log`. States: `queued|running|done|error|timeout|killed`.
-- `runs list` shows runs newest first; `runs status <id>` prints the state; `runs tail <id> --lines N` prints the last lines of `output.log`. Add `--root <repo>` and `--json` as needed. Path-traversal run IDs are rejected (exit 1), and a corrupt `state.json` is skipped by `list`.
-- Quiet mode is the `DIAGNOSE_QUIET=1` environment variable (there is no `--quiet` flag): output goes only to `output.log`, but a timeout summary still reaches stdout.
+- `runs list` shows runs newest first; `runs status <id>` prints the state; `runs tail <id> --lines N` prints the last lines of `output.log`. Add `--root <repo>` (or `--path <repo>`) and `--json` as needed. Path-traversal run IDs are rejected (exit 1), a corrupt `state.json` is skipped by `list`, and runs ending in `timeout` (`exit 124`) automatically persist a `TimeoutError` entry in `.diagnostics/trace_catalog.json` for retrospective discovery.
+- Quiet mode is the `DIAGNOSE_QUIET=1` environment variable (there is no `--quiet` flag): live output goes only to `output.log`, and a compact summary (up to 15 lines with run id, status, exit code, and log path) is printed to stdout on completion or timeout.
 
 ## Stage-scoped audit (`audit --only`)
 
-- `audit --only smells|ruff|mypy` runs a single stage, bounded by `--stage-timeout` (default `120`s). Stage errors go to stderr.
+- `audit --only smells|ruff|mypy` runs a single stage, bounded by `--stage-timeout` (default `120`s). Unparsed linter stderr/stdout errors are captured and printed in the audit report on stdout (and written to `output.log`).
 
 ## Zero-input commit hint (`diagnose.py commit-hint`)
 

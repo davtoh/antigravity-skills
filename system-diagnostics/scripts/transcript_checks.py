@@ -31,6 +31,24 @@ _USER_REJECTED_RE = re.compile(
     r"|user (?:rejected|declined|cancel+ed) (?:the |this )?(?:tool|command|action|edit)",
     re.I,
 )
+_DEBUG_RETRO_CMD_RE = re.compile(r'(?:^|[\s&;|("\'/\\])(?:run_diagnose|diagnose)\.py["\']?\s+debug-retro(?:\s|$)', re.I)
+_RETRO_META_PROMPT_RE = re.compile(r"^\s*/frontier-architect\s+(?:retrospect(?:ive)?|audit|regress-audit)\b", re.I)
+
+
+def is_debug_retro_cmd(cmd_line: str) -> bool:
+    """Return True only for actual diagnose/run_diagnose debug-retro executions (not grep/help/prose)."""
+    if not cmd_line or re.search(r"(?:--help|\s-h\b|\bgit\s+grep\b|\bSelect-String\b)", cmd_line, re.I):
+        return False
+    return bool(_DEBUG_RETRO_CMD_RE.search(cmd_line))
+
+
+def is_debug_slash_prompt(content: str) -> bool:
+    """Return True when USER_REQUEST invokes /app-debugger (ignoring retrospect/audit meta-prompts)."""
+    m = _USER_REQ_RE.search(content)
+    req = (m.group(1) if m else content).strip()
+    if not req or _RETRO_META_PROMPT_RE.search(req):
+        return False
+    return bool(re.search(r"(?:^|\s)/app-debugger\b", req, re.I))
 
 
 def is_user_rejected(content: str, status: str = "") -> bool:
@@ -147,6 +165,16 @@ def extract_user_correction(content: str, idx: int, acc: dict[str, Any], cues: d
         acc["user_corrections"].append(f"step {idx}: {clean_req[:110]}")
 
 
+def _append_commit_hint_flag(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
+    """Flag sessions that edited or wrote files without emitting a commit-hint block."""
+    if r.get("plan_only_edits"):
+        return
+    tc = r.get("tool_calls") or {}
+    edits = sum(int(tc.get(k, 0)) for k in ("edit_file", "write_file", "Edit", "Write"))
+    if edits > 0 and not r.get("has_commit_hint") and not r.get("awaiting_user_answer"):
+        notes.append(f"- FLAG {cid8}: {edits} file edit/write call(s) without commit-hint block")
+
+
 def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     """Append waste flags, failure samples, repeated reads, and user corrections for one row."""
     if r.get("awaiting_user_answer"):
@@ -164,6 +192,7 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
         notes.append(f"- FLAG {cid8}: {r['cdp_live_failures']} CDP --live handshake failure(s) (Chrome Allow prompt missed/stale DevToolsActivePort)")
     if r.get("changelog_adds", 0) >= 2:
         notes.append(f"- FLAG {cid8}: {r['changelog_adds']} changelog add calls in one session (premature fix clutter)")
+    _append_commit_hint_flag(r, cid8, notes)
     if (r.get("failures") or {}).get("read_fail", 0) >= 2:
         notes.append(f"- FLAG {cid8}: {r['failures']['read_fail']} read_fail path-guess errors (use git grep/surface first)")
     cli_errs = max(int(r.get("tooling_cli_fails") or 0), sum(1 for s in (r.get("failure_samples") or []) if "plan_engine.py" in s and "error:" in s))
@@ -171,11 +200,15 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     samples = r.get("failure_samples") or []
     non_tdd_fails = sum(1 for s in samples if not re.search(r"unittest|AssertionError|FAILED\s*\(|plan_engine\.py", s))
     cmd_fails = (int(raw_cmd) if raw_cmd is not None else int(r.get("total_failures") or 0)) - cli_errs
-    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("has_debug_retro"):
+    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("has_debug_retro") and not r.get("is_debug_session"):
         notes.append(f"- FLAG {cid8}: {r['total_failures']} failures without /app-debugger or debug-retro (unescalated thrash)")
+    if r.get("is_debug_session") and int(r.get("steps") or 0) >= 20 and not r.get("has_debug_retro"):
+        notes.append(f"- FLAG {cid8}: /app-debugger session ({r['steps']} steps) missing diagnose.py debug-retro closeout")
     notes += [f"- FAIL {cid8}: {s}" for s in r.get("failure_samples", [])]
     if r.get("plan_mode_calls"):
         notes.append(f"- FLAG {cid8}: called enter/exit_plan_mode ({r['plan_mode_calls']}x)")
+    if int(r.get("steps") or 0) > 200 and r.get("plan_mode_calls"):
+        notes.append(f"- FLAG {cid8}: {r['steps']} steps with plan_mode transitions (multi-milestone collapse risk)")
     if reps := ", ".join(f"{Path(p).name} ({n}x)" for p, n in (r.get("repeated_reads") or {}).items() if n >= 2):
         notes.append(f"- REPEAT {cid8}: {reps}")
     notes += [f"- PATTERN {cid8}: {pt} (suggest /frontier-architect regress-audit)" for pt in r.get("patterns", [])]

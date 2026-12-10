@@ -372,6 +372,13 @@ class TestPlanDigestBackfillAndScaffold(_PlanDigestBase):
         self.assertTrue(any("parallel same-file edit(s)" in a for a in ps._build_health_alerts(digest)))
         self.assertIn("2 read_fail path-guess errors", joined_sk)
 
+    def test_zero_retro_on_completed_plan_warns_integrity(self) -> None:
+        plan_engine.main(["init", ".TODO/demo.md"], root=self.root)
+        plan_engine.main(["advance", "demo", "--milestone", "1"], root=self.root)
+        digest = pd.build_digest(self.root, "demo")
+        self.assertEqual(digest["retro_entries"], 0)
+        self.assertTrue(any("missing retrospective entries (0/1 completed milestones logged)" in i for i in digest["integrity_issues"]))
+
 
 if __name__ == "__main__":
     unittest.main()

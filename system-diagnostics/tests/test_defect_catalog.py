@@ -13,20 +13,14 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from defect_catalog import (
-    check_git_dirty,
-    checkout_micro_branch,
-    ensure_diagnostics_dir,
-    load_catalog,
-    reconcile_defect,
-    save_catalog,
-    scaffold_defect,
-    scaffold_tactical_test,
+    check_git_dirty, ensure_diagnostics_dir, load_catalog, reconcile_defect,
+    save_catalog, scaffold_defect, update_defect_status,
 )
 from shadow_prober import DefectFinding, compute_fingerprint
 
 
-class TestDefectCatalog(unittest.TestCase):
-    """Test suite for defect catalog SSOT, git safety, and JIT scaffolding."""
+class _DefectCatalogCase(unittest.TestCase):
+    """Shared temp-workspace fixture for defect catalog tests."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -34,6 +28,16 @@ class TestDefectCatalog(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def _run_unittest(self, test_file: Path):
+        return subprocess.run(
+            [sys.executable, "-m", "unittest", str(test_file)],
+            cwd=self.ws, capture_output=True, text=True, check=False,
+        )
+
+
+class TestDefectCatalog(_DefectCatalogCase):
+    """Test suite for defect catalog SSOT, git safety, and JIT scaffolding."""
 
     def test_ensure_diagnostics_dir_and_gitignore(self):
         diag_dir = ensure_diagnostics_dir(self.ws)
@@ -176,10 +180,7 @@ class TestDefectCatalog(unittest.TestCase):
         self.assertTrue(test_file.is_file())
 
         # Step 1: Run reproduction test -> Must fail RED initially
-        proc_red = subprocess.run(
-            [sys.executable, "-m", "unittest", str(test_file)],
-            cwd=self.ws, capture_output=True, text=True, check=False,
-        )
+        proc_red = self._run_unittest(test_file)
         self.assertNotEqual(proc_red.returncode, 0)
         self.assertIn("Invariant violation", proc_red.stderr + proc_red.stdout)
 
@@ -190,11 +191,7 @@ class TestDefectCatalog(unittest.TestCase):
         )
 
         # Step 3: Re-verify reproduction test -> Must pass GREEN!
-        proc_green = subprocess.run(
-            [sys.executable, "-m", "unittest", str(test_file)],
-            cwd=self.ws, capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(proc_green.returncode, 0)
+        self.assertEqual(self._run_unittest(test_file).returncode, 0)
 
         # Step 4: Verify catalog status updated to 'scaffolded'
         updated_catalog = load_catalog(self.ws)
@@ -233,9 +230,11 @@ class TestDefectCatalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             scaffold_defect(self.ws, "DEFECT-999")
 
-    def test_resolve_and_dismiss_defect_lifecycle(self):
-        from defect_catalog import update_defect_status
 
+class TestDefectCatalogLifecycle(_DefectCatalogCase):
+    """Test suite for defect resolution, dismissal, and JS scaffolding lifecycle."""
+
+    def test_resolve_and_dismiss_defect_lifecycle(self):
         d1 = DefectFinding(
             id="DEFECT-001", fingerprint="DEF-MUTABLE-111111", rule_id="MUTABLE_DEFAULT_ARG",
             category="BAD_LOGIC", severity="HIGH", track="tactical", file="a.py", line=1,
@@ -264,7 +263,6 @@ class TestDefectCatalog(unittest.TestCase):
         self.assertIn("False positive on dynamic proxy", md_text)
 
     def test_reconcile_scan_auto_resolves_fixed_and_preserves_dismissed(self):
-        from defect_catalog import update_defect_status
         from shadow_prober import scan_and_save
 
         src = self.ws / "worker.py"
@@ -315,14 +313,34 @@ class TestDefectCatalog(unittest.TestCase):
         test_file = Path(res["test_file"])
 
         # Red: Fails invariant assertion (not SyntaxError)
-        proc_red = subprocess.run([sys.executable, "-m", "unittest", str(test_file)], cwd=self.ws, capture_output=True, text=True, check=False)
+        proc_red = self._run_unittest(test_file)
         self.assertNotEqual(proc_red.returncode, 0)
         self.assertIn("Empty catch block suppresses errors", proc_red.stderr + proc_red.stdout)
 
         # Green: Add console.debug inside catch
         js_file.write_text("try { JSON.parse(raw); } catch (err) { console.debug(err); }\n", encoding="utf-8")
-        proc_green = subprocess.run([sys.executable, "-m", "unittest", str(test_file)], cwd=self.ws, capture_output=True, text=True, check=False)
-        self.assertEqual(proc_green.returncode, 0)
+        self.assertEqual(self._run_unittest(test_file).returncode, 0)
+
+    def test_dismiss_by_rule_id_preserves_resolved_unless_include_resolved(self):
+        d_res = DefectFinding(
+            id="DEFECT-001", fingerprint="DEF-R-1", rule_id="LONG_FUNCTION",
+            category="MODULARITY", severity="MEDIUM", track="tactical", file="a.py", line=1,
+            symbol="fn1", message="m1", suggested_fix="f1", status="resolved",
+        )
+        d_act = DefectFinding(
+            id="DEFECT-002", fingerprint="DEF-R-2", rule_id="LONG_FUNCTION",
+            category="MODULARITY", severity="MEDIUM", track="tactical", file="b.py", line=10,
+            symbol="fn2", message="m2", suggested_fix="f2", status="quarantined",
+        )
+        save_catalog(self.ws, [d_res, d_act])
+
+        updated = update_defect_status(self.ws, "LONG_FUNCTION", "dismissed", note="skip active")
+        self.assertEqual([d["id"] for d in updated], ["DEFECT-002"])
+        cat = {d["id"]: d["status"] for d in load_catalog(self.ws)["defects"]}
+        self.assertEqual(cat, {"DEFECT-001": "resolved", "DEFECT-002": "dismissed"})
+
+        updated_all = update_defect_status(self.ws, "LONG_FUNCTION", "dismissed", note="force all", include_resolved=True)
+        self.assertEqual({d["id"] for d in updated_all}, {"DEFECT-001", "DEFECT-002"})
 
 
 if __name__ == "__main__":

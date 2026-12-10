@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import plan_state
 from plan_parser import slugify
 
 SPIKES_REL = Path(".frontier") / "spikes"
@@ -118,6 +119,7 @@ def init_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, Any
         "decision_rule": args.decision_rule or TBD, "timebox_days": args.timebox_days,
         "scratch": f".frontier/scratch/{slug}/", "promoted_plan": None,
     }
+    plan_state.get_frontier_dir(root)
     save_state(root, state)
     _write(spikes_dir(root) / slug / "SPIKE_SPEC.md", render_spec(state))
     return 0, state
@@ -131,6 +133,7 @@ def close_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, An
         return 1, {"error": f"SPIKE '{state['slug']}' is already {state['status']}"}
     state.update(status="closed", verdict=args.result, closed=_now().isoformat(),
                  measured=args.measured, evidence=args.evidence)
+    plan_state.get_frontier_dir(root)
     save_state(root, state)
     _write(spikes_dir(root) / state["slug"] / "SPIKE_VERDICT.md", render_verdict(state))
     return 0, state
@@ -164,6 +167,7 @@ def promote_spike(root: Path, args: argparse.Namespace) -> tuple[int, dict[str, 
         return 1, {"error": f"{rel} already exists; refusing to overwrite"}
     _write(root / rel, render_plan(state))
     state.update(status="promoted", promoted_plan=rel)
+    plan_state.get_frontier_dir(root)
     save_state(root, state)
     return 0, state
 

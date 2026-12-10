@@ -49,12 +49,16 @@ H.drawerUi = {
     out.style.color = over ? '#fca5a5' : '#9ca3af';
     out.setAttribute('data-over', over ? 'true' : 'false');
   },
+  pageOptionLabel: function (key) {
+    var s = String(key || '');
+    return s.length > 28 ? s.slice(0, 27) + '\u2026' : s;
+  },
   pageOptions: function (state) {
     var seen = {}, keys = [], h = '<option value="all">All pages</option>', i, k;
     (state.items || []).forEach(function (it) { k = H.drawerUi.pageKey(it); if (!seen[k]) { seen[k] = 1; keys.push(k); } });
     keys.sort();
     if (state.page && state.page !== 'all' && !seen[state.page]) keys.push(state.page);
-    for (i = 0; i < keys.length; i++) h += '<option value="' + H.htmlEsc(keys[i]) + '"' + (state.page === keys[i] ? ' selected' : '') + '>' + H.htmlEsc(keys[i]) + '</option>';
+    for (i = 0; i < keys.length; i++) h += '<option value="' + H.htmlEsc(keys[i]) + '" title="' + H.htmlEsc(keys[i]) + '"' + (state.page === keys[i] ? ' selected' : '') + '>' + H.htmlEsc(H.drawerUi.pageOptionLabel(keys[i])) + '</option>';
     return h;
   },
   focusCard: function (drawer, id) {
@@ -186,7 +190,7 @@ H.drawerUi = {
     var closed = it.status === 'dismissed' || it.status === 'resolved' || it.status === 'confirmed';
     var h = '<div class="fh-item" data-obs-id="' + idEsc + '"' + (dirty ? ' data-dirty="true"' : '') + '>';
     h += '<div class="fh-item-head" data-da="select" data-id="' + idEsc + '">';
-    h += '<span><strong>' + idEsc + '</strong> [' + H.htmlEsc(it.kind) + ']' + (closed ? ' (' + H.htmlEsc(it.status) + ')' : '') + (dirty ? ' <span class="fh-dirty" data-da="dirty-badge" title="Unsaved draft changes">* Unsaved</span>' : '') + ' <span class="fh-muted">' + H.htmlEsc(it.page_path || '/') + '</span> <button type="button" class="fh-btn" style="padding:0 4px" data-da="copy-id" data-id="' + idEsc + '" title="Copy ' + idEsc + '">Copy</button></span>';
+    h += '<span><strong>' + idEsc + '</strong> [' + H.htmlEsc(it.kind) + ']' + (closed ? ' (' + H.htmlEsc(it.status) + ')' : '') + (dirty ? ' <span class="fh-dirty" data-da="dirty-badge" title="Unsaved draft changes">* Unsaved</span>' : '') + ' <span class="fh-muted">' + H.htmlEsc(it.page_path || '/') + '</span> <button type="button" class="fh-btn" style="padding:0 4px" data-da="copy-id" data-id="' + idEsc + '" title="Copy ' + idEsc + '">Copy</button> <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">Link New</button></span>';
     h += '<span class="fh-muted">' + (open ? '▲' : '▼') + '</span></div>';
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);
@@ -224,7 +228,7 @@ H.drawerUi = {
     var sortBtn = drawer.querySelector('[data-da=sort]');
     if (sortBtn) sortBtn.textContent = H.drawerUi.sortLabel(state.sort);
     var pageSel = drawer.querySelector('[data-da=page]');
-    if (pageSel) pageSel.innerHTML = H.drawerUi.pageOptions(state);
+    if (pageSel) { pageSel.innerHTML = H.drawerUi.pageOptions(state); pageSel.title = (state.page && state.page !== 'all') ? state.page : 'Filter by page'; }
     if (!list) return;
     var shown = H.drawerUi.visibleItems(state), narrowed = !!(state.query || (state.page && state.page !== 'all'));
     if (!shown.length) {

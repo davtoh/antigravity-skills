@@ -292,14 +292,8 @@ def build_parser() -> argparse.ArgumentParser:
         reg(sub)
     return parser
 
-def main() -> int:
-    parser = build_parser()
-    args = parser.parse_args()
-    if not args.subcommand:
-        parser.print_help()
-        return 0
-
-    dispatch = {
+def _build_dispatch() -> dict:
+    return {
         "ui": cmd_ui,
         "container": cmd_container,
         "surface": cmd_surface,
@@ -308,6 +302,7 @@ def main() -> int:
         "probe": cmd_probe,
         "audit": cmd_audit,
         "scan": cmd_scan,
+        "defects": cmd_scan,
         "scaffold-defect": cmd_scaffold_defect,
         "resolve-defect": cmd_resolve_defect,
         "dismiss-defect": cmd_dismiss_defect,
@@ -323,9 +318,18 @@ def main() -> int:
         "ci": mini_ci.cmd_ci,
         "expose": expose_cli.cmd_expose,
         "commit-hint": commit_hint.cmd_commit_hint,
-        "runs": runs_cli.cmd_runs, "regress-audit": regress_audit.main,
+        "runs": runs_cli.cmd_runs,
+        "regress-audit": regress_audit.main,
     }
-    handler = dispatch.get(args.subcommand)
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    if not args.subcommand:
+        parser.print_help()
+        return 0
+    handler = _build_dispatch().get(args.subcommand)
     if not handler:
         parser.print_help()
         return 2

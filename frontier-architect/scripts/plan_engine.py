@@ -29,7 +29,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_backlog import add_backlog_args, init_backlog
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
-    print_advance_summary, print_master_gate, print_milestone_body, resolve_commit_hint,
+    print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
@@ -92,9 +92,7 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     print(f"[plan_engine] Initialized plan: {ps['title']}")
     print(f"  Slug: {ps['slug']} | Active Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
     print(f"  Status: {ps['status']} | Path: {ps['plan_path']}")
-    if ps.get("parent_plan"):
-        p = ps["parent_plan"]
-        print(f"  Parent Master Plan: {p['slug']} (Step/Milestone {p['milestone']})")
+    print_child_init_gate(ps)
     raw_text = target.read_text(encoding="utf-8")
     parsed = parse_plan_markdown(raw_text)
     if scope_msg := assess_plan_scope(parsed, ps, parent_arg):
@@ -309,7 +307,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_adv = sub.add_parser("advance", parents=[plan_parent], help="Check off tasks and advance milestone")
     p_adv.add_argument("--milestone", type=int, help="Milestone number to complete")
     p_adv.add_argument("--commit", help="Commit SHA to record")
-    p_adv.add_argument("--note", "--notes", "--summary", dest="note", default=None, help="Optional milestone completion summary note")
+    p_adv.add_argument("--note", "--notes", "--summary", "--evidence", dest="note", default=None, help="Optional milestone completion summary note")
     p_adv.add_argument("--no-sync-parent", action="store_true", help="Skip auto-advancing parent master milestone when child plan completes")
     add_retrospective_parser(sub, plan_parent)
     p_look = sub.add_parser("lookup", parents=[root_parent], help="Search past plans and decisions")

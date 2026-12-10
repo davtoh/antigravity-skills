@@ -33,13 +33,21 @@ python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" verify <p
 
 # Advance completed milestone (patches [ ] -> [x] in-place, records SHA or pending:<base_sha> if uncommitted edits exist, emits git commit snippet, warns if referenced OBS-NNN IDs remain active in .diagnostics/observation_catalog.json, and auto-syncs completed child -> parent master milestone unless --no-sync-parent)
 # Never run git add/commit before advance or without user consent; run retrospective sequentially after advance (never in parallel).
-python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" advance <plan_or_slug> --milestone <N> --commit <sha> [--note "<summary>"] [--no-sync-parent] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" advance <plan_or_slug> --milestone <N> --commit <sha> [--note|--evidence "<summary>"] [--no-sync-parent] --root .
 
 # Log mandatory 4-Dimensional Retrospective telemetry (dual-writes to .frontier/state.json & retrospectives.json and auto-refreshes LEARNING_SCAFFOLD.md)
 # Positional --tri maps to: token_efficiency, hypothesis_accuracy, tool_reliability, architectural_defense (or use named k=score pairs)
 python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retrospective <plan_or_slug> \
   --milestone <N> --grade A --cid <conv_id> --steps <N> --retries <R> --tri "5,5,5,5" --hypotheses 1 \
-  --went-well "<what worked well>" --learn "<project rule>" --skill-learn "<skill/script lesson>" --tool-gap "<gap_or_none>" --escalate "none" --root .
+  --went-well|--evidence "<what worked well>" --learn "<project rule>" --skill-learn "<skill/script lesson>" --tool-gap "<gap_or_none>" --escalate "none" --root .
+
+# Append-only retrospective history ledger (.frontier/retro_history.jsonl), recurrence trends & persistent issue tracker (.frontier/retro_issues.json)
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history trend [--window 5] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history show [--limit 10] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history issues [--status active|open|monitoring|regressed|closed|all] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history record --date YYYY-MM-DD --scope <slug> --cids <conv_id...> [--findings <tags...>] [--metrics <tag=val/total...>] [--audit-json <path>] [--notes "<summary>"] [--force] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history corrective --tag <tag> --action "<desc>" [--date YYYY-MM-DD] [--scope <slug>] [--commit <sha>] [--files <paths...>] [--json] --root .
+python "<config_dir>/skills/frontier-architect/scripts/plan_engine.py" retro-history close --tag <tag> [--note "<evidence>"] [--force] [--json] --root .
 
 # Targeted Python unittest execution (enforces 180s --timeout guard against deadlocks/hangs)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" tests <modules...>
@@ -132,9 +140,9 @@ python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog pr
 # Suggested Commit for edits made outside `plan_engine advance` (retrospective follow-ups, unregistered work); read-only, never commits
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" commit-hint --root . --title "<imperative>" --verify "<cmd you ran>" [--plan .TODO/<file>.md] [--json]
 
-# Expose CLIs on user PATH (inspect-only by default; never edits repo files or shell rc files)
+# Expose CLIs on user PATH (inspect-only by default; never edits repo files, and only edits user PATH/shell profile when --add-path is passed)
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose            # inspect shims + PATH status
-python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --install [--bin-dir DIR] [--git-alias]
+python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --install [--bin-dir DIR] [--add-path] [--git-alias]
 python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" expose --uninstall
 # Curated allowlist (4-gate policy: human workflow, read-only/dry-run default, collision-free name, tested+documented):
 #   diagnose, pr-desc, mini-ci, arch-map, transcript-audit, plan-status, repo-brief, commit-hint, plan-doctor

@@ -155,6 +155,9 @@ def cmd_plan_status(root: Path, args: argparse.Namespace) -> int:
         counts[r["state"]] = counts.get(r["state"], 0) + 1
     drifted = sum(1 for r in rows if r["drift"])
     shown = [r for r in rows if (args.all or r["state"] != "artifact") and (not args.state or r["state"] == args.state)]
+    if plan_q := getattr(args, "plan", None):
+        q_slug, q_low = slugify(plan_q), plan_q.lower()
+        shown = [r for r in shown if q_slug in r["slug"] or q_low in r["slug"].lower()]
     if args.json:
         print(json.dumps({"total": len(rows), "counts": counts, "drifted": drifted, "plans": shown, "spikes": summarize(root)}, indent=2))
     else:
@@ -172,6 +175,7 @@ def register_plan_status_parser(sub: Any, root_parent: argparse.ArgumentParser) 
     """Register the ``plan-status`` subcommand on plan_engine."""
     p = sub.add_parser("plan-status", aliases=["plans", "portfolio"], parents=[root_parent], help="Read-only overview of ALL plans (plural): not started, in progress, completed, drift. One plan: `status <slug>`")
     p.set_defaults(subcommand="plan-status")
+    p.add_argument("plan", nargs="?", default=None, help="Optional plan slug filter")
     p.add_argument("--state", choices=STATE_ORDER, default=None, help="Show only plans in this derived state")
     p.add_argument("--all", action="store_true", help="Include artifacts (learning proposals, reports)")
     p.add_argument("--json", action="store_true", help="Output JSON")

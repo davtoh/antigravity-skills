@@ -336,7 +336,9 @@ def cmd_scan(args: Any) -> int:
         return 1 if (getattr(args, "strict", False) and active) else 0
     tactical = sum(1 for d in active if d.get("track") == "tactical")
     arch = sum(1 for d in active if d.get("track") == "architectural")
-    print(f"\n=== Polyglot Latent Defect & Smell Scan ({', '.join(t.name for t in targets)}) ===\nCatalog SSOT: {json_path.name} (Report: {md_path.name})\nActive Defects: {len(active)} (Tactical: {tactical}, Architectural: {arch} | Resolved: {summary.get('resolved', 0)}, Dismissed: {summary.get('dismissed', 0)})")
+    rel_json = json_path.relative_to(workspace).as_posix() if json_path.is_relative_to(workspace) else json_path.name
+    rel_md = md_path.relative_to(workspace).as_posix() if md_path.is_relative_to(workspace) else md_path.name
+    print(f"\n=== Polyglot Latent Defect & Smell Scan ({', '.join(t.name for t in targets)}) ===\nCatalog SSOT: {rel_json} (Report: {rel_md})\nActive Defects: {len(active)} (Tactical: {tactical}, Architectural: {arch} | Resolved: {summary.get('resolved', 0)}, Dismissed: {summary.get('dismissed', 0)})")
     for d in active[:5]:
         print(f"  [{d.get('id')}] [{d.get('severity')}] {d.get('rule_id')} -> {d.get('file')}:{d.get('line')} ({d.get('symbol')}) [{d.get('track')}]\n         Fix: {d.get('suggested_fix')}")
     if not active:

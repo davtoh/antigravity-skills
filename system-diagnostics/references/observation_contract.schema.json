@@ -9,7 +9,7 @@
       "required": ["selector"],
       "properties": {
         "selector": {"type": "string", "minLength": 1},
-        "rect": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}}},
+        "rect": {"type": ["object", "null"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}}},
         "attrs": {"type": "object"}
       }
     },
@@ -22,13 +22,13 @@
         "kind": {"$ref": "#/$defs/kind"},
         "page_path": {"type": "string"},
         "selector": {"type": "string"},
-        "rect": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}}},
+        "rect": {"type": ["object", "null"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}}},
         "attrs": {"type": "object"},
         "elements": {"type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/element_ref"}},
         "related_ids": {"type": "array", "maxItems": 30, "items": {"type": "string", "pattern": "^OBS-\\d+$"}},
         "message": {"type": "string", "maxLength": 4000},
         "recording_id": {"type": "string"},
-        "window": {"type": "object", "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
+        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}},
         "traces": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/trace_ref"}},
         "add_trace": {"$ref": "#/$defs/trace_ref", "description": "PATCH only: append one trace (deduped by recording_id)."},

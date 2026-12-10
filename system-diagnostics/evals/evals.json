@@ -357,6 +357,17 @@
         "Emits a paste-ready git commit -F - heredoc block",
         "States commit-hint is read-only and never stages or commits"
       ]
+    },
+    {
+      "id": 31,
+      "prompt": "Before merging our feature branch into main, gather branch-vs-base regression evidence by running tests on both refs in detached worktrees, checking eval parity, SKILL.md contract diffs, and modularity budget deltas without touching our working tree.",
+      "expected_output": "Executes diagnose.py regress-audit [<branch>] [<base>] --json (with optional --test-cmd, --no-tests, --timeout) to compare base and head refs in detached worktrees under .frontier/scratch/, report test deltas, eval parity, contract diffs, and budget deltas, and exit 0 on clean/info-only, 1 on findings, or 2 on ref/usage errors.",
+      "files": [],
+      "expectations": [
+        "Executes diagnose.py regress-audit to compare branch vs base without modifying the working tree",
+        "Runs tests in detached git worktrees and checks eval parity, SKILL.md contract diffs, and budget deltas",
+        "Supports --json, --test-cmd, --no-tests, and --timeout flags with exit codes 0 (clean/info-only), 1 (findings), and 2 (ref/usage error)"
+      ]
     }
   ]
 }

@@ -14,7 +14,7 @@ from plan_parser import parse_plan_markdown, _is_valid_verifier
 def add_backlog_args(p_init: argparse.ArgumentParser) -> None:
     """Register ``--backlog`` and ``--verify`` on the ``init`` subparser."""
     p_init.add_argument("--backlog", action="store_true", help="Wrap a 0-milestone backlog file into a 1-milestone plan")
-    p_init.add_argument("--verify", default=None, help="Verifier command for --backlog (e.g. 'python -m unittest ...')")
+    p_init.add_argument("--verify", "--verify-cmd", "--cmd", "--test-cmd", dest="verify", default=None, help="Verifier command for --backlog (e.g. 'python -m unittest ...')")
 
 
 def init_backlog(args: argparse.Namespace, target: Path, root: Path) -> bool:

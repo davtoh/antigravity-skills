@@ -116,6 +116,20 @@ class TestDebugRetroScaffoldAndTimeout(unittest.TestCase):
             scaf = (root / ".frontier" / "plans" / "demo" / "LEARNING_SCAFFOLD.md").read_text(encoding="utf-8")
             self.assertIn("cccccccc", scaf)
 
+    def test_debug_retro_records_baseline_commit_save_point(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            argv = [
+                "diagnose.py", "debug-retro", "--path", str(root),
+                "--symptom", "camera offline", "--cause", "index shifted",
+                "--baseline-commit", "98460c6",
+            ]
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                rc = diagnose.main()
+            self.assertEqual(rc, 0)
+            retro = (root / ".diagnostics" / "DEBUG_RETRO.md").read_text(encoding="utf-8")
+            self.assertIn("- **Save Point (Baseline Commit)**: `98460c6`", retro)
+
 
 if __name__ == "__main__":
     unittest.main()

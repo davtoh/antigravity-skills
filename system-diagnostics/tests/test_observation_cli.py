@@ -158,6 +158,19 @@ class CliAliasBatchTests(_CliBase):
         self.assertEqual(p.returncode, 0)
         self.assertIn("OBS-001", p.stdout)
 
+    def test_add_agent_source_and_cid_provenance(self):
+        code, _ = self.run_cli(
+            "add", "--kind", "error", "--page", "/live", "--selector", "#cam-feed",
+            "--message", "DirectShow probe timeout", "--source", "agent", "--cid", "abc12345",
+        )
+        self.assertEqual(code, 0)
+        entry = json.loads(self.run_cli("show", "--id", "OBS-001", "--json")[1])
+        self.assertEqual(entry["created_source"], "agent")
+        self.assertEqual(entry["created_cid"], "abc12345")
+        _, shown = self.run_cli("show", "--id", "OBS-001")
+        self.assertIn("created_source: agent", shown)
+        self.assertIn("created_cid: abc12345", shown)
+
 
 if __name__ == "__main__":
     unittest.main()

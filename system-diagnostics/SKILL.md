@@ -106,6 +106,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Evaluate Multi-Statement JS in Page** | Live or headless CDP | `--eval-file <js_path>` | `diagnose.py ui --live --eval-file scratch/check_dom.js` |
 | **Package Standalone `.skill` Bundle** | Distribution / `/skill-creator` | Resolves SSOT shims & strips `tests/` | `diagnose.py package-skill all --out dist/` |
 | **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --json --full --include-tests --out` | `diagnose.py arch-map --path . --json` |
+| **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
 
 ---
 

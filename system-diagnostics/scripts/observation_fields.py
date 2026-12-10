@@ -16,6 +16,7 @@ OBS_ID_RE = re.compile(r"^OBS-\d+$")
 TRIAGE_FIELDS = ("root_cause", "linked_plan", "resolution", "linked_commit", "proposed_guard")
 PROVENANCE_FIELDS = (
     "resolved_plan", "resolved_milestone", "resolved_task", "base_commit", "confirmed_at", "confirmed_note",
+    "created_source", "created_cid",
 )
 META_FIELDS = TRIAGE_FIELDS + PROVENANCE_FIELDS
 MUTABLE_IMPORT_FIELDS = (

@@ -542,6 +542,64 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertEqual(row["schedule_while_subagent"], 1)
         self.assertEqual(row["reads_while_pending"], 0)
 
+    def test_debug_retro_not_falsely_triggered_by_prose_or_help(self) -> None:
+        _write(self.brain, "dbg-missing", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\n/app-debugger fix camera feed\n</USER_REQUEST>"},
+            _planner(("run_command", {"CommandLine": 'git grep -n "debug-retro"'})),
+            {"type": "GENERIC", "content": "Command exited with code 0.\n", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "python diagnose.py debug-retro --help"})),
+            {"type": "GENERIC", "content": "usage: diagnose.py debug-retro\n", "status": "DONE"},
+            *[_planner(("read_file", {"Path": f"f{i}.py"})) for i in range(16)],
+        ])
+        _write(self.brain, "retro-mention", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\n/frontier-architect retrospect how can we improve /app-debugger\n</USER_REQUEST>"},
+            *[_planner(("read_file", {"Path": f"r{i}.py"})) for i in range(20)],
+        ])
+        _write(self.brain, "dbg-logged", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\n/app-debugger fix camera\n</USER_REQUEST>"},
+            _planner(("run_command", {"CommandLine": ".venv\\Scripts\\python.exe run_diagnose.py debug-retro --symptom s --cause c"})),
+            {"type": "GENERIC", "content": "Command exited with code 0.\n", "status": "DONE"},
+        ])
+        row_miss = ta.audit_conversation(self.brain, "dbg-missing")
+        row_retro = ta.audit_conversation(self.brain, "retro-mention")
+        row_logged = ta.audit_conversation(self.brain, "dbg-logged")
+        self.assertFalse(row_miss["has_debug_retro"])
+        self.assertTrue(row_miss["is_debug_session"])
+        self.assertIn("missing diagnose.py debug-retro closeout", ta.format_markdown([row_miss]))
+        self.assertFalse(row_retro["has_debug_retro"])
+        self.assertFalse(row_retro.get("is_debug_session", False))
+        self.assertNotIn("missing diagnose.py debug-retro closeout", ta.format_markdown([row_retro]))
+        self.assertTrue(row_logged["has_debug_retro"])
+        self.assertTrue(row_logged["is_debug_session"])
+
+    def test_flags_multi_milestone_collapse_risk_over_200_steps(self) -> None:
+        _write(self.brain, "collapse-1", [
+            *[_planner(("enter_plan_mode", {})) for _ in range(4)],
+            *[{"type": "GENERIC", "content": "ok"} for _ in range(200)],
+        ])
+        row = ta.audit_conversation(self.brain, "collapse-1")
+        md = ta.format_markdown([row])
+        self.assertIn("multi-milestone collapse risk", md)
+
+    def test_plan_only_edits_suppress_missing_commit_hint_flag(self) -> None:
+        _write(self.brain, "preplan-only", [
+            _planner(("write_file", {"Path": ".TODO/step_4.md"})),
+            {"type": "GENERIC", "content": "Created file.", "status": "DONE"},
+            _planner(("write_file", {"Path": "C:\\Users\\User\\.gemini\\antigravity\\brain\\b1\\preplan.md"})),
+            {"type": "GENERIC", "content": "Created file.", "status": "DONE"},
+        ])
+        _write(self.brain, "code-no-hint", [
+            _planner(("edit_file", {"Path": "dashboard/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+        ])
+        row_pre = ta.audit_conversation(self.brain, "preplan-only")
+        row_code = ta.audit_conversation(self.brain, "code-no-hint")
+        self.assertTrue(row_pre.get("plan_only_edits"))
+        self.assertFalse(row_code.get("plan_only_edits", False))
+        md = ta.format_markdown([row_pre, row_code])
+        self.assertNotIn("FLAG preplan-", md)
+        self.assertIn("FLAG code-no-: 1 file edit/write call(s) without commit-hint block", md)
+
 
 if __name__ == "__main__":
     unittest.main()

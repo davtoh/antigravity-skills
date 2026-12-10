@@ -112,3 +112,109 @@ H.attachDrag = function (p) {
   p.addEventListener('pointermove', onMove); p.addEventListener('pointerup', onUp); p.addEventListener('pointercancel', onUp);
   if (win.addEventListener) { win.addEventListener('pointermove', onMove); win.addEventListener('pointerup', onUp); win.addEventListener('pointercancel', onUp); }
 };
+/* OBS-160: localStorage-backed persistence for drawer card drafts & active composer dirty state. */
+function draftStorage() { try { return win.localStorage || null; } catch (e) { return null; } }
+function draftKey(suffix) {
+  var orig = (win.location && win.location.origin) ? String(win.location.origin) : 'default';
+  return 'frontier_hud_' + suffix + '_v1:' + orig;
+}
+function readDraftJson(key) {
+  var st = draftStorage(), raw;
+  if (!st || !st.getItem) return null;
+  try { raw = st.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function writeDraftJson(key, val) {
+  var st = draftStorage();
+  if (!st) return;
+  try {
+    if (val === null || val === undefined) { if (st.removeItem) st.removeItem(key); }
+    else if (st.setItem) st.setItem(key, JSON.stringify(H.scrub(JSON.parse(JSON.stringify(val)))));
+  } catch (e) { /* quota or storage blocked */ }
+}
+H.loadDrawerDrafts = function () {
+  var raw = readDraftJson(draftKey('drawer_drafts')), out = {}, k;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (k in raw) {
+    if (Object.prototype.hasOwnProperty.call(raw, k) && raw[k] && typeof raw[k] === 'object') {
+      out[k] = { kind: String(raw[k].kind || 'note'), message: String(raw[k].message || '') };
+    }
+  }
+  return out;
+};
+H.saveDrawerDrafts = function (drafts) {
+  var clean = {}, count = 0, k;
+  if (drafts && typeof drafts === 'object') {
+    for (k in drafts) {
+      if (Object.prototype.hasOwnProperty.call(drafts, k) && drafts[k] && typeof drafts[k] === 'object') {
+        clean[k] = { kind: String(drafts[k].kind || 'note'), message: String(drafts[k].message || '') };
+        count++;
+      }
+    }
+  }
+  writeDraftJson(draftKey('drawer_drafts'), count ? clean : null);
+};
+H.clearDrawerDraft = function (id) {
+  if (!id || !H.drawerState || !H.drawerState.drafts) return;
+  if (Object.prototype.hasOwnProperty.call(H.drawerState.drafts, id)) {
+    delete H.drawerState.drafts[id];
+    H.saveDrawerDrafts(H.drawerState.drafts);
+  }
+};
+H.clearComposerDraft = function () { writeDraftJson(draftKey('composer_draft'), null); };
+H.clearComposerAfterSave = function () {
+  var p = H.panelEl, msg = p && p.querySelector('[data-a=msg]'), kindEl = p && p.querySelector('[data-a=kind]');
+  if (msg) msg.value = '';
+  if (kindEl) kindEl.value = 'note';
+  H.followPrefill = '';
+  H.clearComposerDraft();
+};
+H.saveComposerDraft = function () {
+  if (H.recordingId || H._restoringDraft) return;
+  var p = H.panelEl, msgEl = p && p.querySelector('[data-a=msg]'), kindEl = p && p.querySelector('[data-a=kind]');
+  var msgVal = msgEl ? String(msgEl.value || '') : '', kindVal = kindEl ? String(kindEl.value || 'note') : 'note';
+  var picks = H.activePicks ? H.activePicks() : [], rels = Array.isArray(H.pendingRelated) ? H.pendingRelated.slice() : [];
+  var pts = H.allPendingTraces ? H.allPendingTraces() : [], rmTrs = Array.isArray(H.removedTraces) ? H.removedTraces.slice() : [];
+  var hasMsg = !!msgVal.replace(/^\s+|\s+$/g, '');
+  var dirty = !!(hasMsg || (kindVal && kindVal !== 'note') || picks.length || H.editingId || rels.length || pts.length || rmTrs.length || H.traceCleared);
+  if (!dirty) { H.clearComposerDraft(); return; }
+  writeDraftJson(draftKey('composer_draft'), {
+    message: msgVal, kind: kindVal, picks: picks, editingId: H.editingId || null,
+    pendingRelated: rels, pendingTraces: pts, editTraces: Array.isArray(H.editTraces) ? H.editTraces.slice() : [],
+    removedTraces: rmTrs, traceCleared: !!H.traceCleared, followPrefill: H.followPrefill ? String(H.followPrefill) : '',
+    panelOpen: !!H.panelOpen
+  });
+};
+H.restoreComposerDraft = function () {
+  var d = readDraftJson(draftKey('composer_draft')), p = H.panelEl;
+  if (!d || typeof d !== 'object' || Array.isArray(d) || !p) return false;
+  var card = p.querySelector('[data-a=card]'), kindEl = p.querySelector('[data-a=kind]'), msgEl = p.querySelector('[data-a=msg]');
+  H._restoringDraft = true;
+  try {
+    H.editingId = (typeof d.editingId === 'string' && d.editingId) ? d.editingId : null;
+    H.pendingRelated = Array.isArray(d.pendingRelated) ? d.pendingRelated.filter(function (x) { return typeof x === 'string' && x; }) : [];
+    H.picks = Array.isArray(d.picks) ? d.picks.map(H.normalizePick).filter(Boolean).slice(0, H.MAX_ELEMENTS) : [];
+    H.lastPick = H.picks.length ? H.picks[H.picks.length - 1] : null;
+    H.pendingTraces = Array.isArray(d.pendingTraces) ? d.pendingTraces.filter(function (t) { return t && typeof t === 'object' && t.id; }) : [];
+    H.finished = H.pendingTraces.length ? H.pendingTraces[H.pendingTraces.length - 1] : null;
+    H.editTraces = Array.isArray(d.editTraces) ? d.editTraces.filter(function (t) { return t && typeof t === 'object' && t.recording_id; }) : [];
+    H.removedTraces = Array.isArray(d.removedTraces) ? d.removedTraces.filter(function (x) { return typeof x === 'string' && x; }) : [];
+    H.traceCleared = !!d.traceCleared;
+    H.followPrefill = typeof d.followPrefill === 'string' ? d.followPrefill : '';
+    if (kindEl && /^(note|element|idea|error|network)$/.test(String(d.kind || ''))) kindEl.value = String(d.kind);
+    if (msgEl && typeof d.message === 'string') msgEl.value = d.message;
+    H.panelOpen = true;
+    if (card) card.hidden = false;
+    if (H.updateUi) H.updateUi(H.editingId ? ('Restored draft for ' + H.editingId) : 'Restored unsaved draft');
+  } finally {
+    H._restoringDraft = false;
+  }
+  return true;
+};
+H.initDrafts = function () {
+  if (H.panelEl && H.panelEl.addEventListener) {
+    H.panelEl.addEventListener('change', function (e) {
+      if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'kind') H.saveComposerDraft();
+    });
+  }
+  H.restoreComposerDraft();
+};

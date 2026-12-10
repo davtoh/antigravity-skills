@@ -155,7 +155,7 @@ def run_all_tiers(diag: Any, args: argparse.Namespace) -> int:
 
 def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
     """Register `scan`, `scaffold-defect`, `resolve-defect`, and `dismiss-defect` subparsers."""
-    p_scan = subparsers.add_parser("scan", help="Polyglot scan for latent defects, smells, and vulnerabilities")
+    p_scan = subparsers.add_parser("scan", aliases=["defects"], help="Polyglot scan for latent defects, smells, and vulnerabilities")
     p_scan.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Directory or file path(s) to scan (default: current directory)")
     for flag, dest, h in (("--deep", "deep", "Include CSS/SCSS and deeper AST rules"), ("--all", "deep", "Alias for --deep"),
                           ("--prune", "prune", "Purge closed/vanished defects"), ("--json", "json", "Output JSON catalog"),
@@ -174,5 +174,6 @@ def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
         p.add_argument("--id", required=True, help="Defect ID(s), fingerprint(s), or rule_id")
         p.add_argument(flag, default="", help="Resolution or dismissal note")
         p.add_argument("--path", "--root", dest="path", default=None, help="Target workspace directory")
+        p.add_argument("--include-resolved", action="store_true", help="Also transition already-resolved/dismissed defects when matching by rule_id")
         p.add_argument("--json", action="store_true", help="Output JSON result")
     return p_scan, p_scaf

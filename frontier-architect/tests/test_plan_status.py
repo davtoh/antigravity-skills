@@ -107,6 +107,16 @@ class TestPlanStatus(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertFalse((self.root / ".frontier").exists())
 
+    def test_positional_slug_filter(self) -> None:
+        self.plan("alpha_plan", TODO)
+        self.plan("beta_plan", DONE)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = plan_engine.main(["plan-status", "--json", "alpha"], root=self.root)
+        self.assertEqual(code, 0)
+        out = json.loads(buf.getvalue())
+        self.assertEqual([p["slug"] for p in out["plans"]], ["alpha_plan"])
+
 
 if __name__ == "__main__":
     unittest.main()
