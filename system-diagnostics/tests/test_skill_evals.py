@@ -122,6 +122,9 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("diagnose.py regress-audit",), (r"regress-audit", r"branch", r"base"), "regress-audit branch-vs-base"),
     (("detached git worktrees",), (r"worktrees?", r"eval parity", r"contract diff", r"budget delta"), "regress-audit worktree checks"),
     (("--test-cmd",), (r"--test-cmd", r"--no-tests", r"--timeout", r"--json"), "regress-audit flags & exit codes"),
+    (("diagnose.py expose",), (r"diagnose\.py", r"`expose", r"shims?"), "expose PATH shims"),
+    (("user bin dir",), (r"~/\.local/bin", r"EXPOSE_BIN_DIR", r"allowlist"), "expose bin dir & allowlist"),
+    (("repo files and shell rc files",), (r"never edits repo files or shell rc files", r"marker-tagged", r"overwrites/removes"), "expose safety guarantees"),
 ]
 
 

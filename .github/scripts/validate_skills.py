@@ -10,7 +10,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:  # degrade gracefully: flat-key fallback parser (see _load_frontmatter)
+    yaml = None
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_FRONTMATTER_KEYS = {
@@ -21,6 +24,31 @@ ALLOWED_FRONTMATTER_KEYS = {
     "metadata",
     "compatibility",
 }
+
+
+def _load_frontmatter(text: str) -> dict:
+    """Parse frontmatter with PyYAML, or a flat top-level ``key: value`` fallback when it is not installed."""
+    if yaml is not None:
+        return yaml.safe_load(text)
+    if not getattr(_load_frontmatter, "_warned", False):
+        _load_frontmatter._warned = True  # type: ignore[attr-defined]
+        print("[validate_skills] WARNING: PyYAML missing; using flat-key frontmatter fallback (pip install pyyaml)", file=sys.stderr)
+    result: dict = {}
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
+        if not m:
+            continue
+        value = m.group(2).strip()
+        if re.fullmatch(r"[>|][+-]?", value):  # block scalar: join the indented continuation lines
+            body = []
+            for nxt in lines[i + 1:]:
+                if nxt.strip() and not nxt.startswith((" ", "\t")):
+                    break
+                body.append(nxt.strip())
+            value = " ".join(part for part in body if part)
+        result[m.group(1)] = value.strip("\"'")
+    return result
 
 
 def _validate_frontmatter_fields(frontmatter: dict) -> str | None:
@@ -70,10 +98,10 @@ def validate_skill(skill_path: Path) -> tuple[bool, str]:
         return False, "Invalid frontmatter format"
 
     try:
-        frontmatter = yaml.safe_load(match.group(1))
+        frontmatter = _load_frontmatter(match.group(1))
         if not isinstance(frontmatter, dict):
             return False, "Frontmatter must be a YAML dictionary"
-    except yaml.YAMLError as exc:
+    except Exception as exc:  # yaml.YAMLError when PyYAML is installed
         return False, f"Invalid YAML in frontmatter: {exc}"
 
     unexpected = set(frontmatter.keys()) - ALLOWED_FRONTMATTER_KEYS
