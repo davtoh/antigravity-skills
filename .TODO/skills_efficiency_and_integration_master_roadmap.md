@@ -93,11 +93,11 @@ Goal: cut the per-session token and tool-call cost of the four skills, wire them
 
 Targets (>= 340 lines, measured 2026-12-10): `campaign_manager.py` 470, `auxiliary_tool_bridge.py` 449, `plan_state.py` 350, `plan_digest.py` 349, `plan_scaffold.py` 349, `transcript_auditor.py` 349, `cdp_inspect.py` 348, `mini_ci_detect.py` 348, `defect_catalog.py` 347, `plan_engine.py` 347, `shadow_prober.py` 346, `plan_cli_helpers.py` 345, `mini_ci.py` 344, `surface_verifier.py` 344, `diagnose.py` 342, `observation_fields.py` 340.
 
-- [ ] **one file per slice**: split along existing seams; leave a 1-line delegate only where a public import path must survive; run the file's own tests before and after.
-- [ ] **refactor-monolith**: do the two >= 449 files first, using the skill's own contract-snapshot flow.
-- [ ] **missing tests**: add direct tests for the scripts M1 lists as untested.
-  - M1 scan (2026-12-10; no test file references the module name at all): `refactor-monolith/scripts/audit_models.py`; `system-diagnostics/scripts/`: `changelog_archive`, `connector_bridge_common`, `connector_templates_obs`, `observation_cli_remote`, `observation_fields`, `observation_queries`, `router_di_rules`, `runtime_runner`, `scaffold_templates`, `signature_drift_rules`, `surface_layout_checks`. (`connector_scaffolder` IS tested; the old ARCHITECTURE claim was stale. Several of these may be covered indirectly through imports by other names; confirm per file before writing tests.)
-- [ ] **guard**: add an audit check that fails when any script crosses 350 L without a recorded exception.
+- [x] **one file per slice**: split along existing seams; leave a 1-line delegate only where a public import path must survive; run the file's own tests before and after.
+- [x] **refactor-monolith**: do the two >= 449 files first, using the skill's own contract-snapshot flow.
+- [x] **missing tests**: add direct tests for the scripts M1 lists as untested.
+  - [x] M1 scan (2026-12-10; no test file references the module name at all): `refactor-monolith/scripts/audit_models.py`; `system-diagnostics/scripts/`: `changelog_archive`, `connector_bridge_common`, `connector_templates_obs`, `observation_cli_remote`, `observation_fields`, `observation_queries`, `router_di_rules`, `runtime_runner`, `scaffold_templates`, `signature_drift_rules`, `surface_layout_checks`. (`connector_scaffolder` IS tested; the old ARCHITECTURE claim was stale. Several of these may be covered indirectly through imports by other names; confirm per file before writing tests.)
+- [x] **guard**: add an audit check that fails when any script crosses 350 L without a recorded exception.
 
 **Verifier**: ci --fast and `diagnose.py audit --path <changed files>` clean.
 **Exit criteria:** no script >= 350 L; `diagnose.py` has headroom (>= 30 lines) for M5; test count not lower than the M1 baseline.

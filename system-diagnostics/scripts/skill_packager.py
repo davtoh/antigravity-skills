@@ -24,6 +24,10 @@ SSOT_BUNDLE_MAP: dict[str, tuple[str, ...]] = {
         "cdp_inspect.py",
         "cdp_runtime.py",
         "cdp_transport.py",
+        "cdp_viewport.py",
+        "cdp_navigation.py",
+        "cdp_chrome.py",
+        "cdp_args.py",
         "audit_layout.js",
         "docker_audit.py",
     ),
@@ -32,6 +36,7 @@ SSOT_BUNDLE_MAP: dict[str, tuple[str, ...]] = {
         "surface_scanners.py",
         "surface_contracts.py",
         "surface_verifier.py",
+        "surface_window.py",
     ),
 }
 

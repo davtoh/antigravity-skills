@@ -17,64 +17,16 @@ import urllib.request
 from pathlib import Path
 
 from campaign_manager import get_repo_root
-
-def _tool_search_paths(name: str, base_target: Path, root: Path) -> list[str]:
-    """Assemble candidate filepaths for an optional diagnostic tool."""
-    home = Path.home()
-    sibling_dir = Path(__file__).resolve().parent.parent.parent
-    sys_diag_dir = Path(os.environ["SYSTEM_DIAGNOSTICS_DIR"]) if os.environ.get("SYSTEM_DIAGNOSTICS_DIR") else None
-    paths = [
-        os.environ.get(f"{name.upper()}_PATH", ""),
-        str(sys_diag_dir / "scripts" / f"{name}.py") if sys_diag_dir else "",
-        str(base_target / "scripts" / f"{name}.py"),
-        str(root / "scripts" / f"{name}.py"),
-        str(sibling_dir / "system-diagnostics" / "scripts" / f"{name}.py"),
-        str(root / ".claude" / "skills" / "system-diagnostics" / "scripts" / f"{name}.py"),
-        str(home / ".claude" / "skills" / "system-diagnostics" / "scripts" / f"{name}.py"),
-        str(home / ".gemini" / "config" / "skills" / "system-diagnostics" / "scripts" / f"{name}.py"),
-    ]
-    if name in ("cdp_inspect", "docker_audit"):
-        paths.extend([
-            str(sibling_dir / "frontier-architect" / "scripts" / f"{name}.py"),
-            str(home / ".claude" / "skills" / "frontier-architect" / "scripts" / f"{name}.py"),
-            str(home / ".gemini" / "config" / "skills" / "frontier-architect" / "scripts" / f"{name}.py"),
-        ])
-    elif name == "diagnose":
-        paths.append(str(root / ".gemini" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py"))
-        paths.append(str(home / ".claude" / "skills" / "system-diagnostics" / "scripts" / "diagnose.py"))
-    return paths
-
-def _find_candidate_tools(base_target: Path, root: Path) -> dict[str, str]:
-    """Scan candidate locations for optional diagnostic and inspection CLIs."""
-    found: dict[str, str] = {}
-    for name in ("diagnose", "cdp_inspect", "docker_audit"):
-        for p in _tool_search_paths(name, base_target, root):
-            if p and Path(p).is_file():
-                found[name] = p
-                break
-    return found
-
-def _find_virtualenv_python(base_target: Path, root: Path) -> str:
-    candidates = [
-        base_target / ".venv", base_target / "venv", base_target / "env",
-        root / ".venv", root / "venv", root / "env",
-    ]
-    for v in candidates:
-        if v.is_dir():
-            py_bin = v / "Scripts" / "python.exe" if os.name == "nt" else v / "bin" / "python"
-            if py_bin.is_file():
-                return str(py_bin)
-    return ""
-
-def discover_optional_tools(target: Path | None = None) -> dict[str, str]:
-    """Locate optional auxiliary tools from sibling skills or workspace without hard dependencies."""
-    base_target = Path(target).resolve() if target else Path.cwd()
-    root = get_repo_root(base_target)
-    found = _find_candidate_tools(base_target, root)
-    py_bin = _find_virtualenv_python(base_target, root)
-    if py_bin:
-        found["virtualenv_python"] = py_bin
-    return found
+try:
+    from tool_discovery import (  # noqa: F401
+        _find_candidate_tools, _find_virtualenv_python, _tool_search_paths, discover_optional_tools,
+    )
+    from runtime_detect import _parse_cdp_output, auto_detect_app_url, auto_detect_container  # noqa: F401
+except ImportError:  # package-style import (tests)
+    from .tool_discovery import (  # noqa: F401
+        _find_candidate_tools, _find_virtualenv_python, _tool_search_paths, discover_optional_tools,
+    )
+    from .runtime_detect import _parse_cdp_output, auto_detect_app_url, auto_detect_container  # noqa: F401
 
 def _is_pytest_preferred(target: Path, runner: str, clean_args: list[str]) -> bool:
     """Detect whether pytest should be favored over unittest."""
@@ -237,66 +189,6 @@ def cmd_typecheck(target: Path, paths: list[str] | None = None) -> int:
 
     print(f"[Static Quality Gate] SKIPPED: No static checker (ruff/mypy) installed in {py_bin}. Proceeding cleanly.")
     return 0
-
-def _parse_cdp_output(output: str) -> int:
-    """Analyze CDP inspector output for JS exceptions and bounding box overflows."""
-    try:
-        data = json.loads(output)
-        if data.get("jsException"):
-            print(f"[CRITICAL UI REGRESSION] JavaScript exception on page: {data['jsException']}")
-            return 1
-        if data.get("hasOverflow") or data.get("overflowingElements"):
-            print("[CRITICAL UI REGRESSION] Element layout overflow detected!")
-            print(json.dumps(data.get("overflowingElements", data), indent=2))
-            return 1
-    except json.JSONDecodeError:
-        pass
-
-    print(output if output else "[Live Browser UI] OK: Bounding boxes and layout clean. Zero CSS overflow detected.")
-    return 0
-
-def auto_detect_container() -> str:
-    """Attempt to detect active container from environment, docker compose, or docker ps."""
-    if os.environ.get("DOCKER_CONTAINER"):
-        return os.environ["DOCKER_CONTAINER"]
-    try:
-        proc = subprocess.run(
-            ["docker", "ps", "--format", "{{.Names}}"],
-            capture_output=True,
-            text=True,
-            check=False,
-            encoding="utf-8",
-            errors="replace",
-            timeout=3,
-        )
-        if proc.returncode == 0:
-            names = [n.strip() for n in proc.stdout.splitlines() if n.strip()]
-            for n in names:
-                if any(k in n.lower() for k in ("dashboard", "web", "app", "server", "tracker")):
-                    return n
-            if names:
-                return names[0]
-    except Exception:
-        pass
-    return ""
-
-def auto_detect_app_url() -> str:
-    """Attempt to detect active application URL from env or common localhost ports."""
-    if os.environ.get("APP_URL"):
-        return os.environ["APP_URL"]
-    for port in (8000, 3000, 5000, 8080):
-        url = f"http://127.0.0.1:{port}"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Antigravity/Diagnostic"})
-            with urllib.request.urlopen(req, timeout=0.8) as resp:
-                if resp.status < 500:
-                    return url
-        except urllib.error.HTTPError as err:
-            if err.code < 500:
-                return url
-        except Exception:
-            pass
-    return ""
 
 def _resolve_cdp_script_and_url(target: Path, tools: dict[str, str], url: str) -> tuple[str, str]:
     """Resolve cdp_inspect.py path and target URL, reporting informative guidance if missing."""
