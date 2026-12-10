@@ -56,7 +56,7 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 ## 4. The other three skills
 
 - **frontier-architect** [V tests, S layout]: router `SKILL.md` ~11.8 KB, 10 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). Engine: `plan_engine.py` (342) with `plan_state` (348), `plan_digest` (**351**), `plan_scaffold` (321), `plan_telemetry` (305), `plan_cli_helpers` (259), `plan_verify` (218), `plan_parser` (200), `plan_rollup` (156), `plan_reconcile` (114). Evals: `evals.json` (29 evals) + 7 case folders + `trigger_eval.json`.
-- **app-debugger** [S]: `SKILL.md` 11.5 KB (description ~735 chars), 2 references, `scripts/run_diagnose.py` (109, a resolver, not a shim). Evals: `evals.json` (14), **no `trigger_eval.json`**.
+- **app-debugger** [S]: `SKILL.md` 11.5 KB (description ~735 chars), 2 references, `scripts/run_diagnose.py` (109, a resolver, not a shim). Evals: `evals.json` (14) + `trigger_eval.json` (18 cases).
 - **refactor-monolith** [S]: `SKILL.md` **16.3 KB** (description ~910 chars), 3 references. Engines over budget: `campaign_manager.py` (**470**), `auxiliary_tool_bridge.py` (**445**); others 335/318/300. State lives in `.refactor/`. Evals: `evals.json` (10) + `trigger_eval.json`.
 
 ## 5. Claude-readiness matrix
@@ -75,18 +75,18 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 **This branch introduced no Claude regression** that I found: its new files are platform-neutral and the test failures below are the same as before the branch. [V for tests]
 
-## 6. Tests, evals and status (measured 2026-11-26, after the cross-platform test fixes) [V]
+## 6. Tests, evals and status (re-measured 2026-12-10) [V]
 
 | Suite | Tests | Result | Notes |
 | :--- | :--- | :--- | :--- |
-| `frontier-architect/tests` | 165 | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals |
-| `system-diagnostics/tests` | 441 | **OK** | 4 previously failing tests fixed: they built paths from an unresolved macOS temp dir |
-| `refactor-monolith/tests` | 159 | **OK** | `test_discover_virtualenv` fixed the same way |
-| `app-debugger/tests` | 24 | **OK** | `test_resolve_python_*venv` fixed the same way |
+| `frontier-architect/tests` | 263 | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals |
+| `system-diagnostics/tests` | 754 | **OK** | 4 previously failing tests fixed: they built paths from an unresolved macOS temp dir |
+| `refactor-monolith/tests` | 182 | **OK** | `test_discover_virtualenv` fixed the same way |
+| `app-debugger/tests` | 47 | **OK** | `test_resolve_python_*venv` fixed the same way |
 
 **Rule learned:** in tests, always `Path(tempfile...).resolve()` and compare paths with `.resolve()` on both sides. macOS `/var` is a symlink to `/private/var`; `unittest` and the engines return real paths. Resolving is a no-op on Windows, so the same tests pass on Gemini/Antigravity and Claude.
 
-Scripts with no direct test [S]: `connector_scaffolder`, `changelog_archive`, `surface_layout_checks`, `runtime_runner`, `scaffold_templates`, `ast_guard_rules` (indirect only), `pr_description` and `skill_packager` (CLI-level only), `trace_cli` (via `test_cross_module_rules`).
+Scripts no test references by name [S, M1 name scan 2026-12-10]: `audit_models`, `changelog_archive`, `connector_bridge_common`, `connector_templates_obs`, `observation_cli_remote`, `observation_fields`, `observation_queries`, `router_di_rules`, `runtime_runner`, `scaffold_templates`, `signature_drift_rules`, `surface_layout_checks` (some may be covered indirectly). `connector_scaffolder` is tested.
 
 ## 7. Universal Debug Observation Connector (implemented; adoption pending)
 

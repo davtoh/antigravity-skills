@@ -1,0 +1,45 @@
+{
+  "skill_md_bytes": {
+    "app-debugger": 12692,
+    "frontier-architect": 11974,
+    "refactor-monolith": 16744,
+    "system-diagnostics": 17956
+  },
+  "description_chars": {
+    "app-debugger": 735,
+    "frontier-architect": 623,
+    "refactor-monolith": 971,
+    "system-diagnostics": 585
+  },
+  "load_sets": {
+    "audit": {
+      "files": [
+        "frontier-architect/SKILL.md",
+        "frontier-architect/references/claude-adapter.md",
+        "frontier-architect/references/audit-recipe.md",
+        "frontier-architect/references/connector-integration.md",
+        "system-diagnostics/references/observations.md"
+      ],
+      "bytes": 27746
+    },
+    "retro": {
+      "files": [
+        "frontier-architect/SKILL.md",
+        "frontier-architect/references/claude-adapter.md",
+        "frontier-architect/references/retrospective-recipe.md",
+        "frontier-architect/references/retrospective-claude.md"
+      ],
+      "bytes": 26890
+    },
+    "continue": {
+      "files": [
+        "frontier-architect/SKILL.md",
+        "frontier-architect/references/claude-adapter.md",
+        "frontier-architect/references/phase-protocols.md",
+        "frontier-architect/references/cli-cheatsheet.md",
+        "frontier-architect/references/plan-contracts.md"
+      ],
+      "bytes": 57338
+    }
+  }
+}
