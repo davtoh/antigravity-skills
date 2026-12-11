@@ -117,6 +117,15 @@ class TestPlanStatus(unittest.TestCase):
         out = json.loads(buf.getvalue())
         self.assertEqual([p["slug"] for p in out["plans"]], ["alpha_plan"])
 
+    def test_archived_plan_resolves_through_ledger_path(self) -> None:
+        arch = self.root / ".TODO" / "archive"
+        arch.mkdir()
+        (arch / "old.md").write_bytes(DONE.encode("utf-8"))
+        self.ledger("old", "completed")  # ledger still says .TODO/old.md
+        row = self.rows()["old"]
+        self.assertEqual(row["state"], "completed")
+        self.assertEqual(row["drift"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

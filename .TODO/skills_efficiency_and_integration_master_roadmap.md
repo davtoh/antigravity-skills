@@ -1,6 +1,6 @@
 # Master Roadmap: Skills Token Efficiency, Tool-Call Reduction, Integration & Hygiene
 
-> **Status:** NOT STARTED. Only Milestone 1 is active; M2..M6 are *Deferred to Next Turn / Milestone*.
+> **Status:** IN PROGRESS
 > Origin: `/frontier-architect audit` of 2026-12-10. Use `plan_engine.py status|next`; do not re-read this file each session.
 > Scope, structure, adapter location and risk policy were **chosen by the user on 2026-12-10** (see Decisions).
 
