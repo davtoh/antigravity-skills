@@ -26,6 +26,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--json", action="store_true", help="Machine-readable output")
     p.add_argument("--run-probes", dest="run_probes", action="store_true", help="Run every workspace probe fresh (60s each)")
     p.add_argument("--pull", default=None, metavar="URL", help="Pull remote observations before collecting")
+    p.add_argument("--compact", action="store_true", help="<= 1.5 KB session-start digest (plan, drift, git, observations, last ci)")
     p.add_argument("--max-lines", dest="max_lines", type=int, default=120, help="Total line cap (default 120)")
 
 
@@ -93,6 +94,10 @@ def cmd_brief(args: Any) -> int:
         print("[diagnose brief] Error: --max-lines must be >= 1", flush=True)
         return 2
     ws = Path(args.path).resolve() if args.path else Path.cwd().resolve()
+    if getattr(args, "compact", False):
+        import brief_compact
+        print(brief_compact.build(ws), flush=True)
+        return 0
     report = build(ws, args.run_probes, args.pull, args.max_lines)
     print(json.dumps(report, indent=2, default=str) if args.json else render(report), flush=True)
     return 0

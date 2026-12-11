@@ -34,6 +34,7 @@ import transcript_auditor
 import debug_retro
 import observation_cli
 import brief
+import audit_brief
 import mini_ci
 import expose_cli
 import commit_hint
@@ -221,7 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, audit_brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -250,6 +251,7 @@ def _build_dispatch() -> dict:
         "debug-retro": debug_retro.cmd_debug_retro,
         "observations": observation_cli.cmd_observations,
         "brief": brief.cmd_brief,
+        "audit-brief": audit_brief.cmd_audit_brief,
         "ci": mini_ci.cmd_ci,
         "expose": expose_cli.cmd_expose,
         "commit-hint": commit_hint.cmd_commit_hint,

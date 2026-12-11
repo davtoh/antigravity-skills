@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diagnose.py audit-brief output (v1)",
+  "description": "One-call baseline for /frontier-architect audit. Composes existing collectors; collects no new data. A section with status 'unavailable' carries a reason and MUST be reported as UNVERIFIED, never as a pass.",
+  "type": "object",
+  "required": ["version", "workspace", "offline", "sections"],
+  "properties": {
+    "version": {"const": 1},
+    "workspace": {"type": "string"},
+    "offline": {"type": "boolean", "description": "true when no --pull URL was given; nothing left the machine either way (pull is loopback-only)"},
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "status", "lines"],
+        "properties": {
+          "key": {"enum": ["git", "plans", "spikes", "observations", "observations_by_kind", "defects", "traces", "probes", "architecture", "audit", "plan_portfolio"]},
+          "status": {"enum": ["ok", "unavailable"]},
+          "reason": {"type": "string", "description": "present iff status == unavailable; rendered as UNAVAILABLE(reason)"},
+          "lines": {"type": "array", "items": {"type": "string"}},
+          "data": {}
+        }
+      }
+    }
+  }
+}

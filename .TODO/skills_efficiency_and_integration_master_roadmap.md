@@ -106,11 +106,11 @@ Targets (>= 340 lines, measured 2026-12-10): `campaign_manager.py` 470, `auxilia
 
 **Child Plan**: *Deferred to Next Turn / Milestone*
 
-- [ ] **Contracts**: define the JSON schema for `audit-brief` output (sections: probes, observations by kind, surface/scan/audit summaries, plan portfolio, `UNAVAILABLE(reason)` tags) in `system-diagnostics/references/`.
-- [ ] **system-diagnostics/scripts/audit_brief.py**: compose existing `brief`, `observations list --json`, `scan`, `audit`, `arch-map` and `plan-status`; no new data collection.
-- [ ] **brief --compact**: <= 1.5 KB session-start digest (active plan, drift, dirty tree, open observations, last ci result).
-- [ ] **Wiring**: register in `diagnose.py` via the subparser dispatch (<= 5 added lines); update `audit-recipe.md` so steps 1-3 and 5 become one call; keep the manual steps as fallback.
-- [ ] **Tests**: unavailable-section tagging, offline mode, no-observation-catalog case, loopback-only `--pull` guard preserved, privacy (nothing leaves the machine).
+- [x] **Contracts**: define the JSON schema for `audit-brief` output (sections: probes, observations by kind, surface/scan/audit summaries, plan portfolio, `UNAVAILABLE(reason)` tags) in `system-diagnostics/references/`.
+- [x] **system-diagnostics/scripts/audit_brief.py**: compose existing `brief`, `observations list --json`, `scan`, `audit`, `arch-map` and `plan-status`; no new data collection.
+- [x] **brief --compact**: <= 1.5 KB session-start digest (active plan, drift, dirty tree, open observations, last ci result).
+- [x] **Wiring**: register in `diagnose.py` via the subparser dispatch (<= 5 added lines); update `audit-recipe.md` so steps 1-3 and 5 become one call; keep the manual steps as fallback.
+- [x] **Tests**: unavailable-section tagging, offline mode, no-observation-catalog case, loopback-only `--pull` guard preserved, privacy (nothing leaves the machine).
 
 **Verifier**: ci --fast and the new `test_audit_brief.py`.
 **Exit criteria:** an audit run needs <= 3 tool calls before the interview; `UNAVAILABLE` sections never reported as pass; audit eval still passes.
