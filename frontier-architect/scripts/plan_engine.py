@@ -284,6 +284,12 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     arg_root = getattr(args, "root", None)
     repo_root = root or (arg_root.resolve() if arg_root is not None else get_repo_root())
     cmd = args.subcommand or "status"
+    if cmd in ("status", "next", "continue", "plan-status"):
+        try:
+            from plan_ledger_export import hydrate_missing
+            hydrate_missing(repo_root)
+        except Exception as exc:  # hydration is best effort; status must still work
+            print(f"[plan_ledger_export] WARNING: hydrate skipped: {exc}", file=sys.stderr)
 
     handlers = {
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,

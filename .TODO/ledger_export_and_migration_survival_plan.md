@@ -24,17 +24,17 @@
 - [x] **frontier-architect/scripts/plan_status.py**: `discover`/`collect_rows` skip `.TODO/ledger/`.
 - [x] **frontier-architect/tests/test_plan_ledger_export.py**: determinism, stripped fields, unchanged-write no-op, malformed input.
 
-## Milestone 2: Restore and SHA resolution *(Active)*
+## Milestone 2: Restore and SHA resolution
 
 **Verifier**: `python system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
-- [ ] **frontier-architect/scripts/plan_ledger_export.py**: `hydrate_missing(root)` rebuilds a missing `.frontier/plans/<slug>/` ledger from the export; never overwrites an existing one.
-- [ ] **frontier-architect/scripts/plan_engine.py**: call hydrate at the start of `status`, `next` and `plan-status`.
-- [ ] **frontier-architect/scripts/plan_commit_resolve.py**: `Plan-Milestone: <slug>#<n>` trailer in the `advance` block; `resolve_sha(slug, n)` via `git log --grep`, `unresolved` when absent.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: emit the same trailer when a plan is referenced.
-- [ ] **frontier-architect/tests/test_plan_ledger_restore.py**: hydrate, no-overwrite, SHA after a rebase (temp git repo), squash without trailer shows `unresolved`.
+- [x] **frontier-architect/scripts/plan_ledger_export.py**: `hydrate_missing(root)` rebuilds a missing `.frontier/plans/<slug>/` ledger from the export; never overwrites an existing one.
+- [x] **frontier-architect/scripts/plan_engine.py**: call hydrate at the start of `status`, `next` and `plan-status`.
+- [x] **frontier-architect/scripts/plan_commit_resolve.py**: `Plan-Milestone: <slug>#<n>` trailer in the `advance` block; `resolve_sha(slug, n)` via `git log --grep`, `unresolved` when absent.
+- [x] **system-diagnostics/scripts/commit_hint.py**: emit the same trailer when a plan is referenced.
+- [x] **frontier-architect/tests/test_plan_ledger_restore.py**: hydrate, no-overwrite, SHA after a rebase (temp git repo), squash without trailer shows `unresolved`.
 
-## Milestone 3: Backfill, rendered Outcome and gate *(Deferred to Next Turn / Milestone)*
+## Milestone 3: Backfill, rendered Outcome and gate *(Active)*
 
 **Verifier**: `python system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

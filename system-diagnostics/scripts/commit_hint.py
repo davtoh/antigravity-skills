@@ -89,8 +89,21 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     if len(changes) > 12:
         lines.append(f"- ... and {len(changes) - 12} more file(s)")
     status = "n/a (unregistered work)" if plan_ref == "n/a" else "see plan_engine.py status"
-    return "\n".join(lines + ["", f"Plan: {plan_ref}", f"Milestone Status: {status}",
-                              f"Verification: {verify or infer_verify(changes, root)}"])
+    trailers = [f"Plan: {plan_ref}", f"Milestone Status: {status}", f"Verification: {verify or infer_verify(changes, root)}"]
+    if (pm := _plan_milestone(root, plan_ref)):
+        trailers.append(f"Plan-Milestone: {pm}")
+    return "\n".join(lines + [""] + trailers)
+
+
+def _plan_milestone(root: Path, plan_ref: str) -> str:
+    """``<slug>#<n>`` for the plan's active milestone from the local ledger, '' when unknown."""
+    if plan_ref == "n/a":
+        return ""
+    try:
+        st = json.loads((root / ".frontier" / "plans" / Path(plan_ref).stem / "state.json").read_text(encoding="utf-8"))
+        return f"{st['slug']}#{int(st['active_milestone_index'])}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
 
 
 def build_hint(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,

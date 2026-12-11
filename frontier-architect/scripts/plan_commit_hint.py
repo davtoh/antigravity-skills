@@ -73,4 +73,5 @@ def build_commit_trailers(ps: dict[str, Any], target_idx: int, verify: str | Non
         f"Plan: {plan_ref}#milestone-{target_idx}",
         f"Milestone Status: Milestone {target_idx} of {total}",
         f"Verification: {verify or f'plan_engine.py verify {slug} (exit 0)'}",
+        f"Plan-Milestone: {slug}#{target_idx}",
     ]

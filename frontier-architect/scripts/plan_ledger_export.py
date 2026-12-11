@@ -107,3 +107,64 @@ def export_global(root: Path) -> bool:
         return False
     doc = build_global_doc(root)
     return bool(doc["spikes"] or doc["folded_learn"]) and write_if_changed(root / LEDGER_DIR / "_global.json", doc)
+
+
+def _state_from_doc(doc: dict[str, Any]) -> dict[str, Any]:
+    """Rebuild a local ``state.json`` from an export document. ``commit_sha`` stays empty: it is re-resolved from git."""
+    slug = str(doc["slug"])
+    prefix = f"{slug}#"
+    ms = []
+    for key, m in doc.get("milestones", {}).items():
+        if key.startswith(prefix) and key[len(prefix):].isdigit():
+            ms.append({"index": int(key[len(prefix):]), "title": m.get("title"), "total_tasks": m.get("total_tasks", 0),
+                       "completed_tasks": m.get("completed_tasks", 0), "status": m.get("status"), "commit_sha": ""})
+    ms.sort(key=lambda m: m["index"])
+    open_ms = [m["index"] for m in ms if m["status"] != "completed"]
+    state: dict[str, Any] = {
+        "slug": slug, "title": doc.get("title"), "plan_path": doc.get("plan_path"), "status": doc.get("status"),
+        "active_milestone_index": open_ms[0] if open_ms else (ms[-1]["index"] if ms else 1),
+        "total_milestones": len(ms), "milestones": ms,
+    }
+    if isinstance(doc.get("parent"), dict):
+        state["parent_plan"] = dict(doc["parent"])
+    return state
+
+
+def _retros_from_doc(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    out = []
+    for key, r in sorted(doc.get("retrospectives", {}).items()):
+        if isinstance(r, dict):
+            out.append({**r, "milestone_index": r.get("milestone_index", int(key.rsplit("#", 1)[-1]) if key.rsplit("#", 1)[-1].isdigit() else None)})
+    return out
+
+
+def hydrate_missing(root: Path) -> list[str]:
+    """Rebuild ``.frontier/plans/<slug>/`` from ``.TODO/ledger/<slug>.json`` when that ledger is absent.
+
+    Never overwrites an existing local ledger (a differing local copy only produces a warning).
+    Malformed exports are skipped. Returns the slugs that were hydrated.
+    """
+    done: list[str] = []
+    for path in sorted((root / LEDGER_DIR).glob("*.json")):
+        if path.stem.startswith("_"):
+            continue
+        doc = _read_json(path)
+        slug = doc.get("slug") if isinstance(doc, dict) else None
+        if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", slug) or doc.get("schema") != SCHEMA:
+            continue
+        pdir = root / ".frontier" / "plans" / slug
+        if (pdir / "state.json").is_file():
+            local = build_plan_doc(root, slug)
+            if local and local.get("milestones") != doc.get("milestones"):
+                _warn(f"local ledger for {slug} differs from {LEDGER_DIR}/{path.name}; local kept")
+            continue
+        try:
+            (pdir / "artifacts").mkdir(parents=True, exist_ok=True)
+            (pdir / "state.json").write_text(json.dumps(_state_from_doc(doc), indent=2) + "\n", encoding="utf-8")
+            if not (pdir / "retrospectives.json").exists():
+                (pdir / "retrospectives.json").write_text(json.dumps(_retros_from_doc(doc), indent=2) + "\n", encoding="utf-8")
+        except OSError as exc:
+            _warn(f"cannot hydrate {slug}: {exc}")
+            continue
+        done.append(slug)
+    return done

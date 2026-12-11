@@ -60,3 +60,14 @@ def refresh_milestone_shas(root: Path, ps: dict[str, Any], dirty: bool = False) 
         if found and found != sha:
             m["commit_sha"], changed = found, True
     return changed
+
+
+def resolve_sha(root: Path, slug: str, index: int) -> str:
+    """Short sha of the newest commit carrying ``Plan-Milestone: <slug>#<index>``, else ``unresolved``.
+
+    The trailer is rebase- and amend-safe; a squash merge that drops it yields ``unresolved``, never a guess.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", slug):
+        return "unresolved"
+    code, out = _git(root, "log", "-n1", "--format=%h", f"--grep=^Plan-Milestone: {slug}#{int(index)}$")
+    return out.strip() if code == 0 and out.strip() else "unresolved"
