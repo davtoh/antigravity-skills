@@ -244,6 +244,14 @@ def _arch_block_step(root: Path, python_bin: str) -> list[list[str]]:
     return []
 
 
+def _ledger_step(root: Path, python_bin: str) -> list[list[str]]:
+    """Staleness gate for `.TODO/ledger/*.json` exports and their rendered Outcome blocks."""
+    script = root / "frontier-architect" / "scripts" / "plan_ledger_export.py"
+    if script.is_file() and any((root / ".TODO" / "ledger").glob("*.json")):
+        return [[python_bin, "frontier-architect/scripts/plan_ledger_export.py", "--check", "--root", "."]]
+    return []
+
+
 def build_ci_steps(
     root: Path,
     python_bin: str,
@@ -264,7 +272,7 @@ def build_ci_steps(
     if layout == "skills_monorepo":
         val = [[python_bin, ".github/scripts/validate_skills.py"]] if (root / ".github" / "scripts" / "validate_skills.py").is_file() else []
         arch = _arch_block_step(root, python_bin)
-        return val + arch + [[python_bin, "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in discover_skill_test_dirs(root)]
+        return val + arch + _ledger_step(root, python_bin) + [[python_bin, "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in discover_skill_test_dirs(root)]
     if layout != "python_repo":
         return _non_python_steps(root, layout)
     steps: list[list[str]] = []

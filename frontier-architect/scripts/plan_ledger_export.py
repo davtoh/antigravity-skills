@@ -168,3 +168,141 @@ def hydrate_missing(root: Path) -> list[str]:
             continue
         done.append(slug)
     return done
+
+
+_SUBJECT_RE = re.compile(r"^\w+\((?P<scope>[^)]+)\): \[M(?P<i>\d+)/(?P<n>\d+)\]")
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[_\W]+", "", text.lower())
+
+
+def backfill_from_git(root: Path, n: int = 8) -> dict[str, dict[str, Any]]:
+    """Rebuild ``slug#<i>`` completion for the last ``n`` plan commits from subjects (``[M<i>/<n>]``) and plan files.
+
+    Returns ``{"slug#i": {"title", "status": "completed", "source": "git-subject"}}``. Fewer than ``n`` commits
+    is fine; a scope that matches no ``.TODO/*.md`` plan is skipped. Never raises.
+    """
+    from plan_commit_resolve import _git
+    code, out = _git(root, "log", "-n300", "--format=%s")
+    plans = {_norm(p.stem): p for p in (root / ".TODO").glob("*.md")} if (root / ".TODO").is_dir() else {}
+    found: dict[str, dict[str, Any]] = {}
+    seen = 0
+    for subject in out.splitlines() if code == 0 else []:
+        m = _SUBJECT_RE.match(subject)
+        if not m:
+            continue
+        seen += 1
+        if seen > n:
+            break
+        plan = plans.get(_norm(m["scope"]))
+        if plan is None:
+            continue
+        idx = int(m["i"])
+        title = ""
+        try:
+            for line in plan.read_text(encoding="utf-8").splitlines():
+                hm = re.match(rf"^#{{2,3}} Milestone {idx}:\s*(.*?)\s*(?:\*\(Active\)\*)?$", line)
+                if hm:
+                    title = hm.group(1)
+                    break
+        except OSError:
+            pass
+        found.setdefault(f"{plan.stem}#{idx}", {"title": title, "status": "completed", "source": "git-subject"})
+    return found
+
+
+OUTCOME_BEGIN = "<!-- BEGIN GENERATED: outcome (python frontier-architect/scripts/plan_ledger_export.py --write) -->"
+OUTCOME_END = "<!-- END GENERATED: outcome -->"
+
+
+def render_outcome(doc: dict[str, Any]) -> str:
+    """Deterministic markdown for the ``## Outcome`` body of one export document."""
+    ms = doc.get("milestones", {})
+    done = sum(1 for m in ms.values() if m.get("status") == "completed")
+    lines = [f"- **Status:** {doc.get('status')}; {done}/{len(ms)} milestones completed."]
+    for key in sorted(ms, key=lambda k: (int(k.rsplit("#", 1)[-1]) if k.rsplit("#", 1)[-1].isdigit() else 0)):
+        lines.append(f"- **{key}:** {ms[key].get('title')} ({ms[key].get('status')})")
+    for key, r in sorted(doc.get("retrospectives", {}).items()):
+        tri = (r.get("tool_reliability_scores") or {}).get("overall")
+        lines.append(f"- **Retrospective {key}:** grade {r.get('token_efficiency_grade')}, overall {tri}, retries {r.get('retries')}")
+        lines += [f"  - Went well: {x}" for x in r.get("went_well") or []]
+        lines += [f"  - Tool gap: {x}" for x in r.get("tool_gaps") or []]
+        lines += [f"  - `/learn` candidate: {x}" for x in r.get("learn_candidates") or []]
+    return "\n".join(lines) + "\n"
+
+
+_OUTCOME_RE = re.compile(re.escape(OUTCOME_BEGIN) + r".*?" + re.escape(OUTCOME_END), re.S)
+
+
+def apply_outcome(plan_file: Path, doc: dict[str, Any], write: bool = True) -> bool:
+    """Replace the generated Outcome block; True when the file differs from the rendering.
+
+    A plan with a hand-written ``## Outcome`` heading and no markers gets the markers on first write.
+    """
+    try:
+        text = plan_file.read_text(encoding="utf-8").replace("\r\n", "\n")
+    except OSError:
+        return False
+    block = f"{OUTCOME_BEGIN}\n{render_outcome(doc)}{OUTCOME_END}"
+    if _OUTCOME_RE.search(text):
+        new = _OUTCOME_RE.sub(lambda _m: block, text)
+    else:
+        hm = re.search(r"^## Outcome[^\n]*\n", text, re.M)
+        if not hm:
+            return False
+        new = text[:hm.end()] + "\n" + block + "\n"
+    if new == text:
+        return False
+    if write:
+        plan_file.write_text(new, encoding="utf-8")
+    return True
+
+
+def stale_exports(root: Path) -> list[str]:
+    """Names of exports or rendered Outcomes that differ from the local ledger / export. Empty when fresh or no ledger."""
+    bad: list[str] = []
+    for path in sorted((root / LEDGER_DIR).glob("*.json")):
+        if path.stem.startswith("_"):
+            continue
+        doc = _read_json(path)
+        if not isinstance(doc, dict):
+            bad.append(f"{path.name}: malformed")
+            continue
+        local = build_plan_doc(root, path.stem)
+        if local and render(local) != render(doc):
+            bad.append(f"{path.name}: export differs from local ledger")
+        plan_file = root / str(doc.get("plan_path") or "")
+        if plan_file.is_file() and OUTCOME_BEGIN in plan_file.read_text(encoding="utf-8", errors="replace") and apply_outcome(plan_file, doc, write=False):
+            bad.append(f"{doc.get('plan_path')}: rendered Outcome stale")
+    return bad
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(description="Check or refresh portable ledger exports and rendered Outcome blocks.")
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--write", action="store_true", help="re-export and re-render")
+    ap.add_argument("--check", action="store_true", help="exit 1 when stale (default)")
+    ap.add_argument("--backfill", type=int, metavar="N", help="print milestones inferred from the last N plan commits")
+    a = ap.parse_args(argv)
+    root = Path(a.root).resolve()
+    if a.backfill:
+        print(json.dumps(backfill_from_git(root, a.backfill), indent=2, sort_keys=True))
+        return 0
+    if a.write:
+        for path in sorted((root / LEDGER_DIR).glob("*.json")):
+            if not path.stem.startswith("_"):
+                export_plan(root, path.stem)
+                doc = _read_json(path)
+                if isinstance(doc, dict) and doc.get("plan_path"):
+                    apply_outcome(root / doc["plan_path"], doc)
+        return 0
+    bad = stale_exports(root)
+    for b in bad:
+        print(f"[plan_ledger_export] STALE: {b}", file=sys.stderr)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

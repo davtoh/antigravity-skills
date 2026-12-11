@@ -8,8 +8,8 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 91 | 14492 |
-| `frontier-architect` | 31 | 4774 |
+| `system-diagnostics` | 91 | 14500 |
+| `frontier-architect` | 31 | 4912 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3546 |
 
@@ -119,6 +119,17 @@ Plan: `.TODO/universal_debug_observation_connector_plan.md` (master roadmap, 6 m
 The HTTP **wire contract v1** (routes under `/api/diagnostics`, env `FRONTIER_DEBUG_OBSERVATIONS=1`, loopback only, `X-Diagnostics-Contract`) is the standard an app implements in any language; Python apps may use the scaffold. The app-side half is `.TODO/debug_observation_connector_adoption_plan.md`, shipped into `intelligent-tracker` PR #13; its header carries a ready-to-paste prompt so an agent (Claude or Gemini) can reconcile it with the project. The skill repo's contract wins on conflicts.
 
 **Also planned:** `.TODO/retrospective_claude_support_plan.md` closes the Claude gap in section 5 (vendor flag, Claude session-log reader, session ledger `.frontier/sessions.jsonl`, separate recipes). Its **Capture Protocol** is usable now.
+
+## 7b. Portable plan ledger (export and migration survival)
+
+Plan: `.TODO/ledger_export_and_migration_survival_plan.md`. `.frontier/` is git-ignored, so plan state used to die with the machine. Every ledger write now mirrors state into tracked `.TODO/ledger/<slug>.json` (`plan_ledger_export.py`; schema and strip rules in `frontier-architect/references/ledger-export-contract.md`; deterministic, no timestamps, SHAs or absolute paths, unchanged bytes are not rewritten).
+- **Restore:** `status`/`next`/`continue`/`plan-status` call `hydrate_missing`: a missing local ledger is rebuilt from the export; an existing one is never overwritten (a differing copy only warns). Malformed exports are skipped.
+- **SHAs:** not exported. `plan_commit_resolve.resolve_sha` re-derives them from the `Plan-Milestone: <slug>#<n>` commit trailer (rebase/amend safe).
+- **Squash-trailer check (run 2026-12-11, local `git merge --squash` + commit from `SQUASH_MSG`):** git indents the squashed body by 4 spaces, so `--grep='^Plan-Milestone: ...'` does **not** match and the result is `unresolved`, never a wrong SHA. GitHub's squash-merge body was **not** tested (UNVERIFIED).
+- **Backfill:** `plan_ledger_export.py --backfill N` infers `slug#<i>` completion from the last N `[M<i>/<n>]` commit subjects plus the plan file's milestone headings (source `git-subject`); scopes with no plan in `.TODO/` are skipped.
+- **Rendered Outcome:** a plan's `## Outcome` body between `BEGIN/END GENERATED: outcome` markers is rendered from its export (`--write`). `step_6_hygiene_and_integration.md` now uses it; its hand-written per-task notes were replaced by the rendered summary.
+- **Gate:** `diagnose.py ci` (skills monorepo) runs `plan_ledger_export.py --check`, which fails when an export differs from the local ledger or a rendered Outcome is stale. Fix with `plan_ledger_export.py --write --root .`.
+- **Tests:** `frontier-architect/tests/test_plan_ledger_{export,restore,migration}.py` (migration clones a repo, has no `.frontier/`, runs `status`, compares states and learn queue).
 
 ## 8. Documentation that is stale or inconsistent [S]
 - `README.md`: Antigravity-only branding, `python skills/...` commands, test commands only for two skills.

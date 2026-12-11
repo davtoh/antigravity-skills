@@ -34,15 +34,15 @@
 - [x] **system-diagnostics/scripts/commit_hint.py**: emit the same trailer when a plan is referenced.
 - [x] **frontier-architect/tests/test_plan_ledger_restore.py**: hydrate, no-overwrite, SHA after a rebase (temp git repo), squash without trailer shows `unresolved`.
 
-## Milestone 3: Backfill, rendered Outcome and gate *(Active)*
+## Milestone 3: Backfill, rendered Outcome and gate
 
 **Verifier**: `python system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
-- [ ] **frontier-architect/scripts/plan_ledger_export.py**: `backfill_from_git(root, n=8)` rebuilds `slug#<n>` completion for the last 8 plan commits from subjects and plan files; marks source `git-subject`.
-- [ ] **frontier-architect/scripts/plan_ledger_export.py**: render the `## Outcome` section from the export between markers; replaces the hand-written section of `step_6_hygiene_and_integration.md`.
-- [ ] **system-diagnostics/scripts/mini_ci_detect.py**: `ci` step fails when an export or its rendered Outcome is stale.
-- [ ] **frontier-architect/tests/test_plan_ledger_migration.py**: clone to a temp dir, delete `.frontier/`, run `status`, assert the same states and learn queue as the source.
-- [ ] **ARCHITECTURE.md**: document the mechanism and the squash-trailer check result.
+- [x] **frontier-architect/scripts/plan_ledger_export.py**: `backfill_from_git(root, n=8)` rebuilds `slug#<n>` completion for the last 8 plan commits from subjects and plan files; marks source `git-subject`.
+- [x] **frontier-architect/scripts/plan_ledger_export.py**: render the `## Outcome` section from the export between markers; replaces the hand-written section of `step_6_hygiene_and_integration.md`.
+- [x] **system-diagnostics/scripts/mini_ci_detect.py**: `ci` step fails when an export or its rendered Outcome is stale.
+- [x] **frontier-architect/tests/test_plan_ledger_migration.py**: clone to a temp dir, delete `.frontier/`, run `status`, assert the same states and learn queue as the source.
+- [x] **ARCHITECTURE.md**: document the mechanism and the squash-trailer check result.
 
 ## Scenario Combinations Matrix
 

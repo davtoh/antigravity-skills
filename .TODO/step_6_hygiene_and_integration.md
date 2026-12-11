@@ -33,18 +33,11 @@
 
 ## Outcome (durable record, committed so other machines can reconstruct)
 
-- **Status:** Milestone 6 completed; master `skills_efficiency_and_integration_master_roadmap` 100% complete.
-- **Verification:** `diagnose.py ci --root . --fast` exit 0; `plan_engine verify` ran 828 tests, OK.
-- **Task 1:** archive fallback already existed (`plan_status.py:115`, test `test_plan_status.py:120`); no change.
-- **Task 2:** 6 unknown plans classified COMPLETED via `> **Status:** COMPLETED` headers (deliverables exist in repo); stale `debug_observation_connector_adoption_plan` ledger dropped (plan file gone). `plan-doctor --fix` applied 8 changes.
-- **Task 3:** `plan_learn_fold.py`; 13 `learning_proposal*.md` folded into the local ledger `.frontier/learn_folded.md` and archived to `.TODO/archive/`. Titles and decisions are in the archived files.
-- **Task 4:** `system-diagnostics/scripts/arch_block.py` (`--write` / `--check`), generated block in `ARCHITECTURE.md`, `ci` step fails when stale.
-- **Task 5:** `commit_hint_gate.py` tags commit-hint CLEAN / FINDINGS / UNAVAILABLE from `regress-audit --no-tests`; message unchanged; `--no-regress` skips.
-- **Task 6 SPIKE `handoff_contract` (closed, result: inconclusive, dropped):**
-  - Assumption: agents chain app-debugger -> frontier-architect -> refactor-monolith without re-explaining if given `.frontier/handoff.json` keyed by observation id.
-  - Metric: tool calls spent re-discovering context per handoff; pass if <= 2 and >= 50% fewer than baseline.
-  - Measured: not measured; no baseline of chained sessions exists. Decision rule: inconclusive means drop (observations + `brief` already carry the chain). No code shipped.
-- **Retrospective M6:** grade B, TRI 4/4/4/4 (self-estimated), retries 2.
-  - Went well: reused plan_doctor/status signals instead of hand-editing ledgers; ARCHITECTURE block reads the real argparse tree; SPIKE closed rather than shipping unmeasured code.
-  - Tool gap: the `ci` arch-block gate fails on any script change until `arch_block.py --write` is rerun.
-  - `/learn` candidate: in zsh a variable holding a multi-word command does not word-split; use a function.
+<!-- BEGIN GENERATED: outcome (python frontier-architect/scripts/plan_ledger_export.py --write) -->
+- **Status:** completed; 1/1 milestones completed.
+- **step_6_hygiene_and_integration#6:** Hygiene and Integration (completed)
+- **Retrospective step_6_hygiene_and_integration#6:** grade B, overall 4, retries 1
+  - Went well: Reused plan_doctor/status header signals instead of hand-editing ledgers; generated ARCHITECTURE block reads the real argparse tree; spike closed inconclusive rather than shipping unmeasured code
+  - Tool gap: Generated-block ci gate fails on any script change until arch_block.py --write is rerun; a brittle repo-state test had to be dropped
+  - `/learn` candidate: In zsh, a shell variable holding a multi-word command does not word-split; use a function (R() { ...; }) instead of $R
+<!-- END GENERATED: outcome -->
