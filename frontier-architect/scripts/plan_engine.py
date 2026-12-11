@@ -29,7 +29,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_backlog import add_backlog_args, init_backlog
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
-    print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
+    export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
@@ -294,7 +294,10 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     if not handler:
         parser.print_help()
         return 1
-    return handler(repo_root, args)
+    rc = handler(repo_root, args)
+    if rc == 0:
+        export_after_command(repo_root, args)
+    return rc
 
 
 if __name__ == "__main__":

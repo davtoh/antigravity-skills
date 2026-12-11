@@ -105,7 +105,7 @@ def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None) -> dict
 
 def collect_rows(root: Path) -> list[dict[str, Any]]:
     """Merge discovered plan files with ledger entries into status rows."""
-    files = {slugify(p.stem): p for p in discover_plans(root)}
+    files = {slugify(p.stem): p for p in discover_plans(root) if "ledger" not in p.parent.parts}
     ledgers = _load_ledgers(root)
     rows = []
     for slug in sorted(set(files) | set(ledgers)):

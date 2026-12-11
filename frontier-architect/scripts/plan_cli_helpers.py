@@ -6,6 +6,7 @@ from typing import Any
 import argparse
 import json
 import re
+import sys
 
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
 _OBS_ID_RE = re.compile(r"\bOBS-\d+\b", re.IGNORECASE)
@@ -15,6 +16,29 @@ _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", 
 
 from plan_commit_hint import build_commit_suggestion, with_trailers
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
+
+
+def export_after_command(root: Path, args: argparse.Namespace) -> None:
+    """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
+    cmd = getattr(args, "subcommand", None)
+    if cmd not in ("advance", "retrospective", "spike", "digest"):
+        return
+    if cmd == "spike" and getattr(args, "spike_action", None) not in ("verdict", "promote"):
+        return
+    try:
+        from plan_ledger_export import export_global, export_plan
+        from plan_parser import slugify
+        from plan_state import resolve_plan_path
+        slugs = []
+        if cmd in ("advance", "retrospective") or (cmd == "digest" and getattr(args, "plan", None)):
+            plan_p = resolve_plan_path(root, getattr(args, "plan", None))
+            slugs = [slugify(plan_p.stem)] if plan_p else []
+        for slug in slugs:
+            export_plan(root, slug)
+        if cmd in ("spike", "digest"):
+            export_global(root)
+    except Exception as exc:  # export is best effort and must not fail the command
+        print(f"[plan_ledger_export] WARNING: export skipped: {exc}", file=sys.stderr)
 
 
 def resolve_commit_hint(
