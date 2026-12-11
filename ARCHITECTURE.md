@@ -4,6 +4,21 @@
 **Purpose:** let an agent (Claude or Gemini) learn every skill, script and capability in one read, and see what is broken, enhanced or missing for Claude. Read this instead of sweeping the repo.
 **Evidence labels:** **[V]** = checked directly while writing this file; **[S]** = reported by read-only survey agents, not re-checked line by line. Refresh with the commands in section 10.
 
+<!-- BEGIN GENERATED: arch-block (python system-diagnostics/scripts/arch_block.py --write) -->
+
+| Skill | Python scripts | Lines |
+| :--- | ---: | ---: |
+| `system-diagnostics` | 91 | 14479 |
+| `frontier-architect` | 30 | 4559 |
+| `app-debugger` | 1 | 111 |
+| `refactor-monolith` | 19 | 3546 |
+
+Largest scripts (budget: 350 warn, 500 hard): `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335, `system-diagnostics/scripts/observation_store.py` 331, `system-diagnostics/scripts/cross_module_rules.py` 330, `system-diagnostics/scripts/surface_contracts.py` 330.
+
+`diagnose.py` subcommands (26): `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `observations`, `package-skill`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`.
+
+<!-- END GENERATED: arch-block -->
+
 ---
 
 ## 1. Topology and rules

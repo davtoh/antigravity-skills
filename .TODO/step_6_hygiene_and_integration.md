@@ -14,12 +14,12 @@
 
 **Verifier**: `python system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
-- [ ] **.TODO/archive/**: completed plans moved; `plan_status.py` resolves archived ledger paths; test covers the fallback.
-- [ ] **frontier-architect/scripts/plan_doctor.py**: resolve header drift (done), classify the 6 unknown plans, drop or restore the stale `debug_observation_connector_adoption_plan` ledger entry.
-- [ ] **frontier-architect/scripts/plan_digest.py**: `digest --backfill` folds `learning_proposal_*.md` into `.frontier/LEARN_QUEUE.md` idempotently, then archives them; split a helper module first if the file nears 350 L.
-- [ ] **ARCHITECTURE.md**: generated block (counts, file sizes, subcommand list) plus a `ci` step that fails when stale.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: wire `regress-audit` exit code (0/1/2) into the commit-hint gate.
-- [ ] **.frontier/handoff.json**: SPIKE Spec + verdict only; ship or drop per verdict.
+- [x] **.TODO/archive/**: completed plans moved; `plan_status.py` resolves archived ledger paths; test covers the fallback.
+- [x] **frontier-architect/scripts/plan_doctor.py**: resolve header drift (done), classify the 6 unknown plans, drop or restore the stale `debug_observation_connector_adoption_plan` ledger entry.
+- [x] **frontier-architect/scripts/plan_digest.py**: `digest --backfill` folds `learning_proposal_*.md` into `.frontier/LEARN_QUEUE.md` idempotently, then archives them; split a helper module first if the file nears 350 L.
+- [x] **ARCHITECTURE.md**: generated block (counts, file sizes, subcommand list) plus a `ci` step that fails when stale.
+- [x] **system-diagnostics/scripts/commit_hint.py**: wire `regress-audit` exit code (0/1/2) into the commit-hint gate.
+- [x] **.frontier/handoff.json**: SPIKE Spec + verdict only; ship or drop per verdict.
 
 ## Scenario Combinations Matrix
 

@@ -236,6 +236,14 @@ def _resolve_tool_availability(root: Path, python_bin: str, which_fn: Any) -> tu
     return pytest_manifest and (venv_pytest or which_pytest), venv_ruff, (not venv_ruff and which_ruff)
 
 
+def _arch_block_step(root: Path, python_bin: str) -> list[list[str]]:
+    """Staleness gate for the generated ARCHITECTURE.md block (only when the markers exist)."""
+    script, doc = root / "system-diagnostics" / "scripts" / "arch_block.py", root / "ARCHITECTURE.md"
+    if script.is_file() and doc.is_file() and "BEGIN GENERATED: arch-block" in doc.read_text(encoding="utf-8", errors="replace"):
+        return [[python_bin, "system-diagnostics/scripts/arch_block.py", "--check", "--root", "."]]
+    return []
+
+
 def build_ci_steps(
     root: Path,
     python_bin: str,
@@ -255,7 +263,8 @@ def build_ci_steps(
     layout = detect_layout(root)
     if layout == "skills_monorepo":
         val = [[python_bin, ".github/scripts/validate_skills.py"]] if (root / ".github" / "scripts" / "validate_skills.py").is_file() else []
-        return val + [[python_bin, "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in discover_skill_test_dirs(root)]
+        arch = _arch_block_step(root, python_bin)
+        return val + arch + [[python_bin, "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in discover_skill_test_dirs(root)]
     if layout != "python_repo":
         return _non_python_steps(root, layout)
     steps: list[list[str]] = []

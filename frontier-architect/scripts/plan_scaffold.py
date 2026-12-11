@@ -305,5 +305,7 @@ def refresh_stale_retro_entry(
 def write_workspace_scaffold(root: Path, digest: dict[str, Any]) -> str:
     """Persist ``.frontier/LEARN_QUEUE.md`` and return its workspace-relative POSIX path."""
     queue_p = get_frontier_dir(root) / "LEARN_QUEUE.md"
-    queue_p.write_bytes((format_workspace_digest(digest) + "\n").encode("utf-8"))
+    from plan_learn_fold import folded_queue_lines
+    body = format_workspace_digest(digest) + "\n".join([""] + folded_queue_lines(root))
+    queue_p.write_bytes((body + "\n").encode("utf-8"))
     return queue_p.relative_to(root).as_posix()

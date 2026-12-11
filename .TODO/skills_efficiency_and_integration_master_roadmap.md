@@ -119,12 +119,12 @@ Targets (>= 340 lines, measured 2026-12-10): `campaign_manager.py` 470, `auxilia
 
 **Child Plan**: *Deferred to Next Turn / Milestone*
 
-- [ ] **ARCHITECTURE.md**: generate counts, file sizes and subcommand list from `arch-map`/`discover`; add a `ci` step that fails when the generated block is stale.
-- [ ] **Archive**: move completed plans to `.TODO/archive/` (leave 1-line stubs only if `plan_engine` needs them); `discover` shows active plans only. Confirm with the user before moving files.
-- [ ] **learning_proposal consumer**: `digest --backfill` folds the 13 `learning_proposal_*.md` files into `LEARN_QUEUE.md`, then archives them.
-- [ ] **plan-doctor**: resolve the 3 drifted plans, the 1 stale ledger entry and the 6 unknown plans (`plan-doctor` dry run first, `--fix` only after review).
-- [ ] **Handoff contract** (optional spike): `.frontier/handoff.json` keyed by observation id for app-debugger / frontier-architect / refactor-monolith chaining. Needs a SPIKE Spec first (assumption: agents chain without re-explaining; metric: tool calls per handoff).
-- [ ] **regress-audit in ci / commit-hint**: wire its exit code (0/1/2) into the commit-hint gate.
+- [x] **ARCHITECTURE.md**: generate counts, file sizes and subcommand list from `arch-map`/`discover`; add a `ci` step that fails when the generated block is stale.
+- [x] **Archive**: move completed plans to `.TODO/archive/` (leave 1-line stubs only if `plan_engine` needs them); `discover` shows active plans only. Confirm with the user before moving files.
+- [x] **learning_proposal consumer**: `digest --backfill` folds the 13 `learning_proposal_*.md` files into `LEARN_QUEUE.md`, then archives them.
+- [x] **plan-doctor**: resolve the 3 drifted plans, the 1 stale ledger entry and the 6 unknown plans (`plan-doctor` dry run first, `--fix` only after review).
+- [x] **Handoff contract** (optional spike): `.frontier/handoff.json` keyed by observation id for app-debugger / frontier-architect / refactor-monolith chaining. Needs a SPIKE Spec first (assumption: agents chain without re-explaining; metric: tool calls per handoff).
+- [x] **regress-audit in ci / commit-hint**: wire its exit code (0/1/2) into the commit-hint gate.
 
 **Verifier**: ci --fast and `plan_engine.py plan-status` shows no drift.
 **Exit criteria:** ARCHITECTURE.md matches the tree on a fresh ci run; active plan count <= 5; no unconsumed learning proposals.

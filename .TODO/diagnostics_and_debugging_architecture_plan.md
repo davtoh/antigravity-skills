@@ -1,5 +1,7 @@
 # Architectural Blueprint: Unified Diagnostics & Dedicated App Debugger
 
+> **Status:** COMPLETED
+
 ## Executive Summary & Design Alignment
 
 Following our interactive `/grill-me` session, we have resolved all architectural dependencies and established a clean separation of concerns across our Antigravity skills:
@@ -149,18 +151,18 @@ Per `executable_documentation.md`, this matrix pairs user intent with the exact 
 
 ## 5. Implementation Roadmap (Phases 1–5)
 
-- [ ] **Phase 1: Centralize Tools Pool (`system-diagnostics`)**
+- [x] **Phase 1: Centralize Tools Pool (`system-diagnostics`)**
   - Create directory `skills/system-diagnostics/scripts/`.
   - Migrate/consolidate `cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`.
   - Author `diagnose.py` (Unified CLI entrypoint with auto-discovery and subcommands).
   - Create `skills/system-diagnostics/SKILL.md` with instructions, CLI recipes, and Scenario Matrix.
 
-- [ ] **Phase 2: Comprehensive Automated Test Suite**
+- [x] **Phase 2: Comprehensive Automated Test Suite**
   - Create `skills/system-diagnostics/tests/test_diagnose.py`.
   - Implement unit tests for `ui`, `container`, `surface`, `tests`, and `all` subcommands using synthetic mocks.
   - Run and verify test suite passes cleanly with zero failures.
 
-- [ ] **Phase 3: Scaffold `/app-debugger` Skill**
+- [x] **Phase 3: Scaffold `/app-debugger` Skill**
   - Create `skills/app-debugger/SKILL.md`.
   - Define the 4-step workflow:
     1. Pre-Flight Gate (`ask_question` for Live vs. Headless vs. Backend).
@@ -169,12 +171,12 @@ Per `executable_documentation.md`, this matrix pairs user intent with the exact 
     4. Surgical Atomic Fix & Closed-Loop Verification.
   - Integrate Dual Output reporting rules.
 
-- [ ] **Phase 4: Sibling Skill Modernization & Forwarding Shims**
+- [x] **Phase 4: Sibling Skill Modernization & Forwarding Shims**
   - In `skills/frontier-architect/scripts/`: add backward-compatible shims for `cdp_inspect.py` and `docker_audit.py`.
   - Update `skills/frontier-architect/SKILL.md` (Phase 1B) to reference `diagnose.py`.
   - In `skills/refactor-monolith/scripts/auxiliary_tool_bridge.py`: update tool discovery to target `system-diagnostics/scripts/diagnose.py`.
 
-- [ ] **Phase 5: Pre-Commit Staging Audit & Final Verification**
+- [x] **Phase 5: Pre-Commit Staging Audit & Final Verification**
   - Verify zero `file:///` URLs or local machine absolute paths in committable files.
   - Verify line count budgets ($\le$ 350-500 lines per file).
   - Run full test suite across the workspace.

@@ -16,6 +16,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from plan_learn_fold import fold_learning_proposals
 from plan_rollup import sync_and_rollup_plan
 from plan_transcripts import _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid, vendor_audit  # noqa: F401
 from plan_retro_integrity import _IGNORED_ESCALATIONS, _GRADE_ORDER, _clean_items, _grade_cap, _unresolved, _unresolved_skill_items, _worse, check_retro_integrity  # noqa: F401
@@ -261,6 +262,8 @@ def build_workspace_digest(root: Path, brain_dir: str | None = None, backfill: b
 def cmd_digest(root: Path, args: argparse.Namespace) -> int:
     """CLI handler for ``plan_engine.py digest``."""
     backfill, write_scaf = getattr(args, "backfill", False), getattr(args, "write_scaffold", False)
+    if backfill and (folded := fold_learning_proposals(root)):
+        print(f"[plan_engine] Folded {len(folded)} learning proposal(s) into .frontier/learn_folded.md and archived them.")
     if getattr(args, "all", False):
         w_digest = build_workspace_digest(root, getattr(args, "brain_dir", None), backfill)
         rendered = json.dumps(w_digest, indent=2) if getattr(args, "json", False) else format_workspace_digest(w_digest)

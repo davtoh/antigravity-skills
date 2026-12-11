@@ -1,5 +1,7 @@
 # Architectural Implementation & Roadmap: Opportunistic Formatter & Line Discipline Engine
 
+> **Status:** COMPLETED
+
 **Context & Origin**:
 Resolved via `/grill-me` and `/frontier-architect` following post-mortem analysis of conversations:
 - [`f46f2b6c-e750-4baf-996a-7e5d8199cdb7`](conversation://f46f2b6c-e750-4baf-996a-7e5d8199cdb7)
