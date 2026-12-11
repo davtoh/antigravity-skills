@@ -86,6 +86,11 @@ class TestBlockPipedVerifiers(unittest.TestCase):
         self.assertFalse(self.v('echo "run unittest; then pytest" | head'))
 
 
+    def test_ansi_c_quoted_strings_with_escaped_quotes_are_data(self) -> None:
+        self.assertFalse(self.v("printf %s $'it\\'s python -m unittest x | tail -3'"))
+        self.assertTrue(self.v("printf %s $'a'; python -m unittest x | tail -3"))
+
+
 @unittest.skipUnless(HOOK.exists() and SETTINGS.exists(), "hook or settings not present")
 class TestHookWiring(unittest.TestCase):
     def _run(self, command: str) -> int:

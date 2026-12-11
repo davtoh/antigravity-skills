@@ -259,7 +259,29 @@ class TestCuesAndShape(_Base):
     def test_row_shape_is_antigravity_row_plus_documented_keys(self) -> None:
         row = self.row([rec("user", text("go")), rec("assistant", text("done"), model="m", usage={"input_tokens": 1, "output_tokens": 2})])
         self.assertEqual([k for k in GEMINI_KEYS if k not in row], [])
-        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "masked_failures", "masked_samples", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+        self.assertEqual(sorted(set(row) - set(GEMINI_KEYS)), ["commit_hint_echoed", "hook_blocks", "masked_failures", "masked_samples", "session_id", "token_note", "tokens", "user_rejected", "vendor"])
+
+    def test_log_reads_piped_to_head_are_not_masked_but_runners_still_are(self) -> None:
+        fail_text = "Traceback (most recent call last):\nFAILED (errors=1)"
+        cmds = ['grep -E "FAIL|ERROR" ci.log | head', "sed -n 1,5p ci.log | head", "python3 - <<'EOF'\nprint(1) | head\nEOF",
+                "python3 -m unittest discover | tail -3", "cd x && sh py.sh diagnose.py ci | tail -5"]
+        row = self.row([rec("assistant", *[bash(str(i), c) for i, c in enumerate(cmds)]),
+                        rec("user", *[result(str(i), fail_text) for i in range(len(cmds))])])
+        self.assertEqual(row["masked_failures"], 2)
+
+    def test_hook_denials_are_listed_with_the_full_command_and_not_counted_as_failures(self) -> None:
+        cmd = "cat > .TODO/p.md <<'EOF'\nbody\nEOF\n" + "python3 -m unittest discover | tail -3 " + "x" * 120
+        note = "PreToolUse:Bash hook error: [sh py.sh hook.py]: Rule 12: do not end a verify command with | tail"
+        row = self.row([rec("assistant", bash("h", cmd)), rec("user", result("h", note, error=True))])
+        self.assertEqual((row["total_failures"], len(row["hook_blocks"])), (0, 1))
+        self.assertIn("unittest discover", row["hook_blocks"][0])
+        self.assertIn("  - hook_block: step", render.format_rows([row]))
+
+    def test_plan_only_edits_are_flagged_only_when_every_edit_is_under_todo_or_frontier(self) -> None:
+        plan = rec("assistant", use("1", "Write", file_path="/r/.TODO/p.md", content="x"))
+        code = rec("assistant", use("2", "Edit", file_path="/r/src/a.py", old_string="a", new_string="b"))
+        self.assertTrue(self.row([plan])["plan_only_edits"])
+        self.assertNotIn("plan_only_edits", self.row([plan, code]))
 
     def test_masked_failures_list_the_piped_command_and_render_it(self) -> None:
         cmd = "python -m unittest discover | tail -3"

@@ -32,6 +32,17 @@ _REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>|<task-notific
 _CDP_NOISE_RE = re.compile(r"\b(?:unittest|pytest|Select-String|Get-Content|git\s+(?:diff|grep|show|log))\b", re.I)
 _CDP_RUN_RE = re.compile(r"(?:diagnose|cdp_inspect)\.py")
 _PIPE_TRIM_RE = re.compile(r"\|\s*(?:head|tail)\b")
+_SEGMENT_SPLIT_RE = re.compile(r"\n|;|&&|\|\|")
+_READER_RE = re.compile(r"\s*(?:git\s+grep|grep|egrep|rg|sed|awk|cat|ls|echo|printf|find|wc|sort)\b")
+
+
+def _pipes_runner_into_trim(cmd: str) -> bool:
+    """True when a segment trims a *runner* (not a log reader such as ``grep FAIL log | head``) with head/tail."""
+    for seg in _SEGMENT_SPLIT_RE.split(cmd.split("<<", 1)[0]):  # heredoc bodies are data, not commands
+        match = _PIPE_TRIM_RE.search(seg)
+        if match and not _READER_RE.match(seg[: match.start()].split("|")[0]):
+            return True
+    return False
 _FAIL_TEXT_RE = re.compile(r"Traceback \(most recent call last\)|^FAILED\b|\bFAILED \(|^(?:ERROR|FAIL):", re.M)
 _FAIL_BY_TOOL = {"edit_file": "edit_fail", "view_file": "read_fail"}
 
@@ -114,7 +125,7 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("cdp_live_fail")
     if "changelog add" in cmd and not re.search(r"(?:--help|\s-h\b|\bgit\s+grep\b)", cmd) and ("[changelog add] Added entry" in text or not fail):
         marks.append("changelog_add")
-    if tool == "run_command" and not fail and _PIPE_TRIM_RE.search(cmd) and _FAIL_TEXT_RE.search(text):
+    if tool == "run_command" and not fail and _pipes_runner_into_trim(cmd) and _FAIL_TEXT_RE.search(text):
         marks.append("masked_failure")
     if tool == "run_command" and "plan_engine.py" in cmd and "<<" not in cmd and "Suggested Commit" in text:
         marks.append("commit_hint_tool")  # advance/retrospective printed the hint (credited; echo tracked separately)
@@ -122,6 +133,8 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("bg_launch")
     if fail and is_user_rejected(text):
         marks.append("user_rejected")
+    if fail and re.search(r"PreToolUse:\w+ hook (?:error|blocked)", text[:400]):
+        marks.append("hook_block")  # the harness hook denied the call: a deny to classify, not a command failure
     return marks
 
 
