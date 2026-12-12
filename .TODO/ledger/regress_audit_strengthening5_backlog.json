@@ -1,0 +1,57 @@
+{
+  "learn": {
+    "project": [
+      "Keep existing section headings intact in system-diagnostics/references/cli-reference.md because test_observation_docs.py splits on exact heading text."
+    ],
+    "skill": [
+      "plan_cli_helpers.export_after_command must export on init as well as advance/retrospective/digest, and .TODO/.gitignore must whitelist !ledger/.",
+      "Transcript audit: repeated file reads (>=3x): regress_checks.py (3x), task-74.log (3x)"
+    ],
+    "tool_gaps": [
+      "validate_skills.py scans gitignored local skill directories (project_workflow_management) causing ci --fast to fail locally."
+    ]
+  },
+  "milestones": {
+    "regress_audit_strengthening5_backlog#1": {
+      "completed_tasks": 1,
+      "status": "completed",
+      "title": "Work through the backlog",
+      "total_tasks": 1
+    }
+  },
+  "plan_path": ".TODO/regress_audit_strengthening5_backlog.md",
+  "retrospectives": {
+    "regress_audit_strengthening5_backlog#1": {
+      "hypotheses_tested": 8,
+      "learn_candidates": [
+        "Keep existing section headings intact in system-diagnostics/references/cli-reference.md because test_observation_docs.py splits on exact heading text."
+      ],
+      "milestone_index": 1,
+      "retries": 7,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "plan_cli_helpers.export_after_command must export on init as well as advance/retrospective/digest, and .TODO/.gitignore must whitelist !ledger/.",
+        "Transcript audit: repeated file reads (>=3x): regress_checks.py (3x), task-74.log (3x)"
+      ],
+      "steps": 234,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "validate_skills.py scans gitignored local skill directories (project_workflow_management) causing ci --fast to fail locally."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "All 3 backlog items and the portable ledger init export fix landed cleanly; test_observation_docs caught the cli-reference.md heading split conflict immediately."
+      ]
+    }
+  },
+  "schema": 1,
+  "slug": "regress_audit_strengthening5_backlog",
+  "status": "completed",
+  "title": "Regress-Audit Backlog (e58c8cdc vs c649fe3f)"
+}

@@ -154,15 +154,21 @@ python skills/system-diagnostics/scripts/diagnose.py package-skill [<SKILL_OR_AL
 
 ---
 
+### Subcommand: `audit-brief`
+```bash
+python "<skill_dir>/scripts/diagnose.py" audit-brief [--path <DIR>] [--run-probes] [--pull URL] [--skip-audit] [--json]
+```
+- One-call baseline for `/frontier-architect audit` composing `brief`, `observations_by_kind`, `audit` summary, and `plan_portfolio` (`--path`/`--root`, `--run-probes`, `--pull URL`, `--skip-audit`, `--json`; schema: [`audit-brief.schema.json`](./audit-brief.schema.json)). Failing or skipped sources emit `UNAVAILABLE(reason)` / `[UNVERIFIED]` and are never reported as passes.
+
 ### Subcommands: `observations` & `brief`
 ```bash
 python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|dismiss|pull|verify-connector] [OPTIONS]
-python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
+python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--compact] [--json]
 ```
 - `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`.
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`. `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`. `resolve`: `--id`, `--resolution`, `--commit`. `dismiss`: `--id`, `--reason`.
 - `pull`/`verify-connector`: `--url`, `--allow-remote`, `--timeout`. Workflow and privacy: [`observations.md`](./observations.md).
-- `brief`: `--run-probes` (fresh probes, 60 s each), `--pull URL`, `--max-lines` (default 120).
+- `brief`: `--run-probes` (fresh probes, 60 s each), `--pull URL`, `--max-lines` (default 120), `--compact` (single capped session digest).
 
 ## 2. Architecture & Bundled Scripts
 

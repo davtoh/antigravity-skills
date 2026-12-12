@@ -21,7 +21,7 @@ from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, prin
 def export_after_command(root: Path, args: argparse.Namespace) -> None:
     """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
     cmd = getattr(args, "subcommand", None)
-    if cmd not in ("advance", "retrospective", "spike", "digest"):
+    if cmd not in ("init", "advance", "retrospective", "spike", "digest"):
         return
     if cmd == "spike" and getattr(args, "spike_action", None) not in ("verdict", "promote"):
         return
@@ -30,7 +30,7 @@ def export_after_command(root: Path, args: argparse.Namespace) -> None:
         from plan_parser import slugify
         from plan_state import resolve_plan_path
         slugs = []
-        if cmd in ("advance", "retrospective") or (cmd == "digest" and getattr(args, "plan", None)):
+        if cmd in ("init", "advance", "retrospective") or (cmd == "digest" and getattr(args, "plan", None)):
             plan_p = resolve_plan_path(root, getattr(args, "plan", None))
             slugs = [slugify(plan_p.stem)] if plan_p else []
         for slug in slugs:

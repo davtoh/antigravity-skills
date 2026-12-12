@@ -8,7 +8,7 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 91 | 14525 |
+| `system-diagnostics` | 91 | 14535 |
 | `frontier-architect` | 31 | 4912 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3546 |
@@ -70,9 +70,9 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 ## 4. The other three skills
 
-- **frontier-architect** [V tests, S layout]: router `SKILL.md` ~11.8 KB, 10 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). Engine: `plan_engine.py` (342) with `plan_state` (348), `plan_digest` (**351**), `plan_scaffold` (321), `plan_telemetry` (305), `plan_cli_helpers` (259), `plan_verify` (218), `plan_parser` (200), `plan_rollup` (156), `plan_reconcile` (114). Evals: `evals.json` (29 evals) + 7 case folders + `trigger_eval.json`.
-- **app-debugger** [S]: `SKILL.md` 11.5 KB (description ~735 chars), 2 references, `scripts/run_diagnose.py` (109, a resolver, not a shim). Evals: `evals.json` (14) + `trigger_eval.json` (18 cases).
-- **refactor-monolith** [S]: `SKILL.md` **16.3 KB** (description ~910 chars), 3 references. Engines over budget: `campaign_manager.py` (**470**), `auxiliary_tool_bridge.py` (**445**); others 335/318/300. State lives in `.refactor/`. Evals: `evals.json` (10) + `trigger_eval.json`.
+- **frontier-architect** [V]: router `SKILL.md` 11.7 KB (description 623 chars), 15 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). 31 Python scripts (4912 lines; all <350L): `plan_cli_helpers.py` (316), `plan_telemetry.py` (316), `plan_scaffold.py` (311), `plan_engine.py` (310), `plan_ledger_export.py` (308), `plan_state.py` (302), `plan_digest.py` (298), `plan_verify.py` (276), `spike_engine.py` (247), `retro_history.py` (237), `plan_parser.py` (221), `plan_doctor.py` (189), plus helpers/shims. Evals: `evals.json` (35 evals) + 12 case/fixture folders + `trigger_eval.json` (33 cases).
+- **app-debugger** [V]: `SKILL.md` 12.4 KB (description 699 chars), 3 references, 1 Python script `scripts/run_diagnose.py` (111, a resolver, not a shim). Evals: `evals.json` (15) + 2 case folders + `trigger_eval.json` (18 cases).
+- **refactor-monolith** [V]: `SKILL.md` 11.7 KB (description 672 chars), 5 references. 19 Python scripts (3546 lines; all <350L): `auxiliary_tool_bridge.py` (341), `language_analyzers.py` (335), `contract_diff_engine.py` (318), `code_health_audit.py` (300), `campaign_manager.py` (295), `contract_cli.py` (289), plus helpers/shims. State lives in `.refactor/`. Evals: `evals.json` (10) + 2 case folders + `trigger_eval.json` (24 cases).
 
 ## 5. Claude-readiness matrix
 

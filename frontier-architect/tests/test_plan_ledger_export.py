@@ -84,6 +84,19 @@ class LedgerExportTests(unittest.TestCase):
         slugs = [r["slug"] for r in plan_status.collect_rows(self.root)]
         self.assertEqual(slugs, ["p"])
 
+    def test_init_exports_portable_ledger(self) -> None:
+        import plan_engine  # noqa: E402
+        (self.root / ".TODO").mkdir(exist_ok=True)
+        plan = self.root / ".TODO" / "b.md"
+        plan.write_text("# Backlog\n\n- [ ] fix thing\n", encoding="utf-8")
+        rc = plan_engine.main(["init", ".TODO/b.md", "--backlog", "--verify", "python -m unittest"], root=self.root)
+        self.assertEqual(rc, 0)
+        exported = self.root / ".TODO" / "ledger" / "b.json"
+        self.assertTrue(exported.is_file(), f"Missing exported ledger at {exported}")
+        doc = json.loads(exported.read_text(encoding="utf-8"))
+        self.assertEqual(doc["slug"], "b")
+        self.assertEqual(doc["milestones"]["b#1"]["status"], "active")
+
 
 if __name__ == "__main__":
     unittest.main()

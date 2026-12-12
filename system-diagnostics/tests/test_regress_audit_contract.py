@@ -45,6 +45,20 @@ class TestContract(RepoCase):
         found = self.audit(BASE_MD.replace("description: first", "description: second"))
         self.assertEqual([(f["kind"], f["severity"]) for f in found], [("description-drift", "info")])
 
+    def test_fenced_hash_comments_ignored_as_headings(self) -> None:
+        fenced = BASE_MD + "```bash\n# 1. setup comment\n```\n~~~sh\n## 2. tilde comment\n~~~\n"
+        self.assertNotIn("# 1. setup comment", rc._headings(fenced))
+        self.assertNotIn("1. setup comment", rc._headings(fenced))
+        self.assertNotIn("2. tilde comment", rc._headings(fenced))
+        write(self.root, "s/SKILL.md", fenced)
+        write(self.root, "s/references/a.md", "a\n")
+        write(self.root, "s/scripts/tool.py", 'sub.add_parser("run")\n')
+        base = commit(self.root)
+        write(self.root, "s/SKILL.md", BASE_MD)
+        head = commit(self.root)
+        found = rc.contract_diff(self.root, base, head, ["s"], "skills", rp.list_files(self.root, head))
+        self.assertEqual([f for f in found if f["kind"] == "removed-gate"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

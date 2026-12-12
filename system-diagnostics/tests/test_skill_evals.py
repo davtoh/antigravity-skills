@@ -125,6 +125,9 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("diagnose.py expose",), (r"diagnose\.py", r"`expose", r"shims?"), "expose PATH shims"),
     (("user bin dir",), (r"~/\.local/bin", r"EXPOSE_BIN_DIR", r"allowlist"), "expose bin dir & allowlist"),
     (("repo files and shell rc files",), (r"never edits repo files or shell rc files", r"marker-tagged", r"overwrites/removes"), "expose safety guarantees"),
+    (("diagnose.py audit-brief",), (r"diagnose\.py\s+audit-brief", r"observations_by_kind", r"plan_portfolio"), "audit-brief baseline sections"),
+    (("audit-brief.schema.json",), (r"--json", r"audit-brief\.schema\.json", r"--run-probes", r"--pull", r"--skip-audit"), "audit-brief flags & schema"),
+    (("unavailable(reason)",), (r"UNAVAILABLE\(reason\)", r"\[UNVERIFIED\]", r"never reported as passes"), "audit-brief UNAVAILABLE semantics"),
 ]
 
 

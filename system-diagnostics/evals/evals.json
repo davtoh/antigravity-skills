@@ -379,6 +379,17 @@
         "Explains shims land in a user bin dir (default ~/.local/bin or EXPOSE_BIN_DIR) and only curated allowlist commands are exposed",
         "States that repo files and shell rc files are never modified and only marker-tagged shims are overwritten or removed"
       ]
+    },
+    {
+      "id": 33,
+      "prompt": "Generate a one-call audit baseline for our repository before running /frontier-architect audit, combining brief sections, active observations by kind, static audit status, and plan portfolio without hiding unavailable sources.",
+      "expected_output": "Executes diagnose.py audit-brief [--json] [--run-probes] [--pull URL] [--skip-audit] to compose brief, observations_by_kind, audit, and plan_portfolio (schema references/audit-brief.schema.json), tagging failing or skipped sections as UNAVAILABLE(reason) / [UNVERIFIED] instead of passes.",
+      "files": [],
+      "expectations": [
+        "Executes diagnose.py audit-brief to compose brief, observations_by_kind, audit, and plan_portfolio",
+        "Supports --json (schema references/audit-brief.schema.json), --run-probes, --pull, and --skip-audit flags",
+        "Tags failing or skipped sources as UNAVAILABLE(reason) / [UNVERIFIED] and never reports them as passes"
+      ]
     }
   ]
 }
