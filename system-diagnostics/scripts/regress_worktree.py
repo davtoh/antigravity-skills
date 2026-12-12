@@ -93,18 +93,33 @@ def classify_delta(base: dict[str, Any], head: dict[str, Any]) -> str:
     return "unchanged" if b_ok else "still failing"
 
 
+def _related_name(a: str, b: str) -> bool:
+    """True when one test name extends the other (a rename that narrows/widens the suffix), min 15 chars."""
+    short, long_ = sorted((a, b), key=len)
+    return len(short) >= 15 and long_.startswith(short)
+
+
+def _take_target(name: str, added_by_name: dict[str, list[str]]) -> str | None:
+    """Pop an added test matching ``name`` exactly, else one whose name is prefix-related (rename)."""
+    if added_by_name.get(name):
+        return added_by_name[name].pop(0)
+    for other, items in added_by_name.items():
+        if items and _related_name(name, other):
+            return items.pop(0)
+    return None
+
+
 def _partition_relocations(removed: list[str], added: list[str]) -> tuple[list[str], list[str], list[str]]:
-    """Separate moved/split tests (same test name in a different file) from true removals/additions."""
+    """Separate moved/split/renamed tests (same or prefix-related name) from true removals/additions."""
     added_by_name: dict[str, list[str]] = {}
     for item in added:
         added_by_name.setdefault(item.rsplit("::", 1)[-1], []).append(item)
     truly_removed: list[str] = []
     relocated: list[str] = []
     for item in removed:
-        name = item.rsplit("::", 1)[-1]
-        targets = added_by_name.get(name)
-        if targets:
-            relocated.append(f"{item} -> {targets.pop(0)}")
+        target = _take_target(item.rsplit("::", 1)[-1], added_by_name)
+        if target:
+            relocated.append(f"{item} -> {target}")
         else:
             truly_removed.append(item)
     truly_added = sorted(item for items in added_by_name.values() for item in items)

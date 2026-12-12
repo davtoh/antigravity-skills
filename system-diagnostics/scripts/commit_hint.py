@@ -14,6 +14,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from commit_hint_gate import regress_tag, tag_note
+
 _IGNORED = (".diagnostics/", ".frontier/", ".refactor/", "__pycache__/")
 
 
@@ -87,8 +89,21 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     if len(changes) > 12:
         lines.append(f"- ... and {len(changes) - 12} more file(s)")
     status = "n/a (unregistered work)" if plan_ref == "n/a" else "see plan_engine.py status"
-    return "\n".join(lines + ["", f"Plan: {plan_ref}", f"Milestone Status: {status}",
-                              f"Verification: {verify or infer_verify(changes, root)}"])
+    trailers = [f"Plan: {plan_ref}", f"Milestone Status: {status}", f"Verification: {verify or infer_verify(changes, root)}"]
+    if (pm := _plan_milestone(root, plan_ref)):
+        trailers.append(f"Plan-Milestone: {pm}")
+    return "\n".join(lines + [""] + trailers)
+
+
+def _plan_milestone(root: Path, plan_ref: str) -> str:
+    """``<slug>#<n>`` for the plan's active milestone from the local ledger, '' when unknown."""
+    if plan_ref == "n/a":
+        return ""
+    try:
+        st = json.loads((root / ".frontier" / "plans" / Path(plan_ref).stem / "state.json").read_text(encoding="utf-8"))
+        return f"{st['slug']}#{int(st['active_milestone_index'])}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
 
 
 def build_hint(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,
@@ -126,6 +141,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--verify", default=None, help="Verification command(s) you actually ran")
     p.add_argument("--message-only", action="store_true", help="Print only the commit message text (no git command wrapper)")
     p.add_argument("--copy", action="store_true", help="Copy the output to the OS clipboard (like pr-desc)")
+    p.add_argument("--no-regress", action="store_true", help="Skip the regress-audit gate tag")
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
@@ -140,13 +156,16 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     message = build_message(changes, args.plan, args.title, args.verify, root)
     hint = message if getattr(args, "message_only", False) else build_hint(changes, args.plan, args.title, args.verify, root)
+    tag = None if getattr(args, "no_regress", False) else regress_tag(root)
     if args.json:
-        print(json.dumps({"files": [p for _, p in changes], "message": message, "suggested_commit": hint}, indent=2))
+        print(json.dumps({"files": [p for _, p in changes], "message": message, "suggested_commit": hint, "regress_audit": tag}, indent=2))
     else:
         print(hint)
         if not args.verify:
             print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
         print("# " + next_step(_plan_ref(changes, args.plan)), file=sys.stderr)
+        if tag:
+            print(tag_note(tag), file=sys.stderr)
     if getattr(args, "copy", False):
         from pr_description import copy_to_clipboard
         ok = copy_to_clipboard(hint)

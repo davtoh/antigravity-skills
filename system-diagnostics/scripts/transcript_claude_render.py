@@ -31,6 +31,9 @@ def format_rows(rows: list[dict[str, Any]]) -> str:
         if r.get("masked_failures"):
             notes.append(f"- NOTE {cid8}: fails is a floor; {r['masked_failures']} piped (| head/tail) command(s) hid a failing exit code")
             notes += [f"  - masked: {m}" for m in r.get("masked_samples") or []]
+        if r.get("hook_blocks"):
+            notes.append(f"- NOTE {cid8}: {len(r['hook_blocks'])} hook denial(s), not counted in fails; classify each as correct deny or false positive")
+            notes += [f"  - hook_block: {h}" for h in r["hook_blocks"]]
         if r.get("token_note"):
             notes.append(f"- NOTE {cid8}: {r['token_note']} (informational, grade unchanged)")
     return "\n".join(out + ([""] + notes if notes else [""]))

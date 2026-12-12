@@ -6,6 +6,7 @@ from typing import Any
 import argparse
 import json
 import re
+import sys
 
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
 _OBS_ID_RE = re.compile(r"\bOBS-\d+\b", re.IGNORECASE)
@@ -14,6 +15,30 @@ _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", 
 
 
 from plan_commit_hint import build_commit_suggestion, with_trailers
+from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
+
+
+def export_after_command(root: Path, args: argparse.Namespace) -> None:
+    """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
+    cmd = getattr(args, "subcommand", None)
+    if cmd not in ("init", "advance", "retrospective", "spike", "digest"):
+        return
+    if cmd == "spike" and getattr(args, "spike_action", None) not in ("verdict", "promote"):
+        return
+    try:
+        from plan_ledger_export import export_global, export_plan
+        from plan_parser import slugify
+        from plan_state import resolve_plan_path
+        slugs = []
+        if cmd in ("init", "advance", "retrospective") or (cmd == "digest" and getattr(args, "plan", None)):
+            plan_p = resolve_plan_path(root, getattr(args, "plan", None))
+            slugs = [slugify(plan_p.stem)] if plan_p else []
+        for slug in slugs:
+            export_plan(root, slug)
+        if cmd in ("spike", "digest"):
+            export_global(root)
+    except Exception as exc:  # export is best effort and must not fail the command
+        print(f"[plan_ledger_export] WARNING: export skipped: {exc}", file=sys.stderr)
 
 
 def resolve_commit_hint(
@@ -281,60 +306,6 @@ def print_advance_summary(
         print("=" * 72)
     if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
         print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; the block is the whole commit, run from the repo root, do not rewrite it):\n{block}")
-
-
-def _parse_hypotheses_arg(val: str) -> int:
-    """Accept either an integer count or a descriptive hypothesis summary string."""
-    s = str(val).strip()
-    if s.isdigit():
-        return max(1, int(s))
-    clauses = [c.strip() for c in re.split(r"[;\n]+|\bH\d+\s*:", s) if c.strip()]
-    return max(1, len(clauses))
-
-
-def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> None:
-    """Register the ``retrospective`` subcommand on plan_engine's subparsers."""
-    p_retro = sub.add_parser("retrospective", parents=[plan_parent], help="Log retrospective telemetry")
-    p_retro.add_argument("--milestone", type=int, help="Milestone index")
-    p_retro.add_argument("--grade", default="A", help="Token Efficiency Grade (A-F)")
-    p_retro.add_argument("--tri", help="Tool Reliability Index score (1-5 or tool=score)")
-    p_retro.add_argument("--hypotheses", type=_parse_hypotheses_arg, default=1, help="Hypotheses tested (int or summary string)")
-    p_retro.add_argument("--retries", type=int, default=None, help="Failed verification/test retries during milestone")
-    p_retro.add_argument("--steps", type=int, default=None, help="Total conversation/turn steps taken for milestone")
-    p_retro.add_argument("--cid", default=None, help="Conversation ID to auto-populate --steps and --retries from transcript")
-    p_retro.add_argument("--brain-dir", default=None, help="Optional brain dir override for --cid")
-    p_retro.add_argument("--escalate", help="Root cause escalated to /app-debugger")
-    p_retro.add_argument("--learn", "--learn-project", "--lesson", "--lessons", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
-    p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
-    p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
-    p_retro.add_argument("--went-well", "--worked", "--did-well", "--notes", "--summary", "--decisions", "--evidence", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
-
-
-def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: str | None) -> None:
-    """Print retrospective confirmation and copy-pasteable turn-end learning block."""
-    print(f"[plan_engine] Logged retrospective for Milestone {entry['milestone_index']}:")
-    print(f"  Token Grade: {entry['token_efficiency_grade']} | TRI: {entry['tool_reliability_scores']}")
-    pairs = (
-        ("/learn candidate (project)", "learn_candidates"),
-        ("/learn candidate (skill)", "skill_learn_candidates"),
-        ("Tool gap", "tool_gaps"),
-        ("Went well", "went_well"),
-    )
-    for label, key in pairs:
-        if entry.get(key):
-            print(f"  {label}: {entry[key][0]}")
-    if scaffold_rel:
-        print(f"  Learning scaffold: {scaffold_rel}")
-    print("\n--- Turn-End Echo (Copy-Paste Into Final Response) ---")
-    print("### Continuous Learning & Introspective Options")
-    if entry.get("went_well"):
-        print(f"- **What went well**: {entry['went_well'][0]}")
-    for label, key in (("project", "learn_candidates"), ("skill", "skill_learn_candidates")):
-        if entry.get(key):
-            print(f"- **`/learn` candidate ({label})**: {entry[key][0]}")
-    target = scaffold_rel or f".frontier/plans/{slug}/LEARNING_SCAFFOLD.md"
-    print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
-    print("- **Commit Reminder (MANDATORY if files changed)**: Paste the `Suggested Commit` `git commit -m ...` block from `plan_engine.py advance` (or `diagnose.py commit-hint`) verbatim into your closing reply; never run `git commit` before `advance` or without user consent.")
 
 
 def print_child_init_gate(ps: dict[str, Any]) -> None:

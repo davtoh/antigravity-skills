@@ -236,6 +236,22 @@ def _resolve_tool_availability(root: Path, python_bin: str, which_fn: Any) -> tu
     return pytest_manifest and (venv_pytest or which_pytest), venv_ruff, (not venv_ruff and which_ruff)
 
 
+def _arch_block_step(root: Path, python_bin: str) -> list[list[str]]:
+    """Staleness gate for the generated ARCHITECTURE.md block (only when the markers exist)."""
+    script, doc = root / "system-diagnostics" / "scripts" / "arch_block.py", root / "ARCHITECTURE.md"
+    if script.is_file() and doc.is_file() and "BEGIN GENERATED: arch-block" in doc.read_text(encoding="utf-8", errors="replace"):
+        return [[python_bin, "system-diagnostics/scripts/arch_block.py", "--check", "--root", "."]]
+    return []
+
+
+def _ledger_step(root: Path, python_bin: str) -> list[list[str]]:
+    """Staleness gate for `.TODO/ledger/*.json` exports and their rendered Outcome blocks."""
+    script = root / "frontier-architect" / "scripts" / "plan_ledger_export.py"
+    if script.is_file() and any((root / ".TODO" / "ledger").glob("*.json")):
+        return [[python_bin, "frontier-architect/scripts/plan_ledger_export.py", "--check", "--root", "."]]
+    return []
+
+
 def build_ci_steps(
     root: Path,
     python_bin: str,
@@ -255,7 +271,8 @@ def build_ci_steps(
     layout = detect_layout(root)
     if layout == "skills_monorepo":
         val = [[python_bin, ".github/scripts/validate_skills.py"]] if (root / ".github" / "scripts" / "validate_skills.py").is_file() else []
-        return val + [[python_bin, "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in discover_skill_test_dirs(root)]
+        arch = _arch_block_step(root, python_bin)
+        return val + arch + _ledger_step(root, python_bin) + [[python_bin, "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in discover_skill_test_dirs(root)]
     if layout != "python_repo":
         return _non_python_steps(root, layout)
     steps: list[list[str]] = []
@@ -272,50 +289,10 @@ def build_ci_steps(
     return steps + [[python_bin, "-m", "unittest", "discover", "-s", start_dir, "-p", "test_*.py"]]
 
 
-_WF_APT_RE = re.compile(r"apt-get\s+install\s+([^\n;&|#]+)")
-_WF_PIP_RE = re.compile(r"pip3?\s+install\s+([^\n;&|#]+)")
-_WF_PYVER_RE = re.compile(r"python-version\s*:\s*['\"]?(\d+\.\d+)['\"]?")
-_APT_PKG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]*$")
-_PIP_SPEC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+\-\[\],<>=!~]*$")
-_SKIP_PIP_PKGS = frozenset({"pip", "setuptools", "wheel", "."})
-
-
-def _extract_pip_hints(tokens: list[str], root: Path, req_files: list[str], pip_pkgs: list[str]) -> bool:
-    editable, idx = False, 0
-    while idx < len(tokens):
-        tok = tokens[idx].strip("'\"")
-        if tok in ("-r", "--requirement") and idx + 1 < len(tokens):
-            rel = tokens[idx + 1].strip("'\"").replace("\\", "/")
-            if (root / rel).is_file() and rel not in req_files:
-                req_files.append(rel)
-            idx += 2
-        elif tok in ("-e", "--editable") and idx + 1 < len(tokens):
-            val = tokens[idx + 1].strip("'\"")
-            editable = editable or val in (".", "./") or val.startswith(".[")
-            idx += 2
-        else:
-            if not tok.startswith(("-", "$")) and tok.lower() not in _SKIP_PIP_PKGS and _PIP_SPEC_RE.match(tok) and tok not in pip_pkgs:
-                pip_pkgs.append(tok)
-            idx += 1
-    return editable
-
-
-def _parse_workflow_hints(root: Path) -> dict[str, Any]:
-    wf_dir = root / ".github" / "workflows"
-    apt: list[str] = []
-    pip_pkgs: list[str] = []
-    req_files: list[str] = []
-    editable, image = False, None
-    if wf_dir.is_dir():
-        for wf in sorted(list(wf_dir.glob("*.yml")) + list(wf_dir.glob("*.yaml"))):
-            text = wf.read_text(encoding="utf-8", errors="replace").replace("\\\n", " ")
-            if image is None and (m_py := _WF_PYVER_RE.search(text)):
-                image = f"python:{m_py.group(1)}-slim"
-            for m in _WF_APT_RE.finditer(text):
-                apt.extend(t for t in m.group(1).split() if not t.startswith("-") and _APT_PKG_RE.match(t) and t not in apt)
-            for m in _WF_PIP_RE.finditer(text):
-                editable = _extract_pip_hints(m.group(1).split(), root, req_files, pip_pkgs) or editable
-    return {"apt": apt, "pip": pip_pkgs, "reqs": req_files, "editable": editable, "image": image}
+from mini_ci_workflow import (  # noqa: F401
+    _APT_PKG_RE, _PIP_SPEC_RE, _SKIP_PIP_PKGS, _WF_APT_RE, _WF_PIP_RE, _WF_PYVER_RE,
+    _extract_pip_hints, _parse_workflow_hints,
+)
 
 
 def scaffold_config(root: Path) -> dict[str, Any]:

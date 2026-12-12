@@ -1,5 +1,7 @@
 # Architectural Implementation Plan: Unified Changelog & Auto-Archiving Engine (`diagnose.py changelog`)
 
+> **Status:** COMPLETED
+
 ## 1. Architectural Overview & Objectives
 
 To eliminate the **60,000+ token context bloat** and **historical context poisoning** caused by unbounded `MIGRATION_LOG.md` files (such as `intelligent_tracker/MIGRATION_LOG.md` at 2,783 lines / 243 KB), this plan introduces a centralized, zero-read-token CLI engine (`diagnose.py changelog`) inside `system-diagnostics` and aligns all skills and rules around a strict **File-Name & Path Abstraction Contract**.

@@ -122,6 +122,12 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("diagnose.py regress-audit",), (r"regress-audit", r"branch", r"base"), "regress-audit branch-vs-base"),
     (("detached git worktrees",), (r"worktrees?", r"eval parity", r"contract diff", r"budget delta"), "regress-audit worktree checks"),
     (("--test-cmd",), (r"--test-cmd", r"--no-tests", r"--timeout", r"--json"), "regress-audit flags & exit codes"),
+    (("diagnose.py expose",), (r"diagnose\.py", r"`expose", r"shims?"), "expose PATH shims"),
+    (("user bin dir",), (r"~/\.local/bin", r"EXPOSE_BIN_DIR", r"allowlist"), "expose bin dir & allowlist"),
+    (("repo files and shell rc files",), (r"never edits repo files or shell rc files", r"marker-tagged", r"overwrites/removes"), "expose safety guarantees"),
+    (("diagnose.py audit-brief",), (r"diagnose\.py\s+audit-brief", r"observations_by_kind", r"plan_portfolio"), "audit-brief baseline sections"),
+    (("audit-brief.schema.json",), (r"--json", r"audit-brief\.schema\.json", r"--run-probes", r"--pull", r"--skip-audit"), "audit-brief flags & schema"),
+    (("unavailable(reason)",), (r"UNAVAILABLE\(reason\)", r"\[UNVERIFIED\]", r"never reported as passes"), "audit-brief UNAVAILABLE semantics"),
 ]
 
 
@@ -150,7 +156,7 @@ class TestSystemDiagnosticsEvals(unittest.TestCase):
         with open(EVALS_FILE, "r", encoding="utf-8") as f:
             cls.evals = json.load(f).get("evals", [])
         cls.router_text = SKILL_MD.read_text(encoding="utf-8")
-        refs = [SKILL_DIR / "references" / n for n in ("observations.md", "run-state-and-guards.md")]
+        refs = [SKILL_DIR / "references" / n for n in ("observations.md", "run-state-and-guards.md", "cli-reference.md")]
         extra = [r.read_text(encoding="utf-8") for r in refs if r.is_file()]
         cls.skill_text = "\n".join([cls.router_text, *extra])
 

@@ -24,7 +24,7 @@ _TOKEN_RE = re.compile("|".join(re.escape(t) for t in GEMINI_TOKENS))
 # Router size ratchet (bytes) and description cap: may only go DOWN. Playbook target: 12000 / 700.
 ROUTER_MAX_BYTES = 17000
 DESCRIPTION_MAX_CHARS = 1000
-SCRIPT_PATH_FILES = ['scripts/css_inspector.py', 'scripts/surface_scanners.py', 'scripts/auxiliary_tool_bridge.py']
+SCRIPT_PATH_FILES = ['scripts/css_inspector.py', 'scripts/surface_scanners.py', 'scripts/tool_discovery.py']
 
 
 def _banner() -> str:

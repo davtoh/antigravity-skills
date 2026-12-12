@@ -105,6 +105,16 @@ class TestDelta(unittest.TestCase):
         self.assertEqual(d2["tests_removed"], ["c.py::t1"])
         self.assertEqual(d2["tests_relocated"], ["a.py::t1 -> b.py::t1"])
 
+    def test_renamed_prefix_related_test_is_relocated_not_removed(self) -> None:
+        old = "a.py::test_advance_warns_on_unresolved_observations_in_milestone_and_plan"
+        new = "b.py::test_advance_warns_on_unresolved_observations_in_milestone"
+        d = wt.compute_delta({old}, {new}, self.run_of("pass"), self.run_of("pass"))
+        self.assertFalse(d["weakened"])
+        self.assertEqual(d["tests_relocated"], [f"{old} -> {new}"])
+        # short/unrelated names must not be fuzzy-matched
+        d2 = wt.compute_delta({"a.py::test_a"}, {"b.py::test_ab"}, self.run_of("pass"), self.run_of("pass"))
+        self.assertTrue(d2["weakened"])
+
 
 if __name__ == "__main__":
     unittest.main()

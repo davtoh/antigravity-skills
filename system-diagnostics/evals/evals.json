@@ -368,6 +368,28 @@
         "Runs tests in detached git worktrees and checks eval parity, SKILL.md contract diffs, and budget deltas",
         "Supports --json, --test-cmd, --no-tests, and --timeout flags with exit codes 0 (clean/info-only), 1 (findings), and 2 (ref/usage error)"
       ]
+    },
+    {
+      "id": 32,
+      "prompt": "I want `pr-desc`, `mini-ci` and `commit-hint` available as plain commands in my terminal without editing my shell rc files or the repo. How do I expose the diagnostics CLIs on my PATH?",
+      "expected_output": "Runs diagnose.py expose (inspect first, then install) to write marker-tagged shims for the curated allowlist into a user bin dir (default ~/.local/bin, override with EXPOSE_BIN_DIR), never touching repo or shell rc files, only overwriting/removing shims it wrote, and reminds the user to put the bin dir on PATH.",
+      "files": [],
+      "expectations": [
+        "Uses diagnose.py expose (not hand-written symlinks or rc-file edits) to inspect and install PATH shims",
+        "Explains shims land in a user bin dir (default ~/.local/bin or EXPOSE_BIN_DIR) and only curated allowlist commands are exposed",
+        "States that repo files and shell rc files are never modified and only marker-tagged shims are overwritten or removed"
+      ]
+    },
+    {
+      "id": 33,
+      "prompt": "Generate a one-call audit baseline for our repository before running /frontier-architect audit, combining brief sections, active observations by kind, static audit status, and plan portfolio without hiding unavailable sources.",
+      "expected_output": "Executes diagnose.py audit-brief [--json] [--run-probes] [--pull URL] [--skip-audit] to compose brief, observations_by_kind, audit, and plan_portfolio (schema references/audit-brief.schema.json), tagging failing or skipped sections as UNAVAILABLE(reason) / [UNVERIFIED] instead of passes.",
+      "files": [],
+      "expectations": [
+        "Executes diagnose.py audit-brief to compose brief, observations_by_kind, audit, and plan_portfolio",
+        "Supports --json (schema references/audit-brief.schema.json), --run-probes, --pull, and --skip-audit flags",
+        "Tags failing or skipped sources as UNAVAILABLE(reason) / [UNVERIFIED] and never reports them as passes"
+      ]
     }
   ]
 }

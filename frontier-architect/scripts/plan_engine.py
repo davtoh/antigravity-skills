@@ -29,7 +29,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_backlog import add_backlog_args, init_backlog
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
-    print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
+    export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
@@ -38,6 +38,7 @@ from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
 from plan_status import cmd_plan_status, register_plan_status_parser
 from retro_history import cmd_retro_history, register_retro_history_parser
 from spike_engine import cmd_spike, register_spike_parser
+from plan_engine_sync import _auto_sync_parent, _get_working_tree_code_changes  # noqa: F401
 from plan_drift import milestone_warnings, portfolio_hint
 from plan_state import (
     bootstrap_plan, get_frontier_dir, get_git_sha, get_repo_root,
@@ -187,53 +188,6 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-def _get_working_tree_code_changes(root: Path) -> tuple[list[str], bool]:
-    """Return modified/untracked files excluding internal plan/ledger state and whether git was probed."""
-    try:
-        res = subprocess.run(
-            ["git", "status", "--porcelain"], cwd=str(root),
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3.0,
-        )
-        if res.returncode != 0:
-            return [], False
-        tracking_prefixes = (".frontier", ".TODO", ".plans", ".refactor", ".changelogs")
-        code_files = []
-        for line in res.stdout.splitlines():
-            if len(line) > 3:
-                filepath = line[3:].strip()
-                if " -> " in filepath:
-                    filepath = filepath.split(" -> ")[-1].strip()
-                norm = filepath.replace("\\", "/")
-                if not any(norm == p or norm.startswith(f"{p}/") or f"/{p}/" in norm for p in tracking_prefixes):
-                    code_files.append(norm)
-        return code_files, True
-    except Exception:
-        return [], False
-
-
-def _auto_sync_parent(root: Path, ps: dict[str, Any], sha: str | None, now_iso: str, no_sync: bool) -> tuple[str, int, bool] | None:
-    """Auto-advance the linked parent Master Milestone when a child plan completes."""
-    if no_sync or ps.get("status") != "completed" or not isinstance(ps.get("parent_plan"), dict):
-        return None
-    p = ps["parent_plan"]
-    parent_p = resolve_plan_path(root, p.get("slug"))
-    p_idx = p.get("milestone")
-    if not parent_p or p_idx is None:
-        return None
-    _ws, parent_ps = bootstrap_plan(root, parent_p)
-    if any(m.get("index") == p_idx and m.get("status") == "completed" for m in parent_ps.get("milestones", [])):
-        return None
-    patch_milestone_checkboxes(parent_p, int(p_idx))
-    parent_ps = record_milestone_advance(get_frontier_dir(root), parent_ps, int(p_idx), sha or "", now_iso)
-    from plan_telemetry import rollup_child_retrospective
-    rollup_child_retrospective(root, parent_ps, int(p_idx), refresh=True)
-    parent_completed = parent_ps.get("status") == "completed"
-    write_learning_scaffold(root, parent_ps["slug"], backfill=parent_completed)
-    if parent_completed:
-        from plan_digest import build_workspace_digest, write_workspace_scaffold
-        write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    return parent_ps["slug"], int(p_idx), parent_completed
-
 
 def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     """In-place patch markdown checklist, record commit SHA, and advance milestone."""
@@ -330,6 +284,12 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     arg_root = getattr(args, "root", None)
     repo_root = root or (arg_root.resolve() if arg_root is not None else get_repo_root())
     cmd = args.subcommand or "status"
+    if cmd in ("status", "next", "continue", "plan-status"):
+        try:
+            from plan_ledger_export import hydrate_missing
+            hydrate_missing(repo_root)
+        except Exception as exc:  # hydration is best effort; status must still work
+            print(f"[plan_ledger_export] WARNING: hydrate skipped: {exc}", file=sys.stderr)
 
     handlers = {
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
@@ -340,7 +300,10 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     if not handler:
         parser.print_help()
         return 1
-    return handler(repo_root, args)
+    rc = handler(repo_root, args)
+    if rc == 0:
+        export_after_command(repo_root, args)
+    return rc
 
 
 if __name__ == "__main__":

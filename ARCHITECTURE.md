@@ -4,6 +4,21 @@
 **Purpose:** let an agent (Claude or Gemini) learn every skill, script and capability in one read, and see what is broken, enhanced or missing for Claude. Read this instead of sweeping the repo.
 **Evidence labels:** **[V]** = checked directly while writing this file; **[S]** = reported by read-only survey agents, not re-checked line by line. Refresh with the commands in section 10.
 
+<!-- BEGIN GENERATED: arch-block (python system-diagnostics/scripts/arch_block.py --write) -->
+
+| Skill | Python scripts | Lines |
+| :--- | ---: | ---: |
+| `system-diagnostics` | 91 | 14535 |
+| `frontier-architect` | 31 | 4912 |
+| `app-debugger` | 1 | 111 |
+| `refactor-monolith` | 19 | 3546 |
+
+Largest scripts (budget: 350 warn, 500 hard): `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335, `system-diagnostics/scripts/observation_store.py` 331, `system-diagnostics/scripts/cross_module_rules.py` 330, `system-diagnostics/scripts/surface_contracts.py` 330.
+
+`diagnose.py` subcommands (26): `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `observations`, `package-skill`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`.
+
+<!-- END GENERATED: arch-block -->
+
 ---
 
 ## 1. Topology and rules
@@ -55,9 +70,9 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 ## 4. The other three skills
 
-- **frontier-architect** [V tests, S layout]: router `SKILL.md` ~11.8 KB, 10 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). Engine: `plan_engine.py` (342) with `plan_state` (348), `plan_digest` (**351**), `plan_scaffold` (321), `plan_telemetry` (305), `plan_cli_helpers` (259), `plan_verify` (218), `plan_parser` (200), `plan_rollup` (156), `plan_reconcile` (114). Evals: `evals.json` (29 evals) + 7 case folders + `trigger_eval.json`.
-- **app-debugger** [S]: `SKILL.md` 11.5 KB (description ~735 chars), 2 references, `scripts/run_diagnose.py` (109, a resolver, not a shim). Evals: `evals.json` (14), **no `trigger_eval.json`**.
-- **refactor-monolith** [S]: `SKILL.md` **16.3 KB** (description ~910 chars), 3 references. Engines over budget: `campaign_manager.py` (**470**), `auxiliary_tool_bridge.py` (**445**); others 335/318/300. State lives in `.refactor/`. Evals: `evals.json` (10) + `trigger_eval.json`.
+- **frontier-architect** [V]: router `SKILL.md` 11.7 KB (description 623 chars), 15 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). 31 Python scripts (4912 lines; all <350L): `plan_cli_helpers.py` (316), `plan_telemetry.py` (316), `plan_scaffold.py` (311), `plan_engine.py` (310), `plan_ledger_export.py` (308), `plan_state.py` (302), `plan_digest.py` (298), `plan_verify.py` (276), `spike_engine.py` (247), `retro_history.py` (237), `plan_parser.py` (221), `plan_doctor.py` (189), plus helpers/shims. Evals: `evals.json` (35 evals) + 12 case/fixture folders + `trigger_eval.json` (33 cases).
+- **app-debugger** [V]: `SKILL.md` 12.4 KB (description 699 chars), 3 references, 1 Python script `scripts/run_diagnose.py` (111, a resolver, not a shim). Evals: `evals.json` (15) + 2 case folders + `trigger_eval.json` (18 cases).
+- **refactor-monolith** [V]: `SKILL.md` 11.7 KB (description 672 chars), 5 references. 19 Python scripts (3546 lines; all <350L): `auxiliary_tool_bridge.py` (341), `language_analyzers.py` (335), `contract_diff_engine.py` (318), `code_health_audit.py` (300), `campaign_manager.py` (295), `contract_cli.py` (289), plus helpers/shims. State lives in `.refactor/`. Evals: `evals.json` (10) + 2 case folders + `trigger_eval.json` (24 cases).
 
 ## 5. Claude-readiness matrix
 
@@ -75,18 +90,18 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 **This branch introduced no Claude regression** that I found: its new files are platform-neutral and the test failures below are the same as before the branch. [V for tests]
 
-## 6. Tests, evals and status (measured 2026-11-26, after the cross-platform test fixes) [V]
+## 6. Tests, evals and status (re-measured 2026-12-10) [V]
 
 | Suite | Tests | Result | Notes |
 | :--- | :--- | :--- | :--- |
-| `frontier-architect/tests` | 165 | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals |
-| `system-diagnostics/tests` | 441 | **OK** | 4 previously failing tests fixed: they built paths from an unresolved macOS temp dir |
-| `refactor-monolith/tests` | 159 | **OK** | `test_discover_virtualenv` fixed the same way |
-| `app-debugger/tests` | 24 | **OK** | `test_resolve_python_*venv` fixed the same way |
+| `frontier-architect/tests` | 263 | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals |
+| `system-diagnostics/tests` | 754 | **OK** | 4 previously failing tests fixed: they built paths from an unresolved macOS temp dir |
+| `refactor-monolith/tests` | 182 | **OK** | `test_discover_virtualenv` fixed the same way |
+| `app-debugger/tests` | 47 | **OK** | `test_resolve_python_*venv` fixed the same way |
 
 **Rule learned:** in tests, always `Path(tempfile...).resolve()` and compare paths with `.resolve()` on both sides. macOS `/var` is a symlink to `/private/var`; `unittest` and the engines return real paths. Resolving is a no-op on Windows, so the same tests pass on Gemini/Antigravity and Claude.
 
-Scripts with no direct test [S]: `connector_scaffolder`, `changelog_archive`, `surface_layout_checks`, `runtime_runner`, `scaffold_templates`, `ast_guard_rules` (indirect only), `pr_description` and `skill_packager` (CLI-level only), `trace_cli` (via `test_cross_module_rules`).
+Scripts no test references by name [S, M1 name scan 2026-12-10]: `audit_models`, `changelog_archive`, `connector_bridge_common`, `connector_templates_obs`, `observation_cli_remote`, `observation_fields`, `observation_queries`, `router_di_rules`, `runtime_runner`, `scaffold_templates`, `signature_drift_rules`, `surface_layout_checks` (some may be covered indirectly). `connector_scaffolder` is tested.
 
 ## 7. Universal Debug Observation Connector (implemented; adoption pending)
 
@@ -104,6 +119,17 @@ Plan: `.TODO/universal_debug_observation_connector_plan.md` (master roadmap, 6 m
 The HTTP **wire contract v1** (routes under `/api/diagnostics`, env `FRONTIER_DEBUG_OBSERVATIONS=1`, loopback only, `X-Diagnostics-Contract`) is the standard an app implements in any language; Python apps may use the scaffold. The app-side half is `.TODO/debug_observation_connector_adoption_plan.md`, shipped into `intelligent-tracker` PR #13; its header carries a ready-to-paste prompt so an agent (Claude or Gemini) can reconcile it with the project. The skill repo's contract wins on conflicts.
 
 **Also planned:** `.TODO/retrospective_claude_support_plan.md` closes the Claude gap in section 5 (vendor flag, Claude session-log reader, session ledger `.frontier/sessions.jsonl`, separate recipes). Its **Capture Protocol** is usable now.
+
+## 7b. Portable plan ledger (export and migration survival)
+
+Plan: `.TODO/ledger_export_and_migration_survival_plan.md`. `.frontier/` is git-ignored, so plan state used to die with the machine. Every ledger write now mirrors state into tracked `.TODO/ledger/<slug>.json` (`plan_ledger_export.py`; schema and strip rules in `frontier-architect/references/ledger-export-contract.md`; deterministic, no timestamps, SHAs or absolute paths, unchanged bytes are not rewritten).
+- **Restore:** `status`/`next`/`continue`/`plan-status` call `hydrate_missing`: a missing local ledger is rebuilt from the export; an existing one is never overwritten (a differing copy only warns). Malformed exports are skipped.
+- **SHAs:** not exported. `plan_commit_resolve.resolve_sha` re-derives them from the `Plan-Milestone: <slug>#<n>` commit trailer (rebase/amend safe).
+- **Squash-trailer check (run 2026-12-11, local `git merge --squash` + commit from `SQUASH_MSG`):** git indents the squashed body by 4 spaces, so `--grep='^Plan-Milestone: ...'` does **not** match and the result is `unresolved`, never a wrong SHA. GitHub's squash-merge body was **not** tested (UNVERIFIED).
+- **Backfill:** `plan_ledger_export.py --backfill N` infers `slug#<i>` completion from the last N `[M<i>/<n>]` commit subjects plus the plan file's milestone headings (source `git-subject`); scopes with no plan in `.TODO/` are skipped.
+- **Rendered Outcome:** a plan's `## Outcome` body between `BEGIN/END GENERATED: outcome` markers is rendered from its export (`--write`). `step_6_hygiene_and_integration.md` now uses it; its hand-written per-task notes were replaced by the rendered summary.
+- **Gate:** `diagnose.py ci` (skills monorepo) runs `plan_ledger_export.py --check`, which fails when an export differs from the local ledger or a rendered Outcome is stale. Fix with `plan_ledger_export.py --write --root .`.
+- **Tests:** `frontier-architect/tests/test_plan_ledger_{export,restore,migration}.py` (migration clones a repo, has no `.frontier/`, runs `status`, compares states and learn queue).
 
 ## 8. Documentation that is stale or inconsistent [S]
 - `README.md`: Antigravity-only branding, `python skills/...` commands, test commands only for two skills.

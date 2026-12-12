@@ -1,0 +1,33 @@
+{
+  "protocol": "Recall/precision need a model: for each case, ask the skill router whether the query triggers the skill (description only). recall = triggered positives / positives; precision = triggered positives / all triggered. Record results here; D4 forbids trims that lower recall below this baseline.",
+  "skills": {
+    "app-debugger": {
+      "cases": 18,
+      "positive": 9,
+      "negative": 9,
+      "recall": "UNVERIFIED",
+      "precision": "UNVERIFIED"
+    },
+    "frontier-architect": {
+      "cases": 33,
+      "positive": 16,
+      "negative": 17,
+      "recall": "UNVERIFIED",
+      "precision": "UNVERIFIED"
+    },
+    "refactor-monolith": {
+      "cases": 24,
+      "positive": 13,
+      "negative": 11,
+      "recall": "UNVERIFIED",
+      "precision": "UNVERIFIED"
+    },
+    "system-diagnostics": {
+      "cases": 32,
+      "positive": 16,
+      "negative": 16,
+      "recall": "UNVERIFIED",
+      "precision": "UNVERIFIED"
+    }
+  }
+}

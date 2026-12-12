@@ -115,8 +115,18 @@ def new_cli_modes(root: Path, base: str, head: str, skills: list[str]) -> dict[s
 
 
 def _headings(text: str) -> dict[str, int]:
+    """Extract Markdown headings outside fenced code blocks (`` ``` `` / `` ~~~ ``)."""
     found: dict[str, int] = {}
+    fence: tuple[str, int] | None = None
     for no, line in enumerate(text.splitlines(), 1):
+        fm = re.match(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence is not None:
+            if fm and fm.group(1)[0] == fence[0] and len(fm.group(1)) >= fence[1] and not fm.group(2).strip():
+                fence = None
+            continue
+        if fm and (fm.group(1)[0] == "~" or "`" not in fm.group(2)):
+            fence = (fm.group(1)[0], len(fm.group(1)))
+            continue
         m = _HEADING.match(line)
         if m:
             found.setdefault(re.sub(r"\s+", " ", m.group(1)).lower(), no)

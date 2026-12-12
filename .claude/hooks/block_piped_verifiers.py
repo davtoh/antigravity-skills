@@ -25,13 +25,17 @@ NON_RUNNERS = re.compile(r"\s*(?:git\s+grep|grep|egrep|rg|echo|printf|cat)\b")
 
 def split_segments(command: str) -> list[str]:
     """Split on newline, ``;``, ``&&``, ``||`` outside quotes; single ``|`` is kept."""
-    segs, buf, quote, i = [], [], "", 0
+    segs, buf, quote, ansi, i = [], [], "", False, 0
     while i < len(command):
         ch = command[i]
         if quote:
+            if ansi and ch == "\\":  # $'...' honours backslash escapes such as \'
+                buf.append(command[i : i + 2])
+                i += 2
+                continue
             quote = "" if ch == quote else quote
         elif ch in "\"'":
-            quote = ch
+            quote, ansi = ch, ch == "'" and bool(buf) and buf[-1] == "$"
         elif ch in ";\n" or command.startswith(("&&", "||"), i):
             segs.append("".join(buf))
             buf = []

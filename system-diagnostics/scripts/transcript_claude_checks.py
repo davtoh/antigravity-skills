@@ -40,9 +40,14 @@ def failure_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
     fails: Counter[str] = Counter()
     catches = usage = rejected = 0
     samples: list[str] = []
+    cmds = {s["call_id"]: str(s["args"].get("command") or "") for s in main if s["kind"] == "tool_call"}
+    hook_blocks: list[str] = []
     for s in (s for s in main if s["kind"] == "tool_result" and s["fail"]):
         if s["fail"] == "audit_catch":
             catches += 1
+            continue
+        if "hook_block" in s["markers"]:  # a hook deny is classified (correct deny vs false positive), not counted as a failure
+            hook_blocks.append(f"step {s['idx']}: {' '.join(cmds.get(s['call_id'], '').split())[:400]}")
             continue
         if "user_rejected" in s["markers"] or _REJECTED_RE.search(s["fail_note"]):  # user declined the call: not a failure, not a grade input
             rejected += 1
@@ -54,7 +59,8 @@ def failure_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
     masked = [f"step {s['idx']} ({targets.get(s['call_id']) or 'tool'})"
               for s in main if s["kind"] == "tool_result" and "masked_failure" in s["markers"]][:5]
     return {"failures": dict(fails), "total_failures": sum(fails.values()), "audit_catches": catches,
-            "tooling_cli_fails": usage, "failure_samples": samples, "user_rejected": rejected, "masked_samples": masked}
+            "tooling_cli_fails": usage, "failure_samples": samples, "user_rejected": rejected, "masked_samples": masked,
+            "hook_blocks": hook_blocks}
 
 
 def _walk_pending(main: list[dict[str, Any]]) -> tuple[int, int, list[str]]:
@@ -143,4 +149,7 @@ def derive(steps: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, Any]:
         s["idx"] > calls[-1]["idx"] and (s["kind"] == "tool_result" or s["role"] == "user") for s in main
     ):
         extra["awaiting_user_answer"] = True
+    edited = [str(s["args"].get("path") or "").lower() for s in calls if s["tool"] == "edit_file"]
+    if edited and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/")) for ep in edited):
+        extra["plan_only_edits"] = True  # plan/ledger writes only: the commit-hint FLAG is not owed (same rule as the Gemini reader)
     return {**failure_metrics(main), **subagent_metrics(steps), **marker_metrics(main), **cue_metrics(main, cues), **extra}
