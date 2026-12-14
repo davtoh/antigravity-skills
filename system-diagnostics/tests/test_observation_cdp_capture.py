@@ -116,5 +116,84 @@ class CdpCaptureE2E(unittest.TestCase):
             CC.browser_ws_url(1)  # port 1 never answers
 
 
+class CdpCaptureHud(CdpCaptureE2E):
+    """HUD hiding and the `--full` fallback; inherits the Chrome fixture (and its tests, which are cheap to re-run)."""
+
+    def _page_eval(self, expression):
+        async def run():
+            tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
+            cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+            res = await cdp.send("Runtime.evaluate", {"expression": expression, "returnByValue": True})
+            return res["result"].get("value")
+        return asyncio.run(run())
+
+    def test_tier4_hides_the_hud_during_capture_and_restores_it(self):
+        self._page_eval("(() => { const h = document.createElement('div'); h.id = '__frontier_hud__';"
+                        " h.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;background:#f00;z-index:2147483647';"
+                        " document.body.appendChild(h); return true; })()")
+        self.addCleanup(self._page_eval, "(() => { const h = document.getElementById('__frontier_hud__'); if (h) h.remove(); })()")
+        shot = CC.capture_observation(self.ws, self.obs["id"], debug_port=self.port)
+        self._assert_solid_image(self.ws / shot["path"])  # a red overlay in the clip would fail the gray check
+        self.assertEqual(self._page_eval("document.getElementById('__frontier_hud__').style.display"), "")
+
+    def test_tier4_full_flag_captures_the_page_when_the_selector_matches_nothing(self):
+        S.add_observation(self.ws, {"kind": "element", "message": "gone", "selector": "#nope", "page_path": "/fixture.html"})
+        shot = CC.capture_observation(self.ws, "OBS-002", debug_port=self.port, full=True)
+        self.assertEqual(shot["tier"], 4)
+        self.assertGreater(shot["size"]["w"], 0)
+
+
+class _FakeCdp:
+    """Records `send` calls; `Runtime.evaluate` answers by what the expression does (HUD toggle vs clip measure)."""
+
+    def __init__(self, box=None, fail_capture=False):
+        self.calls, self.box, self.fail_capture = [], box, fail_capture
+
+    async def send(self, method, params=None, session_id=None, timeout=None):
+        expr = (params or {}).get("expression", "")
+        kind = ("hud-hide" if "'important'" in expr else "hud-restore") if "__frontier_hud__" in expr else "measure" if "getBoundingClientRect" in expr else method
+        self.calls.append(kind)
+        if kind.startswith("hud"):
+            return {"result": {"value": 2}}
+        if kind == "measure":
+            return {"result": {"value": self.box}}
+        if self.fail_capture:
+            raise RuntimeError("boom")
+        return {"data": "iVBORw0KGgo="}
+
+
+class HudHiddenAroundCapture(unittest.TestCase):
+    BOX = {"x": 1, "y": 2, "w": 30, "h": 20, "dpr": 1, "tag": "img"}
+
+    def _run(self, cdp, selector="#xo"):
+        return asyncio.run(CC._clip_capture(cdp, "sid", selector))
+
+    def test_hud_is_hidden_before_and_restored_after_the_capture(self):
+        cdp = _FakeCdp(self.BOX)
+        _, box = self._run(cdp)
+        self.assertEqual(cdp.calls, ["hud-hide", "measure", "Page.captureScreenshot", "hud-restore"])
+        self.assertEqual(box["hud_hidden"], 2)
+
+    def test_hud_is_restored_when_the_selector_matches_nothing(self):
+        cdp = _FakeCdp(None)
+        with self.assertRaisesRegex(CC.CaptureError, "matches nothing.*--full"):
+            self._run(cdp)
+        self.assertEqual(cdp.calls, ["hud-hide", "measure", "hud-restore"])
+
+    def test_hud_is_restored_when_the_screenshot_fails(self):
+        cdp = _FakeCdp(self.BOX, fail_capture=True)
+        with self.assertRaises(RuntimeError):
+            self._run(cdp)
+        self.assertEqual(cdp.calls[-1], "hud-restore")
+
+    def test_hide_keeps_the_first_remembered_display_and_restore_applies_it(self):
+        self.assertIn("hasAttribute", CC._hud_js(True))
+        self.assertIn("getAttribute", CC._hud_js(False))
+
+    def test_no_port_message_explains_inspect_toggle_is_not_a_port(self):
+        self.assertIn("edge://inspect", CC.NO_PORT_MESSAGE)
+        self.assertIn("--debug-port needs a browser started with a debug port", CC.NO_PORT_MESSAGE)
+
+
 if __name__ == "__main__":
     unittest.main()

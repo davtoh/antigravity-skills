@@ -20,7 +20,7 @@ def _capture(ws: Path, a: Any) -> int:
         print("[diagnose observations capture] Error: give exactly one OBS-NNN id", flush=True)
         return 2
     try:
-        shot = cdp_capture.capture_observation(ws, ids[0], a.url, a.debug_port)
+        shot = cdp_capture.capture_observation(ws, ids[0], a.url, a.debug_port, full=bool(getattr(a, "full", False)))
     except cdp_capture.CaptureError as exc:
         print(f"[diagnose observations capture] Error: {exc}", flush=True)
         return 1

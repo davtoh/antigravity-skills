@@ -22,9 +22,11 @@ from cdp_runtime import find_devtools_active_port, urls_match
 from cdp_transport import CDPSession, connect_ws
 
 MAX_CLIP_PX = 16384
+HUD_IDS = ("__frontier_hud__", "__frontier_hud_box__")  # HUD root and pick overlay (assets/hud_core.js, hud_picker.js)
 NO_PORT_MESSAGE = (
     "no browser debug port found. Enable it at chrome://inspect/#remote-debugging (or edge://inspect/#remote-debugging), "
-    "or start the browser with --remote-debugging-port=9222 and pass --debug-port 9222."
+    "or start the browser with --remote-debugging-port=9222 and pass --debug-port 9222. "
+    "Note: --debug-port needs a browser started with a debug port; the edge://inspect toggle does not open a fixed port."
 )
 
 
@@ -71,28 +73,58 @@ async def _pick_tab(cdp: CDPSession, entry: dict[str, Any], url: str | None) -> 
     return str(match["targetId"])
 
 
-async def _clip_capture(cdp: CDPSession, sid: str, selector: str) -> tuple[bytes, dict[str, Any]]:
+def _hud_js(hide: bool) -> str:
+    """Hide (`display:none`, previous inline value remembered) or restore the HUD overlay roots; returns how many were found."""
+    keep = "data-frontier-prev-display"
+    act = (
+        f"if (!el.hasAttribute('{keep}')) el.setAttribute('{keep}', el.style.display); el.style.setProperty('display', 'none', 'important');"
+        if hide else f"el.style.display = el.getAttribute('{keep}') || ''; el.removeAttribute('{keep}');"
+    )
+    return ("(() => { let n = 0; for (const id of " + json.dumps(list(HUD_IDS)) +
+            ") { const el = document.getElementById(id); if (!el) continue; n++; " + act + " } return n; })()")
+
+
+async def _set_hud(cdp: CDPSession, sid: str, hide: bool) -> int:
+    res = await cdp.send("Runtime.evaluate", {"expression": _hud_js(hide), "returnByValue": True}, session_id=sid)
+    return int(res.get("result", {}).get("value") or 0)
+
+
+async def _measure(cdp: CDPSession, sid: str, selector: str) -> dict[str, Any]:
     res = await cdp.send("Runtime.evaluate", {"expression": _clip_js(selector), "returnByValue": True}, session_id=sid)
     box = res.get("result", {}).get("value")
     if not box:
-        raise CaptureError(f"selector {selector!r} matches nothing on the open page")
+        raise CaptureError(f"selector {selector!r} matches nothing on the open page; re-run with --full to capture the whole page instead")
     w, h = min(box["w"], MAX_CLIP_PX), min(box["h"], MAX_CLIP_PX)
     if w < 1 or h < 1:
         raise CaptureError(f"selector {selector!r} has no visible size ({box['w']:.0f}x{box['h']:.0f})")
-    clip = {"x": box["x"], "y": box["y"], "width": w, "height": h, "scale": 1}
-    shot = await cdp.send("Page.captureScreenshot", {"format": "png", "clip": clip, "captureBeyondViewport": True}, session_id=sid)
-    return base64.b64decode(shot["data"]), {**box, "w": w, "h": h}
+    return {**box, "w": w, "h": h}
 
 
-async def capture_async(ws_url: str, entry: dict[str, Any], url: str | None = None, timeout: float = 30.0) -> tuple[bytes, dict[str, Any]]:
-    """Attach, clip-capture `entry['selector']` (or the whole document) and return `(png, box)`."""
+async def _clip_capture(cdp: CDPSession, sid: str, selector: str) -> tuple[bytes, dict[str, Any]]:
+    """Clip-capture with the HUD hidden so its own chrome never lands in the image; always restored afterwards."""
+    hidden = await _set_hud(cdp, sid, True)
+    try:
+        box = await _measure(cdp, sid, selector)
+        clip = {"x": box["x"], "y": box["y"], "width": box["w"], "height": box["h"], "scale": 1}
+        shot = await cdp.send("Page.captureScreenshot", {"format": "png", "clip": clip, "captureBeyondViewport": True}, session_id=sid)
+        return base64.b64decode(shot["data"]), {**box, "hud_hidden": hidden}
+    finally:
+        try:
+            await _set_hud(cdp, sid, False)
+        except Exception:  # the tab may have navigated or closed; do not mask the capture's own error
+            pass
+
+
+async def capture_async(ws_url: str, entry: dict[str, Any], url: str | None = None, timeout: float = 30.0,
+                        full: bool = False) -> tuple[bytes, dict[str, Any]]:
+    """Attach, clip-capture `entry['selector']` (or the whole document when `full`) and return `(png, box)`."""
     try:
         async with await connect_ws(ws_url, timeout=timeout) as ws:
             cdp = CDPSession(ws)
             target = await _pick_tab(cdp, entry, url)
             sid = (await cdp.send("Target.attachToTarget", {"targetId": target, "flatten": True}))["sessionId"]
             try:
-                return await _clip_capture(cdp, sid, str(entry.get("selector") or ""))
+                return await _clip_capture(cdp, sid, "" if full else str(entry.get("selector") or ""))
             finally:
                 await cdp.send("Target.detachFromTarget", {"sessionId": sid})
     except CaptureError:
@@ -101,12 +133,13 @@ async def capture_async(ws_url: str, entry: dict[str, Any], url: str | None = No
         raise CaptureError(f"{type(exc).__name__}: {exc}. If the browser asked 'Allow remote debugging?', click Allow and retry.")
 
 
-def capture_observation(ws: Path, id_or_fp: str, url: str | None = None, debug_port: int | None = None) -> dict[str, Any]:
-    """Capture the element of an existing observation and attach it as a tier 4 screenshot; returns the summary."""
+def capture_observation(ws: Path, id_or_fp: str, url: str | None = None, debug_port: int | None = None,
+                        full: bool = False) -> dict[str, Any]:
+    """Capture the element (or, with `full`, the whole page) of an existing observation as a tier 4 screenshot; returns the summary."""
     entry = store.observation_queries.find_entry(store.load_catalog(ws), id_or_fp)
     if entry is None:
         raise CaptureError(f"no such observation: {id_or_fp}")
-    png, box = asyncio.run(capture_async(browser_ws_url(debug_port), entry, url))
+    png, box = asyncio.run(capture_async(browser_ws_url(debug_port), entry, url, full=full))
     payload = {
         "png": base64.b64encode(png).decode("ascii"), "tier": 4, "dpr": box["dpr"], "tag": box["tag"],
         "size": {"w": round(box["w"] * box["dpr"]), "h": round(box["h"] * box["dpr"])},

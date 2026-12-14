@@ -34,7 +34,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--status", default=None, help="list: active|all|<status>; triage: triaged|in_progress")
     p.add_argument("--kind", default=None, choices=list(store.KINDS))
     p.add_argument("--limit", type=int, default=20)
-    p.add_argument("--full", action="store_true", help="show: include full history")
+    p.add_argument("--full", action="store_true", help="show: include full history; capture: whole page instead of the stored selector")
     p.add_argument("--page", default="", help="add: page path")
     p.add_argument("--selector", default="", help="add: CSS selector")
     p.add_argument("--message", default=None, help="add: what was observed")

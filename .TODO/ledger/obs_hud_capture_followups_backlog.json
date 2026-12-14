@@ -1,0 +1,21 @@
+{
+  "learn": {
+    "project": [],
+    "skill": [],
+    "tool_gaps": []
+  },
+  "milestones": {
+    "obs_hud_capture_followups_backlog#1": {
+      "completed_tasks": 0,
+      "status": "active",
+      "title": "Work through the backlog",
+      "total_tasks": 1
+    }
+  },
+  "plan_path": ".TODO/obs_hud_capture_followups_backlog.md",
+  "retrospectives": {},
+  "schema": 1,
+  "slug": "obs_hud_capture_followups_backlog",
+  "status": "in_progress",
+  "title": "HUD Capture Follow-ups (from obs_screenshot_capture_plan live check, 2026-12-14)"
+}
