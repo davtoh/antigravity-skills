@@ -12,7 +12,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_cli_helpers import print_retrospective_summary
-from plan_state import bootstrap_plan, get_frontier_dir, load_json, resolve_plan_path, save_json
+from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 from plan_verify import (  # noqa: F401
     _extract_leading_env,
     _normalize_verify_cmd,
@@ -250,7 +250,6 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     fdir = get_frontier_dir(root)
     retro_path = fdir / "plans" / ps["slug"] / "retrospectives.json"
-    retros = load_json(retro_path, [])
     milestone_idx = args.milestone if args.milestone is not None else ps.get("last_advanced_milestone", ps["active_milestone_index"])
     tri_scores, retries, steps, cid = _resolve_retro_inputs(args)
     grade = _cap_grade_by_rubric((args.grade or "A").upper(), retries, steps)
@@ -260,11 +259,14 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     if cid:
         entry["cid"] = cid
         _enrich_entry_from_audit(entry, cid, getattr(args, "brain_dir", None))
-    _upsert_retro(retros, entry)
-    save_json(retro_path, retros)
-    ws = load_json(fdir / "state.json", {})
-    _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
-    save_json(fdir / "state.json", ws)
+    with ledger_lock(retro_path):
+        retros = load_json(retro_path, [])
+        _upsert_retro(retros, entry)
+        save_json(retro_path, retros)
+    with ledger_lock(fdir / "state.json"):
+        ws = load_json(fdir / "state.json", {})
+        _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
+        save_json(fdir / "state.json", ws)
     from plan_sessions import record_session; record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid)  # noqa: E702
     from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))

@@ -20,6 +20,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_pending_shas import _tree_dirty, reconcile_pending_commits  # noqa: F401
+from plan_state_io import ledger_lock, locked_update, read_json_safe  # noqa: F401
 from plan_parser import STATUS_TAG_REGEX, discover_plans, parse_plan_markdown, slugify
 
 
@@ -66,13 +67,8 @@ def get_git_sha(target_dir: Path) -> str:
 
 
 def load_json(path: Path, default: Any = None) -> Any:
-    """Safe JSON file reader."""
-    if not path.exists():
-        return default
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return default
+    """Safe JSON reader; a corrupt non-empty file is quarantined (``.corrupt-<ts>``) before default is returned."""
+    return read_json_safe(path, default)
 
 
 def save_json(path: Path, data: Any) -> None:
