@@ -2,7 +2,7 @@
    H.capture(target, opts) -> Promise<{png, tier, size, dpr, failures[], rect, tag}>.
    target: Element, or null/undefined with opts.full for the whole page. opts: {full, maxPixels, timeoutMs}.
    Tier 1 = direct (foreignObject for subtrees, drawImage for media roots); tier 2 = tier 1 after reloading
-   tainted cross-origin images with crossOrigin='anonymous'; tier 5 = placeholder (png null, failures say why). */
+   tainted cross-origin images with crossOrigin='anonymous'; tier 5 = placeholder (png null, failures say why; `fetch_url` set for a cross-origin <img> so the upload step can try tier 3). */
 var CAP_NS = 'http://www.w3.org/2000/svg', CAP_MEDIA = /^(CANVAS|VIDEO|IMG)$/, CAP_MAX_PIXELS = 16000000;
 function capInline(src, dst) {
   var cs = win.getComputedStyle(src), t = '', i, sk = src.children, dk = dst.children;
@@ -90,8 +90,13 @@ function capRectOf(el, full) {
   if (full || !el) { var d = doc.documentElement; return { left: 0, top: 0, width: d.scrollWidth, height: d.scrollHeight }; }
   return el.getBoundingClientRect();
 }
+// Tier 3 candidate: a cross-origin <img> the sidecar may download itself (public http(s) URL); never for containers.
+function capFetchUrl(el) {
+  var u = el && el.tagName === 'IMG' ? String(el.currentSrc || el.src || '') : '';
+  return /^https?:\/\//i.test(u) && u.indexOf(win.location.origin + '/') !== 0 ? u : '';
+}
 function capPlaceholder(el, rect, dpr, failures) {
-  return { png: null, tier: 5, size: null, dpr: dpr, failures: failures.slice(), tag: el ? el.tagName.toLowerCase() : 'html',
+  return { fetch_url: capFetchUrl(el), png: null, tier: 5, size: null, dpr: dpr, failures: failures.slice(), tag: el ? el.tagName.toLowerCase() : 'html',
            rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
            capture_failed: failures.length ? failures[failures.length - 1] : 'unknown' };
 }
@@ -145,12 +150,22 @@ function capResolve(item) {
   return out;
 }
 function capUpload(id, res) {
-  var body = { tier: res.tier, size: res.size, dpr: res.dpr, failures: res.failures, tag: res.tag, rect: res.rect };
+  var body = { tier: res.tier, size: res.size, dpr: res.dpr, failures: res.failures, tag: res.tag, rect: res.rect },
+      url = H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot';
   if (res.png) body.png = res.png;
   if (res.capture_failed) body.capture_failed = res.capture_failed;
-  return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot', 'POST', body).then(function (r) {
-    if (res.png && r.http === 201) H.capThumbs[id] = res.png;
-    return r;
+  function send(b) {
+    return H.req(url, 'POST', b).then(function (r) {
+      if (res.png && r.http === 201) H.capThumbs[id] = res.png;
+      return r;
+    });
+  }
+  if (res.png || !res.fetch_url) return send(body);
+  // Tier 3: ask the sidecar to download the image; if it refuses, store the placeholder and say why.
+  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures }).then(function (r) {
+    if (r.http === 201) { res.tier = 3; return r; }
+    body.failures = res.failures.concat('tier3: ' + (r.error || r.http) + (r.message ? ' ' + String(r.message).slice(0, 80) : '')).slice(-10);
+    return send(body);
   });
 }
 // Resolves {http, count, tier, message}: http 201 when every upload succeeded; HUD chrome is hidden while the DOM is cloned.
