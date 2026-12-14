@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 import subprocess
 
-from plan_state import bootstrap_plan, get_frontier_dir, load_json, resolve_plan_path, save_json
+from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
+from plan_state_io import patch_plan_state
 
 
 def _merge_list_unique(base: list[Any], extra: list[Any]) -> list[str]:
@@ -75,6 +76,12 @@ def rollup_child_retrospective(root: Path, ps: dict[str, Any], milestone_idx: in
         return False
     fdir = get_frontier_dir(root)
     master_retro_p = fdir / "plans" / ps["slug"] / "retrospectives.json"
+    with ledger_lock(master_retro_p), ledger_lock(fdir / "state.json"):
+        return _rollup_locked(fdir, ps, milestone_idx, refresh, c_slug, master_retro_p)
+
+
+def _rollup_locked(fdir: Path, ps: dict[str, Any], milestone_idx: int, refresh: bool, c_slug: str, master_retro_p: Path) -> bool:
+    """Body of the rollup; caller holds the master-retro and workspace-state locks."""
     master_retros = load_json(master_retro_p, [])
     hit = next((i for i, r in enumerate(master_retros) if isinstance(r, dict) and r.get("milestone_index") == milestone_idx), None)
     if hit is not None and not refresh:
@@ -140,7 +147,7 @@ def sync_pending_commit_shas(root: Path, ps: dict[str, Any]) -> bool:
             used.add(hit)
             changed = True
     if changed:
-        save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
+        patch_plan_state(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps, shas=True)
     return changed
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from plan_state import load_json, save_json  # noqa: E402
-from plan_state_io import ledger_lock, locked_update  # noqa: E402
+from plan_state_io import ledger_lock, locked_update, patch_plan_state  # noqa: E402
 
 
 class LedgerIoTests(unittest.TestCase):
@@ -54,6 +54,19 @@ class LedgerIoTests(unittest.TestCase):
         with ledger_lock(self.p, timeout=1.0):
             pass
         self.assertFalse(lock.exists())
+
+    def test_patch_keeps_concurrent_disk_changes(self) -> None:
+        sp = self.dir / "state.json"
+        save_json(sp, {"status": "in_progress", "followup_cids": [], "milestones": [{"index": 1, "commit_sha": "pending:a"}]})
+        stale = load_json(sp, {})
+        save_json(sp, {**stale, "status": "completed"})  # another session finishes the plan
+        stale["followup_cids"] = ["abc"]
+        stale["milestones"][0]["commit_sha"] = "deadbeef"
+        patch_plan_state(sp, stale, keys=("followup_cids",), shas=True)
+        cur = load_json(sp, {})
+        self.assertEqual(cur["status"], "completed")
+        self.assertEqual(cur["followup_cids"], ["abc"])
+        self.assertEqual(cur["milestones"][0]["commit_sha"], "deadbeef")
 
 
 if __name__ == "__main__":

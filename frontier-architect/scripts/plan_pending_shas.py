@@ -23,14 +23,15 @@ def reconcile_pending_commits(root: Path, ps: dict[str, Any]) -> bool:
 
     Returns True whenever ``state.json`` was mutated (including sha refreshes on a dirty tree).
     """
-    from plan_state import get_frontier_dir, get_git_sha, load_json, save_json  # lazy: plan_state re-exports this module
+    from plan_state import get_frontier_dir, get_git_sha, load_json  # lazy: plan_state re-exports this module
     head_sha = get_git_sha(root)
     if not head_sha:
         return False
     dirty = _tree_dirty(root)
+    from plan_state_io import patch_plan_state
     refreshed = refresh_milestone_shas(root, ps, dirty=dirty)
     if refreshed:
-        save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
+        patch_plan_state(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps, shas=True)
     if dirty:
         return refreshed
     done = [m for m in ps.get("milestones", []) if m.get("status") == "completed"]
@@ -53,5 +54,5 @@ def reconcile_pending_commits(root: Path, ps: dict[str, Any]) -> bool:
             m["commit_sha"] = head_sha
             changed = True
     if changed:
-        save_json(fdir / "plans" / ps["slug"] / "state.json", ps)
+        patch_plan_state(fdir / "plans" / ps["slug"] / "state.json", ps, shas=True)
     return changed or refreshed

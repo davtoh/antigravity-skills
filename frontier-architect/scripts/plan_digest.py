@@ -21,6 +21,7 @@ from plan_rollup import sync_and_rollup_plan
 from plan_transcripts import _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid, vendor_audit  # noqa: F401
 from plan_retro_integrity import _IGNORED_ESCALATIONS, _GRADE_ORDER, _clean_items, _grade_cap, _unresolved, _unresolved_skill_items, _worse, check_retro_integrity  # noqa: F401
 from plan_state import bootstrap_plan, get_frontier_dir, load_json, reconcile_pending_commits, resolve_plan_path, save_json
+from plan_state_io import patch_plan_state
 
 
 def _parse_iso(ts: str) -> datetime | None:
@@ -201,7 +202,7 @@ def _persist_followup_cids(root: Path, ps: dict[str, Any], entry_cids: list[str]
     merged = _dedupe_cids([*saved_followups, *[r["cid"] for r in rows if not r.get("missing") and r.get("cid") and r["cid"] not in entry_cids]])
     if merged != saved_followups:
         ps["followup_cids"] = merged
-        save_json(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps)
+        patch_plan_state(get_frontier_dir(root) / "plans" / ps["slug"] / "state.json", ps, keys=("followup_cids",))
     return merged
 
 

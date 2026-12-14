@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from plan_parser import M_REGEX, discover_plans, parse_plan_markdown, slugify
-from plan_state import get_frontier_dir, load_json, save_json
+from plan_state import get_frontier_dir, ledger_lock, load_json, save_json
 
 
 def pick_default_plan(root: Path) -> Path | None:
@@ -113,11 +113,13 @@ def apply_reconcile(rows: list[dict[str, Any]]) -> list[str]:
         if not r["state_path"] or not any(i in r["issues"] for i in ("stale_in_progress_zero_unchecked", "stale_missing_plan", "legacy_no_milestones", "stale_superseded_in_progress")):
             continue
         sp = Path(r["state_path"])
-        ps = load_json(sp, {})
-        if ps.get("status") == "in_progress":
+        with ledger_lock(sp):
+            ps = load_json(sp, {})
+            if ps.get("status") != "in_progress":
+                continue
             ps["status"] = "completed"
             save_json(sp, ps)
-            updated.append(r["slug"])
+        updated.append(r["slug"])
     return updated
 
 

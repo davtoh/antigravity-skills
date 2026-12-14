@@ -82,3 +82,22 @@ def locked_update(path: Path, fn: Callable[[Any], Any], default: Any = None) -> 
         data = data if result is None else result
         save_json(path, data)
         return data
+
+
+def patch_plan_state(path: Path, ps: dict[str, Any], keys: tuple[str, ...] = (), shas: bool = False) -> None:
+    """Merge only ``keys`` (and, with ``shas``, per-milestone ``commit_sha``) of ``ps`` into the on-disk state.
+
+    Avoids saving a stale whole-object ``ps`` over concurrent changes made by another session.
+    """
+    def fn(disk: Any) -> Any:
+        disk = disk if isinstance(disk, dict) else dict(ps)
+        for k in keys:
+            if k in ps:
+                disk[k] = ps[k]
+        if shas:
+            by_idx = {m.get("index"): m.get("commit_sha") for m in ps.get("milestones", []) if isinstance(m, dict)}
+            for m in disk.get("milestones", []):
+                if isinstance(m, dict) and m.get("index") in by_idx and by_idx[m["index"]] is not None:
+                    m["commit_sha"] = by_idx[m["index"]]
+        return disk
+    locked_update(path, fn, {})
