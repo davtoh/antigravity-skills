@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 from typing import Any
 
+import observation_fetch as fetch
 import observation_store as store
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -56,6 +57,18 @@ def _decode_png(raw: Any) -> bytes:
     return data
 
 
+def _image_bytes(payload: dict[str, Any]) -> tuple[bytes | None, str]:
+    """Image bytes and extension from `png` (base64) or `fetch_url` (tier 3); `(None, "png")` for a placeholder."""
+    if payload.get("png") is not None:
+        return _decode_png(payload["png"]), "png"
+    if payload.get("fetch_url") is not None:
+        try:
+            return fetch.fetch_image(payload["fetch_url"])
+        except fetch.FetchError as exc:
+            raise UploadError(exc.status, exc.code, str(exc))
+    return None, "png"
+
+
 def _num(value: Any, default: float = 0) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else default
 
@@ -80,7 +93,7 @@ def _meta(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _next_n(shots: list[dict[str, Any]], folder: Path, obs_id: str) -> int:
-    used = [int(m.group(1)) for p in folder.glob(f"{obs_id}-*.png") if (m := re.fullmatch(rf"{obs_id}-(\d+)\.png", p.name))]
+    used = [int(m.group(1)) for p in folder.glob(f"{obs_id}-*.*") if (m := re.fullmatch(rf"{obs_id}-(\d+)\.(?:png|jpg|gif|webp)", p.name))]
     used += [int(s.get("n") or 0) for s in shots]
     return max(used, default=0) + 1
 
@@ -108,16 +121,16 @@ def attach(workspace: Path, id_or_fp: str, payload: dict[str, Any]) -> dict[str,
     if not _ID_RE.match(obs_id):
         raise ValueError(f"unsafe observation id {obs_id!r}")
     meta = _meta(payload)
-    data: bytes | None = None
-    if payload.get("png") is not None:
-        data = _decode_png(payload["png"])
+    data, ext = _image_bytes(payload)
+    if payload.get("fetch_url") is not None:
+        meta["tier"] = 3
     shots = entry.setdefault("screenshots", [])
     folder = store._diag(workspace) / SHOT_DIR
     n = _next_n(shots, folder, obs_id)
     summary: dict[str, Any] = {"n": n, "path": None, "bytes": 0, "ts": datetime.now(timezone.utc).isoformat(), **meta}
     if data is not None:
         folder.mkdir(parents=True, exist_ok=True)
-        rel = f".diagnostics/{SHOT_DIR}/{obs_id}-{n}.png"
+        rel = f".diagnostics/{SHOT_DIR}/{obs_id}-{n}.{ext}"
         _write_atomic(Path(workspace) / rel, data)
         summary.update(path=rel, bytes=len(data))
     shots.append(summary)

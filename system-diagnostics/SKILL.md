@@ -33,7 +33,7 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
 | `commit-hint`, `expose`, `debug-retro` | Read-only `Suggested Commit` block; PATH shims; post-debug retrospective |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
-| `observations` / `brief` / `audit-brief` | HUD observation connector, summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
+| `observations` / `brief` / `audit-brief` | HUD observation connector (incl. `observations capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
 | `ci` | Project-agnostic mini-CI (`--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
 | `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
 

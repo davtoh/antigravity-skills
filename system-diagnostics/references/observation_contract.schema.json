@@ -40,7 +40,7 @@
       "type": "object", "required": ["n", "tier"],
       "properties": {
         "n": {"type": "integer", "minimum": 1},
-        "path": {"type": ["string", "null"], "description": "Workspace-relative PNG path; null for a tier 5 placeholder."},
+        "path": {"type": ["string", "null"], "description": "Workspace-relative image path (.png; tier 3 may be .jpg, .gif or .webp); null for a tier 5 placeholder."},
         "bytes": {"type": "integer"},
         "ts": {"type": "string"},
         "tier": {"type": "integer", "minimum": 1, "maximum": 5},
@@ -56,6 +56,7 @@
       "type": "object",
       "properties": {
         "png": {"type": "string", "description": "Base64 PNG (max 5 MiB decoded); omit for a tier 5 placeholder."},
+        "fetch_url": {"type": "string", "description": "Tier 3, instead of png: public http(s) image URL the sidecar downloads (stored with tier 3)."},
         "tier": {"type": "integer", "minimum": 1, "maximum": 5},
         "size": {"type": "object"}, "dpr": {"type": "number"}, "failures": {"type": "array", "items": {"type": "string"}},
         "tag": {"type": "string"}, "rect": {"type": "object"}, "capture_failed": {"type": "string"}

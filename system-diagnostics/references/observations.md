@@ -17,6 +17,24 @@ Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skil
 7. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
 8. **Conformance** (app implementers): `observations verify-connector --url http://127.0.0.1:<port>` reports `PASS`/`FAIL`/`SKIP` per check and stores nothing.
 
+## Screenshots (capture cascade)
+
+The HUD "Capture" action (picked element or full page) stores up to 5 images per observation under `.diagnostics/screenshots/` (never commit). Per capture the first tier that works wins and is recorded in `screenshots[].tier`, with the earlier tiers' reasons in `failures[]`:
+
+| Tier | Where | Works when | Limit |
+| :--- | :--- | :--- | :--- |
+| 1 | In page, direct | Same-origin content | Closed shadow roots and cross-document iframes unsupported; `<video>` is one frame |
+| 2 | In page, CORS retry | Cross-origin image whose host sends `Access-Control-Allow-Origin` | none extra |
+| 3 | Sidecar fetch (`fetch_url`) | Cross-origin image, **public** URL, no login | Public `http`/`https` only; no cookies; PNG/JPEG/GIF/WebP up to 5 MiB; 8 s; 3 redirects |
+| 4 | CDP clip: `observations capture --id <ID> [--url <page>] [--debug-port N]` | Authenticated or DRM-free media the browser can render; needs the browser debug port | Needs `chrome://inspect/#remote-debugging` (or a browser started with remote debugging on a known port, passed as `--debug-port`) and an open tab of the observation's page; may show "Allow remote debugging?" |
+| 5 | Placeholder | Everything failed | No file; `capture_failed` says why |
+
+Tier 3 security (a web page chooses the URL, so the sidecar treats it as hostile): the host is resolved once and **every** address must be globally routable (loopback, private, link-local and cloud-metadata ranges are refused with `403 forbidden_target`); the connection is pinned to that address (no DNS rebinding); redirects are re-validated per hop; SVG and anything that is not image bytes is refused; the image is stored, never echoed back. Because loopback is refused, a locally served app image never uses tier 3 (it is same-origin, so tier 1 or 2 already handles it).
+
+Privacy: screenshots contain whatever the captured element showed (names, grades, personal data). They stay on the machine under `.diagnostics/`; `observations pull` has no screenshot handling and copies no image files.
+
+Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.
+
 ## Audit Hand-off
 
 For an audit (`/frontier-architect audit`, or the project's FOR AUDITS prompt):

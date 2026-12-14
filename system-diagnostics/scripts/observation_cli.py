@@ -11,12 +11,14 @@ try:
     import observation_store as store
     import observation_correlate as correlate
     import observation_cli_remote as remote
+    import observation_cli_capture as capture
 except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
     from . import observation_correlate as correlate
     from . import observation_cli_remote as remote
+    from . import observation_cli_capture as capture
 
-ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS
+ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
 
 
@@ -51,6 +53,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--note", default=None, help="confirm: optional confirmation note")
     p.add_argument("--reason", default=None, help="dismiss: reason")
     remote.add_flags(p)
+    capture.add_flags(p)
 
 
 def _compact(entry: dict[str, Any]) -> dict[str, Any]:
@@ -264,6 +267,6 @@ def cmd_observations(args: Any) -> int:
     ws = Path(args.path).resolve() if getattr(args, "path", None) else Path.cwd().resolve()
     handlers = {
         "list": _list, "show": _show, "add": _add, "triage": _triage,
-        "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS,
+        "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS, **capture.HANDLERS,
     }
     return handlers[getattr(args, "action", None) or "list"](ws, args)

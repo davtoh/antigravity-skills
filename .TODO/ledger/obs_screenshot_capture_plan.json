@@ -18,8 +18,8 @@
       "total_tasks": 6
     },
     "obs_screenshot_capture_plan#3": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 6,
+      "status": "completed",
       "title": "Server-side fallbacks, live verification, docs",
       "total_tasks": 6
     }
@@ -28,6 +28,6 @@
   "retrospectives": {},
   "schema": 1,
   "slug": "obs_screenshot_capture_plan",
-  "status": "in_progress",
+  "status": "completed",
   "title": "HUD Screenshot Capture (in-page first, CDP as fallback)"
 }

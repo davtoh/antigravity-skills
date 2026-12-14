@@ -167,6 +167,7 @@ python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--ma
 ```
 - `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`.
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`. `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`. `resolve`: `--id`, `--resolution`, `--commit`. `dismiss`: `--id`, `--reason`.
+- `capture`: `--id <OBS-NNN>` (or positional), `--url <page URL to match a tab>`, `--debug-port <N>`; CDP clip screenshot (tier 4).
 - `pull`/`verify-connector`: `--url`, `--allow-remote`, `--timeout`. Workflow and privacy: [`observations.md`](./observations.md).
 - `brief`: `--run-probes` (fresh probes, 60 s each), `--pull URL`, `--max-lines` (default 120), `--compact` (single capped session digest).
 

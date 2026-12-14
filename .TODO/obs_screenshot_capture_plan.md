@@ -41,12 +41,12 @@
 
 **Verifier**: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
-- [ ] **system-diagnostics/scripts/observation_screenshots.py**: tier 3 sidecar fetch (`POST /observations/{id}/screenshot` accepting `{fetch_url}`; http/https only, size and time limits, content-type must be `image/*`, no redirects to non-http schemes). If this tier looks unsafe in review, drop it and record why.
-- [ ] **system-diagnostics/scripts/observation_cdp_capture.py**: tier 4 helper that reuses `cdp_inspect.py` attach logic (`DevToolsActivePort`) to clip-capture a selector for an existing observation; `diagnose.py observations capture <ID>`; clear message when no debug port.
-- [ ] **system-diagnostics/tests/test_observation_cdp_capture.py**: Chrome-gated end-to-end (ephemeral port, isolated temp dir) covering tier 3 and tier 4 against a cross-origin image without CORS.
-- [ ] **Live check on the host app (manual, user present)**: with the sidecar running and `hud-loader.js` run in Edge on `/app/page`, capture a styled element, a course image (note which tier wins), a video and a full page; record results in `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`. Mark anything not run as UNVERIFIED.
-- [ ] **system-diagnostics/references/observations.md** and **SKILL.md**: document the cascade, tier limits, privacy notes and the live-check result.
-- [ ] **CHANGELOG.md**: Record milestone completion via 'python "system-diagnostics/scripts/diagnose.py" changelog add'
+- [x] **system-diagnostics/scripts/observation_screenshots.py**: tier 3 sidecar fetch (`POST /observations/{id}/screenshot` accepting `{fetch_url}`; http/https only, size and time limits, content-type must be `image/*`, no redirects to non-http schemes). If this tier looks unsafe in review, drop it and record why.
+- [x] **system-diagnostics/scripts/observation_cdp_capture.py**: tier 4 helper that reuses `cdp_inspect.py` attach logic (`DevToolsActivePort`) to clip-capture a selector for an existing observation; `diagnose.py observations capture <ID>`; clear message when no debug port.
+- [x] **system-diagnostics/tests/test_observation_cdp_capture.py**: Chrome-gated end-to-end (ephemeral port, isolated temp dir) covering tier 3 and tier 4 against a cross-origin image without CORS.
+- [x] **Live check on the host app (manual, user present)**: with the sidecar running and `hud-loader.js` run in Edge on `/app/page`, capture a styled element, a course image (note which tier wins), a video and a full page; record results in `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`. Mark anything not run as UNVERIFIED.
+- [x] **system-diagnostics/references/observations.md** and **SKILL.md**: document the cascade, tier limits, privacy notes and the live-check result.
+- [x] **CHANGELOG.md**: Record milestone completion via 'python "system-diagnostics/scripts/diagnose.py" changelog add'
 
 ## Scenario Combinations Matrix
 
