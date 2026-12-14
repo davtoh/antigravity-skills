@@ -135,6 +135,9 @@ def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
         print(f"  timeline: {json.dumps(ev, ensure_ascii=False)}")
     for fp in entry.get("correlated_traces", []):
         print(f"  trace: {_trace_summary(ws, fp)}")
+    for shot in entry.get("screenshots", []):
+        where = shot.get("path") or f'none ({shot.get("capture_failed", "placeholder")})'
+        print(f'  screenshot: {where} tier={shot.get("tier")} size={shot.get("size")} dpr={shot.get("dpr")}')
     hist = entry.get("history", [])
     for h in (hist if full else hist[-3:]):
         print(f'  history: {h.get("ts")} {h.get("from")} -> {h.get("to")} {h.get("note", "")}')

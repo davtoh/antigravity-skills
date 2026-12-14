@@ -30,12 +30,12 @@
 
 **Verifier**: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
-- [ ] **system-diagnostics/scripts/observation_routes.py**: additive `POST /observations/{id}/screenshot` (PNG base64 JSON body, size cap, loopback and gating as existing routes, `415`/`413`/`404` errors); keep the handler within the 25-line route budget by delegating to a new module.
-- [ ] **system-diagnostics/scripts/observation_screenshots.py**: validate PNG magic bytes and caps, write to `.diagnostics/screenshots/<OBS-id>-<n>.png`, return metadata (`tier`, `size`, `dpr`, `failures`); add a `screenshots[]` summary (max 5) to the entry via `observation_store` without breaking v1 readers.
-- [ ] **system-diagnostics/assets/hud_picker.js** and **hud_drawer.js**: "Capture" action next to the picked element(s) and a full-page option; show the tier used and a thumbnail; reuse the existing drawer controls (ask before adding any new UI control type).
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and **observation_contract.schema.json**: document the route, the `screenshots[]` field and the cascade; keep `test_observation_contract_doc.py` green.
-- [ ] **system-diagnostics/scripts/observation_cli.py**: `observations show <ID>` lists screenshot paths so agents can open them.
-- [ ] **system-diagnostics/tests/test_observation_screenshots.py**: route tests (valid PNG, non-PNG, oversize, disabled gate, unknown id) plus store round-trip.
+- [x] **system-diagnostics/scripts/observation_routes.py**: additive `POST /observations/{id}/screenshot` (PNG base64 JSON body, size cap, loopback and gating as existing routes, `415`/`413`/`404` errors); keep the handler within the 25-line route budget by delegating to a new module.
+- [x] **system-diagnostics/scripts/observation_screenshots.py**: validate PNG magic bytes and caps, write to `.diagnostics/screenshots/<OBS-id>-<n>.png`, return metadata (`tier`, `size`, `dpr`, `failures`); add a `screenshots[]` summary (max 5) to the entry via `observation_store` without breaking v1 readers.
+- [x] **system-diagnostics/assets/hud_picker.js** and **hud_drawer.js**: "Capture" action next to the picked element(s) and a full-page option; show the tier used and a thumbnail; reuse the existing drawer controls (ask before adding any new UI control type).
+- [x] **system-diagnostics/references/observation-connector-contract.md** and **observation_contract.schema.json**: document the route, the `screenshots[]` field and the cascade; keep `test_observation_contract_doc.py` green.
+- [x] **system-diagnostics/scripts/observation_cli.py**: `observations show <ID>` lists screenshot paths so agents can open them.
+- [x] **system-diagnostics/tests/test_observation_screenshots.py**: route tests (valid PNG, non-PNG, oversize, disabled gate, unknown id) plus store round-trip.
 
 ## Milestone 3: Server-side fallbacks, live verification, docs
 

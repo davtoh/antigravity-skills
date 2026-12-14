@@ -130,3 +130,47 @@ H.capture = function (target, opts) {
     return capPlaceholder(el, rect, dpr, failures);
   });
 };
+/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep a memory-only thumbnail. */
+H.capThumbs = {};
+function capResolve(item) {
+  var els = (item && item.elements && item.elements.length) ? item.elements : ((item && item.selector) ? [{ selector: item.selector }] : []), out = [], i, n;
+  for (i = 0; i < els.length && out.length < 5; i++) {
+    try { n = doc.querySelector(els[i].selector); } catch (e) { n = null; }
+    if (n && !H.isHud(n)) out.push(n);
+  }
+  return out;
+}
+function capUpload(id, res) {
+  var body = { tier: res.tier, size: res.size, dpr: res.dpr, failures: res.failures, tag: res.tag, rect: res.rect };
+  if (res.png) body.png = res.png;
+  if (res.capture_failed) body.capture_failed = res.capture_failed;
+  return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot', 'POST', body).then(function (r) {
+    if (res.png && r.http === 201) H.capThumbs[id] = res.png;
+    return r;
+  });
+}
+// Resolves {http, count, tier, message}: http 201 when every upload succeeded; HUD chrome is hidden while the DOM is cloned.
+H.captureObservation = function (item, full) {
+  var id = item && item.id, targets = full ? [null] : capResolve(item), hud = H.panelEl, prev = hud ? hud.style.visibility : '', last = { http: 201 }, chain;
+  if (!id) return Promise.resolve({ http: 0, message: 'No observation to attach to' });
+  if (!targets.length) return Promise.resolve({ http: 0, message: 'Picked element not found on this page (navigate to ' + (item.page_path || 'its page') + ')' });
+  if (hud) hud.style.visibility = 'hidden';
+  chain = targets.reduce(function (p, t) {
+    return p.then(function () {
+      return H.capture(t, { full: full }).then(function (res) { return capUpload(id, res).then(function (r) { last = r; last.tier = res.tier; }); });
+    });
+  }, Promise.resolve());
+  function restore() { if (hud) hud.style.visibility = prev; }
+  return chain.then(function () { restore(); last.count = targets.length; return last; }, function (e) {
+    restore();
+    return { http: 0, message: 'Capture failed: ' + (e && e.message || 'error') };
+  });
+};
+// Drawer button handler: say(text, refresh) reports progress and the outcome.
+H.captureAction = function (item, full, say) {
+  say('Capturing...');
+  H.captureObservation(item, full).then(function (res) {
+    var good = res && res.http === 201;
+    say(good ? 'Captured ' + res.count + ' for ' + item.id + ' (tier ' + res.tier + ')' : 'Capture failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), good);
+  });
+};

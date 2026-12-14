@@ -12,14 +12,14 @@
       "total_tasks": 4
     },
     "obs_screenshot_capture_plan#2": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 6,
+      "status": "completed",
       "title": "Wire to the contract, store and HUD UI",
       "total_tasks": 6
     },
     "obs_screenshot_capture_plan#3": {
       "completed_tasks": 0,
-      "status": "pending",
+      "status": "active",
       "title": "Server-side fallbacks, live verification, docs",
       "total_tasks": 6
     }

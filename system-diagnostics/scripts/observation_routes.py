@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_screenshots
 import observation_store as store
 
 CONTRACT_VERSION = 1
@@ -31,6 +32,7 @@ ROUTES = (
     "GET /observations/{id_or_fingerprint}",
     "PATCH /observations/{id_or_fingerprint}",
     "DELETE /observations/{id_or_fingerprint}",
+    "POST /observations/{id_or_fingerprint}/screenshot",
     "GET /hud.js",
 )
 MAX_LIMIT = 200
@@ -39,7 +41,7 @@ LIST_FIELDS = (
     "id", "fingerprint", "status", "kind", "page_path", "selector", "elements",
     "related_ids", "message", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
     "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
-    "base_commit", "confirmed_at", "confirmed_note",
+    "base_commit", "confirmed_at", "confirmed_note", "screenshots",
 )
 
 
@@ -214,6 +216,9 @@ def handle(
         return _export(qs, ws)
     if method == "POST" and path == "/observations/import":
         return _import(body, hdrs, ws)
+    if method == "POST" and path.startswith("/observations/") and path.endswith("/screenshot"):
+        status, payload = observation_screenshots.upload(ws, path[len("/observations/"):-len("/screenshot")], body, hdrs)
+        return _json(status, payload)
     if path.startswith("/observations/"):
         return _dispatch_one(method, path[len("/observations/"):], body, hdrs, ws)
     if method == "GET" and path == "/hud.js":

@@ -111,6 +111,19 @@ H.drawerUi = {
     }
     return h + '</div>';
   },
+  renderShots: function (it) {
+    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumb = H.capThumbs && H.capThumbs[it.id], i, h = '';
+    if (!shots.length) return '';
+    h += '<div class="fh-chips" data-da="shots">';
+    for (i = 0; i < shots.length; i++) {
+      h += '<span class="fh-chip" data-da="shot-chip" title="' + H.htmlEsc(shots[i].path || shots[i].capture_failed || 'placeholder') + '">' +
+        '<span class="fh-chip-label">Shot ' + H.htmlEsc(String(shots[i].n)) + ': tier ' + H.htmlEsc(String(shots[i].tier)) +
+        (shots[i].path ? '' : ' (no image)') + '</span></span>';
+    }
+    h += '</div>';
+    if (thumb) h += '<img data-da="shot-thumb" alt="Latest capture" src="' + H.htmlEsc(thumb) + '" style="max-width:100%;max-height:96px;border:1px solid #475569;border-radius:4px">';
+    return h;
+  },
   renderTrace: function (it, open) {
     var rid = it && it.recording_id, w = it && it.window, trs = (it && Array.isArray(it.traces)) ? it.traces : [], j, th = '', t;
     if (trs.length > 1 || (trs.length === 1 && open)) {
@@ -195,6 +208,7 @@ H.drawerUi = {
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
+    h += H.drawerUi.renderShots(it);
     h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
@@ -209,6 +223,8 @@ H.drawerUi = {
       h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '">' + (dirty ? 'Save *' : 'Save') + '</button>';
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '">Open</button>';
       h += '<button type="button" class="fh-btn" data-da="attach-pick" data-id="' + idEsc + '">' + (H.activePicks().length ? 'Attach Pick' : 'Pick & Attach') + '</button>';
+      h += '<button type="button" class="fh-btn" data-da="capture" data-id="' + idEsc + '">Capture</button>';
+      h += '<button type="button" class="fh-btn" data-da="capture-full" data-id="' + idEsc + '">Full page</button>';
       h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '">Attach Trace</button>';
       h += closed
         ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '">Reopen</button>'

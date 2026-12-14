@@ -24,9 +24,12 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
 | `DELETE /observations/{id_or_fingerprint}` | `200 {"deleted":true,"id":"OBS-001"}` | `404`, `403` |
+| `POST /observations/{id_or_fingerprint}/screenshot` | `201` screenshot summary `{"n","path","bytes","ts","tier","size","dpr","failures","tag","rect"}`; body `{"png":"<base64>","tier":1-5,"size":{"w","h"},"dpr","failures":[],"tag","rect","capture_failed"}` (omit `png` for a tier 5 placeholder) | `400 invalid_json\|invalid_record`, `403`, `404`, `413` (body over 8 MiB or PNG over 5 MiB), `415` (not JSON, or `png` is not a PNG) |
 | `GET /hud.js` | `200 application/javascript`, `Cache-Control: no-store` | `403` |
 
 `PATCH` trace ops: `{"add_trace": {"recording_id", "window", "timeline"}}` appends (deduped by `recording_id`), `{"remove_trace": "<recording_id>"}` removes one, `{"traces": [...]}` replaces the list. Patching legacy `recording_id`/`window`/`timeline` keeps `traces[]` in step; a deduplicated `POST` adopts the first trace and merges `related_ids`. `traces` is also exported, imported and pulled.
+
+Screenshots (additive, v1 readers can ignore them): the HUD captures in the page and uploads the PNG; the server validates the PNG magic bytes, writes `.diagnostics/screenshots/<OBS-id>-<n>.png` and keeps a `screenshots[]` summary (max 5, oldest dropped with its file) on the entry. The capture cascade, first success wins, recorded in `tier`: 1 in-page direct, 2 in-page after a CORS retry, 3 sidecar fetch, 4 CDP clip capture, 5 placeholder (no file, `capture_failed` says why). Image bytes are never echoed in responses.
 
 The HUD sends `X-Debug-Recording-Id: rec-<6hex>` on every same-origin fetch/XHR while recording. An app that wants exact correlation stamps that value into its exception traces.
 
