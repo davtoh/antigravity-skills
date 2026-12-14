@@ -1,0 +1,59 @@
+{
+  "learn": {
+    "project": [],
+    "skill": [],
+    "tool_gaps": [
+      "no existing test pinned trailer order in commit_hint; only plan_commit_hint"
+    ]
+  },
+  "milestones": {
+    "ledger_export_and_migration_survival_plan#1": {
+      "completed_tasks": 5,
+      "status": "completed",
+      "title": "Export contract and writer",
+      "total_tasks": 5
+    },
+    "ledger_export_and_migration_survival_plan#2": {
+      "completed_tasks": 5,
+      "status": "completed",
+      "title": "Restore and SHA resolution",
+      "total_tasks": 5
+    },
+    "ledger_export_and_migration_survival_plan#3": {
+      "completed_tasks": 5,
+      "status": "completed",
+      "title": "Backfill, rendered Outcome and gate",
+      "total_tasks": 5
+    }
+  },
+  "plan_path": ".TODO/ledger_export_and_migration_survival_plan.md",
+  "retrospectives": {
+    "ledger_export_and_migration_survival_plan#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 25,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "no existing test pinned trailer order in commit_hint; only plan_commit_hint"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 4.75,
+        "token_efficiency": 5,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "hydrate in main() keeps one call site; trailer appended after Verification keeps existing trailer-order test green"
+      ]
+    }
+  },
+  "schema": 1,
+  "slug": "ledger_export_and_migration_survival_plan",
+  "status": "completed",
+  "title": "Ledger Export and Migration Survival"
+}

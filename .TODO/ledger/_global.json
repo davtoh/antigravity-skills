@@ -1,5 +1,38 @@
 {
-  "folded_learn": "# Folded Learning Proposals\n\n### learning_proposal_claude_12sess_1211 Learning Proposal: Claude retrospective, 12 sessions (2026-12-10 to 2026-12-11)\n\n",
+  "folded_learn": "# Folded Learning Proposals\n\n### learning_proposal Learning Proposal: Post-Mortem Improvements for `app-debugger` & Tooling\n- **Avoid Modifying Watched Files Repeatedly**: Be aware that touching backend or test files in active directories triggers auto-reloaders (`StatReload`), which can abort live HTTP requests, drop active browser websockets, and hijack the user's terminal.\n- **Batch Verification**: Group code edits atomically rather than incrementally triggering 10 reloads.\n- **Respect User Approval**: If the user chose \"Live Chrome Tab\", bundle evaluations into single commands to avoid repeated permission dialogs. If repeated checks are required, switch to `--headless`.\n- Never call `manage_task status` in a loop. Background tasks wake up the agent reactively upon completion.\n- **Add `--wait <float>`**: Allow an explicit settle duration (in seconds) after load or click before taking bounding box measurements.\n\n### learning_proposal_retro_4591_a2c4 Learning Proposal: Retrospective of sessions 4591654c and a2c46284 (Claude)\n- Add the cross-platform \"pick the interpreter\" rule (finding 1; replaces the earlier plain `python3` idea)? Recommended.\n- Exclude `learning_proposal*` files from plan discovery / the learn queue?\n- Promote the two `/learn` candidates to `AGENTS.md` or memory?\n- Interpreter rule: **applied** to `frontier-architect/references/claude-adapter.md` and `cli-cheatsheet.md` (docs only; frontier-architect suite: 165 tests OK).\n- Exclude `learning_proposal*` from plan discovery / learn queue: **approved, not yet implemented** (follow-up turn: SSOT change plus a test).\n\n### learning_proposal_retro_4sess_tooling_plan_1204 Learning Proposal: Retro of 4 Claude sessions (tooling_task_state_and_quiet_logs_plan, 2026-12-04)\n\n### learning_proposal_retro_5sess_pr11_1203 Learning Proposal: 5-session retrospective, Dec 3 (previous retro follow-through and PR #11 milestones 1 to 3)\n\n### learning_proposal_retro_7sess_1203 Learning Proposal: 7-session retrospective, Dec 2 to Dec 3 (piped verifiers, stale plan labels, empty retro history)\n\n### learning_proposal_retro_9s_1130_1202 Learning Proposal: Retrospective of 9 Claude sessions (2026-11-30 to 2026-12-02)\n\n### learning_proposal_retro_auto_davtoh_1202 Learning Proposal: Cross-Machine Retrospective & Claude Integrity Check (`AUTO-DAVTOH`, 2026-12-02)\n\n### learning_proposal_retro_m1_3_obs_m1 Learning Proposal: Retrospective M1-M3 and Observation M1 (Claude sessions)\n\n### learning_proposal_retro_m5 Learning Proposal: Retrospective Claude Support M5 (calibration run)\n- Change docs to say `python3` (finding 4)?\n- Promote finding 5 to `AGENTS.md` / memory?\n- Rank `--plan` attribution by mentions (finding 6)?\n\n### learning_proposal_retro_plan_routing_dec03 Learning Proposal: `plan status` routing, cross-repo milestones, commit-hint quality (2026-12-03)\n\n### learning_proposal_retro_regress_audit_1204 Learning Proposal: 9-Session Retro (regress-audit origin) — 2026-12-04\n\n### learning_proposal_retro_remaining_6 Learning Proposal: Retrospective of Remaining 6 Claude Sessions\n- ~~Switch docs to `python3`~~ **Decided differently: launcher pair. Applied & Verified on Windows + Gemini.** The user noted Windows lacks `python3` (or hits the Microsoft Store stub). Added `frontier-architect/scripts/py.sh` and `py.cmd`, pointed `SKILL.md` Phase 0, `phase-protocols.md`, `claude-adapter.md`, and `cli-cheatsheet.md` at them (`& \"<skill_dir>/scripts/py.cmd\"` for PowerShell), and added `.gitattributes` (`*.sh text eol=lf`, `*.cmd text eol=crlf`) plus `.sh` LF normalization in `skill_packager.py`. **Windows follow-up fixes:** fixed eager `%errorlevel%` expansion inside `py.cmd` parenthesized blocks (which previously returned exit `0` when scripts exited non-zero), added `$VIRTUAL_ENV` precedence and `python`-before-`python3` probe order on Windows, trimmed `SKILL.md` so CRLF byte length stays `< 12,000` (`test_retrospective_recipes.py`), and added `PyCmdLauncherTests` in `tests/test_py_launcher.py` + Eval 30.\n- ~~Promote the zsh-glob and `sleep` rules~~ **Applied** to `AGENTS.md` section 3 (rules 8, 9, and 10—updated for dual-vendor Antigravity `WaitMsBeforeAsync` + Claude `run_in_background`/`Monitor`, `.venv` precedence, and Windows PowerShell `& \"<skill_dir>/scripts/py.cmd\"`).\n- ~~Label user-rejected tool calls separately~~ **Applied across both Claude and Gemini.** Centralized `is_user_rejected` in `transcript_checks.py`, recorded `\"user_rejected\"` on full `tool_result` text in `transcript_claude.py` (fixing multi-line user rejection reasons dropped by `failure_snippet`), and wired `user_rejected` into `transcript_auditor.py` (preserving D4 legacy keys when `0`, emitting `- NOTE` and excluding from `total_failures` / `suggested_grade_cap` when `>= 1`) + Eval 21.\n\n### learning_proposal_retro_status_commit_hint Learning Proposal: Retro of 4 Claude sessions (Status section, missing commit hint)\n\n",
   "schema": 1,
-  "spikes": []
+  "spikes": [
+    {
+      "decision_rule": "pass: ship handoff.json; fail or inconclusive: drop, existing observations + brief carry the chain",
+      "evidence": "retro history has no per-handoff tool-call counts; diagnose.py brief and observations already carry cross-skill context",
+      "fail_threshold": "no reduction versus baseline",
+      "fixture": "3 recorded chained sessions using diagnose.py brief + observations as the current baseline",
+      "measured": "not measured: no baseline of chained sessions exists in this repo",
+      "metric": "tool calls spent re-discovering context per handoff",
+      "pass_threshold": "<= 2 calls with handoff.json and >= 50% fewer than the current baseline",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/handoff_contract/",
+      "slug": "handoff_contract",
+      "sra": "Agents chain app-debugger -> frontier-architect -> refactor-monolith without re-explaining context if given a .frontier/handoff.json keyed by observation id",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "inconclusive"
+    },
+    {
+      "decision_rule": "Pass: in-page method for element/ROI, CDP optional for full page. Partial (4-5/6 or prompt required): hybrid getDisplayMedia + CDP. Fail: CDP-only, HUD posts rect to a local endpoint.",
+      "evidence": ".frontier/scratch/obs_screenshot_capture/results_foreignObject.json; run2.log; headless Chrome only, static video source, live Edge/host app not measured",
+      "fail_threshold": "<4/6 cases pass for every in-page method",
+      "fixture": ".frontier/scratch/obs-screenshot-capture/fixture.html",
+      "measured": "foreignObject+direct-rasterise in-page method: SSIM>=0.95 on 5/6 fixture cases (styled 0.985, video 1.0, canvas 1.0, scrolled full page 0.989, DPR2 0.967); cross_origin_img fails (tainted canvas, SecurityError)",
+      "metric": "Pixel fidelity vs CDP Page.captureScreenshot baseline: fraction of fixture cases (styled element, video, canvas, cross-origin img, scrolled full page, DPR 2) with SSIM >= 0.95",
+      "pass_threshold": "SSIM>=0.95 on >=5/6 fixture cases for one in-page method, no per-capture prompt",
+      "promoted_plan": ".TODO/obs_screenshot_capture_plan.md",
+      "scratch": ".frontier/scratch/obs_screenshot_capture/",
+      "slug": "obs_screenshot_capture",
+      "sra": "An in-page HUD can capture element, ROI and full-page images accurate enough for an agent to judge styling, including video/canvas content, without a CDP debug port",
+      "status": "promoted",
+      "timebox_days": 3,
+      "verdict": "pass"
+    }
+  ]
 }

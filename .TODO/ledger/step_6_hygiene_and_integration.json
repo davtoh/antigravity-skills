@@ -1,0 +1,55 @@
+{
+  "learn": {
+    "project": [
+      "In zsh, a shell variable holding a multi-word command does not word-split; use a function (R() { ...; }) instead of $R"
+    ],
+    "skill": [],
+    "tool_gaps": [
+      "Generated-block ci gate fails on any script change until arch_block.py --write is rerun; a brittle repo-state test had to be dropped"
+    ]
+  },
+  "milestones": {
+    "step_6_hygiene_and_integration#6": {
+      "completed_tasks": 6,
+      "status": "completed",
+      "title": "Hygiene and Integration",
+      "total_tasks": 6
+    }
+  },
+  "parent": {
+    "milestone": 6,
+    "slug": "skills_efficiency_and_integration_master_roadmap"
+  },
+  "plan_path": ".TODO/step_6_hygiene_and_integration.md",
+  "retrospectives": {
+    "step_6_hygiene_and_integration#6": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "In zsh, a shell variable holding a multi-word command does not word-split; use a function (R() { ...; }) instead of $R"
+      ],
+      "milestone_index": 6,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 40,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "Generated-block ci gate fails on any script change until arch_block.py --write is rerun; a brittle repo-state test had to be dropped"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Reused plan_doctor/status header signals instead of hand-editing ledgers; generated ARCHITECTURE block reads the real argparse tree; spike closed inconclusive rather than shipping unmeasured code"
+      ]
+    }
+  },
+  "schema": 1,
+  "slug": "step_6_hygiene_and_integration",
+  "status": "completed",
+  "title": "Step 6: Hygiene and Integration"
+}
