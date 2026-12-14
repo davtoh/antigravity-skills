@@ -139,6 +139,45 @@ def attach(workspace: Path, id_or_fp: str, payload: dict[str, Any]) -> dict[str,
     return summary
 
 
+def _unlink_inside_shots(workspace: Path, rel: str | None) -> None:
+    """Delete a stored image, but only if it resolves inside `.diagnostics/screenshots/` (the catalog is plain JSON on disk)."""
+    if not rel:
+        return
+    folder = (store._diag(workspace) / SHOT_DIR).resolve()
+    target = (Path(workspace) / rel).resolve()
+    if folder in target.parents:
+        target.unlink(missing_ok=True)
+
+
+def remove(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
+    """Remove shot `n` (entry and file) from an observation. Raises KeyError for an unknown observation or `n`."""
+    catalog = store.load_catalog(workspace)
+    entry = store.observation_queries.find_entry(catalog, id_or_fp)
+    if entry is None:
+        raise KeyError(id_or_fp)
+    shots = entry.get("screenshots") or []
+    shot = next((s for s in shots if s.get("n") == n), None)
+    if shot is None:
+        raise KeyError(f"{id_or_fp} screenshot {n}")
+    entry["screenshots"] = [s for s in shots if s is not shot]
+    store.save_catalog(workspace, catalog)
+    _unlink_inside_shots(workspace, shot.get("path"))
+    return {"deleted": True, "id": entry["id"], "n": n}
+
+
+def delete_route(workspace: Path, rest: str) -> Result | None:
+    """Handle `DELETE /observations/<rest>` when `rest` is `<id>/screenshot/<n>`; `None` when it is some other route."""
+    m = re.fullmatch(r"([^/]+)/screenshot/([^/]+)", rest)
+    if m is None:
+        return None
+    if not m.group(2).isdigit():
+        return _err(404, "not_found", "no such screenshot")
+    try:
+        return 200, remove(workspace, m.group(1), int(m.group(2)))
+    except KeyError:
+        return _err(404, "not_found", "no such observation or screenshot")
+
+
 def upload(workspace: Path, id_or_fp: str, body: bytes, headers: dict[str, str]) -> Result:
     """Handle the route: validate media type and size, parse JSON, store, answer `(status, payload)`."""
     if not headers.get("content-type", "").lower().startswith("application/json"):

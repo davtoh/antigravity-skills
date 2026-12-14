@@ -29,7 +29,9 @@ def b64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
 
-class TestScreenshotRoute(unittest.TestCase):
+class _ShotCase(unittest.TestCase):
+    """Shared fixture: a temp workspace with one observation, and a `post` helper for the upload route."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.ws = Path(self.tmp.name).resolve()
@@ -41,6 +43,8 @@ class TestScreenshotRoute(unittest.TestCase):
         st, hdrs, out = R.handle("POST", f"/observations/{oid or self.obs['id']}/screenshot", "", headers, host, raw, self.ws, env)
         return st, json.loads(out), hdrs
 
+
+class TestScreenshotRoute(_ShotCase):
     def test_valid_png_is_written_and_summarised(self):
         st, res, hdrs = self.post({"png": b64(PNG), "tier": 2, "size": {"w": 10, "h": 20}, "dpr": 2, "failures": ["tier1: tainted"]})
         self.assertEqual(st, 201)
@@ -106,6 +110,52 @@ class TestScreenshotRoute(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             C._show_one(self.ws, S.get_observation(self.ws, self.obs["id"]), False)
         self.assertIn(f"screenshot: {res['path']} tier=2", buf.getvalue())
+
+
+class TestScreenshotDelete(_ShotCase):
+    """`DELETE /observations/{id}/screenshot/{n}`; reuses the route fixture and `post` helper."""
+
+    def delete(self, n, oid=None, headers=JSON_H, host="127.0.0.1", env=ENV):
+        st, _, out = R.handle("DELETE", f"/observations/{oid or self.obs['id']}/screenshot/{n}", "", headers, host, b"", self.ws, env)
+        return st, json.loads(out)
+
+    def test_delete_removes_entry_and_file_and_keeps_the_others(self):
+        self.post({"png": b64(PNG)})
+        _, second, _ = self.post({"png": b64(PNG + b"1")})
+        st, res = self.delete(1)
+        self.assertEqual((st, res), (200, {"deleted": True, "id": self.obs["id"], "n": 1}))
+        self.assertFalse((self.ws / f".diagnostics/screenshots/{self.obs['id']}-1.png").exists())
+        self.assertTrue((self.ws / second["path"]).exists())
+        self.assertEqual([x["n"] for x in S.load_catalog(self.ws)["observations"][0]["screenshots"]], [2])
+
+    def test_delete_placeholder_and_fingerprint_addressing(self):
+        self.post({"tier": 5, "capture_failed": "no image"})
+        st, res = self.delete(1, oid=self.obs["fingerprint"])
+        self.assertEqual((st, res["n"]), (200, 1))
+        self.assertEqual(S.load_catalog(self.ws)["observations"][0]["screenshots"], [])
+
+    def test_delete_unknown_targets_are_404(self):
+        self.post({"png": b64(PNG)})
+        for n, oid in ((9, None), ("x", None), (1, "OBS-099")):
+            st, res = self.delete(n, oid=oid)
+            self.assertEqual((st, res["error"]), (404, "not_found"), (n, oid))
+        self.assertEqual(len(S.load_catalog(self.ws)["observations"][0]["screenshots"]), 1)
+
+    def test_delete_is_gated_and_loopback_only(self):
+        self.post({"png": b64(PNG)})
+        self.assertEqual(self.delete(1, env={})[0], 404)
+        self.assertEqual(self.delete(1, host="10.0.0.5")[0], 403)
+        self.assertEqual(len(S.load_catalog(self.ws)["observations"][0]["screenshots"]), 1)
+
+    def test_delete_never_unlinks_a_file_outside_the_screenshot_folder(self):
+        victim = self.ws / "keep.txt"
+        victim.write_text("keep")
+        _, res, _ = self.post({"png": b64(PNG)})
+        cat = S.load_catalog(self.ws)
+        cat["observations"][0]["screenshots"][0]["path"] = "keep.txt"
+        S.save_catalog(self.ws, cat)
+        self.assertEqual(self.delete(1)[0], 200)
+        self.assertTrue(victim.exists())
 
 
 if __name__ == "__main__":

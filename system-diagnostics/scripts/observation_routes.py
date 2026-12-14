@@ -33,6 +33,7 @@ ROUTES = (
     "PATCH /observations/{id_or_fingerprint}",
     "DELETE /observations/{id_or_fingerprint}",
     "POST /observations/{id_or_fingerprint}/screenshot",
+    "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
     "GET /hud.js",
 )
 MAX_LIMIT = 200
@@ -187,6 +188,19 @@ def _dispatch_one(method: str, key: str, body: bytes, hdrs: dict[str, str], ws: 
     return _error(404, "not_found", "unknown route")
 
 
+def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response | None:
+    """`POST .../screenshot` (upload) and `DELETE .../screenshot/{n}`; `None` when the request is some other route."""
+    if not path.startswith("/observations/"):
+        return None
+    rest = path[len("/observations/"):]
+    if method == "POST" and rest.endswith("/screenshot"):
+        return _json(*observation_screenshots.upload(ws, rest[:-len("/screenshot")], body, hdrs))
+    if method == "DELETE":
+        gone = observation_screenshots.delete_route(ws, rest)
+        return _json(*gone) if gone is not None else None
+    return None
+
+
 def handle(
     method: str,
     rel_path: str,
@@ -216,9 +230,9 @@ def handle(
         return _export(qs, ws)
     if method == "POST" and path == "/observations/import":
         return _import(body, hdrs, ws)
-    if method == "POST" and path.startswith("/observations/") and path.endswith("/screenshot"):
-        status, payload = observation_screenshots.upload(ws, path[len("/observations/"):-len("/screenshot")], body, hdrs)
-        return _json(status, payload)
+    shot = _screenshot_route(method, path, body, hdrs, ws)
+    if shot is not None:
+        return shot
     if path.startswith("/observations/"):
         return _dispatch_one(method, path[len("/observations/"):], body, hdrs, ws)
     if method == "GET" and path == "/hud.js":
