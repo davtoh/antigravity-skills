@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>fixture</title>
+<style>
+body{margin:0;font:16px/1.4 Helvetica,Arial,sans-serif;background:#f4f1ea;color:#222}
+section{padding:24px}
+#styled{width:320px;padding:20px;border-radius:16px;background:linear-gradient(135deg,#ff7a18,#af002d);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);border:3px solid #222}
+#styled h2{margin:0 0 8px;font-size:22px;letter-spacing:.5px}
+#vid{width:320px;height:180px;background:#000;display:block}
+#cv{width:320px;height:180px;display:block}
+#xo{width:320px;height:180px;display:block}
+#tall{height:1400px;background:repeating-linear-gradient(0deg,#d8e6f2 0 40px,#fff 40px 80px);padding:24px}
+</style></head><body>
+<section><div id="styled"><h2>Styled card</h2><p>Gradient, radius, shadow, border.</p><button>Action</button></div></section>
+<section><video id="vid" muted playsinline></video></section>
+<section><canvas id="cv" width="320" height="180"></canvas></section>
+<section><img id="xo" alt="xo"></section>
+<div id="tall">Scrolled full page marker<br>end of fixture</div>
+<script>
+(function(){
+ var c=document.getElementById('cv').getContext('2d');
+ c.fillStyle='#123';c.fillRect(0,0,320,180);c.fillStyle='#0c9';c.beginPath();c.arc(90,90,60,0,7);c.fill();
+ c.fillStyle='#fc3';c.fillRect(180,40,100,100);c.fillStyle='#fff';c.font='20px Helvetica';c.fillText('canvas',200,95);
+ var s=document.createElement('canvas');s.width=320;s.height=180;var d=s.getContext('2d');
+ d.fillStyle='#306';d.fillRect(0,0,320,180);d.fillStyle='#f55';d.fillRect(20,20,120,80);d.fillStyle='#5cf';d.fillRect(160,70,130,90);
+ var v=document.getElementById('vid');v.srcObject=s.captureStream(10);v.play();
+ setInterval(function(){d.fillRect(0,0,0,0)},100);
+ var q=new URLSearchParams(location.search);
+ document.getElementById('xo').src='http://127.0.0.1:'+q.get('xp')+(q.get('xo')||'/xo.png');
+ window.fixtureReady=function(){return v.readyState>=2&&document.getElementById('xo').complete};
+})();
+</script></body></html>

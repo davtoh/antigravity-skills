@@ -6,14 +6,14 @@
   },
   "milestones": {
     "obs_screenshot_capture_plan#1": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 4,
+      "status": "completed",
       "title": "In-page capture engine (tiers 1, 2, 5)",
       "total_tasks": 4
     },
     "obs_screenshot_capture_plan#2": {
       "completed_tasks": 0,
-      "status": "pending",
+      "status": "active",
       "title": "Wire to the contract, store and HUD UI",
       "total_tasks": 6
     },

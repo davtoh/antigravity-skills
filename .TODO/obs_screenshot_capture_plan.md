@@ -21,10 +21,10 @@
 
 **Verifier**: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
-- [ ] **system-diagnostics/assets/hud_capture.js**: new ES5 module exposing `H.capture(target, opts)` returning a Promise of `{png, tier, size, dpr, failures[]}`; port `foreignObject` and direct-rasterise from the spike; implement the tier 2 CORS retry; tier 5 placeholder result. Stay under 300 lines.
-- [ ] **system-diagnostics/scripts/observation_assets.py**: add `hud_capture.js` to `HUD_FILES` (before `hud_drawer.js`) and keep the gate wrapper behaviour unchanged.
-- [ ] **system-diagnostics/tests/test_observation_hud_capture.py**: Chrome-gated test (skip, not fail, without Chrome/node) using the spike fixture, a second local origin for cross-origin images served with and without `Access-Control-Allow-Origin`; asserts tier chosen and SSIM-equivalent check (use a pixel-diff threshold, standard library only; no numpy dependency in the repo).
-- [ ] **system-diagnostics/tests/fixtures/capture_fixture.html**: promote the six-case fixture from scratch.
+- [x] **system-diagnostics/assets/hud_capture.js**: new ES5 module exposing `H.capture(target, opts)` returning a Promise of `{png, tier, size, dpr, failures[]}`; port `foreignObject` and direct-rasterise from the spike; implement the tier 2 CORS retry; tier 5 placeholder result. Stay under 300 lines.
+- [x] **system-diagnostics/scripts/observation_assets.py**: add `hud_capture.js` to `HUD_FILES` (before `hud_drawer.js`) and keep the gate wrapper behaviour unchanged.
+- [x] **system-diagnostics/tests/test_observation_hud_capture.py**: Chrome-gated test (skip, not fail, without Chrome/node) using the spike fixture, a second local origin for cross-origin images served with and without `Access-Control-Allow-Origin`; asserts tier chosen and SSIM-equivalent check (use a pixel-diff threshold, standard library only; no numpy dependency in the repo).
+- [x] **system-diagnostics/tests/fixtures/capture_fixture.html**: promote the six-case fixture from scratch.
 
 ## Milestone 2: Wire to the contract, store and HUD UI
 
