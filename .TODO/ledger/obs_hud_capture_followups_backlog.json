@@ -6,10 +6,52 @@
   },
   "milestones": {
     "obs_hud_capture_followups_backlog#1": {
+      "completed_tasks": 2,
+      "status": "completed",
+      "title": "Hide the HUD in tier 4 CDP capture and add the --full fallback (OBS-009)",
+      "total_tasks": 2
+    },
+    "obs_hud_capture_followups_backlog#2": {
+      "completed_tasks": 1,
+      "status": "completed",
+      "title": "DELETE screenshot route (OBS-007, server half)",
+      "total_tasks": 1
+    },
+    "obs_hud_capture_followups_backlog#3": {
+      "completed_tasks": 1,
+      "status": "completed",
+      "title": "Capture without a pick says \"pick an element first\" (OBS-006)",
+      "total_tasks": 1
+    },
+    "obs_hud_capture_followups_backlog#4": {
+      "completed_tasks": 2,
+      "status": "completed",
+      "title": "Tier 3 sidecar fetch for cross-origin images",
+      "total_tasks": 2
+    },
+    "obs_hud_capture_followups_backlog#5": {
       "completed_tasks": 0,
       "status": "active",
-      "title": "Work through the backlog",
-      "total_tasks": 1
+      "title": "Full page first click falls to tier 5 (OBS-005)",
+      "total_tasks": 2
+    },
+    "obs_hud_capture_followups_backlog#6": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Shot list in the drawer (OBS-007, UI half)",
+      "total_tasks": 2
+    },
+    "obs_hud_capture_followups_backlog#7": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Attach menu and placement (OBS-008, OBS-003 \"Link New\" duplicate)",
+      "total_tasks": 3
+    },
+    "obs_hud_capture_followups_backlog#8": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Live check (manual, user present)",
+      "total_tasks": 2
     }
   },
   "plan_path": ".TODO/obs_hud_capture_followups_backlog.md",
