@@ -1,6 +1,6 @@
 /* Frontier debug HUD: in-page element/page capture (tiers 1, 2, 5; shared bundle scope, uses H and win/doc). ES5, no CDP.
    H.capture(target, opts) -> Promise<{png, tier, size, dpr, failures[], rect, tag}>.
-   target: Element, or null/undefined with opts.full for the whole page. opts: {full, maxPixels, timeoutMs}.
+   target: Element, or null/undefined with opts.full for the whole page. opts: {full, maxPixels, timeoutMs, retryMs}.
    Tier 1 = direct (foreignObject for subtrees, drawImage for media roots); tier 2 = tier 1 after reloading
    tainted cross-origin images with crossOrigin='anonymous'; tier 5 = placeholder (png null, failures say why; `fetch_url` set for a cross-origin <img> so the upload step can try tier 3). */
 var CAP_NS = 'http://www.w3.org/2000/svg', CAP_MEDIA = /^(CANVAS|VIDEO|IMG)$/, CAP_MAX_PIXELS = 16000000;
@@ -111,8 +111,14 @@ function capAttempt(el, rect, full, opts, allowCors) {
     return { png: res.png, tier: acc.tier, size: res.size, acc: acc };
   });
 }
-H.capture = function (target, opts) {
-  opts = opts || {};
+// Readable reason for a failure record: plain Errors carry it in .message (e.g. svg_decode_failed), not .name.
+function capErrText(e) {
+  var x = e && e.error ? e.error : e, m = x && x.message ? String(x.message) : '';
+  if (!x) return 'error';
+  if (x.name && x.name !== 'Error') return x.name + (m ? ' ' + m : '');
+  return m || x.name || String(x);
+}
+function capOnce(target, opts) {
   var full = !!opts.full || !target, el = full ? null : target, rect = capRectOf(el, full), dpr = win.devicePixelRatio || 1, failures = [];
   function done(r) {
     var all = failures.concat(r.acc.failures);
@@ -124,15 +130,32 @@ H.capture = function (target, opts) {
     failures.push('tier1: tainted cross-origin media');
     return capAttempt(el, rect, full, opts, true).then(done);
   }, function (e1) {
-    failures.push('tier1: ' + (e1 && (e1.name || e1.message || (e1.error && e1.error.name)) || 'error'));
+    failures.push('tier1: ' + capErrText(e1));
     if (!(e1 && e1.taint) && !capIsTaint(e1)) return capPlaceholder(el, rect, dpr, failures);
     return capAttempt(el, rect, full, opts, true).then(done, function (e2) {
-      failures.push('tier2: ' + (e2 && (e2.error && e2.error.message || e2.message) || 'cors_failed'));
+      failures.push('tier2: ' + (capErrText(e2) || 'cors_failed'));
       return capPlaceholder(el, rect, dpr, failures);
     });
   }).then(null, function (e) {
     failures.push('error: ' + (e && e.message || 'unknown'));
     return capPlaceholder(el, rect, dpr, failures);
+  });
+}
+// OBS-005: a non-taint tier 5 (e.g. the first full-page SVG decode failing) is often transient; retry once after a pause.
+// Taint failures (a tier2 entry) and tier 3 candidates (fetch_url) are deterministic and go straight to the placeholder.
+var CAP_RETRY_MS = 150;
+H.capture = function (target, opts) {
+  opts = opts || {};
+  return capOnce(target, opts).then(function (r) {
+    var taint = r.failures.some(function (f) { return f.indexOf('tier2:') === 0; });
+    if (r.tier !== 5 || r.fetch_url || taint) return r;
+    return new Promise(function (ok) { win.setTimeout(ok, opts.retryMs == null ? CAP_RETRY_MS : opts.retryMs); }).then(function () {
+      return capOnce(target, opts);
+    }).then(function (r2) {
+      r2.failures = r.failures.map(function (f) { return 'attempt1: ' + f; }).concat(r2.failures);
+      if (r2.capture_failed) r2.capture_failed = r2.failures[r2.failures.length - 1];
+      return r2;
+    });
   });
 };
 /* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep a memory-only thumbnail. */

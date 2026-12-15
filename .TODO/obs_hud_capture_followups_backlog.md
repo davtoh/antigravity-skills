@@ -34,8 +34,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 5: Full page first click falls to tier 5 (OBS-005)
 
-- [ ] **system-diagnostics/tests/**: reproduce OBS-005 (Full page: first click tier 5 "no image", second click tier 1) with a Chrome-gated test or a recorded repro.
-- [ ] **system-diagnostics/assets/hud_capture.js**: fix the cause (suspect capture starting before the page or HUD chrome settles), or retry once on a tier 5 result before storing a placeholder.
+- [x] **system-diagnostics/tests/**: reproduce OBS-005 (Full page: first click tier 5 "no image", second click tier 1) with a Chrome-gated test or a recorded repro.
+- [x] **system-diagnostics/assets/hud_capture.js**: fix the cause (suspect capture starting before the page or HUD chrome settles), or retry once on a tier 5 result before storing a placeholder.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

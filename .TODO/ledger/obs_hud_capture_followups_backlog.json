@@ -1,8 +1,12 @@
 {
   "learn": {
-    "project": [],
+    "project": [
+      "Record e.message for plain Errors; e.name 'Error' hid svg_decode_failed in OBS-005"
+    ],
     "skill": [],
-    "tool_gaps": []
+    "tool_gaps": [
+      "Test suites reach real localhost dev-port probes (macOS AirPlay on :5000 answers 403); probes should be stubbed in tests and skip AirTunes"
+    ]
   },
   "milestones": {
     "obs_hud_capture_followups_backlog#1": {
@@ -30,14 +34,14 @@
       "total_tasks": 2
     },
     "obs_hud_capture_followups_backlog#5": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 2,
+      "status": "completed",
       "title": "Full page first click falls to tier 5 (OBS-005)",
       "total_tasks": 2
     },
     "obs_hud_capture_followups_backlog#6": {
       "completed_tasks": 0,
-      "status": "pending",
+      "status": "active",
       "title": "Shot list in the drawer (OBS-007, UI half)",
       "total_tasks": 2
     },
@@ -55,7 +59,32 @@
     }
   },
   "plan_path": ".TODO/obs_hud_capture_followups_backlog.md",
-  "retrospectives": {},
+  "retrospectives": {
+    "obs_hud_capture_followups_backlog#5": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Record e.message for plain Errors; e.name 'Error' hid svg_decode_failed in OBS-005"
+      ],
+      "milestone_index": 5,
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "Test suites reach real localhost dev-port probes (macOS AirPlay on :5000 answers 403); probes should be stubbed in tests and skip AirTunes"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Pre-fix run of the new test reproduced tier 5 deterministically"
+      ]
+    }
+  },
   "schema": 1,
   "slug": "obs_hud_capture_followups_backlog",
   "status": "in_progress",
