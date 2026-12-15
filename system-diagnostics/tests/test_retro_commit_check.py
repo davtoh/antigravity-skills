@@ -1,0 +1,167 @@
+"""Tests for retro_commit_check: commits from audited sessions whose messages or records are wrong."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+for p in (HERE.parent / "scripts", HERE):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+import retro_commit_check as rc  # noqa: E402
+import transcript_list as tl  # noqa: E402
+from _claude_fixtures import rec, session, text, use  # noqa: E402
+from test_transcript_router import _Base  # noqa: E402
+
+REPO = HERE.parents[1]
+PARSER = REPO / "frontier-architect" / "scripts" / "plan_parser.py"
+SID = "aaaaaaaa-1111-2222-3333-444444444444"
+SID_B = "bbbbbbbb-1111-2222-3333-444444444444"
+OPEN_PLAN = "# P\n\n## Milestone 1: One\n\n- [ ] **a.py**: do it\n"
+EMPTY_LEDGER = json.dumps({"schema": 1, "slug": "x", "retrospectives": {}, "learn": {"project": [], "skill": []}})
+
+# Exact messages of two real commits (file lists shortened to the files each test creates).
+MSG_9AE2708 = """feat(TODO): [obs_hud_capture_hardening_backlog] update _global, obs_hud_capture_followups_backlog
+
+- .TODO/learning_proposal_ledger_overwrite.md (D)
+- .TODO/ledger/obs_hud_capture_hardening_backlog.json (??)
+- .TODO/obs_hud_capture_hardening_backlog.md (??)
+
+Plan: .TODO/learning_proposal_ledger_overwrite.md
+Milestone Status: see plan_engine.py status
+Verification: python -m unittest (218 OK)
+"""
+MSG_8EF2D1D = """feat(TODO): [plan_layout_and_marking_plan] register plan layout and marking plan
+
+- .TODO/ledger/plan_layout_and_marking_plan.json (??)
+- .TODO/plan_layout_and_marking_plan.md (??)
+
+Plan: plan_layout_and_marking_plan
+Milestone Status: see plan_engine.py status
+Plan-Milestone: plan_layout_and_marking_plan#1
+"""
+
+
+class _Repo:
+    """Throwaway git repository with fixed identity and author dates."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True)
+        self.git("init", "-q")
+
+    def git(self, *args: str, when: str = "2026-11-20T10:05:00+00:00") -> str:
+        env = {**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+        cfg = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+        return subprocess.run(["git", *cfg, *args], cwd=self.root, env=env, check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+    def commit(self, message: str, files: dict[str, str | None], when: str = "2026-11-20T10:05:00+00:00") -> str:
+        for rel, content in files.items():
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink() if content is None else path.write_text(content, encoding="utf-8")
+        self.git("add", "-A", when=when)
+        self.git("commit", "-q", "-m", message, when=when)
+        return self.git("rev-parse", "--short", "HEAD").strip()
+
+
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class TestRules(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = _Repo(Path(tmp.name).resolve() / "repo")
+
+    def _rules(self, message: str, files: dict[str, str | None]) -> list[str]:
+        sha = self.repo.commit(message, files)
+        return sorted(f["rule"] for f in rc.check_commit(self.repo.root, sha, message))
+
+    def test_9ae2708_deleted_proposal_named_as_plan(self) -> None:
+        self.repo.commit("chore: base", {".TODO/learning_proposal_ledger_overwrite.md": "# L\n"})
+        rules = self._rules(MSG_9AE2708, {
+            ".TODO/learning_proposal_ledger_overwrite.md": None,
+            ".TODO/ledger/obs_hud_capture_hardening_backlog.json": EMPTY_LEDGER,
+            ".TODO/obs_hud_capture_hardening_backlog.md": OPEN_PLAN})
+        self.assertEqual(rules, ["file-list-body", "ledger-redundant", "plan-missing", "todo-deleted"])
+
+    @unittest.skipUnless(PARSER.is_file(), "frontier-architect not installed next to this skill")
+    def test_8ef2d1d_registration_claims_a_milestone(self) -> None:
+        rules = self._rules(MSG_8EF2D1D, {
+            ".TODO/ledger/plan_layout_and_marking_plan.json": EMPTY_LEDGER, ".TODO/plan_layout_and_marking_plan.md": OPEN_PLAN})
+        self.assertEqual(rules, ["file-list-body", "ledger-redundant", "milestone-unfinished"])
+
+    def test_finished_milestone_with_useful_ledger_is_clean(self) -> None:
+        ledger = json.dumps({"schema": 2, "slug": "p", "retrospectives": {"p#1": {"went_well": ["x"]}}})
+        message = "feat(p): [M1/1] one\n\nWhy it matters\n\n- a.py: explains the reason\n\nPlan-Milestone: p#1"
+        self.assertEqual(self._rules(message, {".TODO/p.md": OPEN_PLAN.replace("[ ]", "[x]"), ".TODO/ledger/p.json": ledger, "a.py": "1\n"}), [])
+
+    def test_archived_proposal_is_not_a_deletion(self) -> None:
+        self.repo.commit("chore: base", {".TODO/learning_proposal.md": "# L\ntext\n"})
+        self.assertEqual(self._rules("docs: archive", {".TODO/learning_proposal.md": None, ".TODO/archive/learning_proposal.md": "# L\nrewritten\n"}), [])
+
+    def test_plan_path_with_milestone_anchor_is_found(self) -> None:
+        self.assertEqual(self._rules("feat: x\n\nPlan: .TODO/p.md#milestone-5", {".TODO/p.md": OPEN_PLAN}), [])
+
+    def test_parent_link_alone_is_a_useful_ledger(self) -> None:
+        self.assertEqual(self._rules("docs: x", {".TODO/ledger/s.json": json.dumps({"parent": {"slug": "m"}, "retrospectives": {}})}), [])
+
+    def test_real_commits_are_flagged_when_history_is_available(self) -> None:
+        expected = {"9ae2708": {"file-list-body", "ledger-redundant", "plan-missing", "todo-deleted"},
+                    "8ef2d1d": {"file-list-body", "ledger-redundant", "milestone-unfinished"}}
+        for sha, rules in expected.items():
+            code, message = rc.git(REPO, "log", "-1", "--format=%B", sha)
+            if code != 0 or not PARSER.is_file():
+                self.skipTest(f"{sha} not in this checkout")
+            self.assertEqual({f["rule"] for f in rc.check_commit(REPO, sha, message)}, rules)
+
+
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class TestSessionWiring(_Base):
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = _Repo(self.brain.parent / "repo")
+        self.sha = self.repo.commit("feat: x\n\n- a.py (M)", {"a.py": "1\n"})
+
+    def _session(self, sid: str, ts: str, cwd: Path | None = None) -> None:
+        first = rec("user", text("go"), ts=ts)
+        first["cwd"] = str(cwd or self.repo.root)
+        session(self.claude, sid, [first, rec("assistant", use("t1", "Bash", command="ls"), ts=ts)])
+
+    def _audit(self, *sids: str, **kw: object) -> tuple[int, str]:
+        import argparse
+        import contextlib
+        import io
+        ns = dict(brain_dir=str(self.brain), claude_dir=str(self.claude), cids=list(sids), latest=None, json=True, vendor="claude", workspace=None)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = tl.run_cli(argparse.Namespace(**{**ns, **kw}), self.brain, self.repo.root)
+        return code, out.getvalue()
+
+    def test_commit_after_last_step_is_reported_in_table_and_json(self) -> None:
+        self._session(SID, "2026-11-20T10:00:00Z")
+        row = json.loads(self._audit(SID)[1])[0]
+        self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, self.sha))
+        code, table = self._audit(SID, json=False)
+        self.assertEqual(code, 0)
+        self.assertIn(f"- COMMITS aaaaaaaa: 1 checked, 1 record problem(s)\n  - {self.sha} file-list-body", table)
+
+    def test_commit_goes_to_the_session_active_closest_before_it(self) -> None:
+        self._session(SID, "2026-11-20T09:50:00Z")
+        self._session(SID_B, "2026-11-20T10:04:00Z")
+        rows = json.loads(self._audit(SID, SID_B)[1])
+        self.assertEqual(["commit_check" in r for r in rows], [False, True])
+
+    def test_late_commit_and_other_repository_are_ignored(self) -> None:
+        self._session(SID, "2026-11-20T09:00:00Z")
+        self._session(SID_B, "2026-11-20T10:00:00Z", cwd=self.brain.parent / "elsewhere")
+        self.assertNotIn("commit_check", self._audit(SID, SID_B)[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

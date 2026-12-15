@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-15] feat: Share results across machines and make retros check commits
+- **Type**: feat
+- **Summary**: Short honest commit hints, retros that record what went wrong, tracked proposal archive, slim merged ledger, and a commit check plus zsh variable guard.
+- **Files** (4):
+  - `system-diagnostics/scripts/retro_commit_check.py`
+  - `.claude/hooks/block_piped_verifiers.py`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `frontier-architect/scripts/plan_shared_results.py`
+- **Verification**: diagnose.py ci --root . --fast
+
 ## [2026-12-14] feat: [M3/3] server-side fallbacks (tier 3 fetch, tier 4 CDP capture) and docs; live check partial
 - **Type**: feat
 - **Summary**: Tier 3 sidecar fetch_url with SSRF guards, tier 4 observations capture via CDP, tests and docs. Live check on the host app partial: tier 4 verified, tier 3, video and course-image tier UNVERIFIED; HUD follow-ups in obs_hud_capture_followups_backlog.

@@ -9,7 +9,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 38,
+      "steps": 39,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "Went wrong: the plan stated an unverified cause for the wrong M5 commit, a scripted test edit broke indentation, and the generated ARCHITECTURE block was not refreshed before CI"
@@ -89,6 +89,30 @@
       ],
       "went_wrong": [
         "The first merge kept the local order, which would have made two machines rewrite the same file in turn | Better: For any shared file, check that both machines reach the same bytes before writing the export"
+      ]
+    },
+    "shared_results_and_adaptive_retro_plan#5": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 5,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 21,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Running the new check on the six audited sessions, not only on fixtures, exposed a false positive on plan paths with a #milestone anchor"
+      ],
+      "went_wrong": [
+        "A stray cat with no input hung a shell call for two minutes, and unit tests passed while the check still misread older Plan lines | Better: Run a new history check over real commits before calling it done, and keep exploratory commands out of the call that writes files"
       ]
     }
   },

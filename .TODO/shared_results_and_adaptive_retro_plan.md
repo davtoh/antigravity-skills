@@ -1,6 +1,6 @@
 # Shared Results and Adaptive Retro: one source per fact, honest commit hints, retros that learn from mistakes
 
-Source: `.TODO/learning_proposal_retro_6sess_1215.md` (findings 1 to 12, decisions in section 7).
+Source: `.TODO/archive/learning_proposal_retro_6sess_1215.md` (findings 1 to 12, decisions in section 7).
 
 Rules: one milestone = one commit = one `plan_engine.py advance`. Share results (decisions, findings, SPIKE verdicts, retros, recurring issues), never raw state (scratch, logs, session ids, absolute paths). Files near the 350-line limit (`plan_telemetry.py`, `plan_scaffold.py`, `plan_cli_helpers.py`, `plan_ledger_export.py`, `plan_engine.py`, `mini_ci_detect.py`) get new modules, not new logic. Run this before `plan_layout_and_marking_plan`, whose milestones 4 and 6 edit `commit_hint.py` and the retro recipe.
 
@@ -46,9 +46,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 5: Retro checks that catch this class of problem
 
-- [ ] **system-diagnostics/scripts/retro_commit_check.py**: new read-only check over the commits made during the audited sessions: `Plan:` names a missing file, a `.TODO` file deleted with no tracked destination, body bullets that only repeat the file list, `Plan-Milestone` for an unfinished milestone, a ledger that adds nothing to its plan. Wire it into `transcript-audit` with a few lines.
-- [ ] **frontier-architect/references/retrospective-recipe.md**: require "What went well" and "What went wrong, and a better approach", and ask in every retro what was written down twice and who reads each copy.
-- [ ] **.claude/hooks/block_piped_verifiers.py**: also deny `VAR="sh ..."; $VAR` with a message that shows the function form.
-- [ ] **system-diagnostics/tests/test_retro_commit_check.py**, **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: `9ae2708` and `8ef2d1d` as fixtures must be flagged; `VAR=path; sh "$VAR"` stays allowed.
+- [x] **system-diagnostics/scripts/retro_commit_check.py**: new read-only check over the commits made during the audited sessions: `Plan:` names a missing file, a `.TODO` file deleted with no tracked destination, body bullets that only repeat the file list, `Plan-Milestone` for an unfinished milestone, a ledger that adds nothing to its plan. Wire it into `transcript-audit` with a few lines.
+- [x] **frontier-architect/references/retrospective-recipe.md**: require "What went well" and "What went wrong, and a better approach", and ask in every retro what was written down twice and who reads each copy.
+- [x] **.claude/hooks/block_piped_verifiers.py**: also deny `VAR="sh ..."; $VAR` with a message that shows the function form.
+- [x] **system-diagnostics/tests/test_retro_commit_check.py**, **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: `9ae2708` and `8ef2d1d` as fixtures must be flagged; `VAR=path; sh "$VAR"` stays allowed.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

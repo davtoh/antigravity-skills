@@ -118,7 +118,15 @@
     "archive-looks-like-deletion": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Milestone 3 of shared_results_and_adaptive_retro_plan: .TODO/archive is tracked, so archiving shows as a rename",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-15",
       "last_seen": "2026-12-15",
       "metric_history": [
@@ -130,7 +138,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "archive-looks-like-deletion"
     },
     "commit-body-repeats-git": {
@@ -252,7 +260,15 @@
     "ledger-duplicates-plan": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Milestone 4 of shared_results_and_adaptive_retro_plan: ledger holds only results the plan file cannot",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-15",
       "last_seen": "2026-12-15",
       "metric_history": [
@@ -264,7 +280,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "ledger-duplicates-plan"
     },
     "ledger-lost-update": {
@@ -461,7 +477,15 @@
     "zsh-var-command": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Milestone 5 of shared_results_and_adaptive_retro_plan: Bash hook denies a multi-word command run from a variable",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-11",
       "last_seen": "2026-12-15",
       "metric_history": [
@@ -491,7 +515,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "regressed",
+      "status": "monitoring",
       "tag": "zsh-var-command"
     }
   },

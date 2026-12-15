@@ -137,6 +137,7 @@ python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <I
 - `--brain-dir <DIR>`: Overrides brain directory (or set `AGY_BRAIN_DIR`).
 - `--workspace <DIR>`: Filters recent conversations to those matching the given workspace path.
 - `--json`: Emits structured JSON reporting `steps`, `planner_turns`, `total_failures`, `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule_while_subagent`, `parallel_same_file_edits`, `subagent_overlap_reads`, `has_debug_retro` (detecting unescalated thrashing when `>= 4` failures accumulate without `/app-debugger` or `debug-retro`), and failure-based `suggested_grade_cap` matching the `plan_digest` rubric (`>= 2` failures caps at `B`; `> 3` failures caps at `C`).
+- **Commits made during the sessions** (author date within 30 minutes after a step; run from the repo root or pass `--workspace`) are checked by `retro_commit_check.py`, read-only: `plan-missing`, `todo-deleted`, `file-list-body`, `milestone-unfinished`, `ledger-redundant`. Shown as `- COMMITS` lines, or `commit_check` in `--json`; absent when no commit matched.
 
 ### Subcommand: `debug-retro`
 ```bash
@@ -214,6 +215,7 @@ skills/system-diagnostics/
 │   ├── trace_middleware.py           # WSGI/ASGI trace middleware helpers
 │   ├── trace_recorder.py             # Universal runtime crash/trace catalog engine
 │   ├── transcript_auditor.py         # Brain transcript.jsonl telemetry & rubric auditor
+│   ├── retro_commit_check.py         # Commit-message and plan-record checks for audited sessions
 │   ├── transcript_checks.py          # Wakeup race, parallel-edit & subagent-overlap detectors
 │   └── bootstrap/sitecustomize.py    # Subprocess runtime trace hook
 └── tests/                            # 233+ unit & integration tests across 22 test modules
