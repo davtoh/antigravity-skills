@@ -48,9 +48,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 7: Attach menu and placement (OBS-008, OBS-003 "Link New" duplicate)
 
-- [ ] **Approval**: ask the user (AskUserQuestion) whether to build a single compact "Attach" menu on the Copy/Link row (Pick element, Capture picked, Full page, Capture with browser), a thumbnail strip shown only when shots exist, and the same menu in the "Debug observation" dialog; record the answer here before any edit.
-- [ ] **system-diagnostics/assets/hud_drawer.js**: build only the approved option; remove the duplicate "Link New" inside the expanded card.
-- [ ] **system-diagnostics/tests/**: HUD test for the approved controls.
+- [x] **Approval**: ask the user (AskUserQuestion) whether to build a single compact "Attach" menu on the Copy/Link row (Pick element, Capture picked, Full page, Capture with browser), a thumbnail strip shown only when shots exist, and the same menu in the "Debug observation" dialog; record the answer here before any edit.
+  - [x] Answer (2026-12-14): the Attach menu does NOT go beside Copy/Link New. It goes in the "Debug Observation" dialog (both new and opened via "Open", where it captures straight to the edited OBS id) and in the expanded card (replacing the loose Pick & Attach / Capture / Full page buttons). In a new observation, shots queue as pending chips and upload right after Log creates the id. "Capture with browser" (tier 4 CDP) is left out for now. Thumbnail strip already shipped in M6. In the dialog the menu holds Capture picked and Full page only (the dialog's Pick button already sits on that row).
+- [x] **system-diagnostics/assets/hud_drawer.js**: build only the approved option; remove the duplicate "Link New" inside the expanded card.
+- [x] **system-diagnostics/tests/**: HUD test for the approved controls.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

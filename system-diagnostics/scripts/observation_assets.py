@@ -11,7 +11,7 @@ Wire notes the HUD relies on: observations carry an append-only ``traces[]`` (ma
 
 from pathlib import Path
 
-HUD_FILES = ("hud_core.js", "hud_picker.js", "hud_recorder.js", "hud_drawer_render.js", "hud_followup.js", "hud_transfer.js", "hud_capture.js", "hud_drawer.js")
+HUD_FILES = ("hud_core.js", "hud_picker.js", "hud_recorder.js", "hud_drawer_render.js", "hud_followup.js", "hud_transfer.js", "hud_capture.js", "hud_attach.js", "hud_drawer.js")
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 _HEAD = (

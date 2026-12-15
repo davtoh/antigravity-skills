@@ -2,9 +2,12 @@
   "learn": {
     "project": [
       "Record e.message for plain Errors; e.name 'Error' hid svg_decode_failed in OBS-005",
-      "test_observation_hud.py caps each HUD asset at 300 lines (stricter than the 350 repo budget); check wc -l before adding to hud_drawer.js and put handlers in the owning module (captureAction/removeShotAction say-callback pattern)"
+      "test_observation_hud.py caps each HUD asset at 300 lines (stricter than the 350 repo budget); check wc -l before adding to hud_drawer.js and put handlers in the owning module (captureAction/removeShotAction say-callback pattern)",
+      "HUD fake-DOM drivers return null from querySelector, so DOM insertion (insertAdjacentHTML) needs a Chrome-gated test; and the create route is /observation (singular), not /observations"
     ],
-    "skill": [],
+    "skill": [
+      "Async HUD actions (capture) must snapshot dialog state (editingId + a generation counter) at start and discard on change; never append to innerHTML inside updateUi, which runs per recorded event"
+    ],
     "tool_gaps": [
       "Test suites reach real localhost dev-port probes (macOS AirPlay on :5000 answers 403); probes should be stubbed in tests and skip AirTunes"
     ]
@@ -47,14 +50,14 @@
       "total_tasks": 2
     },
     "obs_hud_capture_followups_backlog#7": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 4,
+      "status": "completed",
       "title": "Attach menu and placement (OBS-008, OBS-003 \"Link New\" duplicate)",
-      "total_tasks": 3
+      "total_tasks": 4
     },
     "obs_hud_capture_followups_backlog#8": {
       "completed_tasks": 0,
-      "status": "pending",
+      "status": "active",
       "title": "Live check (manual, user present)",
       "total_tasks": 2
     }
@@ -102,6 +105,31 @@
       },
       "went_well": [
         "Per-shot thumbnails keyed by the server's returned n; Node VM driver drives the real drawer click listener for the delete path"
+      ]
+    },
+    "obs_hud_capture_followups_backlog#7": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "HUD fake-DOM drivers return null from querySelector, so DOM insertion (insertAdjacentHTML) needs a Chrome-gated test; and the create route is /observation (singular), not /observations"
+      ],
+      "milestone_index": 7,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Async HUD actions (capture) must snapshot dialog state (editingId + a generation counter) at start and discard on change; never append to innerHTML inside updateUi, which runs per recorded event"
+      ],
+      "steps": 48,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "New hud_attach.js wraps core functions instead of growing the 298-line hud_core/hud_drawer; an independent reviewer caught a pending-shot race and a per-event re-render before commit"
       ]
     }
   },

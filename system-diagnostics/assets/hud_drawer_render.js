@@ -170,8 +170,7 @@ H.drawerUi = {
       }
       h += '<div class="fh-row"><input type="text" class="fh-input" data-da="rel-input" list="' + H.htmlEsc(listId) + '" placeholder="Link OBS-NNN..." style="min-height:0;width:auto;flex:1;padding:4px 6px">' +
         '<datalist id="' + H.htmlEsc(listId) + '" data-da="rel-datalist">' + opts.join('') + '</datalist>' +
-        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button>' +
-        '<button type="button" class="fh-btn" data-da="link-new" data-id="' + H.htmlEsc(it.id) + '" title="Open Debug Observation pre-linked to ' + H.htmlEsc(it.id) + '">Link New</button></div>' +
+        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button></div>' +
         '<div class="fh-muted" data-da="rel-preview"></div>';
     }
     return h;
@@ -224,9 +223,7 @@ H.drawerUi = {
       h += '<div class="fh-row">';
       h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '">' + (dirty ? 'Save *' : 'Save') + '</button>';
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '">Open</button>';
-      h += '<button type="button" class="fh-btn" data-da="attach-pick" data-id="' + idEsc + '">' + (H.activePicks().length ? 'Attach Pick' : 'Pick & Attach') + '</button>';
-      h += '<button type="button" class="fh-btn" data-da="capture" data-id="' + idEsc + '">Capture</button>';
-      h += '<button type="button" class="fh-btn" data-da="capture-full" data-id="' + idEsc + '">Full page</button>';
+      h += H.cardAttachMenu(it.id);
       h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '">Attach Trace</button>';
       h += closed
         ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '">Reopen</button>'

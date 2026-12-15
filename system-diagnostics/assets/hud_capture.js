@@ -174,7 +174,7 @@ H.removeShotAction = function (id, n, say) {
     say(good ? 'Deleted shot ' + n + ' from ' + id : 'Delete shot failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error'), good);
   });
 };
-var CAP_PICK_FIRST = 'Pick an element first: use Pick & Attach on this observation, then Capture (or use Full page)';
+var CAP_PICK_FIRST = 'Pick an element first: Attach > Pick element (or Pick in the dialog), then Attach > Capture picked (or Full page)';
 function capPicked(item) {
   return (item && item.elements && item.elements.length) ? item.elements : ((item && item.selector) ? [{ selector: item.selector }] : []);
 }
@@ -205,22 +205,35 @@ function capUpload(id, res) {
     return send(body);
   });
 }
-// Resolves {http, count, tier, message}: http 201 when every upload succeeded; HUD chrome is hidden while the DOM is cloned.
-H.captureObservation = function (item, full) {
-  var id = item && item.id, targets = full ? [null] : capResolve(item), hud = H.panelEl, prev = hud ? hud.style.visibility : '', last = { http: 201 }, chain;
-  if (!id) return Promise.resolve({ http: 0, message: 'No observation to attach to' });
-  if (!full && !capPicked(item).length) return Promise.resolve({ http: 0, message: CAP_PICK_FIRST });
-  if (!targets.length) return Promise.resolve({ http: 0, message: 'Picked element not found on this page (navigate to ' + (item.page_path || 'its page') + ')' });
+// Resolves {results, message}: captures without uploading (no id needed); HUD chrome is hidden while the DOM is cloned.
+H.captureShots = function (item, full) {
+  var targets = full ? [null] : capResolve(item), hud = H.panelEl, prev = hud ? hud.style.visibility : '', out = [], chain;
+  if (!full && !capPicked(item).length) return Promise.resolve({ results: [], message: CAP_PICK_FIRST });
+  if (!targets.length) return Promise.resolve({ results: [], message: 'Picked element not found on this page (navigate to ' + ((item && item.page_path) || 'its page') + ')' });
   if (hud) hud.style.visibility = 'hidden';
   chain = targets.reduce(function (p, t) {
-    return p.then(function () {
-      return H.capture(t, { full: full }).then(function (res) { return capUpload(id, res).then(function (r) { last = r; last.tier = res.tier; }); });
-    });
+    return p.then(function () { return H.capture(t, { full: full }).then(function (res) { out.push(res); }); });
   }, Promise.resolve());
   function restore() { if (hud) hud.style.visibility = prev; }
-  return chain.then(function () { restore(); last.count = targets.length; return last; }, function (e) {
+  return chain.then(function () { restore(); return { results: out }; }, function (e) {
     restore();
-    return { http: 0, message: 'Capture failed: ' + (e && e.message || 'error') };
+    return { results: [], message: 'Capture failed: ' + (e && e.message || 'error') };
+  });
+};
+// Resolves {http, count, tier, message}: uploads captured shots in order; http 201 only when every upload succeeded.
+H.uploadShots = function (id, results) {
+  var last = { http: 201 }, bad = null;
+  return results.reduce(function (p, res) {
+    return p.then(function () { return capUpload(id, res).then(function (r) { last = r; last.tier = res.tier; if (r.http !== 201 && !bad) bad = r; }); });
+  }, Promise.resolve()).then(function () { var r = bad || last; r.count = results.length; return r; }, function (e) {
+    return { http: 0, message: 'Upload failed: ' + (e && e.message || 'error') };
+  });
+};
+// Resolves {http, count, tier, message}: capture then upload to an existing observation.
+H.captureObservation = function (item, full) {
+  if (!item || !item.id) return Promise.resolve({ http: 0, message: 'No observation to attach to' });
+  return H.captureShots(item, full).then(function (c) {
+    return c.results.length ? H.uploadShots(item.id, c.results) : { http: 0, message: c.message };
   });
 };
 // Drawer button handler: say(text, refresh) reports progress and the outcome.
