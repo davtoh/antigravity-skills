@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -23,7 +22,7 @@ import observation_screenshots as SS  # noqa: E402
 import observation_store as S  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
 from cdp_transport import CDPSession, connect_ws  # noqa: E402
-from test_observation_hud_capture import _chrome_available, _serve, decode_gray  # noqa: E402
+from test_observation_hud_capture import _chrome_available, _serve, decode_gray, wait_debug_port  # noqa: E402
 
 SOLID_GRAY = 114  # grayscale of the fixture's solid (30, 140, 200) cross-origin image
 TOLERANCE = 15
@@ -38,17 +37,8 @@ class CdpCaptureE2E(unittest.TestCase):
         cls.proc = subprocess.Popen(
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
              "--no-first-run", "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        cls.port = cls._debug_port()
+        cls.port = wait_debug_port(cls.profile, cls.proc)
         asyncio.run(cls._open_fixture())
-
-    @classmethod
-    def _debug_port(cls):
-        marker = cls.profile / "DevToolsActivePort"
-        for _ in range(100):
-            if marker.exists() and marker.read_text().strip():
-                return int(marker.read_text().split()[0])
-            time.sleep(0.1)
-        raise unittest.SkipTest("Chrome did not expose a debug port")
 
     @classmethod
     async def _open_fixture(cls):

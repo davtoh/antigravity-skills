@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 import urllib.request
 import zlib
@@ -21,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
+from cdp_inspect import read_port_file  # noqa: E402
 from cdp_transport import CDPSession, connect_ws  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "capture_fixture.html"
@@ -32,6 +32,19 @@ def _chrome_available():
         return Path(find_chrome_executable()).exists()
     except Exception:
         return False
+
+
+def wait_debug_port(profile, proc, timeout_s=25.0):
+    """Debug port of a just-launched Chrome; stops Chrome and skips if none appears (tearDownClass does not run then).
+
+    Uses the production reader: on Windows the port file is briefly unreadable (PermissionError) while Chrome writes it.
+    """
+    found = asyncio.run(read_port_file(profile, timeout_s))
+    if found:
+        return found[0]
+    proc.terminate()
+    proc.wait(timeout=15)
+    raise unittest.SkipTest("Chrome did not expose a debug port")
 
 
 def _solid_png(w=200, h=100, rgb=(30, 140, 200)):
@@ -125,6 +138,28 @@ def _serve(cors):
     return srv
 
 
+class WaitDebugPortTests(unittest.TestCase):
+    """No Chrome needed: the port file is faked."""
+
+    def setUp(self):
+        self.profile = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.profile, True)
+
+    def test_retries_while_the_port_file_is_locked(self):
+        (self.profile / "DevToolsActivePort").touch()
+        proc = mock.Mock()
+        reads = [PermissionError(13, "Permission denied"), "", "9333\n/devtools/browser/x\n"]
+        with mock.patch.object(Path, "read_text", side_effect=reads):
+            self.assertEqual(wait_debug_port(self.profile, proc), 9333)
+        proc.terminate.assert_not_called()
+
+    def test_missing_port_stops_chrome_and_skips(self):
+        proc = mock.Mock()
+        with self.assertRaises(unittest.SkipTest):
+            wait_debug_port(self.profile, proc, timeout_s=0.1)
+        proc.terminate.assert_called_once()
+
+
 @unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")
 class HudCaptureTests(unittest.TestCase):
     @classmethod
@@ -135,17 +170,8 @@ class HudCaptureTests(unittest.TestCase):
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
              "--no-first-run", "--hide-scrollbars", "--autoplay-policy=no-user-gesture-required", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        cls.port = cls._debug_port()
+        cls.port = wait_debug_port(cls.profile, cls.proc)
         cls.hud_js = observation_assets.hud_bundle()
-
-    @classmethod
-    def _debug_port(cls):
-        marker = cls.profile / "DevToolsActivePort"
-        for _ in range(100):
-            if marker.exists() and marker.read_text().strip():
-                return int(marker.read_text().split()[0])
-            time.sleep(0.1)
-        raise unittest.SkipTest("Chrome did not expose a debug port")
 
     @classmethod
     def tearDownClass(cls):

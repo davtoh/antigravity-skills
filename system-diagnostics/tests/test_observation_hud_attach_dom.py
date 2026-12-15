@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -18,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
 from cdp_transport import CDPSession, connect_ws  # noqa: E402
-from test_observation_hud_capture import _chrome_available, _serve  # noqa: E402
+from test_observation_hud_capture import _chrome_available, _serve, wait_debug_port  # noqa: E402
 
 PROBE = """(async () => { const H = window.__FRONTIER_HUD__, p = H.panelEl, posts = [];
   H.rawFetch = (url, opts) => { posts.push((opts.method || 'GET') + ' ' + url); return Promise.resolve({ status: 200, json: () => Promise.resolve({ observations: [] }) }); };
@@ -41,14 +40,7 @@ class HudAttachDom(unittest.TestCase):
         cls.proc = subprocess.Popen(
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
              "--no-first-run", "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        marker = cls.profile / "DevToolsActivePort"
-        for _ in range(100):
-            if marker.exists() and marker.read_text().strip():
-                cls.port = int(marker.read_text().split()[0])
-                break
-            time.sleep(0.1)
-        else:
-            raise unittest.SkipTest("Chrome did not expose a debug port")
+        cls.port = wait_debug_port(cls.profile, cls.proc)
         cls.out = asyncio.run(cls._probe())
 
     @classmethod
