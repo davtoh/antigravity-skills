@@ -1,0 +1,51 @@
+{
+  "learn": {
+    "project": [],
+    "skill": [],
+    "tool_gaps": []
+  },
+  "milestones": {
+    "plan_layout_and_marking_plan#1": {
+      "completed_tasks": 0,
+      "status": "active",
+      "title": "Plan anatomy and init lint",
+      "total_tasks": 4
+    },
+    "plan_layout_and_marking_plan#2": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "backlog makes one milestone per item",
+      "total_tasks": 2
+    },
+    "plan_layout_and_marking_plan#3": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Status from checkboxes only",
+      "total_tasks": 4
+    },
+    "plan_layout_and_marking_plan#4": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "commit-hint points at the milestone to advance",
+      "total_tasks": 2
+    },
+    "plan_layout_and_marking_plan#5": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Approval box blocks advance",
+      "total_tasks": 2
+    },
+    "plan_layout_and_marking_plan#6": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Retrospective ledger-lag check and docs",
+      "total_tasks": 3
+    }
+  },
+  "plan_path": ".TODO/plan_layout_and_marking_plan.md",
+  "retrospectives": {},
+  "schema": 1,
+  "slug": "plan_layout_and_marking_plan",
+  "status": "in_progress",
+  "title": "Plan Layout and Marking: commit-sized milestones, init lint, derived status"
+}
