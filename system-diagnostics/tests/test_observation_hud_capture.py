@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -14,6 +15,7 @@ import urllib.request
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -153,10 +155,10 @@ class HudCaptureTests(unittest.TestCase):
         cls.cross.shutdown()
         shutil.rmtree(cls.profile, ignore_errors=True)
 
-    def _run(self, sel, full=False, dpr=1, xo="/xo.png", gate=True):
-        return asyncio.run(self._run_async(sel, full, dpr, xo, gate))
+    def _run(self, sel, full=False, dpr=1, xo="/xo.png", gate=True, probe=None):
+        return asyncio.run(self._run_async(sel, full, dpr, xo, gate, probe))
 
-    async def _run_async(self, sel, full, dpr, xo, gate):
+    async def _run_async(self, sel, full, dpr, xo, gate, probe=None):
         tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
         cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
         ev = lambda e: cdp.send("Runtime.evaluate", {"expression": e, "returnByValue": True, "awaitPromise": True})  # noqa: E731
@@ -173,6 +175,8 @@ class HudCaptureTests(unittest.TestCase):
         await asyncio.sleep(0.5)
         target = "null" if full else f"document.querySelector('{sel}')"
         res = await ev(f"(window.__FRONTIER_HUD__||{{}}).capture ? window.__FRONTIER_HUD__.capture({target},{{full:{str(full).lower()}}}) : 'no-hud'")
+        if probe:
+            return (await ev(probe))["result"].get("value")
         out = res["result"].get("value")
         base = None
         if isinstance(out, dict) and out.get("png"):
@@ -186,6 +190,18 @@ class HudCaptureTests(unittest.TestCase):
         out, base = self._run("#styled")
         self.assertEqual((out["tier"], out["failures"]), (1, []))
         assert_close(self, out, base)
+
+    def test_svg_root_has_a_single_xmlns(self):
+        """A duplicate xmlns is malformed XML: lenient Chrome parsers load it, strict ones fail with svg_decode_failed."""
+        spy = ("(()=>{const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');window.__svgs=[];"
+               "Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,get(){return d.get.call(this)},"
+               "set(v){if(String(v).startsWith('data:image/svg+xml'))window.__svgs.push(decodeURIComponent(v.slice(v.indexOf(',')+1)));d.set.call(this,v)}})})();")
+        with mock.patch.object(type(self), "hud_js", spy + self.hud_js):
+            svgs = self._run("#styled", probe="window.__svgs")
+        self.assertTrue(svgs, "no SVG was generated")
+        for svg in svgs:
+            root = re.search(r"<foreignObject[^>]*>(<[^>]*>)", svg).group(1)
+            self.assertEqual(root.count("xmlns="), 1, root[:200])
 
     def test_canvas_tier1(self):
         out, base = self._run("#cv")

@@ -71,8 +71,9 @@ function capSubtree(root, rect, full, opts, allowCors, acc) {
   capInline(root, clone);
   return capSwap(root, clone, win.devicePixelRatio || 1, allowCors, acc).then(function () {
     clone.style.margin = '0'; if (!full) clone.style.position = 'static';
+    // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
     var svg = '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' +
-      new win.XMLSerializer().serializeToString(clone).replace(/^<(\w+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"') + '</foreignObject></svg>';
+      new win.XMLSerializer().serializeToString(clone) + '</foreignObject></svg>';
     var img = new win.Image(), scale = capScale(w, h, win.devicePixelRatio || 1, opts.maxPixels || CAP_MAX_PIXELS);
     return new Promise(function (resolve, reject) {
       img.onload = function () {
