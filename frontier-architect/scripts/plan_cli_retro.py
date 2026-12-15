@@ -15,13 +15,22 @@ def _parse_hypotheses_arg(val: str) -> int:
     return max(1, len(clauses))
 
 
+class _HypothesesAction(argparse.Action):
+    """Store the count in ``hypotheses`` and keep descriptive text in ``hypotheses_text``."""
+
+    def __call__(self, parser: Any, namespace: argparse.Namespace, values: Any, option_string: str | None = None) -> None:
+        text = str(values).strip()
+        namespace.hypotheses = _parse_hypotheses_arg(text)
+        namespace.hypotheses_text = None if text.isdigit() else text
+
+
 def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> None:
     """Register the ``retrospective`` subcommand on plan_engine's subparsers."""
     p_retro = sub.add_parser("retrospective", parents=[plan_parent], help="Log retrospective telemetry")
     p_retro.add_argument("--milestone", type=int, help="Milestone index")
     p_retro.add_argument("--grade", default="A", help="Token Efficiency Grade (A-F)")
     p_retro.add_argument("--tri", help="Tool Reliability Index score (1-5 or tool=score)")
-    p_retro.add_argument("--hypotheses", type=_parse_hypotheses_arg, default=1, help="Hypotheses tested (int or summary string)")
+    p_retro.add_argument("--hypotheses", action=_HypothesesAction, default=1, help="Hypotheses tested (int or summary string; the text is kept)")
     p_retro.add_argument("--retries", type=int, default=None, help="Failed verification/test retries during milestone")
     p_retro.add_argument("--steps", type=int, default=None, help="Total conversation/turn steps taken for milestone")
     p_retro.add_argument("--cid", default=None, help="Conversation ID to auto-populate --steps and --retries from transcript")
@@ -30,7 +39,11 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--learn", "--learn-project", "--lesson", "--lessons", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
-    p_retro.add_argument("--went-well", "--worked", "--did-well", "--notes", "--summary", "--decisions", "--evidence", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
+    p_retro.add_argument("--went-well", "--worked", "--did-well", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
+    p_retro.add_argument("--went-wrong", default=None, help="What went wrong, or an explicit 'none'")
+    p_retro.add_argument("--better", default=None, help="The improved approach for --went-wrong, or 'none'")
+    p_retro.add_argument("--notes", "--summary", "--decisions", "--evidence", dest="notes", default=None, help="Neutral notes; never counted as something that went well")
+    p_retro.add_argument("--refuted-by", default=None, help="Amend the logged retrospective of --milestone: the later live check that disproved it")
 
 
 def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: str | None) -> None:
@@ -42,16 +55,21 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
         ("/learn candidate (skill)", "skill_learn_candidates"),
         ("Tool gap", "tool_gaps"),
         ("Went well", "went_well"),
+        ("Went wrong", "went_wrong"),
     )
     for label, key in pairs:
         if entry.get(key):
             print(f"  {label}: {entry[key][0]}")
+    if entry.get("notes"):
+        print(f"  Notes: {entry['notes']}")
     if scaffold_rel:
         print(f"  Learning scaffold: {scaffold_rel}")
     print("\n--- Turn-End Echo (Copy-Paste Into Final Response) ---")
     print("### Continuous Learning & Introspective Options")
     if entry.get("went_well"):
         print(f"- **What went well**: {entry['went_well'][0]}")
+    if entry.get("went_wrong"):
+        print(f"- **What went wrong, and a better approach**: {entry['went_wrong'][0]}")
     for label, key in (("project", "learn_candidates"), ("skill", "skill_learn_candidates")):
         if entry.get(key):
             print(f"- **`/learn` candidate ({label})**: {entry[key][0]}")

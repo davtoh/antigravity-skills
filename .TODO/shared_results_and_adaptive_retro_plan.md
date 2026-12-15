@@ -17,11 +17,11 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 2: Retros record what went wrong and promote what repeats
 
-- [ ] **frontier-architect/scripts/plan_cli_retro.py**: add `--went-wrong` and `--better` (the improved approach), both accepting an explicit `none`; move `--notes`, `--summary`, `--decisions` and `--evidence` to a neutral `notes` field; keep the `--hypotheses` text next to the count.
-- [ ] **frontier-architect/scripts/plan_retro_signals.py**: new module; when `--went-wrong` is missing, suggest entries from evidence (retries, audit failures, hook denials, refuted hypotheses, user corrections) and warn. Add `refuted_by` for a milestone that a later live check disproves.
-- [ ] **frontier-architect/scripts/retro_history.py**: `record` accepts practice tags as well as finding tags; `trend` proposes a tooling or rule fix for a problem seen twice, and proposes adopting a good practice seen twice. Proposals only; the user decides.
-- [ ] **frontier-architect/scripts/plan_scaffold.py**: show "What Went Wrong" with its better approach beside "What Went Well".
-- [ ] **frontier-architect/tests/test_retro_history.py**, **frontier-architect/tests/test_plan_retro_signals.py**: neutral notes never land in `went_well`; a retro with retries and no `--went-wrong` warns; a good practice seen twice is proposed for adoption.
+- [x] **frontier-architect/scripts/plan_cli_retro.py**: add `--went-wrong` and `--better` (the improved approach), both accepting an explicit `none`; move `--notes`, `--summary`, `--decisions` and `--evidence` to a neutral `notes` field; keep the `--hypotheses` text next to the count.
+- [x] **frontier-architect/scripts/plan_retro_signals.py**: new module; when `--went-wrong` is missing, suggest entries from evidence (retries, audit failures, hook denials, refuted hypotheses, user corrections) and warn. Add `refuted_by` for a milestone that a later live check disproves.
+- [x] **frontier-architect/scripts/retro_history.py**: `record` accepts practice tags as well as finding tags; `trend` proposes a tooling or rule fix for a problem seen twice, and proposes adopting a good practice seen twice. Proposals only; the user decides.
+- [x] **frontier-architect/scripts/plan_scaffold.py**: show "What Went Wrong" with its better approach beside "What Went Well".
+- [x] **frontier-architect/tests/test_retro_history.py**, **frontier-architect/tests/test_plan_retro_signals.py**: neutral notes never land in `went_well`; a retro with retries and no `--went-wrong` warns; a good practice seen twice is proposed for adoption.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"`
 

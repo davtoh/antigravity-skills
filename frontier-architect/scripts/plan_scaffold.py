@@ -23,6 +23,13 @@ def _build_health_alerts(d: dict[str, Any]) -> list[str]:
     return alerts
 
 
+_DIGEST_SECTIONS = (
+    ("What Went Well", "went_well"), ("What Went Wrong (and a better approach)", "went_wrong"),
+    ("Unresolved /learn candidates", "learn_candidates"), ("Skill & Tooling /learn candidates", "skill_learn_candidates"),
+    ("Tooling & Script Gaps", "tool_gaps"),
+)
+
+
 def format_digest(d: dict[str, Any]) -> str:
     """Render the digest as compact dual-axis markdown with /learn readiness and user-selectable commands."""
     done = sum(1 for m in d["milestones"] if m["status"] == "completed")
@@ -33,10 +40,8 @@ def format_digest(d: dict[str, Any]) -> str:
     alerts = _build_health_alerts(d)
     if alerts or d["escalations"]:
         lines += ["", "## Health Alerts"] + [f"- {a}" for a in alerts] + [f"- Escalated: {e}" for e in d["escalations"]]
-    lines += ["", "## What Went Well"] + ([f"- {i}" for i in d.get("went_well", [])] or ["- none"])
-    lines += ["", "## Unresolved /learn candidates"] + ([f"- {i}" for i in d["learn_candidates"]] or ["- none"])
-    lines += ["", "## Skill & Tooling /learn candidates"] + ([f"- {i}" for i in d.get("skill_learn_candidates", [])] or ["- none"])
-    lines += ["", "## Tooling & Script Gaps"] + ([f"- {i}" for i in d.get("tool_gaps", [])] or ["- none"])
+    for heading, key in _DIGEST_SECTIONS:
+        lines += ["", f"## {heading}"] + ([f"- {i}" for i in d.get(key, [])] or ["- none"])
     lines += ["", "## Escalated root causes (/app-debugger)"] + ([f"- {i}" for i in d["escalations"]] or ["- none"])
     if d["transcripts_unavailable"]:
         lines += ["", "## Transcripts", "- system-diagnostics not found; skipped telemetry."]

@@ -16,14 +16,14 @@
       "total_tasks": 6
     },
     "shared_results_and_adaptive_retro_plan#2": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 5,
+      "status": "completed",
       "title": "Retros record what went wrong and promote what repeats",
       "total_tasks": 5
     },
     "shared_results_and_adaptive_retro_plan#3": {
       "completed_tasks": 0,
-      "status": "pending",
+      "status": "active",
       "title": "Archived proposals stay in git",
       "total_tasks": 4
     },
@@ -61,6 +61,30 @@
       },
       "went_well": [
         "Reproducing the 9ae2708 change list first gave an exact regression fixture"
+      ]
+    },
+    "shared_results_and_adaptive_retro_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 5,
+        "token_efficiency": 5,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Keeping the problem and its better approach in one string survives rollup and dedupe without pairing logic"
+      ],
+      "went_wrong": [
+        "The first CI run came before the audit result was read, so a one-line function budget overrun forced a second full CI run | Better: Run the audit on changed files first and start CI only when it passes"
       ]
     }
   },

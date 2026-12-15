@@ -12,8 +12,8 @@ One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Lo
 - `PE next [<slug>]` — active milestone checklist and verifiers only.
 - `PE verify <slug> --command "<cmd>" [--timeout 180]` — run verifier (exit 124 on timeout).
 - `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — mark milestone done, emit commit snippet; never commit before it.
-- `PE retrospective <slug> --milestone N --grade A --cid <id> --steps N --retries R --tri "5,5,5,5" --hypotheses 1 --learn ... --skill-learn ... --tool-gap ...` — 4-D telemetry; run after `advance`, sequentially.
-- `PE retro-history trend|show|issues|record|corrective|close` — ledger; `record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings ...] [--metrics tag=val/total]`; `corrective --tag T --action "<d>"`; `retro-history close --tag T` (needs `clean_streak >= 2`; recurrences become `regressed`).
+- `PE retrospective <slug> --milestone N --grade A --cid <id> --steps N --retries R --tri "5,5,5,5" --hypotheses 1 --went-well ... --went-wrong "<what>|none" --better "<improved approach>" --learn ... --skill-learn ... --tool-gap ...` — 4-D telemetry; run after `advance`, sequentially.
+- `PE retro-history trend|show|issues|record|corrective|close` — ledger; `record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings ...] [--practices ...] [--metrics tag=val/total]`; `corrective --tag T --action "<d>"`; `retro-history close --tag T` (needs `clean_streak >= 2`; recurrences become `regressed`).
 - `PE digest <slug> --cids <id...> --backfill --write-scaffold` / `digest --all ...` — end-of-plan digest.
 - `PE reconcile [--apply]` — repair stale states. `PE plan-doctor [--fix header-sync|classify|stale-ledger|checkbox|all] [--undo <run_id|latest>] [--json]` — drift repair (dry run by default).
 - `PE lookup "<keyword_or_sha>"` — historical plans, SHAs, lessons.

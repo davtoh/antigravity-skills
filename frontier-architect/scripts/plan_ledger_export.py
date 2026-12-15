@@ -227,6 +227,7 @@ def render_outcome(doc: dict[str, Any]) -> str:
         tri = (r.get("tool_reliability_scores") or {}).get("overall")
         lines.append(f"- **Retrospective {key}:** grade {r.get('token_efficiency_grade')}, overall {tri}, retries {r.get('retries')}")
         lines += [f"  - Went well: {x}" for x in r.get("went_well") or []]
+        lines += [f"  - Went wrong: {x}" for x in r.get("went_wrong") or []]
         lines += [f"  - Tool gap: {x}" for x in r.get("tool_gaps") or []]
         lines += [f"  - `/learn` candidate: {x}" for x in r.get("learn_candidates") or []]
     return "\n".join(lines) + "\n"

@@ -20,7 +20,7 @@ def _merge_master_child_entry(rollup: dict[str, Any], manual: dict[str, Any]) ->
     merged = dict(rollup)
     if manual_cid := (manual.get("master_cid") or manual.get("cid")):
         merged["master_cid"] = manual_cid
-    for key in ("went_well", "learn_candidates", "skill_learn_candidates", "tool_gaps", "root_causes_escalated"):
+    for key in ("went_well", "went_wrong", "refuted_by", "learn_candidates", "skill_learn_candidates", "tool_gaps", "root_causes_escalated"):
         merged[key] = _merge_list_unique(rollup.get(key) or [], manual.get(key) or [])
     if manual.get("notes"):
         merged["notes"] = manual["notes"]
@@ -30,6 +30,9 @@ def _merge_master_child_entry(rollup: dict[str, Any], manual: dict[str, Any]) ->
 def _upsert_retro(entries: list[dict[str, Any]], entry: dict[str, Any], slug: str | None = None) -> None:
     """Replace an incomplete, same-CID, or child-rollup entry for the same milestone."""
     m_idx = entry.get("milestone_index")
+    prior = [o for o in entries if isinstance(o, dict) and o.get("milestone_index") == m_idx and (not slug or o.get("_slug") == slug)]
+    if refuted := _merge_list_unique([x for o in prior for x in o.get("refuted_by") or []], entry.get("refuted_by") or []):
+        entry["refuted_by"] = refuted  # re-logging a milestone must not erase a later live check
     new_cid = str(entry.get("cid") or "").lower()
     for i, old in enumerate(entries):
         if not isinstance(old, dict) or old.get("milestone_index") != m_idx:
@@ -62,7 +65,7 @@ def _build_rollup_entry(child_retros: list[dict[str, Any]], milestone_idx: int, 
         "hypotheses_tested": sum(int(r.get("hypotheses_tested") or 1) for r in child_retros),
         "root_causes_escalated": _collect("root_causes_escalated"), "learn_candidates": _collect("learn_candidates"),
         "skill_learn_candidates": _collect("skill_learn_candidates"), "tool_gaps": _collect("tool_gaps"),
-        "went_well": _collect("went_well"),
+        "went_well": _collect("went_well"), "went_wrong": _collect("went_wrong"), "refuted_by": _collect("refuted_by"),
         "retries": sum(int(r.get("retries") or 0) for r in child_retros),
         "steps": sum(int(r.get("steps") or 0) for r in child_retros), "child_slug": c_slug,
     }

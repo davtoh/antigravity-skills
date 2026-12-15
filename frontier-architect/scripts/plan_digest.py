@@ -20,6 +20,7 @@ from plan_learn_fold import fold_learning_proposals
 from plan_rollup import sync_and_rollup_plan
 from plan_transcripts import _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid, vendor_audit  # noqa: F401
 from plan_retro_integrity import _IGNORED_ESCALATIONS, _GRADE_ORDER, _clean_items, _grade_cap, _unresolved, _unresolved_skill_items, _worse, check_retro_integrity  # noqa: F401
+from plan_retro_signals import went_wrong_summary
 from plan_state import bootstrap_plan, get_frontier_dir, load_json, reconcile_pending_commits, resolve_plan_path, save_json
 from plan_state_io import patch_plan_state
 
@@ -236,7 +237,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
         "milestones": [{"index": m["index"], "title": m["title"], "status": m["status"], "sha": m.get("commit_sha")} for m in ps["milestones"]],
         "children": [c.get("slug") for c in (ps.get("child_plans") or {}).values()],
         "retro_entries": len(entries), "backfilled_entries": backfilled, "integrity_issues": check_retro_integrity(entries, completed_count, ps["slug"]),
-        "went_well": went_well, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
+        "went_well": went_well, "went_wrong": went_wrong_summary(entries), "learn_candidates": learns, "skill_learn_candidates": skill_learns,
         "tool_gaps": tool_gaps, "escalations": escalations,
         "latest_retro_at": max((str(e.get("timestamp") or "") for e in entries), default=""),
         "cids": _dedupe_cids([*entry_cids, *active_fcids]), "transcripts": rows, "transcripts_unavailable": rows is None,

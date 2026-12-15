@@ -68,19 +68,39 @@ def record_entry(root: Path, entry: dict[str, Any], force: bool = False) -> tupl
     return True, _write_entries(root, entries)
 
 
+def _scopes_by_tag(entries: list[dict[str, Any]], field: str) -> dict[str, list[str]]:
+    """Map each tag in ``field`` to the retros that reported it (a retro counts once per tag)."""
+    counts: dict[str, list[str]] = {}
+    for e in entries:
+        scope = str(e.get("scope") or e.get("date") or "unknown")
+        for tag in dict.fromkeys(str(t) for t in e.get(field) or []):
+            counts.setdefault(tag, []).append(scope)
+    return counts
+
+
+def build_proposals(findings: dict[str, list[str]], practices: dict[str, list[str]]) -> list[dict[str, Any]]:
+    """Proposals for tags seen in two or more retros. Nothing is applied: the user decides."""
+    kinds = (
+        ("fix", findings, "fix the shared tool or add a rule so it cannot recur"),
+        ("adopt", practices, "adopt it as a rule or a tool default"),
+    )
+    return [
+        {"kind": kind, "tag": tag, "count": len(scopes), "scopes": scopes, "proposal": text}
+        for kind, counts, text in kinds
+        for tag, scopes in sorted(counts.items(), key=lambda kv: (-len(kv[1]), kv[0])) if len(scopes) >= 2
+    ]
+
+
 def compute_trend(entries: list[dict[str, Any]], window: int = 5) -> dict[str, Any]:
     sliced = entries[-window:] if window > 0 else entries
-    counts: dict[str, list[str]] = {}
-    for e in sliced:
-        scope = str(e.get("scope") or e.get("date") or "unknown")
-        for tag in e.get("findings") or []:
-            counts.setdefault(str(tag), []).append(scope)
+    counts, practices = _scopes_by_tag(sliced, "findings"), _scopes_by_tag(sliced, "practices")
     escalations = sorted(
         [{"finding": tag, "count": len(scopes), "scopes": scopes} for tag, scopes in counts.items() if len(scopes) >= 2],
         key=lambda x: (-x["count"], x["finding"]),
     )
     freq = {k: len(v) for k, v in sorted(counts.items(), key=lambda kv: (-len(kv[1]), kv[0]))}
-    return {"window": window, "total_entries": len(entries), "inspected": len(sliced), "frequencies": freq, "escalations": escalations}
+    return {"window": window, "total_entries": len(entries), "inspected": len(sliced), "frequencies": freq, "escalations": escalations,
+            "practices": {k: len(v) for k, v in sorted(practices.items(), key=lambda kv: (-len(kv[1]), kv[0]))}, "proposals": build_proposals(counts, practices)}
 
 
 def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
@@ -91,6 +111,7 @@ def register_retro_history_parser(sub: Any, root_parent: argparse.ArgumentParser
     rec.add_argument("--scope", required=True, help="Retrospective scope/slug")
     rec.add_argument("--cids", nargs="+", required=True, help="Audited conversation IDs")
     rec.add_argument("--findings", nargs="*", default=[], help="Normalized defect/finding tags")
+    rec.add_argument("--practices", nargs="*", default=[], help="Normalized tags for practices that worked well")
     rec.add_argument("--metrics", nargs="*", default=[], help="Per-finding baseline metrics (e.g. cli_ergonomics_gap=5/11)")
     rec.add_argument("--steps-avg", type=float, default=None, help="Mean execution steps")
     rec.add_argument("--fails-avg", type=float, default=None, help="Mean execution failures")
@@ -144,6 +165,7 @@ def _cmd_record(root: Path, args: argparse.Namespace) -> int:
         "scope": args.scope,
         "cids": _split_tokens(args.cids),
         "findings": _split_tokens(args.findings),
+        "practices": _split_tokens(args.practices),
         "steps_avg": args.steps_avg,
         "fails_avg": args.fails_avg,
         "notes": args.notes,
@@ -171,7 +193,7 @@ def _cmd_show(root: Path, args: argparse.Namespace) -> int:
         return 0
     for e in entries:
         tags = ", ".join(e.get("findings") or []) or "-"
-        print(f"{e.get('date', '?')} | {e.get('scope', '?')} | cids={len(e.get('cids') or [])} | steps={e.get('steps_avg')} | fails={e.get('fails_avg')} | findings=[{tags}]")
+        print(f"{e.get('date', '?')} | {e.get('scope', '?')} | cids={len(e.get('cids') or [])} | steps={e.get('steps_avg')} | fails={e.get('fails_avg')} | findings=[{tags}] | practices=[{', '.join(e.get('practices') or []) or '-'}]")
     return 0
 
 
@@ -189,6 +211,12 @@ def _cmd_trend(root: Path, args: argparse.Namespace) -> int:
         for tag, cnt in report["frequencies"].items():
             flag = "  ESCALATE (recurrence >= 2: fix SSOT tool or recipe rule)" if cnt >= 2 else ""
             print(f"  {tag:<32} {cnt}{flag}")
+    for tag, cnt in report["practices"].items():
+        print(f"  + {tag:<30} {cnt}  (practice)")
+    if report["proposals"]:
+        print("[retro_history] Proposals (nothing is applied; you decide):")
+        for p in report["proposals"]:
+            print(f"  [{p['kind']}] {p['tag']} ({p['count']}x: {', '.join(p['scopes'])}): {p['proposal']}")
     if active_issues:
         print(f"[retro_history] Active tracked issues ({len(active_issues)}):")
         for ln in format_issues_lines(active_issues):
