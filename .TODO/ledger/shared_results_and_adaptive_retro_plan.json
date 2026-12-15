@@ -1,0 +1,45 @@
+{
+  "learn": {
+    "project": [],
+    "skill": [],
+    "tool_gaps": []
+  },
+  "milestones": {
+    "shared_results_and_adaptive_retro_plan#1": {
+      "completed_tasks": 0,
+      "status": "active",
+      "title": "Commit messages that name the right plan and repeat nothing",
+      "total_tasks": 6
+    },
+    "shared_results_and_adaptive_retro_plan#2": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Retros record what went wrong and promote what repeats",
+      "total_tasks": 5
+    },
+    "shared_results_and_adaptive_retro_plan#3": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Archived proposals stay in git",
+      "total_tasks": 4
+    },
+    "shared_results_and_adaptive_retro_plan#4": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Slim ledger that shares results across machines",
+      "total_tasks": 5
+    },
+    "shared_results_and_adaptive_retro_plan#5": {
+      "completed_tasks": 0,
+      "status": "pending",
+      "title": "Retro checks that catch this class of problem",
+      "total_tasks": 4
+    }
+  },
+  "plan_path": ".TODO/shared_results_and_adaptive_retro_plan.md",
+  "retrospectives": {},
+  "schema": 1,
+  "slug": "shared_results_and_adaptive_retro_plan",
+  "status": "in_progress",
+  "title": "Shared Results and Adaptive Retro: one source per fact, honest commit hints, retros that learn from mistakes"
+}
