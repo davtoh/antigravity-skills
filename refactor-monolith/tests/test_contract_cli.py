@@ -17,6 +17,21 @@ from scripts.contract_snapshot import main
 from scripts.auxiliary_tool_bridge import _parse_cdp_output
 from scripts.audit_reporters import preview_split, inspect_sections
 
+import os  # noqa: E402
+from unittest import mock  # noqa: E402
+
+# Keep the suite off the host: never probe real localhost dev ports (macOS AirPlay answers on :5000).
+_NO_PORT_PROBE = mock.patch.dict(os.environ, {"FRONTIER_NO_PORT_PROBE": "1"})
+
+
+def setUpModule():
+    _NO_PORT_PROBE.start()
+
+
+def tearDownModule():
+    _NO_PORT_PROBE.stop()
+
+
 class TestContractCliCommands(unittest.TestCase):
     def test_probe_tools_cli(self):
         with tempfile.TemporaryDirectory() as tmp:

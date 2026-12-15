@@ -68,6 +68,14 @@ class TestAuxiliaryBridgeEdgeCases(unittest.TestCase):
             with mock.patch("subprocess.run", side_effect=Exception("no docker")):
                 self.assertEqual(auto_detect_container(), "")
 
+    def test_auto_detect_app_url_skips_airplay_and_honors_opt_out(self):
+        airplay = urllib.error.HTTPError("url", 403, "Forbidden", {"Server": "AirTunes/960.13.25"}, None)
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch("urllib.request.urlopen", side_effect=airplay):
+            self.assertEqual(auto_detect_app_url(), "")
+        with mock.patch.dict(os.environ, {"FRONTIER_NO_PORT_PROBE": "1"}, clear=True), mock.patch("urllib.request.urlopen") as op:
+            self.assertEqual(auto_detect_app_url(), "")
+            op.assert_not_called()
+
     def test_auto_detect_app_url_env_and_ports(self):
         with mock.patch.dict(os.environ, {"APP_URL": "http://example.com:9000"}):
             self.assertEqual(auto_detect_app_url(), "http://example.com:9000")

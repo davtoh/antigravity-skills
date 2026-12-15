@@ -8,10 +8,10 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 95 | 15086 |
+| `system-diagnostics` | 95 | 15104 |
 | `frontier-architect` | 32 | 5032 |
 | `app-debugger` | 1 | 111 |
-| `refactor-monolith` | 19 | 3546 |
+| `refactor-monolith` | 19 | 3556 |
 
 Largest scripts (budget: 350 warn, 500 hard): `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335, `system-diagnostics/scripts/observation_store.py` 331, `system-diagnostics/scripts/cross_module_rules.py` 330, `system-diagnostics/scripts/surface_contracts.py` 330.
 
