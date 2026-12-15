@@ -66,7 +66,7 @@ class LedgerExportTests(unittest.TestCase):
             self.assertFalse(le.export_plan(self.root, "p"))
         self.assertFalse(le.export_plan(self.root, "missing"))
 
-    def test_global_export_spikes_and_folded(self) -> None:
+    def test_global_export_spikes_without_folded_learn(self) -> None:
         (self.root / ".TODO").mkdir(exist_ok=True)
         self.assertFalse(le.export_global(self.root))
         sd = self.root / ".frontier" / "spikes" / "s"
@@ -75,6 +75,14 @@ class LedgerExportTests(unittest.TestCase):
         self.assertTrue(le.export_global(self.root))
         doc = json.loads((self.root / ".TODO" / "ledger" / "_global.json").read_text(encoding="utf-8"))
         self.assertEqual(doc["spikes"], [{"slug": "s", "verdict": "pass"}])
+        self.assertNotIn("folded_learn", doc)
+
+    def test_global_export_refreshes_old_file_without_spikes(self) -> None:
+        out = self.root / ".TODO" / "ledger" / "_global.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"schema": 1, "spikes": [], "folded_learn": "old"}), encoding="utf-8")
+        self.assertTrue(le.export_global(self.root))
+        self.assertEqual(json.loads(out.read_text(encoding="utf-8")), {"schema": 1, "spikes": []})
 
     def test_plan_status_ignores_ledger_dir(self) -> None:
         (self.root / ".TODO").mkdir(exist_ok=True)

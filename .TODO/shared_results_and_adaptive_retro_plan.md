@@ -27,10 +27,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 ## Milestone 3: Archived proposals stay in git
 
-- [ ] **.TODO/.gitignore**: add `!archive/` and `!archive/*.md`; check the 15 ignored proposals for home paths, emails and secrets before they are added.
-- [ ] **frontier-architect/scripts/plan_ledger_export.py**: drop `folded_learn` from `_global.json`; the archived file is the record.
-- [ ] **frontier-architect/scripts/plan_learn_fold.py**: warn when the archive destination is ignored by git.
-- [ ] **frontier-architect/tests/test_plan_learn_fold.py**: temp git repo where archiving a tracked proposal shows as a rename, and the ignored case warns.
+- [x] **.TODO/.gitignore**: add `!archive/` and `!archive/*.md`; check the 15 ignored proposals for home paths, emails and secrets before they are added.
+- [x] **frontier-architect/scripts/plan_ledger_export.py**: drop `folded_learn` from `_global.json`; the archived file is the record.
+- [x] **frontier-architect/scripts/plan_learn_fold.py**: warn when the archive destination is ignored by git.
+- [x] **frontier-architect/tests/test_plan_learn_fold.py**: temp git repo where archiving a tracked proposal shows as a rename, and the ignored case warns.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_*.py"`
 

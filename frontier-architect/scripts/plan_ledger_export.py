@@ -85,14 +85,12 @@ def build_plan_doc(root: Path, slug: str) -> dict[str, Any] | None:
 
 
 def build_global_doc(root: Path) -> dict[str, Any]:
-    """SPIKE specs/verdicts and folded /learn text."""
+    """SPIKE specs/verdicts. Folded proposals are not copied here: ``.TODO/archive/*.md`` is their record."""
     spikes = []
     for sp in sorted((root / ".frontier" / "spikes").glob("*/state.json")):
         if isinstance(s := _read_json(sp), dict):
             spikes.append(strip(s))
-    folded = root / ".frontier" / "learn_folded.md"
-    text = folded.read_text(encoding="utf-8").replace("\r\n", "\n") if folded.is_file() else ""
-    return {"schema": SCHEMA, "spikes": spikes, "folded_learn": text}
+    return {"schema": SCHEMA, "spikes": spikes}
 
 
 def export_plan(root: Path, slug: str) -> bool:
@@ -102,11 +100,11 @@ def export_plan(root: Path, slug: str) -> bool:
 
 
 def export_global(root: Path) -> bool:
-    """Write ``.TODO/ledger/_global.json`` when SPIKE or folded-learn data exists and ``.TODO/`` already exists."""
+    """Write ``.TODO/ledger/_global.json`` when SPIKE data exists, or to refresh a file written earlier. Needs ``.TODO/``."""
     if not (root / ".TODO").is_dir():
         return False
-    doc = build_global_doc(root)
-    return bool(doc["spikes"] or doc["folded_learn"]) and write_if_changed(root / LEDGER_DIR / "_global.json", doc)
+    doc, out = build_global_doc(root), root / LEDGER_DIR / "_global.json"
+    return (bool(doc["spikes"]) or out.is_file()) and write_if_changed(out, doc)
 
 
 def _state_from_doc(doc: dict[str, Any]) -> dict[str, Any]:

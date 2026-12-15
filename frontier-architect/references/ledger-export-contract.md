@@ -7,7 +7,7 @@
 | File | Content |
 | :--- | :--- |
 | `.TODO/ledger/<slug>.json` | One plan: status, milestones, retrospectives, learn items |
-| `.TODO/ledger/_global.json` | SPIKE specs and verdicts, folded `/learn` text |
+| `.TODO/ledger/_global.json` | SPIKE specs and verdicts (folded proposals live only in `.TODO/archive/*.md`) |
 
 `.TODO/ledger/` holds JSON only. `discover` and `plan-status` never list it as a plan.
 
