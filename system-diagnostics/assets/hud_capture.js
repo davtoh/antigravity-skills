@@ -158,8 +158,22 @@ H.capture = function (target, opts) {
     });
   });
 };
-/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep a memory-only thumbnail. */
+/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep memory-only thumbnails.
+   H.capThumbs[id][n] = data URL of shot n (OBS-007: each upload adds a shot, so thumbnails are per shot, never replaced). */
 H.capThumbs = {};
+H.deleteShot = function (id, n) {
+  return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot/' + encodeURIComponent(String(n)), 'DELETE').then(function (r) {
+    if (r && r.http === 200 && H.capThumbs[id]) delete H.capThumbs[id][n];
+    return r;
+  });
+};
+// Drawer x on a shot chip: say(text, refresh) reports the outcome; a failed delete keeps the thumbnail and the list.
+H.removeShotAction = function (id, n, say) {
+  H.deleteShot(id, n).then(function (r) {
+    var good = !!(r && r.http === 200);
+    say(good ? 'Deleted shot ' + n + ' from ' + id : 'Delete shot failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error'), good);
+  });
+};
 var CAP_PICK_FIRST = 'Pick an element first: use Pick & Attach on this observation, then Capture (or use Full page)';
 function capPicked(item) {
   return (item && item.elements && item.elements.length) ? item.elements : ((item && item.selector) ? [{ selector: item.selector }] : []);
@@ -179,7 +193,7 @@ function capUpload(id, res) {
   if (res.capture_failed) body.capture_failed = res.capture_failed;
   function send(b) {
     return H.req(url, 'POST', b).then(function (r) {
-      if (res.png && r.http === 201) H.capThumbs[id] = res.png;
+      if (res.png && r.http === 201 && r.n != null) (H.capThumbs[id] = H.capThumbs[id] || {})[r.n] = res.png;
       return r;
     });
   }

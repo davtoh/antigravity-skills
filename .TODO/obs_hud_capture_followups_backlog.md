@@ -41,8 +41,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 6: Shot list in the drawer (OBS-007, UI half)
 
-- [ ] **system-diagnostics/assets/hud_drawer.js**: list every shot of an observation (tier badge, thumbnail, an x per shot); a new attach adds a shot instead of replacing the previous one; the x calls the Milestone 2 DELETE route.
-- [ ] **system-diagnostics/tests/**: HUD test for add-not-replace and delete.
+- [x] **system-diagnostics/assets/hud_drawer.js**: list every shot of an observation (tier badge, thumbnail, an x per shot); a new attach adds a shot instead of replacing the previous one; the x calls the Milestone 2 DELETE route.
+- [x] **system-diagnostics/tests/**: HUD test for add-not-replace and delete.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

@@ -1,7 +1,8 @@
 {
   "learn": {
     "project": [
-      "Record e.message for plain Errors; e.name 'Error' hid svg_decode_failed in OBS-005"
+      "Record e.message for plain Errors; e.name 'Error' hid svg_decode_failed in OBS-005",
+      "test_observation_hud.py caps each HUD asset at 300 lines (stricter than the 350 repo budget); check wc -l before adding to hud_drawer.js and put handlers in the owning module (captureAction/removeShotAction say-callback pattern)"
     ],
     "skill": [],
     "tool_gaps": [
@@ -40,14 +41,14 @@
       "total_tasks": 2
     },
     "obs_hud_capture_followups_backlog#6": {
-      "completed_tasks": 0,
-      "status": "active",
+      "completed_tasks": 2,
+      "status": "completed",
       "title": "Shot list in the drawer (OBS-007, UI half)",
       "total_tasks": 2
     },
     "obs_hud_capture_followups_backlog#7": {
       "completed_tasks": 0,
-      "status": "pending",
+      "status": "active",
       "title": "Attach menu and placement (OBS-008, OBS-003 \"Link New\" duplicate)",
       "total_tasks": 3
     },
@@ -82,6 +83,25 @@
       },
       "went_well": [
         "Pre-fix run of the new test reproduced tier 5 deterministically"
+      ]
+    },
+    "obs_hud_capture_followups_backlog#6": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "test_observation_hud.py caps each HUD asset at 300 lines (stricter than the 350 repo budget); check wc -l before adding to hud_drawer.js and put handlers in the owning module (captureAction/removeShotAction say-callback pattern)"
+      ],
+      "milestone_index": 6,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 20,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Per-shot thumbnails keyed by the server's returned n; Node VM driver drives the real drawer click listener for the delete path"
       ]
     }
   },

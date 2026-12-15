@@ -189,6 +189,7 @@ function handleDrawerAction(d, act, id, btn) {
       H.pick();
     }
   } else if (act === 'capture' || act === 'capture-full') { H.captureAction(item, act === 'capture-full', function (t, again) { setStatus(d, t); if (again) H.refreshDrawer(true); });
+  } else if (act === 'remove-shot') { H.removeShotAction(id, btn.getAttribute('data-n'), function (t, again) { setStatus(d, t); if (again) H.refreshDrawer(true); });
   } else if (act === 'remove-el' && item) {
     var idx = parseInt(btn.getAttribute('data-idx'), 10), curEls = H.drawerUi.elementsFor(item).slice();
     if (idx >= 0 && idx < curEls.length) curEls.splice(idx, 1);
@@ -241,11 +242,8 @@ function handleDrawerAction(d, act, id, btn) {
       setStatus(d, 'Reopened ' + id);
       H.refreshDrawer(true);
     });
-  } else if (act === 'delete') {
-    drawerState.confirmDeleteId = id;
-    H.drawerUi.renderList(d, drawerState);
-  } else if (act === 'delete-cancel') {
-    drawerState.confirmDeleteId = null;
+  } else if (act === 'delete' || act === 'delete-cancel') {
+    drawerState.confirmDeleteId = act === 'delete' ? id : null;
     H.drawerUi.renderList(d, drawerState);
   } else if (act === 'delete-confirm') {
     drawerState.confirmDeleteId = null;

@@ -111,18 +111,20 @@ H.drawerUi = {
     }
     return h + '</div>';
   },
-  renderShots: function (it) {
-    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumb = H.capThumbs && H.capThumbs[it.id], i, h = '';
+  /* OBS-007: one chip per shot (tier badge, thumbnail when captured in this tab, x to delete when the card is open). */
+  renderShots: function (it, open) {
+    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, h = '';
     if (!shots.length) return '';
     h += '<div class="fh-chips" data-da="shots">';
     for (i = 0; i < shots.length; i++) {
-      h += '<span class="fh-chip" data-da="shot-chip" title="' + H.htmlEsc(shots[i].path || shots[i].capture_failed || 'placeholder') + '">' +
-        '<span class="fh-chip-label">Shot ' + H.htmlEsc(String(shots[i].n)) + ': tier ' + H.htmlEsc(String(shots[i].tier)) +
-        (shots[i].path ? '' : ' (no image)') + '</span></span>';
+      s = shots[i]; n = H.htmlEsc(String(s.n));
+      h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '" title="' + H.htmlEsc(s.path || s.capture_failed || 'placeholder') + '">' +
+        '<span class="fh-chip" data-da="shot-tier" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
+        (thumbs[s.n] ? '<img data-da="shot-thumb" alt="Shot ' + n + '" src="' + H.htmlEsc(thumbs[s.n]) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
+        '<span class="fh-chip-label">Shot ' + n + (s.path ? '' : ' (no image)') + '</span>' +
+        (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-shot" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="Delete shot ' + n + '">x</button>' : '') + '</span>';
     }
-    h += '</div>';
-    if (thumb) h += '<img data-da="shot-thumb" alt="Latest capture" src="' + H.htmlEsc(thumb) + '" style="max-width:100%;max-height:96px;border:1px solid #475569;border-radius:4px">';
-    return h;
+    return h + '</div>';
   },
   renderTrace: function (it, open) {
     var rid = it && it.recording_id, w = it && it.window, trs = (it && Array.isArray(it.traces)) ? it.traces : [], j, th = '', t;
@@ -208,7 +210,7 @@ H.drawerUi = {
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
-    h += H.drawerUi.renderShots(it);
+    h += H.drawerUi.renderShots(it, open);
     h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
