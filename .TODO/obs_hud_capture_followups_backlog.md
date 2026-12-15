@@ -57,7 +57,7 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 8: Live check (manual, user present)
 
-- [ ] **.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md**: with the restarted sidecar, capture a cross-origin course image (record which tier wins), a video and a full page, and record the results; anything not run stays UNVERIFIED.
-- [ ] **OBS-005 to OBS-009**: resolve each addressed observation with `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha> --path .`, then confirm none dangle with `diagnose.py observations list --path .`.
+- [x] **.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md**: with the restarted sidecar, capture a cross-origin course image (record which tier wins), a video and a full page, and record the results; anything not run stays UNVERIFIED.
+- [x] **OBS-005 to OBS-009**: resolve each addressed observation with `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha> --path .`, then confirm none dangle with `diagnose.py observations list --path .`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
