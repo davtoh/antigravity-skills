@@ -14,7 +14,7 @@ _OBS_ACTIVE_STATUSES = ("open", "triaged", "in_progress")
 _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 
 
-from plan_commit_hint import build_commit_suggestion, with_trailers
+from plan_commit_hint import build_commit_suggestion, with_subject_first, with_trailers
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
 
@@ -305,7 +305,7 @@ def print_advance_summary(
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
     if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
-        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; the block is the whole commit, run from the repo root, do not rewrite it):\n{block}")
+        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; first line = short message on its own, block = the whole commit, run from the repo root, do not rewrite either):\n{with_subject_first(block)}")
 
 
 def print_child_init_gate(ps: dict[str, Any]) -> None:

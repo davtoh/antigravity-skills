@@ -36,7 +36,7 @@ One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Lo
 
 - `DG changelog add --title T --type feat --summary S --verify "<cmd>" --path .` — CHANGELOG entry plus commit snippet.
 - `DG changelog pr-description --base main --recent 5 --path . [--branch R --copy]`.
-- `DG commit-hint --root . --title "<imperative>" --verify "<cmd>" [--plan F] [--json]` — read-only Suggested Commit.
+- `DG commit-hint --root . --title "<imperative>" --verify "<cmd>" [--why "<reason>"] [--plan F] [--json]` — read-only Suggested Commit.
 - `DG expose [--install [--bin-dir D] [--add-path] [--git-alias] | --uninstall]` — PATH shims; inspect-only by default.
 - `DG package-skill all --out dist/` — standalone `.skill` archives.
 

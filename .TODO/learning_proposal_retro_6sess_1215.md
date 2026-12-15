@@ -39,7 +39,7 @@ Prior retro closure:
 | 3 | `--hypotheses "... (refuted live) ..."` keeps only a count. The text "refuted live" was dropped. | tooling bug | `plan_cli_retro.py:9`; M8 retro stores `hypotheses_tested: 2` | B |
 | 4 | `commit-hint` uses the first changed `.TODO/*.md` as the plan, even a deleted file or a learning proposal. | tooling bug | Reproduced: `Plan: .TODO/learning_proposal_ledger_overwrite.md`, as in `9ae2708` | A |
 | 5 | `commit-hint` adds `Plan-Milestone: <slug>#<active>` to commits that do not finish that milestone. | tooling bug | `resolve_sha(plan_layout_and_marking_plan, 1)` returns `8ef2d1d`, the registration commit of a plan at 0/17. Low impact today: only tests call `resolve_sha`. | A |
-| 6 | `advance` recorded the wrong commit for M5 (`47eae8a`, really `69f29fe`) and M8 (`974893c`, which is M7). | tooling bug | `.frontier/plans/obs_hud_capture_followups_backlog/state.json` | A |
+| 6 | The milestone lookup did not know the `[M5/8]` subject and fell back to HEAD, so M5 shows `47eae8a` instead of `69f29fe`. (Corrected during Milestone 1: M8 showing `974893c` is intended, it had no code changes.) | tooling bug | `.frontier/plans/obs_hud_capture_followups_backlog/state.json` | A |
 | 7 | `commit-hint` labels plan-only changes `feat(TODO)` because the ledger `.json` is not `.md`. | tooling bug | `8ef2d1d`, `9ae2708` | A |
 | 8 | Archiving a proposal looks like a deletion: `digest --backfill` moves it to `.TODO/archive/`, which `.TODO/.gitignore` ignores. | tooling bug | `plan_learn_fold.py:56`; 15 ignored proposals in the archive | C |
 | 9 | Folding keeps at most 5 lines, and only from headings starting with Decisions/Proposed/Proposals. Several folded entries are a bare title. | tooling bug | `_global.json`, for example `retro_5sess_pr11_1203` | C |
@@ -85,7 +85,7 @@ Options:
   it is among them; otherwise print no plan.
 - `Plan-Milestone` comes only from `advance`, where the milestone is really finished.
 - Plan-only changes become `docs(<plan>)`.
-- `advance` stops recording HEAD as the milestone's commit when the work is not committed yet.
+- The milestone lookup recognises the `[M<i>/<n>]` subject, so later commits are no longer credited.
 - Message shape: subject, an optional "why" body, then `Verification:` and (from `advance`) `Plan-Milestone:`. No file list,
   no copied checkbox text, no `Plan:` or `Milestone Status:` lines, since the subject and trailer already say both.
 - Subject-only copy: print the subject on its own first, and let `resolve_sha` fall back to the `[M7/8]` subject so nothing

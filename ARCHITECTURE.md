@@ -8,8 +8,8 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 95 | 15104 |
-| `frontier-architect` | 32 | 5032 |
+| `system-diagnostics` | 95 | 15129 |
+| `frontier-architect` | 32 | 5047 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
 
@@ -124,7 +124,7 @@ The HTTP **wire contract v1** (routes under `/api/diagnostics`, env `FRONTIER_DE
 
 Plan: `.TODO/ledger_export_and_migration_survival_plan.md`. `.frontier/` is git-ignored, so plan state used to die with the machine. Every ledger write now mirrors state into tracked `.TODO/ledger/<slug>.json` (`plan_ledger_export.py`; schema and strip rules in `frontier-architect/references/ledger-export-contract.md`; deterministic, no timestamps, SHAs or absolute paths, unchanged bytes are not rewritten).
 - **Restore:** `status`/`next`/`continue`/`plan-status` call `hydrate_missing`: a missing local ledger is rebuilt from the export; an existing one is never overwritten (a differing copy only warns). Malformed exports are skipped.
-- **SHAs:** not exported. `plan_commit_resolve.resolve_sha` re-derives them from the `Plan-Milestone: <slug>#<n>` commit trailer (rebase/amend safe).
+- **SHAs:** not exported. `plan_commit_resolve.resolve_sha` re-derives them from the `type(<plan>): [M<i>/<n>]` subject, then the `Plan-Milestone: <slug>#<n>` trailer (rebase/amend safe; the short message alone is enough).
 - **Squash-trailer check (run 2026-12-11, local `git merge --squash` + commit from `SQUASH_MSG`):** git indents the squashed body by 4 spaces, so `--grep='^Plan-Milestone: ...'` does **not** match and the result is `unresolved`, never a wrong SHA. GitHub's squash-merge body was **not** tested (UNVERIFIED).
 - **Backfill:** `plan_ledger_export.py --backfill N` infers `slug#<i>` completion from the last N `[M<i>/<n>]` commit subjects plus the plan file's milestone headings (source `git-subject`); scopes with no plan in `.TODO/` are skipped.
 - **Rendered Outcome:** a plan's `## Outcome` body between `BEGIN/END GENERATED: outcome` markers is rendered from its export (`--write`). `step_6_hygiene_and_integration.md` now uses it; its hand-written per-task notes were replaced by the rendered summary.

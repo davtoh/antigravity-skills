@@ -6,12 +6,12 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Share results 
 
 ## Milestone 1: Commit messages that name the right plan and repeat nothing
 
-- [ ] **system-diagnostics/scripts/commit_hint.py**: choose the plan from changed `.TODO/*.md` files that still exist and are not `learning_proposal*`; one left: use it; several: the active plan from `.frontier/state.json` if it is among them, else none. Never emit `Plan-Milestone`. Plan-only changes become `docs(<plan>)`.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: print the subject alone first, then the full heredoc: subject, optional `--why` text, `Verification:`. Drop the file list, `Plan:` and `Milestone Status:`.
-- [ ] **frontier-architect/scripts/plan_commit_hint.py**: same shape for `advance`, keeping `Plan-Milestone`; stop copying checkbox text into the body.
-- [ ] **frontier-architect/scripts/plan_commit_resolve.py**: `resolve_sha` falls back to the `[M<i>/<n>]` subject when the trailer is missing; `advance` must not record HEAD as the milestone's commit while the work is uncommitted (M5 and M8 of `obs_hud_capture_followups_backlog` are the fixture cases).
-- [ ] **system-diagnostics/tests/test_commit_hint.py**, **frontier-architect/tests/test_plan_commit_resolve.py**: the exact `9ae2708` change list (two deleted proposals, two changed plans), a registration commit that must not claim milestone 1, and a subject-only commit that still resolves.
-- [ ] **AGENTS.md**, **system-diagnostics/references/run-state-and-guards.md**: update the commit convention to the new shape.
+- [x] **system-diagnostics/scripts/commit_hint.py**: choose the plan from changed `.TODO/*.md` files that still exist and are not `learning_proposal*`; one left: use it; several: the active plan from `.frontier/state.json` if it is among them, else none. Never emit `Plan-Milestone`. Plan-only changes become `docs(<plan>)`.
+- [x] **system-diagnostics/scripts/commit_hint.py**: print the subject alone first, then the full heredoc: subject, optional `--why` text, `Verification:`. Drop the file list, `Plan:` and `Milestone Status:`.
+- [x] **frontier-architect/scripts/plan_commit_hint.py**: same shape for `advance`, keeping `Plan-Milestone`; stop copying checkbox text into the body.
+- [x] **frontier-architect/scripts/plan_commit_resolve.py**: `resolve_sha` falls back to the `[M<i>/<n>]` subject when the trailer is missing. Correction found while working: `advance` already stores `pending:`; the wrong commit came from the lookup not knowing the `[M<i>/<n>]` subject and falling back to HEAD (M5 of `obs_hud_capture_followups_backlog`). M8 is intended: a milestone with no code changes records the commit it was verified at.
+- [x] **system-diagnostics/tests/test_commit_hint.py**, **frontier-architect/tests/test_plan_commit_resolve.py**: the exact `9ae2708` change list (two deleted proposals, two changed plans), a registration commit that must not claim milestone 1, and a subject-only commit that still resolves.
+- [x] **AGENTS.md**, **system-diagnostics/references/run-state-and-guards.md**: update the commit convention to the new shape.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

@@ -16,6 +16,7 @@ from typing import Any
 
 from commit_hint_gate import regress_tag, tag_note
 
+_MAX_TITLE = 60
 _IGNORED = (".diagnostics/", ".frontier/", ".refactor/", "__pycache__/")
 
 
@@ -35,7 +36,15 @@ def parse_porcelain_z(raw: str) -> list[tuple[str, str]]:
     return out
 
 
-def infer_type_scope(changes: list[tuple[str, str]]) -> tuple[str, str]:
+def _is_plan_file(path: str) -> bool:
+    return path.startswith(".TODO/")
+
+
+def infer_type_scope(changes: list[tuple[str, str]], plan_ref: str = "n/a") -> tuple[str, str]:
+    """Conventional type and scope. Plan files only decide them when nothing else changed."""
+    if all(_is_plan_file(p) for _, p in changes):
+        return "docs", Path(plan_ref).stem if plan_ref != "n/a" else "plans"
+    changes = [(s, p) for s, p in changes if not _is_plan_file(p)]
     paths = [p for _, p in changes]
     if all("/tests/" in f"/{p}" or Path(p).name.startswith("test_") for p in paths):
         ctype = "test"
@@ -49,11 +58,12 @@ def infer_type_scope(changes: list[tuple[str, str]]) -> tuple[str, str]:
 
 
 def _plan_title(root: Path, plan_ref: str) -> str:
-    """Lower-cased ``# `` heading of the plan, '' when unreadable."""
+    """Lower-cased ``# `` heading of the plan ('' when unreadable); a long one keeps only the part before its colon."""
     try:
         for ln in (root / plan_ref).read_text(encoding="utf-8", errors="replace").splitlines():
             if ln.startswith("# "):
-                return re.sub(r"\s+", " ", re.sub(r"[^\w\s./-]", " ", ln[2:])).strip().lower()
+                head = ln[2:] if len(ln) <= _MAX_TITLE else ln[2:].split(":")[0]
+                return re.sub(r"\s+", " ", re.sub(r"[^\w\s./-]", " ", head)).strip().lower()
     except OSError:
         pass
     return ""
@@ -63,6 +73,8 @@ def infer_title(changes: list[tuple[str, str]], root: Path, plan_ref: str) -> st
     """Zero-input subject: the plan title when one is touched, else ``update <file stems>``."""
     if plan_ref != "n/a" and (t := _plan_title(root, plan_ref)):
         return t
+    if all(_is_plan_file(p) for _, p in changes):
+        changes = [(s, p) for s, p in changes if p in _plan_candidates(changes)] or changes
     stems = [Path(p).stem for _, p in changes if not p.endswith(".md") or len(changes) == 1]
     stems = list(dict.fromkeys(stems or [Path(p).stem for _, p in changes]))
     return "update " + ", ".join(stems[:3]) + (f" and {len(stems) - 3} more" if len(stems) > 3 else "")
@@ -78,38 +90,29 @@ def infer_verify(changes: list[tuple[str, str]], root: Path) -> str:
 
 
 def build_message(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,
-                  verify: str | None = None, root: Path | None = None) -> str:
-    """Commit message text only (AGENTS.md section 5). Every field is inferred when not supplied."""
+                  verify: str | None = None, root: Path | None = None, why: str | None = None) -> str:
+    """Commit text (AGENTS.md section 5): subject, optional reason, ``Verification:``. Every field is inferred when missing.
+
+    Git already records the touched files, and only ``plan_engine advance`` knows a milestone is finished, so neither a
+    file list nor a ``Plan-Milestone`` trailer is written here.
+    """
     root = root or Path(".")
-    ctype, scope = infer_type_scope(changes)
-    plan_ref = _plan_ref(changes, plan)
-    label = Path(plan_ref).stem if plan_ref != "n/a" else "unregistered work"
-    lines = [f"{ctype}({scope}): [{label}] {title or infer_title(changes, root, plan_ref)}", ""]
-    lines += [f"- {p} ({s.strip() or 'M'})" for s, p in changes[:12]]
-    if len(changes) > 12:
-        lines.append(f"- ... and {len(changes) - 12} more file(s)")
-    status = "n/a (unregistered work)" if plan_ref == "n/a" else "see plan_engine.py status"
-    trailers = [f"Plan: {plan_ref}", f"Milestone Status: {status}", f"Verification: {verify or infer_verify(changes, root)}"]
-    if (pm := _plan_milestone(root, plan_ref)):
-        trailers.append(f"Plan-Milestone: {pm}")
-    return "\n".join(lines + [""] + trailers)
+    plan_ref = _plan_ref(changes, plan, root)
+    ctype, scope = infer_type_scope(changes, plan_ref)
+    stem = Path(plan_ref).stem
+    label = f"[{stem}] " if plan_ref != "n/a" and stem != scope else ""
+    subject = f"{ctype}({scope}): {label}{title or infer_title(changes, root, plan_ref)}"
+    body = [why.strip(), ""] if why and why.strip() else []
+    return "\n".join([subject, ""] + body + [f"Verification: {verify or infer_verify(changes, root)}"])
 
 
-def _plan_milestone(root: Path, plan_ref: str) -> str:
-    """``<slug>#<n>`` for the plan's active milestone from the local ledger, '' when unknown."""
-    if plan_ref == "n/a":
-        return ""
-    try:
-        st = json.loads((root / ".frontier" / "plans" / Path(plan_ref).stem / "state.json").read_text(encoding="utf-8"))
-        return f"{st['slug']}#{int(st['active_milestone_index'])}"
-    except (OSError, ValueError, KeyError, TypeError):
-        return ""
+def build_hint(message: str) -> str:
+    """Short message on its own line, then the paste-ready ``git commit -F -`` heredoc (no indentation, no prose inside)."""
+    return f"{message.splitlines()[0]}\n\n{_heredoc(message)}"
 
 
-def build_hint(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,
-               verify: str | None = None, root: Path | None = None) -> str:
-    """Paste-ready ``git commit -F -`` heredoc wrapping :func:`build_message` (no indentation, no prose inside)."""
-    return "git commit -F - <<'EOF'\n" + build_message(changes, plan, title, verify, root) + "\nEOF"
+def _heredoc(message: str) -> str:
+    return f"git commit -F - <<'EOF'\n{message}\nEOF"
 
 
 def next_step(plan_ref: str) -> str:
@@ -121,8 +124,29 @@ def next_step(plan_ref: str) -> str:
             "or log a retro (/frontier-architect retrospective <session ids>).")
 
 
-def _plan_ref(changes: list[tuple[str, str]], plan: str | None) -> str:
-    return plan or next((p for _, p in changes if p.startswith(".TODO/") and p.endswith(".md")), "n/a")
+def _plan_candidates(changes: list[tuple[str, str]]) -> list[str]:
+    """Changed plans that still exist: no deletions, no archived files, no learning proposals."""
+    return [p for s, p in changes if p.startswith(".TODO/") and p.endswith(".md") and "D" not in s
+            and not p.startswith(".TODO/archive/") and not Path(p).name.startswith("learning_proposal")]
+
+
+def _active_plan_slug(root: Path) -> str:
+    try:
+        state = json.loads((root / ".frontier" / "state.json").read_text(encoding="utf-8"))
+        return str(state.get("active_plan_slug") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _plan_ref(changes: list[tuple[str, str]], plan: str | None, root: Path) -> str:
+    """Explicit plan, else the only changed plan, else the active plan when it is among several, else ``n/a``."""
+    if plan:
+        return plan
+    found = _plan_candidates(changes)
+    if len(found) > 1:
+        active = _active_plan_slug(root)
+        found = [p for p in found if Path(p).stem == active]
+    return found[0] if len(found) == 1 else "n/a"
 
 
 def _git_status(root: Path) -> list[tuple[str, str]] | None:
@@ -136,8 +160,9 @@ def _git_status(root: Path) -> list[tuple[str, str]] | None:
 def register_parser(sub: Any) -> None:
     p = sub.add_parser("commit-hint", help="Print a structured Suggested Commit for the current dirty tree (never commits)")
     p.add_argument("--root", "--path", default=".", help="Repository root (default: .)")
-    p.add_argument("--plan", default=None, help="Plan/proposal path to reference (default: first changed .TODO/*.md)")
+    p.add_argument("--plan", default=None, help="Plan/proposal path to reference (default: the changed plan, or the active one when several changed)")
     p.add_argument("--title", default=None, help="Imperative description to fill in")
+    p.add_argument("--why", default=None, help="Optional reason for the change, when the subject does not say it")
     p.add_argument("--verify", default=None, help="Verification command(s) you actually ran")
     p.add_argument("--message-only", action="store_true", help="Print only the commit message text (no git command wrapper)")
     p.add_argument("--copy", action="store_true", help="Copy the output to the OS clipboard (like pr-desc)")
@@ -154,20 +179,20 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
     root = Path(args.root).resolve()
-    message = build_message(changes, args.plan, args.title, args.verify, root)
-    hint = message if getattr(args, "message_only", False) else build_hint(changes, args.plan, args.title, args.verify, root)
+    message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
+    hint = message if getattr(args, "message_only", False) else build_hint(message)
     tag = None if getattr(args, "no_regress", False) else regress_tag(root)
     if args.json:
-        print(json.dumps({"files": [p for _, p in changes], "message": message, "suggested_commit": hint, "regress_audit": tag}, indent=2))
+        print(json.dumps({"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag}, indent=2))
     else:
         print(hint)
         if not args.verify:
             print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
-        print("# " + next_step(_plan_ref(changes, args.plan)), file=sys.stderr)
+        print("# " + next_step(_plan_ref(changes, args.plan, root)), file=sys.stderr)
         if tag:
             print(tag_note(tag), file=sys.stderr)
     if getattr(args, "copy", False):
         from pr_description import copy_to_clipboard
-        ok = copy_to_clipboard(hint)
+        ok = copy_to_clipboard(message if getattr(args, "message_only", False) else _heredoc(message))
         print("[commit-hint] copied to clipboard" if ok else "[commit-hint] no clipboard tool found; not copied", file=sys.stderr)
     return 0
