@@ -15,7 +15,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import plan_commit_resolve as cr  # noqa: E402
-import plan_ledger_export as le  # noqa: E402
+import plan_shared_results as sr  # noqa: E402
 
 DOC = {
     "schema": 1, "slug": "p", "title": "P", "plan_path": ".TODO/p.md", "status": "in_progress",
@@ -39,24 +39,46 @@ class HydrateTests(unittest.TestCase):
         self.state = self.root / ".frontier" / "plans" / "p" / "state.json"
 
     def test_hydrates_missing_ledger(self) -> None:
-        self.assertEqual(le.hydrate_missing(self.root), ["p"])
+        self.assertEqual(sr.restore_shared(self.root), ["p"])
         st = json.loads(self.state.read_text(encoding="utf-8"))
         self.assertEqual((st["active_milestone_index"], st["total_milestones"], st["milestones"][0]["status"]), (2, 2, "completed"))
         retros = json.loads(self.state.with_name("retrospectives.json").read_text(encoding="utf-8"))
         self.assertEqual(retros[0]["milestone_index"], 1)
+
+    def test_markdown_beats_v1_milestones(self) -> None:
+        (self.root / ".TODO" / "p.md").write_text("# P\n\n## Milestone 1: A\n\n- [x] a\n\n## Milestone 2: B\n\n- [x] b\n", encoding="utf-8")
+        sr.restore_shared(self.root)
+        self.assertEqual(json.loads(self.state.read_text(encoding="utf-8"))["status"], "completed")
+
+    def test_parent_link_is_complete_enough_for_next(self) -> None:
+        for name, title in (("p", "P"), ("m", "Master")):
+            (self.root / ".TODO" / f"{name}.md").write_text(f"# {title}\n\n## Milestone 1: A\n\n- [ ] a\n", encoding="utf-8")
+        doc = {"schema": 2, "slug": "p", "parent": {"slug": "m", "milestone": 1}, "retrospectives": {}}
+        (self.root / ".TODO" / "ledger" / "p.json").write_text(json.dumps(doc), encoding="utf-8")
+        sr.restore_shared(self.root)
+        self.assertEqual(json.loads(self.state.read_text(encoding="utf-8"))["parent_plan"],
+                         {"slug": "m", "milestone": 1, "title": "Master", "plan_path": ".TODO/m.md"})
+
+    def test_empty_local_retros_are_filled_and_local_ones_kept(self) -> None:
+        self.state.parent.mkdir(parents=True)
+        self.state.write_text('{"slug": "p", "milestones": []}', encoding="utf-8")
+        retros = self.state.with_name("retrospectives.json")
+        retros.write_text('[{"milestone_index": 2, "went_well": ["mine"]}]', encoding="utf-8")
+        sr.restore_shared(self.root)
+        self.assertEqual([r["milestone_index"] for r in json.loads(retros.read_text(encoding="utf-8"))], [2, 1])
 
     def test_never_overwrites_existing(self) -> None:
         self.state.parent.mkdir(parents=True)
         self.state.write_text('{"slug": "p", "milestones": []}', encoding="utf-8")
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            self.assertEqual(le.hydrate_missing(self.root), [])
+            self.assertEqual(sr.restore_shared(self.root), [])
         self.assertEqual(self.state.read_text(encoding="utf-8"), '{"slug": "p", "milestones": []}')
 
     def test_malformed_export_skipped(self) -> None:
         (self.root / ".TODO" / "ledger" / "p.json").write_text("{nope", encoding="utf-8")
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(le.hydrate_missing(self.root), [])
+            self.assertEqual(sr.restore_shared(self.root), [])
         self.assertFalse(self.state.exists())
 
 

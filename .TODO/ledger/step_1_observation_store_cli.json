@@ -1,0 +1,9 @@
+{
+  "parent": {
+    "milestone": 1,
+    "slug": "universal_debug_observation_connector_plan"
+  },
+  "retrospectives": {},
+  "schema": 2,
+  "slug": "step_1_observation_store_cli"
+}

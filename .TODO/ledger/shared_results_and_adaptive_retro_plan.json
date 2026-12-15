@@ -1,47 +1,4 @@
 {
-  "learn": {
-    "project": [
-      "Trace a wrong stored value to the code that writes it before naming the cause in a plan; finding 6 blamed advance, but the pending-marker lookup was at fault"
-    ],
-    "skill": [],
-    "tool_gaps": [
-      "Went wrong: the plan stated an unverified cause for the wrong M5 commit, a scripted test edit broke indentation, and the generated ARCHITECTURE block was not refreshed before CI",
-      "verify reports a stale ARCHITECTURE block only as a CI failure, two milestones in a row; advance or verify could refresh it"
-    ]
-  },
-  "milestones": {
-    "shared_results_and_adaptive_retro_plan#1": {
-      "completed_tasks": 6,
-      "status": "completed",
-      "title": "Commit messages that name the right plan and repeat nothing",
-      "total_tasks": 6
-    },
-    "shared_results_and_adaptive_retro_plan#2": {
-      "completed_tasks": 5,
-      "status": "completed",
-      "title": "Retros record what went wrong and promote what repeats",
-      "total_tasks": 5
-    },
-    "shared_results_and_adaptive_retro_plan#3": {
-      "completed_tasks": 4,
-      "status": "completed",
-      "title": "Archived proposals stay in git",
-      "total_tasks": 4
-    },
-    "shared_results_and_adaptive_retro_plan#4": {
-      "completed_tasks": 0,
-      "status": "active",
-      "title": "Slim ledger that shares results across machines",
-      "total_tasks": 5
-    },
-    "shared_results_and_adaptive_retro_plan#5": {
-      "completed_tasks": 0,
-      "status": "pending",
-      "title": "Retro checks that catch this class of problem",
-      "total_tasks": 4
-    }
-  },
-  "plan_path": ".TODO/shared_results_and_adaptive_retro_plan.md",
   "retrospectives": {
     "shared_results_and_adaptive_retro_plan#1": {
       "hypotheses_tested": 2,
@@ -112,10 +69,29 @@
       "went_wrong": [
         "ARCHITECTURE.md generated block was stale at CI again, same as Milestone 2; the first privacy grep crashed on regex complexity and proved nothing until redone in Python | Better: Run arch_block.py --write after the last script edit and before verify; use a Python scan for bounded-context regexes"
       ]
+    },
+    "shared_results_and_adaptive_retro_plan#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Strip rules for shared files must match whole values, not prefixes: a 'pending' prefix rule would have dropped the pending-commit-sha finding tag"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Comparing a simulated clone of the real ledger with the local one, besides unit tests, proved the migration lost nothing"
+      ],
+      "went_wrong": [
+        "The first merge kept the local order, which would have made two machines rewrite the same file in turn | Better: For any shared file, check that both machines reach the same bytes before writing the export"
+      ]
     }
   },
-  "schema": 1,
-  "slug": "shared_results_and_adaptive_retro_plan",
-  "status": "in_progress",
-  "title": "Shared Results and Adaptive Retro: one source per fact, honest commit hints, retros that learn from mistakes"
+  "schema": 2,
+  "slug": "shared_results_and_adaptive_retro_plan"
 }

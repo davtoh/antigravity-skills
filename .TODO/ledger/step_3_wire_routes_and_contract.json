@@ -1,0 +1,9 @@
+{
+  "parent": {
+    "milestone": 3,
+    "slug": "universal_debug_observation_connector_plan"
+  },
+  "retrospectives": {},
+  "schema": 2,
+  "slug": "step_3_wire_routes_and_contract"
+}

@@ -9,7 +9,7 @@
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
 | `system-diagnostics` | 95 | 15129 |
-| `frontier-architect` | 33 | 5237 |
+| `frontier-architect` | 34 | 5503 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
 
@@ -122,14 +122,14 @@ The HTTP **wire contract v1** (routes under `/api/diagnostics`, env `FRONTIER_DE
 
 ## 7b. Portable plan ledger (export and migration survival)
 
-Plan: `.TODO/ledger_export_and_migration_survival_plan.md`. `.frontier/` is git-ignored, so plan state used to die with the machine. Every ledger write now mirrors state into tracked `.TODO/ledger/<slug>.json` (`plan_ledger_export.py`; schema and strip rules in `frontier-architect/references/ledger-export-contract.md`; deterministic, no timestamps, SHAs or absolute paths, unchanged bytes are not rewritten).
-- **Restore:** `status`/`next`/`continue`/`plan-status` call `hydrate_missing`: a missing local ledger is rebuilt from the export; an existing one is never overwritten (a differing copy only warns). Malformed exports are skipped.
+Plans: `.TODO/ledger_export_and_migration_survival_plan.md`, slimmed in `.TODO/shared_results_and_adaptive_retro_plan.md` M4. `.frontier/` is git-ignored, so results used to die with the machine. `.TODO/ledger/<slug>.json` (`plan_ledger_export.py`) keeps a plan's retrospectives and parent link, only when one exists; `_global.json` (`plan_shared_results.py`) keeps SPIKE verdicts, retro history and recurring issues. Titles, status and milestones stay in the plan `.md`. Schema v2, strip and merge rules: `frontier-architect/references/ledger-export-contract.md`.
+- **Restore:** every `plan_engine` command except `discover`/`lookup`/`verify` calls `restore_shared`: plan state from the `.md`, the rest from the ledger files. Export and restore are unions; local entries are never removed. Malformed files are reported, never overwritten.
 - **SHAs:** not exported. `plan_commit_resolve.resolve_sha` re-derives them from the `type(<plan>): [M<i>/<n>]` subject, then the `Plan-Milestone: <slug>#<n>` trailer (rebase/amend safe; the short message alone is enough).
 - **Squash-trailer check (run 2026-12-11, local `git merge --squash` + commit from `SQUASH_MSG`):** git indents the squashed body by 4 spaces, so `--grep='^Plan-Milestone: ...'` does **not** match and the result is `unresolved`, never a wrong SHA. GitHub's squash-merge body was **not** tested (UNVERIFIED).
 - **Backfill:** `plan_ledger_export.py --backfill N` infers `slug#<i>` completion from the last N `[M<i>/<n>]` commit subjects plus the plan file's milestone headings (source `git-subject`); scopes with no plan in `.TODO/` are skipped.
-- **Rendered Outcome:** a plan's `## Outcome` body between `BEGIN/END GENERATED: outcome` markers is rendered from its export (`--write`). `step_6_hygiene_and_integration.md` now uses it; its hand-written per-task notes were replaced by the rendered summary.
-- **Gate:** `diagnose.py ci` (skills monorepo) runs `plan_ledger_export.py --check`, which fails when an export differs from the local ledger or a rendered Outcome is stale. Fix with `plan_ledger_export.py --write --root .`.
-- **Tests:** `frontier-architect/tests/test_plan_ledger_{export,restore,migration}.py` (migration clones a repo, has no `.frontier/`, runs `status`, compares states and learn queue).
+- **Rendered Outcome:** a plan's `## Outcome` body between `BEGIN/END GENERATED: outcome` markers is rendered from its own milestones plus its exported retros (`--write`); used by `step_6_hygiene_and_integration.md`.
+- **Gate:** `diagnose.py ci` (skills monorepo) runs `plan_ledger_export.py --check`, which fails when an export misses local results, adds nothing to its plan, is malformed, or a rendered Outcome is stale. Fix with `plan_ledger_export.py --write --root .`.
+- **Tests:** `frontier-architect/tests/test_plan_ledger_{export,restore,migration}.py` (migration clones a repo without `.frontier/`, compares milestones, retros, SPIKE verdicts and issue counts, and merges two machines).
 
 ## 8. Documentation that is stale or inconsistent [S]
 - `README.md`: Antigravity-only branding, `python skills/...` commands, test commands only for two skills.

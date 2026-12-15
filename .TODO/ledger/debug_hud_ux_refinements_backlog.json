@@ -1,0 +1,29 @@
+{
+  "retrospectives": {
+    "debug_hud_ux_refinements_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Register backlogs as plans before work; echo Suggested Commit"
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 44,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Verified 528+182 tests; corrected own false claim about the audit detector"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "debug_hud_ux_refinements_backlog"
+}

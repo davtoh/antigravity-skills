@@ -245,7 +245,7 @@ def _arch_block_step(root: Path, python_bin: str) -> list[list[str]]:
 
 
 def _ledger_step(root: Path, python_bin: str) -> list[list[str]]:
-    """Staleness gate for `.TODO/ledger/*.json` exports and their rendered Outcome blocks."""
+    """Gate for `.TODO/ledger/`: slim plan exports, `_global.json` results and rendered Outcome blocks."""
     script = root / "frontier-architect" / "scripts" / "plan_ledger_export.py"
     if script.is_file() and any((root / ".TODO" / "ledger").glob("*.json")):
         return [[python_bin, "frontier-architect/scripts/plan_ledger_export.py", "--check", "--root", "."]]

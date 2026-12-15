@@ -36,11 +36,11 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 ## Milestone 4: Slim ledger that shares results across machines
 
-- [ ] **frontier-architect/scripts/plan_ledger_export.py**: `<slug>.json` holds only retrospectives and the parent link, and is written only when one exists; titles, status, milestones and the duplicate `learn` list go.
-- [ ] **frontier-architect/scripts/plan_shared_results.py**: new module; `_global.json` carries SPIKE specs and verdicts, retro history and recurring issues, with session ids (`cids`), absolute paths and timestamps stripped. Merging two machines keeps both sides' entries.
-- [ ] **frontier-architect/scripts/plan_shared_results.py**: restore on a fresh clone: plan state from the `.md`, retros from `<slug>.json`, SPIKEs and retro history from `_global.json`; never overwrite local data. A SPIKE verdict whose evidence is only a `.frontier/scratch` path warns, because other machines cannot open it.
-- [ ] **system-diagnostics/scripts/mini_ci_detect.py**, **frontier-architect/references/ledger-export-contract.md**, **ARCHITECTURE.md**: move the CI gate, contract (schema v2, v1 still readable) and docs to the slim shape.
-- [ ] **frontier-architect/tests/test_plan_ledger_migration.py**: a clone without `.frontier/` gets the same milestones, retros, SPIKE verdicts and issue counts as the source; no exported file contains a home path, session id or email.
+- [x] **frontier-architect/scripts/plan_ledger_export.py**: `<slug>.json` holds only retrospectives and the parent link, and is written only when one exists; titles, status, milestones and the duplicate `learn` list go.
+- [x] **frontier-architect/scripts/plan_shared_results.py**: new module; `_global.json` carries SPIKE specs and verdicts, retro history and recurring issues, with session ids (`cids`), absolute paths and timestamps stripped. Merging two machines keeps both sides' entries.
+- [x] **frontier-architect/scripts/plan_shared_results.py**: restore on a fresh clone: plan state from the `.md`, retros from `<slug>.json`, SPIKEs and retro history from `_global.json`; never overwrite local data. A SPIKE verdict whose evidence is only a `.frontier/scratch` path warns, because other machines cannot open it.
+- [x] **system-diagnostics/scripts/mini_ci_detect.py**, **frontier-architect/references/ledger-export-contract.md**, **ARCHITECTURE.md**: move the CI gate, contract (schema v2, v1 still readable) and docs to the slim shape.
+- [x] **frontier-architect/tests/test_plan_ledger_migration.py**: a clone without `.frontier/` gets the same milestones, retros, SPIKE verdicts and issue counts as the source; no exported file contains a home path, session id or email.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
