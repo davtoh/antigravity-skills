@@ -86,14 +86,41 @@ H.copyText = function (text) {
   }
   return Promise.resolve(legacyCopy(text));
 };
+function viewport() {
+  var de = doc.documentElement;
+  return { w: win.innerWidth || (de && de.clientWidth) || 1280, h: win.innerHeight || (de && de.clientHeight) || 720 };
+}
+/* One axis of a placed dialog: the gap to its nearest edge, and where that gap puts it in a viewport of another size. */
+function edgeGap(pos, size, view) {
+  var far = Math.max(0, view - pos - size); /* 0 when it hangs over: one at the top that is too tall still belongs to the top */
+  return far < pos ? { far: true, gap: far } : { far: false, gap: pos };
+}
+function edgePos(e, size, view) { return Math.round(Math.max(0, Math.min(view - size, e.far ? view - size - e.gap : e.gap))); }
+/* OBS-013: on window resize a dragged dialog keeps its gap to the nearest edges and stays on screen. The gaps are kept between
+   resizes, so a window that gets too small and grows back returns the dialog to where the user put it; a new drag forgets them.
+   Undragged: CSS handles it. */
+H.keepOnScreen = function (p) {
+  var last = viewport();
+  win.addEventListener('resize', function () {
+    var was = last, now = last = viewport(), left = p.style.left, top = p.style.top, placed = H.placed, r;
+    if (!left) return;
+    p.style.left = p.style.top = '0px'; /* measure at the corner: near the right edge the browser squeezes the panel */
+    r = p.getBoundingClientRect();
+    if (!placed || placed.left !== left || placed.top !== top || placed.w !== r.width || placed.h !== r.height) {
+      placed = H.placed = { w: r.width, h: r.height, x: edgeGap(parseFloat(left) || 0, r.width, was.w), y: edgeGap(parseFloat(top) || 0, r.height, was.h) };
+    }
+    p.style.left = placed.left = edgePos(placed.x, r.width, now.w) + 'px';
+    p.style.top = placed.top = edgePos(placed.y, r.height, now.h) + 'px';
+  });
+};
 H.attachDrag = function (p) {
   var drag = null;
   function onMove(e) {
     if (!drag || (drag.id !== undefined && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
-    var vw = win.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 1280;
-    var vh = win.innerHeight || (doc.documentElement && doc.documentElement.clientHeight) || 720;
-    var nx = Math.min(Math.max(0, vw - Math.min(drag.w, vw)), Math.max(0, drag.ox + ((e.clientX || 0) - drag.sx)));
-    var ny = Math.min(Math.max(0, vh - Math.min(drag.h, vh)), Math.max(0, drag.oy + ((e.clientY || 0) - drag.sy)));
+    var v = viewport();
+    H.placed = null;
+    var nx = Math.min(Math.max(0, v.w - Math.min(drag.w, v.w)), Math.max(0, drag.ox + ((e.clientX || 0) - drag.sx)));
+    var ny = Math.min(Math.max(0, v.h - Math.min(drag.h, v.h)), Math.max(0, drag.oy + ((e.clientY || 0) - drag.sy)));
     p.style.left = Math.round(nx) + 'px'; p.style.top = Math.round(ny) + 'px'; p.style.right = 'auto'; p.style.bottom = 'auto';
   }
   function onUp(e) {
@@ -110,7 +137,7 @@ H.attachDrag = function (p) {
     if (e.preventDefault) e.preventDefault();
   });
   p.addEventListener('pointermove', onMove); p.addEventListener('pointerup', onUp); p.addEventListener('pointercancel', onUp);
-  if (win.addEventListener) { win.addEventListener('pointermove', onMove); win.addEventListener('pointerup', onUp); win.addEventListener('pointercancel', onUp); }
+  if (win.addEventListener) { win.addEventListener('pointermove', onMove); win.addEventListener('pointerup', onUp); win.addEventListener('pointercancel', onUp); H.keepOnScreen(p); }
 };
 /* OBS-160: localStorage-backed persistence for drawer card drafts & active composer dirty state. */
 function draftStorage() { try { return win.localStorage || null; } catch (e) { return null; } }

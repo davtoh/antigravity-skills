@@ -67,6 +67,28 @@
         "First placeholder fixture kept its style tag inside the captured element, so the test passed without the fix | Better: Read the red run for every new test before writing the fix"
       ]
     },
+    "obs_hud_any_page_backlog#12": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A box larger than the viewport has a negative far gap: clamp it to 0 before choosing the nearest edge"
+      ],
+      "milestone_index": 12,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Test written first reproduced the bug and then exposed two edge cases in the fix"
+      ],
+      "went_wrong": [
+        "The first test drag moved nothing, so it fired no pointermove | Better: Give every simulated drag a nonzero distance"
+      ]
+    },
     "obs_hud_any_page_backlog#2": {
       "hypotheses_tested": 1,
       "learn_candidates": [],

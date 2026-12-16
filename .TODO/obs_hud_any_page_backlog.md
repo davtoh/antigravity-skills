@@ -101,8 +101,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 12: Keep the dialog on screen (OBS-013)
 
-- [ ] **system-diagnostics/assets/hud_followup.js**: on window resize, keep a dragged dialog attached to its nearest edge and inside the viewport; leave an undragged dialog alone.
-- [ ] **system-diagnostics/tests/test_observation_hud_resize.py**: Chrome-gated shrink and grow from the left and right edges.
+- [x] **system-diagnostics/assets/hud_followup.js**: on window resize, keep a dragged dialog attached to its nearest edge and inside the viewport; leave an undragged dialog alone.
+- [x] **system-diagnostics/tests/test_observation_hud_resize.py**: Chrome-gated shrink and grow from the left and right edges.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
