@@ -65,6 +65,19 @@ def check_mixed_clock_domains(
 _EXTERNAL_DYNAMIC_BASES = frozenset({"BaseModel", "Structure", "Union", "list", "dict", "set", "SimpleNamespace"})
 
 
+def _self_attr_targets(target: ast.AST) -> set[str]:
+    """Names assigned on ``self`` by one target, including tuple/list/starred unpacking."""
+    if isinstance(target, ast.Attribute):
+        if isinstance(target.value, ast.Name) and target.value.id == "self":
+            return {target.attr}
+        return set()
+    if isinstance(target, ast.Starred):
+        return _self_attr_targets(target.value)
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return set().union(*(_self_attr_targets(e) for e in target.elts)) if target.elts else set()
+    return set()
+
+
 def _extract_class_info(cls_node: ast.ClassDef) -> tuple[set[str], list[str], bool]:
     """Collect declared methods, properties, self.* attrs, class attrs, and bases."""
     members: set[str] = set()
@@ -78,8 +91,7 @@ def _extract_class_info(cls_node: ast.ClassDef) -> tuple[set[str], list[str], bo
             for sub in ast.walk(stmt):
                 if isinstance(sub, ast.Assign):
                     for t in sub.targets:
-                        if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
-                            members.add(t.attr)
+                        members.update(_self_attr_targets(t))
                 elif isinstance(sub, ast.AnnAssign) and isinstance(sub.target, ast.Attribute):
                     if isinstance(sub.target.value, ast.Name) and sub.target.value.id == "self":
                         members.add(sub.target.attr)
@@ -129,7 +141,7 @@ def _collect_class_registry(parsed_files: list[tuple[str, ast.AST]]) -> tuple[di
             if b in seen:
                 continue
             seen.add(b)
-            if b in dynamic or (b not in raw and b in _EXTERNAL_DYNAMIC_BASES):
+            if b in dynamic or (b not in raw and b != "object"):
                 dynamic.add(name)
             acc.update(raw.get(b, set()))
             stack.extend(bases_map.get(b, []))

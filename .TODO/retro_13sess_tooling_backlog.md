@@ -25,9 +25,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Scanner false alarms
 
-- [ ] **system-diagnostics/scripts/cross_module_rules.py**: recognise tuple assignments to `self`, and treat a class with a base that is not in the scanned files as dynamic.
-- [ ] **system-diagnostics/tests/**: both patterns stay quiet and a real missing attribute is still reported.
-- [ ] **.diagnostics/defect_catalog.json**: dismiss DEFECT-001 with its reason and rescan (local file, not committed).
+- [x] **system-diagnostics/scripts/cross_module_rules.py**: recognise tuple assignments to `self`, and treat a class with a base that is not in the scanned files as dynamic.
+- [x] **system-diagnostics/tests/**: both patterns stay quiet and a real missing attribute is still reported.
+- [x] **.diagnostics/defect_catalog.json**: dismiss DEFECT-001 with its reason and rescan (local file, not committed).
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_cross_module*.py"`
 
