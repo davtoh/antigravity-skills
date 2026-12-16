@@ -69,14 +69,16 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 Check first (2026-12-16): `e209f34` fixed a duplicate `xmlns` that made strict parsers return `svg_decode_failed` (seen on Windows CI). Re-run full page with that fix before testing the URL-size assumption; the original failure may already be gone.
 
-- [ ] **.frontier/scratch/obs_fullpage_decode/**: SPIKE Spec. Assumption: the full-page `svg_decode_failed` comes from the size of the `data:image/svg+xml` URL built by `encodeURIComponent`, and a Blob URL (or a scaled clone) decodes without tainting the canvas in Chrome and Edge. Metric: decode success and wall time on a large fixture page (10k+ nodes) for data URL vs Blob URL. Pass: Blob URL decodes where the data URL fails, `toDataURL` does not throw. Fail: Blob taints or fails too. Decision rule: pass -> Milestone 9 uses Blob URLs; fail -> Milestone 9 falls to a lower `maxPixels` tier 2 pass on `svg_decode_failed` and skips the retry for full page. Track with `plan_engine.py spike init`.
+- [x] **.frontier/scratch/obs_fullpage_decode/**: SPIKE Spec. Assumption: the full-page `svg_decode_failed` comes from the size of the `data:image/svg+xml` URL built by `encodeURIComponent`, and a Blob URL (or a scaled clone) decodes without tainting the canvas in Chrome and Edge. Metric: decode success and wall time on a large fixture page (10k+ nodes) for data URL vs Blob URL. Pass: Blob URL decodes where the data URL fails, `toDataURL` does not throw. Fail: Blob taints or fails too. Decision rule: pass -> Milestone 9 uses Blob URLs; fail -> Milestone 9 falls to a lower `maxPixels` tier 2 pass on `svg_decode_failed` and skips the retry for full page. Track with `plan_engine.py spike init`.
 
 Verifier: `sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_engine.py spike status`
 
 ## Milestone 9: Fix the full-page ladder (OBS-005)
 
-- [ ] **system-diagnostics/assets/hud_capture.js**: apply the SPIKE decision; on `svg_decode_failed` try the fallback instead of going straight to tier 5; do not run the OBS-005 retry for full page (it doubles the main-thread cost).
-- [ ] **system-diagnostics/tests/**: Chrome-gated test on a large fixture page that full page returns tier 1 or 2 on the first click.
+SPIKE result (2026-12-16, fail): page size does not cause `svg_decode_failed` and Blob URLs taint the canvas. XML-invalid markup in the clone reproduces it at 107 nodes in Chrome and Edge. The planned lower-`maxPixels` fallback was dropped because it cannot repair malformed XML. Verdict: `plan_engine.py spike status obs_fullpage_decode`.
+
+- [ ] **system-diagnostics/assets/hud_capture.js**: clean the detached clone before `XMLSerializer` (drop comments and attributes whose names are not valid XML, strip control characters and lone surrogates from text and attribute values); cap each canvas side at 65535 px in `capScale`; treat an empty PNG (`data:,`) as a failure, never as tier 1; do not run the OBS-005 retry for full page (it doubles the main-thread cost).
+- [ ] **system-diagnostics/tests/**: Chrome-gated tests that full page returns tier 1 or 2 on the first click for a page with XML-invalid markup (`@click`, unbound prefix, control character, `--` comment, lone surrogate) and for a page tall enough to pass the 65535 px side limit, with a non-empty PNG.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

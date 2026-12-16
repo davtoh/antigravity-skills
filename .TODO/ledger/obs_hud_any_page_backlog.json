@@ -145,6 +145,28 @@
       "went_wrong": [
         "Better: Esc during a drawer pick leaves pendingPickObsId set, so the next dialog Pick attaches to that observation; fix in a later HUD milestone"
       ]
+    },
+    "obs_hud_any_page_backlog#8": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Full-page SVG capture breaks on HTML that is not valid XML; canvas sides over 65535 px give an empty PNG without an error"
+      ],
+      "milestone_index": 8,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 14,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Testing small XML-invalid pages as a control next to the size sweep found the cause on the first run"
+      ],
+      "went_wrong": [
+        "The first 40k runs timed out in my harness because CDPSession.send defaults to 15 s; the plan's fail branch could not have fixed the real cause | Better: Check tool timeouts before a size sweep, and include a non-size control in the spec"
+      ]
     }
   },
   "schema": 2,

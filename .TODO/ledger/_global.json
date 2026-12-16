@@ -848,6 +848,22 @@
       "verdict": "inconclusive"
     },
     {
+      "decision_rule": "pass: Milestone 9 uses Blob URLs; fail: Milestone 9 falls to a lower maxPixels tier 2 pass on svg_decode_failed and skips the retry for full page",
+      "evidence": ".frontier/scratch/obs_fullpage_decode/FINDINGS.md",
+      "fail_threshold": "Blob URL taints the canvas, or fails on the same input as the data URL",
+      "fixture": "Synthetic pages served on loopback, real hud_capture.js with the xmlns fix (e209f34), headless Chrome and Edge, throwaway profiles",
+      "measured": "Data URL decoded 206 to 50k nodes in Chrome 158 and 206 to 40k in Edge 158; Blob URL tainted the canvas in every non-empty case; XML-invalid markup reproduced svg_decode_failed at 107 nodes; cleaning the clone fixed 6 of 6 cases",
+      "metric": "Decode success, canvas taint and wall time for data URL vs Blob URL on 1k to 40k node pages, plus small pages with XML-invalid markup as a control",
+      "pass_threshold": "Blob URL decodes where the data URL fails and toDataURL does not throw, in both browsers",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_fullpage_decode/",
+      "slug": "obs_fullpage_decode",
+      "sra": "The full-page svg_decode_failed comes from the size of the data:image/svg+xml URL built by encodeURIComponent, and a Blob URL (or scaled clone) decodes without tainting the canvas in Chrome and Edge",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "fail"
+    },
+    {
       "decision_rule": "Pass: in-page method for element/ROI, CDP optional for full page. Partial (4-5/6 or prompt required): hybrid getDisplayMedia + CDP. Fail: CDP-only, HUD posts rect to a local endpoint.",
       "evidence": ".frontier/scratch/obs_screenshot_capture/results_foreignObject.json; run2.log; headless Chrome only, static video source, live Edge/host app not measured",
       "fail_threshold": "<4/6 cases pass for every in-page method",
