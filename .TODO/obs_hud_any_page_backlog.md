@@ -116,7 +116,7 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 14: SPIKE running on strict pages (OBS-016)
 
-- [ ] **.frontier/scratch/obs_hud_strict_pages/**: SPIKE Spec. Assumption: a small unpacked browser extension can run the HUD on pages that enforce Trusted Types and a strict `connect-src`, where a pasted snippet cannot. Metric: on local fixtures with both policies, the HUD opens and one observation is saved. Pass: both work in Chrome and Edge without weakening page policies. Fail: either is blocked. Decision rule: pass -> propose an extension plan to the user; fail -> document the limit and make the loader print a clear message. Track with `plan_engine.py spike init`.
+- [x] **.frontier/scratch/obs_hud_strict_pages/**: SPIKE Spec. Assumption: a small unpacked browser extension can run the HUD on pages that enforce Trusted Types and a strict `connect-src`, where a pasted snippet cannot. Metric: on local fixtures with both policies, the HUD opens and one observation is saved. Pass: both work in Chrome and Edge without weakening page policies. Fail: either is blocked. Decision rule: pass -> propose an extension plan to the user; fail -> document the limit and make the loader print a clear message. Track with `plan_engine.py spike init`.
 
 Verifier: `sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_engine.py spike status`
 

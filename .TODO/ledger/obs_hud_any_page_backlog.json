@@ -111,6 +111,28 @@
         "Reworded an existing status message that an older test asserts | Better: Grep tests for status texts before rewording them"
       ]
     },
+    "obs_hud_any_page_backlog#14": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A HUD in an extension's isolated world records only DOM clicks; page fetch, console and history need a main-world script"
+      ],
+      "milestone_index": 14,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 18,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "A snippet control per policy showed which policy breaks what"
+      ],
+      "went_wrong": [
+        "Fixtures shared one origin, so a restored open card made the first click close it | Better: Clear origin storage between fixtures from the start"
+      ]
+    },
     "obs_hud_any_page_backlog#2": {
       "hypotheses_tested": 1,
       "learn_candidates": [],

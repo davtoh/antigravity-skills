@@ -864,6 +864,22 @@
       "verdict": "fail"
     },
     {
+      "decision_rule": "pass -> propose an extension plan to the user; fail -> document the limit and make the loader print a clear message",
+      "evidence": "Trusted Types blocks the snippet at innerHTML in buildPanel; connect-src blocks its save. Isolated-world content script plus service worker relay saves on all pages with no page policy changed and no token visible to the page. Gap: Record sees clicks only, not page fetch, console or navigation",
+      "fail_threshold": "HUD does not open or nothing is saved in either browser, or a page policy had to be weakened",
+      "fixture": "Local pages on ephemeral loopback ports (open, TT only, connect-src only, both, max), real observation_routes store in a temp workspace",
+      "measured": "Extension: HUD opened and saved on 5/5 pages in Chrome 158 and Edge 158 (2 runs each), policies intact. Snippet: saved only on the page without a policy",
+      "metric": "On local fixtures with both policies: HUD opens by a real click and one observation lands in the real store; page policies still enforced in the main world afterwards",
+      "pass_threshold": "Both work in Chrome and Edge, policies intact, snippet control fails on the same page and works on the open page",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_hud_strict_pages/",
+      "slug": "obs_hud_strict_pages",
+      "sra": "A small unpacked MV3 extension can run the HUD on pages enforcing Trusted Types and a strict connect-src, where a pasted snippet cannot",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "pass"
+    },
+    {
       "decision_rule": "Pass: in-page method for element/ROI, CDP optional for full page. Partial (4-5/6 or prompt required): hybrid getDisplayMedia + CDP. Fail: CDP-only, HUD posts rect to a local endpoint.",
       "evidence": ".frontier/scratch/obs_screenshot_capture/results_foreignObject.json; run2.log; headless Chrome only, static video source, live Edge/host app not measured",
       "fail_threshold": "<4/6 cases pass for every in-page method",
