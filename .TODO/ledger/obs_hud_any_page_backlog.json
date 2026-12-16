@@ -86,6 +86,25 @@
       "went_wrong": [
         "First CI run stopped at the stale generated line count in ARCHITECTURE.md | Better: Run arch_block.py --write after changing Python script line counts, before CI"
       ]
+    },
+    "obs_hud_any_page_backlog#5": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 5,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Wrote the Chrome test first; it reproduced both bugs and found a third (host display rule un-hid the Cancel button)"
+      ],
+      "went_wrong": [
+        "font-family:inherit on controls widened the drawer toolbar 8px; all tests were green and only a screenshot showed it | Better: Screenshot HUD style changes and compare widths with the previous assets before verify"
+      ]
     }
   },
   "schema": 2,

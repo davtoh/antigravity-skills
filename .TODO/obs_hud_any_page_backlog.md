@@ -44,8 +44,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 5: Keep host-page CSS out of the HUD (OBS-001, OBS-002)
 
-- [ ] **system-diagnostics/assets/hud_styles.js**: scope control rules under `#__frontier_hud__`, set text and background for rest, hover and focus, and restore the select arrow against a host `appearance:none !important`.
-- [ ] **system-diagnostics/tests/test_observation_hud_host_css.py**: Chrome-gated fixture with Foundation form CSS; readable contrast in all three states and a visible arrow, in the dialog and the drawer.
+- [x] **system-diagnostics/assets/hud_styles.js**: scope control rules under `#__frontier_hud__`, set text and background for rest, hover and focus, and restore the select arrow against a host `appearance:none !important`.
+- [x] **system-diagnostics/tests/test_observation_hud_host_css.py**: Chrome-gated fixture with Foundation form CSS; readable contrast in all three states and a visible arrow, in the dialog and the drawer.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

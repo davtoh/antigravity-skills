@@ -97,7 +97,7 @@ var attBaseCancel = H.cancelEdit;
 H.cancelEdit = function () { H.attGen++; attBaseCancel(); };
 function attWire(p) {
   var style = doc.createElement('style'), pick = p.querySelector && p.querySelector('[data-a=pick]'), chips = p.querySelector && p.querySelector('[data-a=chips]');
-  style.textContent = ATT_CSS;
+  style.textContent = H.scopeCss(ATT_CSS);
   if (p.appendChild) p.appendChild(style);
   if (pick && pick.insertAdjacentHTML) pick.insertAdjacentHTML('afterend', H.dialogAttachMenu());
   if (chips && chips.insertAdjacentHTML) chips.insertAdjacentHTML('afterend', '<div class="fh-chips" data-a="pending-shots"></div>');
