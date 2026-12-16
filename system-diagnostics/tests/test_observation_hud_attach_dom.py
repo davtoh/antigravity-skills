@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chrome-gated OBS-008 check in a real DOM: the dialog's Attach menu sits after Pick, a menu click closes it, and a
-Full page capture in a new observation shows a pending chip without posting. Runs the real bundle; skips without Chrome."""
+Full page capture in a new observation shows a pending chip without posting. Open then Save by real clicks restores the parked card (OBS-011). Runs the real bundle; skips without Chrome."""
 import asyncio
 import json
 import shutil
@@ -26,9 +26,16 @@ PROBE = """(async () => { const H = window.__FRONTIER_HUD__, p = H.panelEl, post
   const up = list.getBoundingClientRect().bottom <= menu.querySelector('summary').getBoundingClientRect().top + 1;
   menu.querySelector('[data-a=att-full]').click();
   for (let i = 0; i < 100 && !H.pendingShots.length; i++) await new Promise(r => setTimeout(r, 50));
-  return { menus: p.querySelectorAll('details.fh-menu').length, afterPick: prev && prev.getAttribute('data-a'), openUp: up,
-    closedAfterClick: !menu.open, pending: H.pendingShots.length, chips: p.querySelectorAll('[data-a=pending-shots] [data-a=pending-shot]').length,
-    screenshotPosts: posts.filter(s => /screenshot/.test(s)).length, status: p.querySelector('[data-a=status]').textContent }; })()"""
+  const first = { pending: H.pendingShots.length, chips: p.querySelectorAll('[data-a=pending-shots] [data-a=pending-shot]').length, status: p.querySelector('[data-a=status]').textContent,
+    screenshotPosts: posts.filter(s => /screenshot/.test(s)).length };
+  const msg = p.querySelector('[data-a=msg]'), wait = () => new Promise(r => setTimeout(r, 100)); msg.value = 'unsaved card';
+  H.openInComposer({ id: 'OBS-001', kind: 'note', message: 'stored', elements: [{ selector: '#a' }, { selector: '#b' }], screenshots: [1, 2, 3, 4, 5].map(n => ({ n, tier: 1, path: 'p' })) });
+  const row = p.querySelector('[data-a=saved-shots]'), seven = [p.querySelectorAll('[data-a=chips] [data-a=remove-pick]').length, row.querySelectorAll('[data-da=remove-shot]').length];
+  row.querySelector('[data-da=remove-shot]').click(); await wait();
+  p.querySelector('[data-a=log]').click(); await wait();
+  const parked = { seven, deletes: posts.filter(s => /^DELETE/.test(s)).length, msg: msg.value, pending: H.pendingShots.length, editing: H.editingId };
+  return { parked, menus: p.querySelectorAll('details.fh-menu').length, afterPick: prev && prev.getAttribute('data-a'), openUp: up,
+    closedAfterClick: !menu.open, ...first }; })()"""
 
 
 @unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")
@@ -73,6 +80,9 @@ class HudAttachDom(unittest.TestCase):
         self.assertTrue(self.out["closedAfterClick"], self.out)
         self.assertEqual((self.out["pending"], self.out["chips"], self.out["screenshotPosts"]), (1, 1, 0), self.out)
         self.assertIn("uploads when you Log", self.out["status"])
+
+    def test_open_lists_stored_shots_and_the_save_button_restores_the_parked_card(self):
+        self.assertEqual(self.out["parked"], {"seven": [2, 5], "deletes": 1, "msg": "unsaved card", "pending": 1, "editing": None}, self.out)
 
 
 if __name__ == "__main__":

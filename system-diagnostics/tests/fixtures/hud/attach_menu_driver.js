@@ -71,9 +71,10 @@ H.dialogCapture(false).then(noPick => {
   return H.dialogCapture(true);
 }).then(() => {
   H.openInComposer({ id: 'OBS-002', kind: 'note', message: 'other' });
-  out.dropOnOpen = { pending: H.pendingShots.length, says: nodes.status.textContent, chips: count(nodes.pending.innerHTML, 'pending-shot') };
+  out.parkOnOpen = { pending: H.pendingShots.length, says: nodes.status.textContent, chips: count(nodes.pending.innerHTML, 'pending-shot') };
   // Race: Open (or Log) while a capture is still running must discard the late shots, not queue them for another observation.
-  H.cancelEdit(); calls.length = 0;
+  H.cancelEdit(); out.parkOnOpen.restored = H.pendingShots.length;
+  H.pendingShots = []; calls.length = 0;
   const real = H.capture; let release;
   H.capture = () => new Promise(r => { release = () => r({ png: 'data:image/png;base64,LATE', tier: 1, size: { w: 1, h: 1 }, dpr: 1, failures: [], tag: 'html', rect: {} }); });
   const late = H.dialogCapture(true);

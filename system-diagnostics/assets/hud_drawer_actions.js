@@ -75,7 +75,7 @@ function handleDrawerAction(d, act, id, btn) {
     H.openInComposer({
       id: item.id, kind: dr ? dr.kind : item.kind, message: dr ? dr.message : item.message,
       elements: H.drawerUi.elementsFor(item), selector: item.selector, rect: item.rect, attrs: item.attrs,
-      recording_id: item.recording_id, window: item.window, timeline: item.timeline, trace_count: item.trace_count, traces: item.traces
+      recording_id: item.recording_id, window: item.window, timeline: item.timeline, trace_count: item.trace_count, traces: item.traces, screenshots: item.screenshots
     });
   } else if (act === 'attach-pick') {
     var picks = H.activePicks();

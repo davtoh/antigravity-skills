@@ -272,9 +272,8 @@ H.buildPanel = function () {
     else if (a === 'clear-trace') H.clearTraceAction(btn.getAttribute('data-rid'));
     else if (a === 'drawer' || a === 'drawer-quick') { if (H.toggleDrawer) H.toggleDrawer(); }
     else if (a === 'log') {
-      H.logObservation(kindEl ? kindEl.value : 'note', msg ? msg.value : '').then(function (res) {
-        if (res && res.http >= 200 && res.http < 300 && msg) msg.value = '';
-      }, function () { /* keep text for retry */ });
+      /* A successful save blanks the composer itself; blanking again here would wipe a card restored by hud_parking.js. */
+      H.logObservation(kindEl ? kindEl.value : 'note', msg ? msg.value : '').then(null, function () { /* keep text for retry */ });
     }
   });
   p.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'msg') { if (H.updateMsgCount) H.updateMsgCount(p); if (H.saveComposerDraft) H.saveComposerDraft(); } });

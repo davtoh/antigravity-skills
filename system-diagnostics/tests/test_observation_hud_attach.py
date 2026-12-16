@@ -71,10 +71,11 @@ class TestAttachMenu(unittest.TestCase):
         self.assertEqual(edit["pending"], 0)
         self.assertEqual(edit["says"], "Captured 1 for OBS-001 (tier 1)")
 
-    def test_opening_another_observation_drops_queued_shots_and_says_so(self):
-        self.assertEqual(self.out["dropOnOpen"]["pending"], 0)
-        self.assertEqual(self.out["dropOnOpen"]["says"], "Editing OBS-002 (dropped 1 unsaved shot)")
-        self.assertEqual(self.out["dropOnOpen"]["chips"], 0)
+    def test_opening_another_observation_parks_queued_shots_and_says_so(self):
+        self.assertEqual(self.out["parkOnOpen"]["pending"], 0)
+        self.assertEqual(self.out["parkOnOpen"]["says"], "Editing OBS-002 (parked your unsaved card: Save or Cancel brings it back)")
+        self.assertEqual(self.out["parkOnOpen"]["chips"], 0)
+        self.assertEqual(self.out["parkOnOpen"]["restored"], 1)
 
     def test_capture_finishing_after_open_is_discarded_not_queued(self):
         race = self.out["race"]

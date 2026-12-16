@@ -168,24 +168,29 @@ H.clearComposerAfterSave = function () {
   H.followPrefill = '';
   H.clearComposerDraft();
 };
-H.saveComposerDraft = function () {
-  if (H.recordingId || H._restoringDraft) return;
+/* Everything unsaved in the composer as plain data, or null when there is nothing unsaved (also used by hud_parking.js). */
+H.composerSnapshot = function () {
   var p = H.panelEl, msgEl = p && p.querySelector('[data-a=msg]'), kindEl = p && p.querySelector('[data-a=kind]');
   var msgVal = msgEl ? String(msgEl.value || '') : '', kindVal = kindEl ? String(kindEl.value || 'note') : 'note';
   var picks = H.activePicks ? H.activePicks() : [], rels = Array.isArray(H.pendingRelated) ? H.pendingRelated.slice() : [];
   var pts = H.allPendingTraces ? H.allPendingTraces() : [], rmTrs = Array.isArray(H.removedTraces) ? H.removedTraces.slice() : [];
   var hasMsg = !!msgVal.replace(/^\s+|\s+$/g, '');
   var dirty = !!(hasMsg || (kindVal && kindVal !== 'note') || picks.length || H.editingId || rels.length || pts.length || rmTrs.length || H.traceCleared);
-  if (!dirty) { H.clearComposerDraft(); return; }
-  writeDraftJson(draftKey('composer_draft'), {
+  if (!dirty) return null;
+  return {
     message: msgVal, kind: kindVal, picks: picks, editingId: H.editingId || null,
     pendingRelated: rels, pendingTraces: pts, editTraces: Array.isArray(H.editTraces) ? H.editTraces.slice() : [],
     removedTraces: rmTrs, traceCleared: !!H.traceCleared, followPrefill: H.followPrefill ? String(H.followPrefill) : '',
     panelOpen: !!H.panelOpen
-  });
+  };
 };
-H.restoreComposerDraft = function () {
-  var d = readDraftJson(draftKey('composer_draft')), p = H.panelEl;
+H.saveComposerDraft = function () {
+  if (H.recordingId || H._restoringDraft) return;
+  writeDraftJson(draftKey('composer_draft'), H.composerSnapshot());
+};
+H.restoreComposerDraft = function () { return H.applyComposerDraft(readDraftJson(draftKey('composer_draft'))); };
+H.applyComposerDraft = function (d, statusText) {
+  var p = H.panelEl;
   if (!d || typeof d !== 'object' || Array.isArray(d) || !p) return false;
   var card = p.querySelector('[data-a=card]'), kindEl = p.querySelector('[data-a=kind]'), msgEl = p.querySelector('[data-a=msg]');
   H._restoringDraft = true;
@@ -204,7 +209,7 @@ H.restoreComposerDraft = function () {
     if (msgEl && typeof d.message === 'string') msgEl.value = d.message;
     H.panelOpen = true;
     if (card) card.hidden = false;
-    if (H.updateUi) H.updateUi(H.editingId ? ('Restored draft for ' + H.editingId) : 'Restored unsaved draft');
+    if (H.updateUi) H.updateUi(statusText || (H.editingId ? ('Restored draft for ' + H.editingId) : 'Restored unsaved draft'));
   } finally {
     H._restoringDraft = false;
   }

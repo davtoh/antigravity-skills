@@ -105,6 +105,26 @@
       "went_wrong": [
         "font-family:inherit on controls widened the drawer toolbar 8px; all tests were green and only a screenshot showed it | Better: Screenshot HUD style changes and compare widths with the previous assets before verify"
       ]
+    },
+    "obs_hud_any_page_backlog#6": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 6,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Parking reuses the composer-draft snapshot and restore, so one code path covers reload, Save and Cancel; the Chrome test clicks the real Save button"
+      ],
+      "went_wrong": [
+        "Reading several HUD files in one cat overflowed the output limit and had to be repeated file by file; adding files made the ARCHITECTURE.md generated block stale and failed the first CI run | Better: Read large files individually, and run arch_block.py --write right after adding source or test files"
+      ]
     }
   },
   "schema": 2,

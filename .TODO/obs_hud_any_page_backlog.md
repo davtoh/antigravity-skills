@@ -51,9 +51,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 6: Never lose an unsaved card (OBS-010, OBS-011)
 
-- [ ] **system-diagnostics/assets/hud_parking.js**: on Open, park the unsaved card (message, kind, links, picks, traces, pending shots) and restore it after Save or Cancel (user decision 2026-12-15); the parked text survives a reload; say so in the status line. Replaces the current "dropped N unsaved shots" behavior.
-- [ ] **system-diagnostics/assets/hud_attach.js**: show the saved screenshots of the opened observation in the dialog, with the same tier badge and remove button as the drawer.
-- [ ] **system-diagnostics/tests/test_observation_hud_parking.py**: park and restore through Save, Cancel, a failed save, a second Open and a reload; Open on 2 elements and 5 shots shows all 7.
+- [x] **system-diagnostics/assets/hud_parking.js**: on Open, park the unsaved card (message, kind, links, picks, traces, pending shots) and restore it after Save or Cancel (user decision 2026-12-15); the parked text survives a reload; say so in the status line. Replaces the current "dropped N unsaved shots" behavior.
+- [x] **system-diagnostics/assets/hud_attach.js**: show the saved screenshots of the opened observation in the dialog, with the same tier badge and remove button as the drawer.
+- [x] **system-diagnostics/tests/test_observation_hud_parking.py**: park and restore through Save, Cancel, a failed save, a second Open and a reload; Open on 2 elements and 5 shots shows all 7.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

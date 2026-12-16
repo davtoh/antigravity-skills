@@ -46,6 +46,7 @@ H.dialogCapture = function (full) {
       text = good ? 'Captured ' + r.count + ' for ' + editId + ' (tier ' + r.tier + ')' : 'Capture failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error');
       attSay(text, !good);
       if (good && H.refreshCounts) H.refreshCounts();
+      H.refreshSavedShots();
       return text;
     });
   });
@@ -68,7 +69,7 @@ H.logObservation = function (kind, message) {
   if (creating && n && bare && !H.activePicks().length && !(H.allPendingTraces && H.allPendingTraces().length)) message = '[shots] ' + n + ' screenshot' + (n === 1 ? '' : 's');
   return attBaseLog(kind, message).then(function (res) {
     var shots = H.pendingShots, id = res && res.id, ok = res && res.http >= 200 && res.http < 300;
-    if (ok) H.attGen++;
+    if (ok) { H.attGen++; H.renderSavedShots(); }
     if (!creating || !shots.length || !id || !ok) return res;
     H.pendingShots = []; H.renderPendingShots();
     return H.uploadShots(id, shots).then(function (r) {
@@ -79,13 +80,31 @@ H.logObservation = function (kind, message) {
     });
   });
 };
-// Opening another observation for edit drops shots queued for a new one (they would otherwise land on the next Log).
+// Shots queued for a new card are parked with it by hud_parking.js, which wraps this.
 var attBaseOpen = H.openInComposer;
 H.openInComposer = function (entry) {
-  var n = H.pendingShots.length;
   attBaseOpen(entry);
-  if (entry && entry.id) H.attGen++;
-  if (n && entry && entry.id) { H.pendingShots = []; H.renderPendingShots(); attSay('Editing ' + entry.id + ' (dropped ' + n + ' unsaved shot' + (n === 1 ? '' : 's') + ')'); }
+  if (!entry || !entry.id) return;
+  H.attGen++;
+  H.savedShots = { id: entry.id, screenshots: Array.isArray(entry.screenshots) ? entry.screenshots : [] }; H.renderSavedShots();
+};
+
+// OBS-010: screenshots already stored on the observation being edited, drawn with the drawer's chips (tier badge, thumbnail, x).
+H.savedShots = null;
+H.renderSavedShots = function () {
+  var box = H.panelEl && H.panelEl.querySelector && H.panelEl.querySelector('[data-a=saved-shots]'), s = H.savedShots;
+  if (box) box.innerHTML = (s && s.id === H.editingId) ? H.drawerUi.renderShots(s, true) : '';
+};
+// Re-read the list from the store (after a capture, a delete or a reload); a failed read keeps what is shown.
+H.refreshSavedShots = function () {
+  var id = H.editingId;
+  H.renderSavedShots();
+  if (!id) return Promise.resolve(null);
+  return H.getObservation(id).then(function (res) {
+    if (!res || res.http !== 200 || res.id !== id || H.editingId !== id) return null;
+    H.savedShots = { id: id, screenshots: Array.isArray(res.screenshots) ? res.screenshots : [] }; H.renderSavedShots();
+    return H.savedShots;
+  }, function () { return null; });
 };
 
 // Pending shots get their own chip row, redrawn only when the queue changes (updateUi runs on every recorded event).
@@ -94,13 +113,13 @@ H.renderPendingShots = function () {
   if (box) box.innerHTML = H.pendingShotChips();
 };
 var attBaseCancel = H.cancelEdit;
-H.cancelEdit = function () { H.attGen++; attBaseCancel(); };
+H.cancelEdit = function () { H.attGen++; attBaseCancel(); H.renderSavedShots(); };
 function attWire(p) {
   var style = doc.createElement('style'), pick = p.querySelector && p.querySelector('[data-a=pick]'), chips = p.querySelector && p.querySelector('[data-a=chips]');
   style.textContent = H.scopeCss(ATT_CSS);
   if (p.appendChild) p.appendChild(style);
   if (pick && pick.insertAdjacentHTML) pick.insertAdjacentHTML('afterend', H.dialogAttachMenu());
-  if (chips && chips.insertAdjacentHTML) chips.insertAdjacentHTML('afterend', '<div class="fh-chips" data-a="pending-shots"></div>');
+  if (chips && chips.insertAdjacentHTML) chips.insertAdjacentHTML('afterend', '<div data-a="saved-shots"></div><div class="fh-chips" data-a="pending-shots"></div>');
   p.addEventListener('click', function (e) {
     var t = e.target, btn = t && t.closest ? t.closest('[data-a],[data-da]') : null, menu;
     if (!btn || !btn.getAttribute) return;
@@ -109,6 +128,10 @@ function attWire(p) {
     var a = btn.getAttribute('data-a');
     if (a === 'att-cap' || a === 'att-full') H.dialogCapture(a === 'att-full');
     else if (a === 'att-drop') { H.pendingShots.splice(parseInt(btn.getAttribute('data-idx'), 10), 1); H.renderPendingShots(); attSay('Removed pending shot'); }
+    // The drawer sits inside the panel and handles its own x, so only take clicks from the dialog's row.
+    else if (btn.getAttribute('data-da') === 'remove-shot' && btn.closest('[data-a="saved-shots"]')) {
+      H.removeShotAction(btn.getAttribute('data-id'), btn.getAttribute('data-n'), function (text, good) { attSay(text, !good); if (good) H.refreshSavedShots(); });
+    }
   });
 }
 var attBaseBuild = H.buildPanel;
