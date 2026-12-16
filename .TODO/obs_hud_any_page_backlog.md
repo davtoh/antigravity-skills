@@ -94,8 +94,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 11: Clone fidelity (OBS-015 F)
 
-- [ ] **system-diagnostics/assets/hud_capture.js**: copy live form state into the clone (`select` selected option, `input` value and checked, `textarea` text) so values are not blank; check MUI outlined labels overlapping values and fix if it is a clone artifact.
-- [ ] **system-diagnostics/tests/**: Chrome-gated test that a `select` set by script renders its value in the capture.
+- [x] **system-diagnostics/assets/hud_capture.js**: copy live form state into the clone (`select` selected option, `input` value and checked, `textarea` text) so values are not blank; check MUI outlined labels overlapping values and fix if it is a clone artifact.
+- [x] **system-diagnostics/tests/**: Chrome-gated test that a `select` set by script renders its value in the capture.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

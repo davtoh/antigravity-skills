@@ -34,6 +34,7 @@ function capPairs(root, clone) {
   }
   walk(root, clone, false);
   drop.forEach(function (d) { d.parentNode.removeChild(d); });
+  capLiveState(pairs);
   return pairs;
 }
 function capInline(src, dst) {

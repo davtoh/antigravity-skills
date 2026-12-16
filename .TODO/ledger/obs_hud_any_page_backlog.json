@@ -45,6 +45,28 @@
         "Better: Painting (SVG decode, draw, PNG encode) still blocks about 2.8 s at 10k and 6.1 s at 20k nodes; it is browser-internal work"
       ]
     },
+    "obs_hud_any_page_backlog#11": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Inline styles cannot carry ::placeholder rules; keep fixture CSS outside the captured element or the clone takes it along and hides the bug"
+      ],
+      "milestone_index": 11,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 16,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Pixel comparison with equivalent static markup proved each control without font-dependent assertions; red run before the fix"
+      ],
+      "went_wrong": [
+        "First placeholder fixture kept its style tag inside the captured element, so the test passed without the fix | Better: Read the red run for every new test before writing the fix"
+      ]
+    },
     "obs_hud_any_page_backlog#2": {
       "hypotheses_tested": 1,
       "learn_candidates": [],
