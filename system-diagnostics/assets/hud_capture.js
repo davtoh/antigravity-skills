@@ -1,15 +1,9 @@
 /* Frontier debug HUD: in-page element/page capture (tiers 1, 2, 5; shared bundle scope, uses H and win/doc). ES5, no CDP.
    H.capture(target, opts) -> Promise<{png, tier, size, dpr, failures[], rect, tag}>.
-   target: Element, or null/undefined with opts.full for the whole page. opts: {full, maxPixels, timeoutMs, retryMs}.
+   target: Element, or null/undefined with opts.full for the whole page. opts: {full, maxPixels, timeoutMs, retryMs, onStep} (onStep: see hud_capture_steps.js).
    Tier 1 = direct (foreignObject for subtrees, drawImage for media roots); tier 2 = tier 1 after reloading
    tainted cross-origin images with crossOrigin='anonymous'; tier 5 = placeholder (png null, failures say why; `fetch_url` set for a cross-origin <img> so the upload step can try tier 3). */
 var CAP_NS = 'http://www.w3.org/2000/svg', CAP_MEDIA = /^(CANVAS|VIDEO|IMG)$/, CAP_MAX_PIXELS = 16000000, CAP_MAX_SIDE = 65535;
-function capInline(src, dst) {
-  var cs = win.getComputedStyle(src), t = '', i, sk = src.children, dk = dst.children;
-  for (i = 0; i < cs.length; i++) t += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
-  dst.setAttribute('style', t);
-  for (i = 0; i < sk.length; i++) if (dk[i]) capInline(sk[i], dk[i]);
-}
 function capCorsImage(src) {
   return new Promise(function (resolve, reject) {
     var img = new win.Image(), url = src.currentSrc || src.src;
@@ -47,8 +41,7 @@ function capMedia(el, dpr, allowCors) {
   });
 }
 // Replace media nodes inside the clone with <img> data URLs; collect failures and the highest tier used.
-function capSwap(src, dst, dpr, allowCors, acc) {
-  var sk = src.children, dk = dst.children, jobs = [], i;
+function capSwap(pairs, dpr, allowCors, acc) {
   function one(s, d) {
     return capMedia(s, dpr, allowCors).then(function (res) {
       var img = doc.createElement('img'), r = s.getBoundingClientRect();
@@ -62,39 +55,52 @@ function capSwap(src, dst, dpr, allowCors, acc) {
       d.removeAttribute('src');
     });
   }
-  for (i = 0; i < sk.length; i++) {
-    if (!dk[i]) continue;
-    if (CAP_MEDIA.test(sk[i].tagName)) jobs.push(one(sk[i], dk[i])); else jobs.push(capSwap(sk[i], dk[i], dpr, allowCors, acc));
-  }
-  return Promise.all(jobs);
+  return Promise.all(pairs.filter(function (p) { return p.media; }).map(function (p) { return one(p.src, p.dst); }));
 }
 function capScale(w, h, dpr, maxPixels) {
   var px = w * dpr * h * dpr, k = px > maxPixels ? Math.sqrt(maxPixels / px) : 1;
   return Math.min(Math.max(0.01, dpr * k), CAP_MAX_SIDE / Math.max(w, h, 1));
 }
+// Decode the SVG and draw it on a canvas. Resolves {png, size}.
+function capPaint(svg, w, h, scale) {
+  return new Promise(function (resolve, reject) {
+    var img = new win.Image();
+    img.onload = function () {
+      var c = doc.createElement('canvas'), x;
+      c.width = Math.max(1, Math.floor(w * scale)); c.height = Math.max(1, Math.floor(h * scale));
+      x = c.getContext('2d'); x.scale(scale, scale); x.drawImage(img, 0, 0);
+      try { resolve({ png: capPng(c), size: { w: c.width, h: c.height } }); } catch (e) { reject(e); }
+    };
+    img.onerror = function () { reject(new Error('svg_decode_failed')); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
+  });
+}
+function capSvg(clone, w, h) {
+  // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
+  var xml = new win.XMLSerializer().serializeToString(clone);
+  if (!xml) throw new Error('serialize_empty'); // seen at 50k nodes: would paint a blank page as tier 1
+  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+}
 function capSubtree(root, rect, full, opts, allowCors, acc) {
-  var clone = root.cloneNode(true), w = Math.ceil(rect.width), h = Math.ceil(rect.height);
-  capInline(root, clone);
-  return capSwap(root, clone, win.devicePixelRatio || 1, allowCors, acc).then(function () {
+  var w = Math.ceil(rect.width), h = Math.ceil(rect.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg;
+  function step(name, pct) { if (opts.onStep) opts.onStep(name, pct, allowCors ? 2 : 1); }
+  step('clone');
+  return capPainted().then(function () {
+    clone = root.cloneNode(true); pairs = capPairs(root, clone);
+    step('inline', 0);
+    return capInlineAll(pairs, function (pct) { step('inline', pct); });
+  }).then(function () { return capSwap(pairs, dpr, allowCors, acc); }).then(function () {
+    step('serialize');
+    return capPainted();
+  }).then(function () {
     clone.style.margin = '0'; if (!full) clone.style.position = 'static';
     capCleanClone(clone);
-    // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
-    var xml = new win.XMLSerializer().serializeToString(clone);
-    if (!xml) throw new Error('serialize_empty'); // seen at 50k nodes: would paint a blank page as tier 1
-    var svg = '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' +
-      xml + '</foreignObject></svg>';
-    var img = new win.Image(), scale = capScale(w, h, win.devicePixelRatio || 1, opts.maxPixels || CAP_MAX_PIXELS);
-    return new Promise(function (resolve, reject) {
-      img.onload = function () {
-        var c = doc.createElement('canvas'), x;
-        c.width = Math.max(1, Math.floor(w * scale)); c.height = Math.max(1, Math.floor(h * scale));
-        x = c.getContext('2d'); x.scale(scale, scale); x.drawImage(img, 0, 0);
-        try { resolve({ png: capPng(c), size: { w: c.width, h: c.height } }); } catch (e) { reject(e); }
-      };
-      img.onerror = function () { reject(new Error('svg_decode_failed')); };
-      img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
-    });
-  });
+    return capYield();
+  }).then(function () {
+    svg = capSvg(clone, w, h);
+    step('paint');
+    return capPainted();
+  }).then(function () { return capPaint(svg, w, h, capScale(w, h, dpr, opts.maxPixels || CAP_MAX_PIXELS)); });
 }
 function capRectOf(el, full) {
   if (full || !el) { var d = doc.documentElement; return { left: 0, top: 0, width: d.scrollWidth, height: d.scrollHeight }; }
@@ -216,18 +222,18 @@ function capUpload(id, res) {
     return send(body);
   });
 }
-// Resolves {results, message}: captures without uploading (no id needed); HUD chrome is hidden while the DOM is cloned.
-H.captureShots = function (item, full) {
-  var targets = full ? [null] : capResolve(item), hud = H.panelEl, prev = hud ? hud.style.visibility : '', out = [], chain;
+// Resolves {results, message}: captures without uploading (no id needed). One at a time: the tab stays usable meanwhile, so a second click can arrive.
+var capBusy = false;
+H.captureShots = function (item, full, onStep) {
+  var targets = full ? [null] : capResolve(item), out = [];
   if (!full && !capPicked(item).length) return Promise.resolve({ results: [], message: CAP_PICK_FIRST });
   if (!targets.length) return Promise.resolve({ results: [], message: 'Picked element not found on this page (navigate to ' + ((item && item.page_path) || 'its page') + ')' });
-  if (hud) hud.style.visibility = 'hidden';
-  chain = targets.reduce(function (p, t) {
-    return p.then(function () { return H.capture(t, { full: full }).then(function (res) { out.push(res); }); });
-  }, Promise.resolve());
-  function restore() { if (hud) hud.style.visibility = prev; }
-  return chain.then(function () { restore(); return { results: out }; }, function (e) {
-    restore();
+  if (capBusy) return Promise.resolve({ results: [], message: 'Another capture is still running, try again when it ends' });
+  capBusy = true;
+  return targets.reduce(function (p, t) {
+    return p.then(function () { return H.capture(t, { full: full, onStep: onStep }).then(function (res) { out.push(res); }); });
+  }, Promise.resolve()).then(function () { capBusy = false; return { results: out }; }, function (e) {
+    capBusy = false;
     return { results: [], message: 'Capture failed: ' + (e && e.message || 'error') };
   });
 };
@@ -247,18 +253,22 @@ H.uploadShots = function (id, results) {
   }, Promise.resolve()).then(function () { var r = bad || last; r.count = results.length; return r; });
 };
 // Resolves {http, count, tier, message}: capture then upload to an existing observation.
-H.captureObservation = function (item, full) {
+H.captureObservation = function (item, full, onStep) {
   if (!item || !item.id) return Promise.resolve({ http: 0, message: 'No observation to attach to' });
-  return H.captureShots(item, full).then(function (c) {
-    return c.results.length ? H.uploadShots(item.id, c.results) : { http: 0, message: c.message };
+  return H.captureShots(item, full, onStep).then(function (c) {
+    if (!c.results.length) return { http: 0, message: c.message };
+    if (onStep) onStep('upload');
+    return H.uploadShots(item.id, c.results);
   });
 };
 // Drawer button handler: say(text, refresh) reports progress and the outcome.
 H.captureAction = function (item, full, say) {
   if (!item || !item.id) { say('Observation not found in the list: reload History and retry'); return; }
   if (!full && !capPicked(item).length) { say(CAP_PICK_FIRST); return; }
+  var warn = full ? H.bigPageWarning(item.id) : '';
+  if (warn) { say(warn); return; }
   say('Capturing...');
-  H.captureObservation(item, full).then(function (res) {
+  H.captureObservation(item, full, function (step, pct, pass) { say(H.stepText(step, pct, pass, full)); }).then(function (res) {
     var good = res && res.http === 201;
     say(good ? 'Captured ' + res.count + ' for ' + item.id + ' (tier ' + res.tier + ')' : 'Capture failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), good);
   });

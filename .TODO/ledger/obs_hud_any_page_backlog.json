@@ -23,6 +23,28 @@
         "The plan file was left uncommitted, then stashed before a branch switch, so the next session found only its ledger | Better: Commit a new plan file when it is registered, before switching branches"
       ]
     },
+    "obs_hud_any_page_backlog#10": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Once a capture yields, the live DOM can change: pair nodes with their clones before the first yield, never by child index afterwards"
+      ],
+      "milestone_index": 10,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Measured the longest main-thread block per step against the previous bundle: 7.9 s to 54 ms while inlining at 10k nodes"
+      ],
+      "went_wrong": [
+        "Better: Painting (SVG decode, draw, PNG encode) still blocks about 2.8 s at 10k and 6.1 s at 20k nodes; it is browser-internal work"
+      ]
+    },
     "obs_hud_any_page_backlog#2": {
       "hypotheses_tested": 1,
       "learn_candidates": [],

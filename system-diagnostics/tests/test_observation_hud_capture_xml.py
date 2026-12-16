@@ -37,8 +37,9 @@ BAD_MARKUP = {
 }
 
 
-@unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")
-class HudCaptureXml(unittest.TestCase):
+class HudPageMixin:
+    """Headless Chrome with the real bundle on a plain page; also used by test_observation_hud_capture_steps.py."""
+
     @classmethod
     def setUpClass(cls):
         cls.main = _serve(False)
@@ -80,6 +81,9 @@ class HudCaptureXml(unittest.TestCase):
         await ev(observation_assets.hud_bundle())
         return [await ev(s) for s in scripts]
 
+
+@unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")
+class HudCaptureXml(HudPageMixin, unittest.TestCase):
     def _assert_painted(self, shot):
         """Tier 1 on the first attempt, with the black block really painted (not an empty or blank image)."""
         self.assertEqual((shot["tier"], shot["failures"]), (1, []))

@@ -84,9 +84,11 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 10: Full-page cost and progress (OBS-015 A)
 
-- [ ] **Approval**: ask the user whether to show step messages in the existing status line ("cloning the page...", "inlining styles...", "painting...", "uploading...") and a warning before full page on large documents (node count threshold); record the answer before any edit.
-- [ ] **system-diagnostics/assets/hud_capture.js**: report progress per step through a callback and yield to the event loop between clone, style inlining, serialize and decode so the tab stays responsive.
-- [ ] **system-diagnostics/tests/**: HUD test that progress callbacks fire in order.
+Approval (2026-12-16): show step messages in the existing status line, with a percentage while inlining styles. Full page on 10,000 nodes or more warns first and starts on the second click. The HUD stays visible and is left out of the clone.
+
+- [x] **Approval**: ask the user whether to show step messages in the existing status line ("cloning the page...", "inlining styles...", "painting...", "uploading...") and a warning before full page on large documents (node count threshold); record the answer before any edit.
+- [x] **system-diagnostics/assets/hud_capture.js**: report progress per step through a callback and yield to the event loop between clone, style inlining, serialize and decode so the tab stays responsive.
+- [x] **system-diagnostics/tests/**: HUD test that progress callbacks fire in order.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

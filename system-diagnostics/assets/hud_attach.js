@@ -34,9 +34,12 @@ function attRefresh() { if (H.drawerState.open) H.refreshDrawer(true); else H.re
 function attTiers(results) { return results.map(function (r) { return r.tier; }).join(','); }
 // Dialog capture: upload to the observation being edited, or queue until Log creates one. Resolves the status text.
 H.dialogCapture = function (full) {
-  var editId = H.editingId, gen = H.attGen, item = { id: editId, elements: H.activePicks() }, text;
+  var editId = H.editingId, gen = H.attGen, item = { id: editId, elements: H.activePicks() }, text, warn = full ? H.bigPageWarning('dialog ' + (editId || 'new')) : '';
+  // Once a Log, Open or Cancel moved the dialog on, its status line belongs to something else.
+  function onStep(step, pct, pass) { if (gen === H.attGen && editId === H.editingId) attSay(H.stepText(step, pct, pass, full)); }
+  if (warn) { attSay(warn); return Promise.resolve(warn); }
   attSay('Capturing...');
-  return H.captureShots(item, full).then(function (c) {
+  return H.captureShots(item, full, onStep).then(function (c) {
     if (!c.results.length) { attSay(c.message, true); return c.message; }
     // A Log, Open or Cancel while capturing moved the dialog on: never let these shots land on another observation.
     if (gen !== H.attGen || editId !== H.editingId) { text = 'Discarded capture: the dialog changed while capturing, capture again'; attSay(text, true); return text; }
@@ -45,6 +48,7 @@ H.dialogCapture = function (full) {
       text = 'Captured ' + c.results.length + ' (tier ' + attTiers(c.results) + '): uploads when you Log';
       attSay(text); return text;
     }
+    onStep('upload');
     return H.uploadShots(editId, c.results).then(function (r) {
       var good = r && r.http === 201;
       text = good ? 'Captured ' + r.count + ' for ' + editId + ' (tier ' + r.tier + ')' : 'Capture failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error');

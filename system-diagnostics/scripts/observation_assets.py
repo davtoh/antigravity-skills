@@ -20,6 +20,7 @@ HUD_FILES = (
     "hud_followup.js",
     "hud_transfer.js",
     "hud_capture_xml.js",
+    "hud_capture_steps.js",
     "hud_capture.js",
     "hud_attach.js",
     "hud_parking.js",
