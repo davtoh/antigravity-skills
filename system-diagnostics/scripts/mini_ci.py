@@ -18,7 +18,7 @@ from typing import Any, Iterable
 
 import mini_ci_flake
 from mini_ci_detect import (
-    DEFAULT_EXCLUDES, PY_TOKEN, build_ci_steps, detect_layout,
+    DEFAULT_EXCLUDES, PY_TOKEN, _arch_block_step, build_ci_steps, detect_layout,
     effective_pip_packages, load_config, resolve_requirements_files, write_init_config,
 )
 
@@ -68,6 +68,16 @@ def _resolve_host_python(root: Path) -> str:
         return sys.executable
 
 
+def refresh_arch_block(root: Path, py_bin: str, env: dict[str, str], dry_run: bool = False) -> None:
+    """Local runs rewrite a stale generated ARCHITECTURE.md block and say so; with `CI` set the check stays strict."""
+    if os.environ.get("CI") or dry_run or not _arch_block_step(root, py_bin):
+        return
+    argv = [py_bin, "system-diagnostics/scripts/arch_block.py", "--root", "."]
+    if subprocess.run(argv + ["--check"], cwd=str(root), env=env, capture_output=True).returncode == 1:
+        subprocess.run(argv + ["--write"], cwd=str(root), env=env, check=False)
+        print("  [arch-block] ARCHITECTURE.md block was stale; refreshed it (commit the change)")
+
+
 def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace) -> int:
     py_bin = _resolve_host_python(work_root)
     steps = build_ci_steps(work_root, py_bin, config=config, tests=args.tests, skip_lint=args.skip_lint)
@@ -76,6 +86,8 @@ def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace)
     env = mini_ci_flake.stress_env(env) if stress else env
     burners = mini_ci_flake.start_cpu_burner() if stress and not args.dry_run else []
     print(f"=== Mini-CI [fast] ({detect_layout(work_root)} @ {work_root}) ===")
+    if not args.tests:
+        refresh_arch_block(work_root, py_bin, env, args.dry_run)
     try:
         for idx, step in enumerate(steps, 1):
             print(f"  [{idx}/{len(steps)}] {' '.join(step)}")

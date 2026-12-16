@@ -18,8 +18,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 ## Milestone 2: CI refreshes the generated block
 
-- [ ] **system-diagnostics/scripts/mini_ci.py**: a local run rewrites a stale `ARCHITECTURE.md` block, says so and continues; with env `CI` set it stays a strict check.
-- [ ] **system-diagnostics/tests/**: cover the local refresh and the strict check.
+- [x] **system-diagnostics/scripts/mini_ci.py**: a local run rewrites a stale `ARCHITECTURE.md` block, says so and continues; with env `CI` set it stays a strict check.
+- [x] **system-diagnostics/tests/**: cover the local refresh and the strict check.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_mini_ci*.py"`
 
