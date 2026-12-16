@@ -3,7 +3,7 @@
    target: Element, or null/undefined with opts.full for the whole page. opts: {full, maxPixels, timeoutMs, retryMs}.
    Tier 1 = direct (foreignObject for subtrees, drawImage for media roots); tier 2 = tier 1 after reloading
    tainted cross-origin images with crossOrigin='anonymous'; tier 5 = placeholder (png null, failures say why; `fetch_url` set for a cross-origin <img> so the upload step can try tier 3). */
-var CAP_NS = 'http://www.w3.org/2000/svg', CAP_MEDIA = /^(CANVAS|VIDEO|IMG)$/, CAP_MAX_PIXELS = 16000000;
+var CAP_NS = 'http://www.w3.org/2000/svg', CAP_MEDIA = /^(CANVAS|VIDEO|IMG)$/, CAP_MAX_PIXELS = 16000000, CAP_MAX_SIDE = 65535;
 function capInline(src, dst) {
   var cs = win.getComputedStyle(src), t = '', i, sk = src.children, dk = dst.children;
   for (i = 0; i < cs.length; i++) t += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
@@ -20,11 +20,17 @@ function capCorsImage(src) {
     img.src = url;
   });
 }
+// A canvas Chrome cannot encode (e.g. a side over 65535 px) yields 'data:,' without throwing: report it as a failure.
+function capPng(c) {
+  var url = c.toDataURL('image/png');
+  if (url.indexOf('data:image/png;base64,') !== 0) throw new Error('empty_png');
+  return url;
+}
 function capRaster(source, w, h, dpr) {
   var c = doc.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w * dpr)); c.height = Math.max(1, Math.ceil(h * dpr));
   c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
-  return c.toDataURL('image/png');
+  return capPng(c);
 }
 function capIsTaint(e) { return !!e && (e.name === 'SecurityError' || /tainted|insecure/i.test(String(e.message || e))); }
 // Rasterise one media element. Returns a Promise of {url, tier}; rejects with {taint, error, tag, src}.
@@ -64,23 +70,26 @@ function capSwap(src, dst, dpr, allowCors, acc) {
 }
 function capScale(w, h, dpr, maxPixels) {
   var px = w * dpr * h * dpr, k = px > maxPixels ? Math.sqrt(maxPixels / px) : 1;
-  return Math.max(0.01, dpr * k);
+  return Math.min(Math.max(0.01, dpr * k), CAP_MAX_SIDE / Math.max(w, h, 1));
 }
 function capSubtree(root, rect, full, opts, allowCors, acc) {
   var clone = root.cloneNode(true), w = Math.ceil(rect.width), h = Math.ceil(rect.height);
   capInline(root, clone);
   return capSwap(root, clone, win.devicePixelRatio || 1, allowCors, acc).then(function () {
     clone.style.margin = '0'; if (!full) clone.style.position = 'static';
+    capCleanClone(clone);
     // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
+    var xml = new win.XMLSerializer().serializeToString(clone);
+    if (!xml) throw new Error('serialize_empty'); // seen at 50k nodes: would paint a blank page as tier 1
     var svg = '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' +
-      new win.XMLSerializer().serializeToString(clone) + '</foreignObject></svg>';
+      xml + '</foreignObject></svg>';
     var img = new win.Image(), scale = capScale(w, h, win.devicePixelRatio || 1, opts.maxPixels || CAP_MAX_PIXELS);
     return new Promise(function (resolve, reject) {
       img.onload = function () {
         var c = doc.createElement('canvas'), x;
         c.width = Math.max(1, Math.floor(w * scale)); c.height = Math.max(1, Math.floor(h * scale));
         x = c.getContext('2d'); x.scale(scale, scale); x.drawImage(img, 0, 0);
-        resolve({ png: c.toDataURL('image/png'), size: { w: c.width, h: c.height } });
+        try { resolve({ png: capPng(c), size: { w: c.width, h: c.height } }); } catch (e) { reject(e); }
       };
       img.onerror = function () { reject(new Error('svg_decode_failed')); };
       img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
@@ -142,14 +151,15 @@ function capOnce(target, opts) {
     return capPlaceholder(el, rect, dpr, failures);
   });
 }
-// OBS-005: a non-taint tier 5 (e.g. the first full-page SVG decode failing) is often transient; retry once after a pause.
+// OBS-005: a non-taint tier 5 on a picked element may be transient; retry once after a pause. Full page never retries:
+// its failures are deterministic and a second pass doubles the main-thread cost.
 // Taint failures (a tier2 entry) and tier 3 candidates (fetch_url) are deterministic and go straight to the placeholder.
 var CAP_RETRY_MS = 150;
 H.capture = function (target, opts) {
   opts = opts || {};
   return capOnce(target, opts).then(function (r) {
     var taint = r.failures.some(function (f) { return f.indexOf('tier2:') === 0; });
-    if (r.tier !== 5 || r.fetch_url || taint) return r;
+    if (r.tier !== 5 || r.fetch_url || taint || opts.full || !target) return r;
     return new Promise(function (ok) { win.setTimeout(ok, opts.retryMs == null ? CAP_RETRY_MS : opts.retryMs); }).then(function () {
       return capOnce(target, opts);
     }).then(function (r2) {

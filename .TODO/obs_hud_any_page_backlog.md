@@ -77,8 +77,8 @@ Verifier: `sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_e
 
 SPIKE result (2026-12-16, fail): page size does not cause `svg_decode_failed` and Blob URLs taint the canvas. XML-invalid markup in the clone reproduces it at 107 nodes in Chrome and Edge. The planned lower-`maxPixels` fallback was dropped because it cannot repair malformed XML. Verdict: `plan_engine.py spike status obs_fullpage_decode`.
 
-- [ ] **system-diagnostics/assets/hud_capture.js**: clean the detached clone before `XMLSerializer` (drop comments and attributes whose names are not valid XML, strip control characters and lone surrogates from text and attribute values); cap each canvas side at 65535 px in `capScale`; treat an empty PNG (`data:,`) as a failure, never as tier 1; do not run the OBS-005 retry for full page (it doubles the main-thread cost).
-- [ ] **system-diagnostics/tests/**: Chrome-gated tests that full page returns tier 1 or 2 on the first click for a page with XML-invalid markup (`@click`, unbound prefix, control character, `--` comment, lone surrogate) and for a page tall enough to pass the 65535 px side limit, with a non-empty PNG.
+- [x] **system-diagnostics/assets/hud_capture.js**: clean the detached clone before `XMLSerializer` (drop comments and attributes whose names are not valid XML, strip control characters and lone surrogates from text and attribute values); cap each canvas side at 65535 px in `capScale`; treat an empty PNG (`data:,`) as a failure, never as tier 1; do not run the OBS-005 retry for full page (it doubles the main-thread cost).
+- [x] **system-diagnostics/tests/**: Chrome-gated tests that full page returns tier 1 or 2 on the first click for a page with XML-invalid markup (`@click`, unbound prefix, control character, `--` comment, lone surrogate) and for a page tall enough to pass the 65535 px side limit, with a non-empty PNG.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

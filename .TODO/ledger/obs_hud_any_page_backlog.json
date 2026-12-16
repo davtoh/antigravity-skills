@@ -167,6 +167,28 @@
       "went_wrong": [
         "The first 40k runs timed out in my harness because CDPSession.send defaults to 15 s; the plan's fail branch could not have fixed the real cause | Better: Check tool timeouts before a size sweep, and include a non-size control in the spec"
       ]
+    },
+    "obs_hud_any_page_backlog#9": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Template contents and tag names like o:p also break XMLSerializer output; TreeWalker does not visit template content, so drop templates from the clone"
+      ],
+      "milestone_index": 9,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 15,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "SPIKE findings made the fix direct; mutating each fix in a temp copy showed which tests really guard it"
+      ],
+      "went_wrong": [
+        "added an xmlns guard that mutation testing showed was unnecessary, then removed it | Better: run the mutation check before adding guards the spike did not prove"
+      ]
     }
   },
   "schema": 2,

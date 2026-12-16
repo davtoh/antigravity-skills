@@ -19,6 +19,7 @@ HUD_FILES = (
     "hud_drawer_render.js",
     "hud_followup.js",
     "hud_transfer.js",
+    "hud_capture_xml.js",
     "hud_capture.js",
     "hud_attach.js",
     "hud_parking.js",
