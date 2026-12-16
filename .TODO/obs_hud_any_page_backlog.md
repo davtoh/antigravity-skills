@@ -122,7 +122,7 @@ Verifier: `sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_e
 
 ## Milestone 15: Live check (manual, user present)
 
-- [ ] **.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md**: full page first click, a cross-origin no-CORS image (tier 3 must win), pill states, pick feedback, select fidelity; dialog and controls in the light theme, parking, resize with DevTools, multi-ID linking and the token; tier 4 CDP with the HUD hidden only if the user allows the attach; anything not run stays UNVERIFIED.
-- [ ] **All observations in this plan**: resolve what passed with `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha> --path .`; leave the rest open.
+- [x] **.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md**: full page first click, a cross-origin no-CORS image (tier 3 must win), pill states, pick feedback, select fidelity; dialog and controls in the light theme, parking, resize with DevTools, multi-ID linking and the token; tier 4 CDP with the HUD hidden only if the user allows the attach; anything not run stays UNVERIFIED.
+- [x] **All observations in this plan**: resolve what passed with `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha> --path .`; leave the rest open.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`

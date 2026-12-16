@@ -98,7 +98,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 22,
+      "steps": 23,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -120,7 +120,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 18,
+      "steps": 32,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -131,6 +131,30 @@
       ],
       "went_wrong": [
         "Fixtures shared one origin, so a restored open card made the first click close it | Better: Clear origin storage between fixtures from the start"
+      ]
+    },
+    "obs_hud_any_page_backlog#15": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A tier 1 pill only means a PNG was produced: open the image, since transparent backgrounds and fallback fonts still pass"
+      ],
+      "milestone_index": 15,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 41,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "observations capture needs an exact page path and does not name the closest open tab (OBS-030)"
+      ],
+      "tool_reliability_scores": {
+        "observations": 4
+      },
+      "went_well": [
+        "Reading the stored images, not only the tier pills, found an unreadable tier 1 capture and font fallback"
+      ],
+      "went_wrong": [
+        "Checklist did not make the user confirm the light theme, so step 3 first ran in dark | Better: Have the checklist ask for evidence of each precondition"
       ]
     },
     "obs_hud_any_page_backlog#2": {
@@ -243,7 +267,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 23,
+      "steps": 24,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -265,7 +289,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 14,
+      "steps": 18,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
