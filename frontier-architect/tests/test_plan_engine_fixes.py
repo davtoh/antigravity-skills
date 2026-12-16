@@ -2,9 +2,11 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 _SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -162,7 +164,7 @@ class TestPlanEngineFixes(unittest.TestCase):
             parser = plan_engine.build_parser()
             self.assertEqual(plan_engine.cmd_init(root, parser.parse_args(["init", str(plan_p)])), 0)
             buf = io.StringIO()
-            with redirect_stdout(buf):
+            with redirect_stdout(buf), patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": ""}):
                 rc = plan_telemetry.cmd_retrospective(
                     root,
                     parser.parse_args(["retrospective", "retro_warn_plan", "--milestone", "1", "--grade", "A"]),

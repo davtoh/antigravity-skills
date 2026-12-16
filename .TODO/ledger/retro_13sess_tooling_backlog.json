@@ -1,0 +1,27 @@
+{
+  "retrospectives": {
+    "retro_13sess_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 43,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Reading the parser before fixing showed the logged cause (runs Milestone 1's verifier) was only a symptom; running the new code on both real plans confirmed every milestone resolves to its own command"
+      ],
+      "went_wrong": [
+        "The first version let the session's failure count replace an explicit --retries, and ignored the code block that closes a plan; existing tests caught both | Better: List the conventions existing tests pin before changing a resolver"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_13sess_tooling_backlog"
+}

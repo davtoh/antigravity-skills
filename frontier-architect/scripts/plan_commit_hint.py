@@ -2,7 +2,10 @@
 """``Suggested Commit`` text for ``plan_engine advance`` (split out of plan_cli_helpers for budget)."""
 
 import re
+from pathlib import Path
 from typing import Any
+
+from plan_milestone_verify import last_result, verification_text, warn_unverified
 
 _STATUS_TAIL = re.compile(
     r"\s*(?:—|--)\s*\*?(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Completed|Pending|In Progress)\*?\s*$",
@@ -36,10 +39,17 @@ def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
     return f'git commit -m "feat({scope}): [M{target_idx}/{total}] {subject}"'
 
 
-def milestone_commit_context(parsed: dict[str, Any], slug: str, why: str | None = None) -> dict[str, Any]:
-    """Optional reason (``advance --note``) and the plan's verifier commands. Task texts stay in the plan, not in the commit."""
-    verify = "; ".join((parsed.get("verification_commands") or [])[:3]) or f"plan_engine.py verify {slug} (exit 0)"
-    return {"why": (why or "").strip(), "verify": verify}
+def milestone_commit_context(result: dict[str, Any], why: str | None = None) -> dict[str, Any]:
+    """Optional reason (``advance --note``) and the recorded ``verify`` result. Task texts stay in the plan, not in the commit."""
+    return {"why": (why or "").strip(), "verify": verification_text(result)}
+
+
+def advance_commit_context(root: Path, slug: str, index: int, why: str | None, warn: bool) -> dict[str, Any]:
+    """Commit context from the milestone's recorded ``verify``; ``warn`` when a commit would carry no passing check."""
+    result = last_result(root, slug, index)
+    if warn:
+        warn_unverified(result, slug, index)
+    return milestone_commit_context(result, why)
 
 
 def render_heredoc(subject: str, why: str, trailers: list[str]) -> str:
@@ -69,4 +79,4 @@ def with_trailers(hint: str, ps: dict[str, Any], target_idx: int, ctx: dict[str,
 def build_commit_trailers(ps: dict[str, Any], target_idx: int, verify: str | None = None) -> list[str]:
     """Trailer lines (AGENTS.md section 5). Plan and milestone are already in the subject and ``Plan-Milestone``."""
     slug = ps.get("slug", "plan")
-    return [f"Verification: {verify or f'plan_engine.py verify {slug} (exit 0)'}", f"Plan-Milestone: {slug}#{target_idx}"]
+    return [f"Verification: {verify or verification_text({})}", f"Plan-Milestone: {slug}#{target_idx}"]

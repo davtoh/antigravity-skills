@@ -9,8 +9,8 @@ One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Lo
 - `PE discover` — list existing plans.
 - `PE init <plan_or_slug> [--parent <master> --milestone N]` — register a plan (child of a master roadmap with `--parent`).
 - `PE status [<slug>]` — ONE plan (bare = active). `PE plan-status [--state S] [--all] [--json] [--strict]` (aliases `plans`, `portfolio`) — ALL plans.
-- `PE next [<slug>]` — active milestone checklist and verifiers only.
-- `PE verify <slug> --command "<cmd>" [--timeout 180]` — run verifier (exit 124 on timeout).
+- `PE next [<slug>]` — active milestone checklist, its verifier, and ready-to-run `verify`/`advance`/`retrospective` commands (no `--help` needed).
+- `PE verify <slug> [--milestone N] [--command "<cmd>"] [--timeout 180]` — run the milestone's `Verifier:` line (default: active milestone; exit 124 on timeout) and record the result. `advance` writes that record into the commit: the command with `(exit 0)`, `FAILED (exit N)`, or `not run`.
 - `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — mark milestone done, emit commit snippet; never commit before it.
 - `PE retrospective <slug> --milestone N --grade A --cid <id> --steps N --retries R --tri "5,5,5,5" --hypotheses 1 --went-well ... --went-wrong "<what>|none" --better "<improved approach>" --learn ... --skill-learn ... --tool-gap ...` — 4-D telemetry; run after `advance`, sequentially.
 - `PE retro-history trend|show|issues|record|corrective|close` — ledger; `record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings ...] [--practices ...] [--metrics tag=val/total]`; `corrective --tag T --action "<d>"`; `retro-history close --tag T` (needs `clean_streak >= 2`; recurrences become `regressed`).
