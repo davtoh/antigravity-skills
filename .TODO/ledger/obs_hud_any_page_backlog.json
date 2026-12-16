@@ -22,6 +22,29 @@
       "went_wrong": [
         "The plan file was left uncommitted, then stashed before a branch switch, so the next session found only its ledger | Better: Commit a new plan file when it is registered, before switching branches"
       ]
+    },
+    "obs_hud_any_page_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine verify <slug> without --command runs the Milestone 1 verifier instead of the active milestone's, so it can pass without testing the work"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 3
+      },
+      "went_well": [
+        "every HUD store call already went through H.req, so one line covered all of them"
+      ],
+      "went_wrong": [
+        "new CLI flag broke test_observation_cli_remote, whose fixture hand-builds the argparse Namespace; first full run caught it | Better: grep tests for hand-built Namespaces before adding a CLI flag"
+      ]
     }
   },
   "schema": 2,

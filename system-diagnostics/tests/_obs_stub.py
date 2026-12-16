@@ -21,7 +21,8 @@ Override = Callable[[str, str, str, dict, bytes, Callable[[], R.Response]], Any]
 class StubServer:
     """Compliant by default (delegates to observation_routes.handle); `override` can break a row."""
 
-    def __init__(self, workspace: Path, override: Override | None = None, handler: Callable | None = None) -> None:
+    def __init__(self, workspace: Path, override: Override | None = None, handler: Callable | None = None,
+                 env: dict[str, str] | None = None) -> None:
         stub = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -32,7 +33,7 @@ class StubServer:
                 rel = parts.path[len(BASE):] if parts.path.startswith(BASE) else "/__outside__"
                 hdrs = dict(self.headers.items())
                 default = lambda: (handler or R.handle)(  # noqa: E731
-                    self.command, rel, parts.query, hdrs, self.client_address[0], body, workspace, ENV_ON)
+                    self.command, rel, parts.query, hdrs, self.client_address[0], body, workspace, env or ENV_ON)
                 res = (override(self.command, rel, parts.query, hdrs, body, default) if override else None) or default()
                 status, headers, payload = res
                 self.send_response(status)

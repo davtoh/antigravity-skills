@@ -14,6 +14,7 @@ import urllib.request
 
 import observation_merge as merge
 import observation_store as store
+import observation_token
 
 BASE_PATH = "/api/diagnostics"
 CONTRACT_VERSION = 1
@@ -51,16 +52,18 @@ def check_url(url: str, allow_remote: bool) -> str | None:
     return f"WARNING: pulling debug data from non-loopback host {parts.hostname!r}"
 
 
-def get_json(url: str, timeout: float) -> tuple[dict[str, Any], dict[str, str]]:
+def get_json(url: str, timeout: float, token: str | None = None) -> tuple[dict[str, Any], dict[str, str]]:
     """GET `url`; return (parsed JSON object, headers). Raises PullError on any failure."""
     opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(url, headers={"Accept": "application/json", **observation_token.client_headers(token)})
     try:
-        with opener.open(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = resp.read(MAX_BODY + 1)
             headers = {k.lower(): v for k, v in resp.headers.items()}
     except urllib.error.HTTPError as exc:
         exc.close()
-        raise PullError(f"{url} answered HTTP {exc.code}") from exc
+        hint = f" ({observation_token.DENIED})" if exc.code == 401 else ""
+        raise PullError(f"{url} answered HTTP {exc.code}{hint}") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
         raise PullError(f"cannot reach {url}: {getattr(exc, 'reason', exc)}") from exc
     if len(raw) > MAX_BODY:
@@ -83,14 +86,16 @@ def preflight(base: str, timeout: float) -> None:
         raise PullError("app reports diagnostics disabled")
 
 
-def pull(ws: Path, url: str, status: str = "all", kind: str | None = None, timeout: float = 10.0) -> dict[str, Any]:
+def pull(
+    ws: Path, url: str, status: str = "all", kind: str | None = None, timeout: float = 10.0, token: str | None = None,
+) -> dict[str, Any]:
     """Fetch and merge; returns counts plus `truncated`. One atomic save at the end."""
     base = api_base(url)
     preflight(base, timeout)
     query = {"status": status, "limit": "200"}
     if kind:
         query["kind"] = kind
-    listing, _ = get_json(base + "/observations?" + urllib.parse.urlencode(query), timeout)
+    listing, _ = get_json(base + "/observations?" + urllib.parse.urlencode(query), timeout, token)
     catalog = store.load_catalog(ws)
     counts = {"new": 0, "updated": 0, "unchanged": 0}
     items = listing.get("observations")
@@ -104,7 +109,7 @@ def pull(ws: Path, url: str, status: str = "all", kind: str | None = None, timeo
         if not merge.needs_fetch(catalog, item):
             counts["unchanged"] += 1
             continue
-        full, _ = get_json(f"{base}/observations/{urllib.parse.quote(str(item.get('id', '')))}", timeout)
+        full, _ = get_json(f"{base}/observations/{urllib.parse.quote(str(item.get('id', '')))}", timeout, token)
         try:
             counts[merge.merge_remote(catalog, full, url)] += 1
         except ValueError as exc:

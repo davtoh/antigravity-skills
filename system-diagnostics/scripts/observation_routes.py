@@ -15,6 +15,7 @@ from urllib.parse import parse_qs
 import observation_assets
 import observation_screenshots
 import observation_store as store
+import observation_token
 
 CONTRACT_VERSION = 1
 ENABLE_ENV = "FRONTIER_DEBUG_OBSERVATIONS"
@@ -22,6 +23,7 @@ BASE_PATH = "/api/diagnostics"
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 ERROR_CODES = (
     "invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type",
+    "unauthorized",
 )
 ROUTES = (
     "GET /health",
@@ -36,6 +38,7 @@ ROUTES = (
     "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
     "GET /hud.js",
 )
+OPEN_PATHS = ("/health", "/hud.js")  # readable without the opt-in token
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 20
 LIST_FIELDS = (
@@ -220,6 +223,13 @@ def handle(
     hdrs = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
     qs = parse_qs(query) if isinstance(query, str) else query
     method, path = method.upper(), "/" + rel_path.strip("/")
+    if path not in OPEN_PATHS and not observation_token.authorized(ws, hdrs, env):
+        return _error(401, "unauthorized", observation_token.DENIED)
+    return _route(method, path, qs, hdrs, body, ws)
+
+
+def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path) -> Response:
+    """Dispatch a request that already passed the enabled, loopback and token gates."""
     if method == "GET" and path == "/health":
         return _json(200, {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"})
     if method == "POST" and path == "/observation":

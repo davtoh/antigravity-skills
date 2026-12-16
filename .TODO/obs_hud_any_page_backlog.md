@@ -18,12 +18,12 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Access token for the observation store (any site, no allowlist)
 
-- [ ] **system-diagnostics/scripts/observation_token.py**: opt-in token (user decision 2026-12-15): create a random secret once in git-ignored `.diagnostics/`, reuse it after restarts, compare in constant time. Off by default so same-origin connectors keep working.
-- [ ] **system-diagnostics/scripts/observation_routes.py**: when enabled, refuse every route except `/health` and `/hud.js` with 401 unless the token header matches; never return the token in a response.
-- [ ] **system-diagnostics/assets/hud_core.js**: send the token from `window.__FRONTIER_OBS_TOKEN__` on every store request; on 401 say how to update the snippet. Stay within the 300-line limit.
-- [ ] **system-diagnostics/scripts/observation_pull.py** and **observation_verify.py**: accept the token for `pull` and `verify-connector`.
-- [ ] **system-diagnostics/references/observation-connector-contract.md**: document the token, its default and the cross-origin risk it closes.
-- [ ] **system-diagnostics/tests/test_observation_token.py**: foreign page without the token cannot list, add, edit or delete; correct token works from any Origin; secret survives a restart; default-off behavior unchanged.
+- [x] **system-diagnostics/scripts/observation_token.py**: opt-in token (user decision 2026-12-15): create a random secret once in git-ignored `.diagnostics/`, reuse it after restarts, compare in constant time. Off by default so same-origin connectors keep working.
+- [x] **system-diagnostics/scripts/observation_routes.py**: when enabled, refuse every route except `/health` and `/hud.js` with 401 unless the token header matches; never return the token in a response.
+- [x] **system-diagnostics/assets/hud_core.js**: send the token from `window.__FRONTIER_OBS_TOKEN__` on every store request; on 401 say how to update the snippet. Stay within the 300-line limit.
+- [x] **system-diagnostics/scripts/observation_pull.py** and **observation_verify.py**: accept the token for `pull` and `verify-connector`.
+- [x] **system-diagnostics/references/observation-connector-contract.md**: document the token, its default and the cross-origin risk it closes.
+- [x] **system-diagnostics/tests/test_observation_token.py**: foreign page without the token cannot list, add, edit or delete; correct token works from any Origin; secret survives a restart; default-off behavior unchanged.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

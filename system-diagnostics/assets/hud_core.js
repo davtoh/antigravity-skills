@@ -127,10 +127,12 @@ H.buildRecord = function (kind, message) {
 H.req = function (url, method, body) {
   var send = H.rawFetch || win.fetch, opts = { method: method || 'GET', headers: {} };
   if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(H.scrub(body)); }
+  if (win.__FRONTIER_OBS_TOKEN__) opts.headers['X-Frontier-Obs-Token'] = String(win.__FRONTIER_OBS_TOKEN__);
   return send.call(win, url, opts).then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (j) {
       if (!j || typeof j !== 'object') j = {};
       j.http = r.status;
+      if (r.status === 401) j.message = 'store needs its access token: set window.__FRONTIER_OBS_TOKEN__ in your HUD snippet to the value in .diagnostics/observation_token';
       return j;
     });
   });
