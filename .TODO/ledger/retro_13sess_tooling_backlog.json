@@ -58,6 +58,34 @@
         "Small new module kept plan_engine under budget; full CI green"
       ],
       "went_wrong": []
+    },
+    "retro_13sess_tooling_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Tests that call plan_engine retrospective must stub plan_sessions.current_session."
+      ],
+      "milestone_index": 5,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 43,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_plan_engine read the live session's failures to cap tool_reliability"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Each retro rule got a test that fails without it; the late-commit rule reuses the session log already read."
+      ],
+      "went_wrong": [
+        "A bare py.sh call opened a REPL and stalled CI once; a piped verifier was blocked by the hook; a non-hermetic plan_engine test failed under a live session. | Better: Never call py.sh without arguments; keep tests independent of CLAUDE_CODE_SESSION_ID."
+      ]
     }
   },
   "schema": 2,

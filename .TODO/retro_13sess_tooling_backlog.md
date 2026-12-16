@@ -42,9 +42,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 5: Retro checks
 
-- [ ] **system-diagnostics/scripts/transcript_claude.py**: count `debug-retro` only when the command ran, and mark a session as debugging from the typed `/app-debugger` command.
-- [ ] **system-diagnostics/scripts/retro_commit_check.py**: also match later commits through `Plan-Milestone`, flag file names used as a subject, and flag a `Verification:` line with no matching recorded run.
-- [ ] **frontier-architect/references/retrospective-recipe.md**: report commits ahead of the remote and the last CI result.
-- [ ] **system-diagnostics/tests/**: cover each rule.
+- [x] **system-diagnostics/scripts/transcript_claude.py**: count `debug-retro` only when the command ran, and mark a session as debugging from the typed `/app-debugger` command.
+- [x] **system-diagnostics/scripts/retro_commit_check.py**: also match later commits through `Plan-Milestone`, flag file names used as a subject, and flag a `Verification:` line with no matching recorded run.
+- [x] **frontier-architect/references/retrospective-recipe.md**: report commits ahead of the remote and the last CI result.
+- [x] **system-diagnostics/tests/**: cover each rule.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

@@ -497,7 +497,8 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.assertEqual(parent_state["child_plans"]["1"]["status"], "completed")
         self.assertEqual(parent_state["milestones"][0]["status"], "completed")
 
-    def test_retrospective_after_advance_logs_completed_milestone_and_4d_tri(self):
+    @patch("plan_sessions.current_session", return_value=("", ""))  # never infer retries from the live agent session
+    def test_retrospective_after_advance_logs_completed_milestone_and_4d_tri(self, _session):
         self._run_cli(["init", "sample_plan"])
         code, _ = self._run_cli(["advance", "sample_plan", "--commit", "abc1234"])
         self.assertEqual(code, 0)

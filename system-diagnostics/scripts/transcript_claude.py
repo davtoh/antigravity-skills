@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterator
 
-from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_user_rejected
+from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_user_rejected
 
 SNIPPET_MAX = 120
 CANONICAL_TOOLS = {
@@ -33,6 +33,7 @@ _CDP_NOISE_RE = re.compile(r"\b(?:unittest|pytest|Select-String|Get-Content|git\
 _CDP_RUN_RE = re.compile(r"(?:diagnose|cdp_inspect)\.py")
 _PIPE_TRIM_RE = re.compile(r"\|\s*(?:head|tail)\b")
 _SEGMENT_SPLIT_RE = re.compile(r"\n|;|&&|\|\|")
+_TYPED_DEBUGGER_RE = re.compile(r"<command-name>\s*/app-debugger\s*</command-name>|^\s*/app-debugger(?:\s|$)", re.I)
 _READER_RE = re.compile(r"\s*(?:git\s+grep|grep|egrep|rg|sed|awk|cat|ls|echo|printf|find|wc|sort)\b")
 
 
@@ -129,6 +130,8 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("masked_failure")
     if tool == "run_command" and "plan_engine.py" in cmd and "<<" not in cmd and "Suggested Commit" in text:
         marks.append("commit_hint_tool")  # advance/retrospective printed the hint (credited; echo tracked separately)
+    if tool == "run_command" and not fail and "<<" not in cmd and is_debug_retro_cmd(cmd):
+        marks.append("debug_retro")  # the command ran and succeeded; a rejected or failed call logged nothing
     if is_bg and not fail:
         marks.append("bg_launch")
     if fail and is_user_rejected(text):
@@ -157,8 +160,8 @@ def _base(rec: dict[str, Any], role: str, kind: str, agent: str | None) -> dict[
 def _text_markers(role: str, raw: str) -> list[str]:
     marks = [name for name, needle in (("commit_hint", "git commit"), ("commit_hint", "Suggested Commit"), ("learning_block", "Continuous Learning & Introspective Options")) if role == "assistant" and needle in raw]
     marks = list(dict.fromkeys(marks))
-    if role == "user" and "/app-debugger" in raw.lower():
-        marks.append("debug_retro")
+    if role == "user" and _TYPED_DEBUGGER_RE.search(raw):
+        marks.append("debug_session")  # typed command; a mention inside pasted text does not count
     if role == "user" and "<task-notification" in raw:
         marks.append("task_notification")
     return marks
@@ -179,8 +182,6 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         name = str(block.get("name") or "")
         step.update(tool=CANONICAL_TOOLS.get(name, name), args=_tool_args(block.get("input")), call_id=str(block.get("id") or ""))
         calls[step["call_id"]] = (step["tool"], step["args"]["command"], step["tool"] == "invoke_subagent" and _is_bg_launch(block.get("input")))
-        if step["tool"] == "run_command" and ("debug-retro" in step["args"]["command"] or "/app-debugger" in step["args"]["command"]):
-            step["markers"] = ["debug_retro"]
         return step
     if btype == "tool_result":
         step = _base(rec, "tool_result", "tool_result", agent)

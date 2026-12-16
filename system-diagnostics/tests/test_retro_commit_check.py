@@ -111,8 +111,25 @@ class TestRules(unittest.TestCase):
     def test_parent_link_alone_is_a_useful_ledger(self) -> None:
         self.assertEqual(self._rules("docs: x", {".TODO/ledger/s.json": json.dumps({"parent": {"slug": "m"}, "retrospectives": {}})}), [])
 
+    def test_file_names_as_subject_are_flagged(self) -> None:
+        files = {"a_module.py": "1\n", "b_module.py": "1\n", "c_module.py": "1\n"}
+        self.assertEqual(self._rules("feat(x): update a_module, b_module and 1 more", files), ["file-list-subject"])
+        self.assertEqual(self._rules("fix(x): [a_module] stop the retry loop", {"a_module.py": "2\n"}), [])
+        self.assertEqual(self._rules("fix(x): update a_module and make b_module faster", {"a_module.py": "3\n", "b_module.py": "3\n"}), ["file-list-subject"])
+
+    def test_verification_line_needs_a_recorded_run(self) -> None:
+        message = "feat: x\n\nVerification: sh py.sh diagnose.py ci --root . --fast (12 OK)"
+        sha = self.repo.commit(message, {"a.py": "1\n"})
+        rules = lambda ran: [f["rule"] for f in rc.check_commit(self.repo.root, sha, message, ran)]  # noqa: E731
+        self.assertEqual(rules("ran: sh py.sh diagnose.py ci --root . --fast"), [])
+        self.assertEqual(rules("ran: git status"), ["verification-unrecorded"])
+        self.assertEqual(rules(None), [])
+        not_run = "feat: y\n\nVerification: not run"
+        sha = self.repo.commit(not_run, {"a.py": "2\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, not_run, "ran: git status")], [])
+
     def test_real_commits_are_flagged_when_history_is_available(self) -> None:
-        expected = {"9ae2708": {"file-list-body", "ledger-redundant", "plan-missing", "todo-deleted"},
+        expected = {"9ae2708": {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"},
                     "8ef2d1d": {"file-list-body", "ledger-redundant", "milestone-unfinished"}}
         for sha, rules in expected.items():
             code, message = rc.git(REPO, "log", "-1", "--format=%B", sha)
@@ -156,6 +173,19 @@ class TestSessionWiring(_Base):
         self._session(SID_B, "2026-11-20T10:04:00Z")
         rows = json.loads(self._audit(SID, SID_B)[1])
         self.assertEqual(["commit_check" in r for r in rows], [False, True])
+
+    def test_late_commit_belongs_to_the_session_that_advanced_its_milestone(self) -> None:
+        message = "feat(p): [M2/3] two\n\nVerification: make check\nPlan-Milestone: p#2"
+        self.repo.commit(message, {"b.py": "1\n"}, when="2026-11-20T12:00:00+00:00")
+        first = rec("user", text("go"), ts="2026-11-20T09:00:00Z")
+        first["cwd"] = str(self.repo.root)
+        advance = use("t1", "Bash", command="sh py.sh plan_engine.py advance p --milestone 2 --note x")
+        session(self.claude, SID, [first, rec("assistant", advance, ts="2026-11-20T09:00:00Z")])
+        self._session(SID_B, "2026-11-20T10:00:00Z")
+        rows = {r["cid"][:8]: r for r in json.loads(self._audit(SID, SID_B)[1])}
+        findings = rows["aaaaaaaa"]["commit_check"]["findings"]
+        self.assertEqual([f["rule"] for f in findings if f["sha"] != self.sha], ["verification-unrecorded"])
+        self.assertEqual(rows["bbbbbbbb"]["commit_check"]["checked"], 1)
 
     def test_late_commit_and_other_repository_are_ignored(self) -> None:
         self._session(SID, "2026-11-20T09:00:00Z")

@@ -109,7 +109,8 @@ def marker_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
             "commit_hint_echoed": marks["commit_hint"] > 0,
             "has_learning_block": marks["learning_block"] > 0, "cdp_live_fallbacks": marks["cdp_fallback"],
             "cdp_live_failures": marks["cdp_live_fail"], "changelog_adds": marks["changelog_add"],
-            "masked_failures": marks["masked_failure"]}
+            "masked_failures": marks["masked_failure"],
+            **({"is_debug_session": True} if marks["debug_session"] else {})}
 
 
 def cue_metrics(main: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, list[str]]:
