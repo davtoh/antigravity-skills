@@ -102,16 +102,7 @@ function handleDrawerAction(d, act, id, btn) {
       H.refreshDrawer(true);
     });
   } else if (act === 'link-rel' && card && item) {
-    var inp = card.querySelector('[data-da=rel-input]'), val = String((inp && inp.value) || '').replace(/^\s+|\s+$/g, '').toUpperCase();
-    if (!/^OBS-\d+$/.test(val) || val === id.toUpperCase()) { setStatus(d, val === id.toUpperCase() ? 'Cannot link observation to itself' : 'Enter a valid ID like OBS-001'); return; }
-    var nextRels = (Array.isArray(item.related_ids) ? item.related_ids.slice() : []);
-    if (nextRels.indexOf(val) >= 0) { setStatus(d, val + ' is already linked to ' + id); return; }
-    nextRels.push(val);
-    H.patchObservation(id, { related_ids: nextRels }).then(function (res) {
-      if (!ok(res)) { setStatus(d, failText(res, 'Link')); return; }
-      setStatus(d, 'Linked ' + val + ' to ' + id);
-      H.refreshDrawer(true);
-    });
+    H.linkFromCard(d, card, item);
   } else if (act === 'unlink-rel' && item) {
     var rel = btn.getAttribute('data-rel'), kept = (item.related_ids || []).filter(function (r) { return r !== rel; });
     H.patchObservation(id, { related_ids: kept }).then(function () {
@@ -131,7 +122,7 @@ function handleDrawerAction(d, act, id, btn) {
   } else if (act === 'dismiss') {
     drawerState.lastUndo = { id: id, prevStatus: (item && item.status) || 'open' };
     H.patchObservation(id, { status: 'dismissed' }).then(function () {
-      setStatus(d, '', 'Dismissed ' + H.htmlEsc(id) + ' <button type="button" class="fh-btn" style="padding:1px 6px;margin-left:6px" data-da="undo">Undo</button>');
+      setStatus(d, '', 'Dismissed ' + H.htmlEsc(id) + ' <button type="button" class="fh-btn" style="padding:1px 6px;margin-left:6px" data-da="undo" title="Reopen it">Undo</button>');
       H.refreshDrawer(true);
     });
   } else if (act === 'confirm') {

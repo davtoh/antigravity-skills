@@ -64,7 +64,7 @@ function shotChip(s, attrs, label, title, isErr, drop) {
   return '<span class="fh-chip' + (isErr ? ' fh-chip-err' : '') + '" ' + attrs + ' title="' + H.htmlEsc(title) + '"><span class="fh-chip" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
     (s.png ? '<img alt="" src="' + H.htmlEsc(s.png) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
     '<span class="fh-chip-label">' + H.htmlEsc(label) + '</span>' +
-    (drop ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" ' + drop + '>x</button>' : '') + '</span>';
+    (drop ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" title="Remove this shot" ' + drop + '>x</button>' : '') + '</span>';
 }
 H.pendingShotChips = function () {
   return H.pendingShots.map(function (s, i) {

@@ -24,6 +24,7 @@ HUD_FILES = (
     "hud_capture_steps.js",
     "hud_capture.js",
     "hud_attach.js",
+    "hud_links.js",
     "hud_parking.js",
     "hud_drawer_actions.js",
     "hud_drawer.js",  # last: installs the HUD, so everything above must already be defined

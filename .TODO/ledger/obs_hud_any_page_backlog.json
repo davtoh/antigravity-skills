@@ -89,6 +89,28 @@
         "The first test drag moved nothing, so it fired no pointermove | Better: Give every simulated drag a nonzero distance"
       ]
     },
+    "obs_hud_any_page_backlog#13": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A datalist choice arrives as an input event without inputType (or insertReplacementText) whose value equals an option; typing the same ID has inputType insertText, so only the former may auto-submit"
+      ],
+      "milestone_index": 13,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 22,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 4
+      },
+      "went_well": [
+        "One parser and one field serve the drawer and the dialog; real-Chrome tests passed on the first run"
+      ],
+      "went_wrong": [
+        "Reworded an existing status message that an older test asserts | Better: Grep tests for status texts before rewording them"
+      ]
+    },
     "obs_hud_any_page_backlog#2": {
       "hypotheses_tested": 1,
       "learn_candidates": [],

@@ -108,9 +108,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 13: Linking and helper text (OBS-012, OBS-014, OBS-018)
 
-- [ ] **system-diagnostics/assets/hud_links.js**: one parser for IDs separated by commas, spaces or semicolons; Enter or choosing a suggestion links immediately; the Link button stays; invalid IDs are named and valid ones still link. Add the same field to the dialog for new cards.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js**: titles on every drawer button; shot pills explain their tier and stored failure in plain words, reachable by keyboard focus.
-- [ ] **system-diagnostics/tests/test_observation_hud_links.py**: multi-ID, Enter, suggestion, self-link and duplicate cases; no drawer button without a title; focusable pill help.
+- [x] **system-diagnostics/assets/hud_links.js**: one parser for IDs separated by commas, spaces or semicolons; Enter or choosing a suggestion links immediately; the Link button stays; invalid IDs are named and valid ones still link. Add the same field to the dialog for new cards.
+- [x] **system-diagnostics/assets/hud_drawer_render.js**: titles on every drawer button; shot pills explain their tier and stored failure in plain words, reachable by keyboard focus.
+- [x] **system-diagnostics/tests/test_observation_hud_links.py**: multi-ID, Enter, suggestion, self-link and duplicate cases; no drawer button without a title; focusable pill help.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

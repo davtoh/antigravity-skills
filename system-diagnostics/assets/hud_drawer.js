@@ -23,8 +23,8 @@ function resetView(d) {
 function showRelPreview(d, inp) {
   var box = inp && inp.closest && inp.closest('[data-obs-id]'), out = box && box.querySelector('[data-da=rel-preview]');
   if (!out) return Promise.resolve(null);
-  var val = String(inp.value || '').replace(/^\s+|\s+$/g, '').toUpperCase(), tok = (inp.fhTok = (inp.fhTok || 0) + 1);
-  if (!/^OBS-\d+$/.test(val)) { out.textContent = ''; return Promise.resolve(null); }
+  var ids = H.parseIds(inp.value).ids, val = ids[0] || '', tok = (inp.fhTok = (inp.fhTok || 0) + 1);
+  if (ids.length !== 1) { out.textContent = ids.length ? 'Enter links ' + ids.join(', ') : ''; return Promise.resolve(null); }
   var local = findItem(val);
   if (local) { out.textContent = val + ' [' + local.status + ']: ' + String(local.message || '').replace(/\s+/g, ' ').slice(0, 80); return Promise.resolve(local); }
   return H.exactPreview(val).then(function (pv) {
@@ -111,9 +111,9 @@ H.buildDrawer = function () {
   d.hidden = true;
   d.innerHTML = '<div class="fh-row"><strong style="color:#fbbf24;font-size:13px">Registered Observations</strong>' +
     '<div class="fh-bar"><select class="fh-select" data-da="filter" style="width:auto;padding:3px 6px"><option value="active">Active</option><option value="open">Open</option><option value="triaged">Triaged</option><option value="in_progress">In Progress</option><option value="resolved">Resolved</option><option value="confirmed">Confirmed</option><option value="dismissed">Dismissed</option><option value="all">All</option></select>' +
-    '<button type="button" class="fh-btn" data-da="export">Export</button><button type="button" class="fh-btn" data-da="import">Import</button>' +
+    '<button type="button" class="fh-btn" data-da="export" title="Download all observations as a JSON file">Export</button><button type="button" class="fh-btn" data-da="import" title="Add observations from an exported JSON file">Import</button>' +
     '<input type="file" data-da="import-file" accept="application/json,.json" hidden>' +
-    '<button type="button" class="fh-btn" data-da="refresh">Refresh</button><button type="button" class="fh-btn" data-da="close">Close</button></div></div>' +
+    '<button type="button" class="fh-btn" data-da="refresh" title="Load the list again">Refresh</button><button type="button" class="fh-btn" data-da="close" title="Close this panel">Close</button></div></div>' +
     '<div class="fh-row"><input type="search" class="fh-input" data-da="search" placeholder="Search ID, message, selector..." style="min-height:0;min-width:0;width:auto;flex:1;padding:4px 6px"><select class="fh-select fh-page-select" data-da="page" title="Filter by page"><option value="all">All pages</option></select><button type="button" class="fh-btn" data-da="sort" title="Toggle sort order">Sort: ID ↓</button></div>' +
     '<div class="fh-status" data-da="dstatus" data-a="dstatus"></div><div class="fh-list" data-a="list"></div>';
   d.addEventListener('change', function (e) {
