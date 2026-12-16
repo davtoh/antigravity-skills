@@ -222,13 +222,19 @@ H.captureShots = function (item, full) {
   });
 };
 // Resolves {http, count, tier, message}: uploads captured shots in order; http 201 only when every upload succeeded.
+// H.onShotState (hud_attach.js) hears 'uploading' for each shot, then 'done' or 'error' with the reason.
 H.uploadShots = function (id, results) {
   var last = { http: 201 }, bad = null;
+  results.forEach(function (res) { H.onShotState(id, res, 'uploading'); });
   return results.reduce(function (p, res) {
-    return p.then(function () { return capUpload(id, res).then(function (r) { last = r; last.tier = res.tier; if (r.http !== 201 && !bad) bad = r; }); });
-  }, Promise.resolve()).then(function () { var r = bad || last; r.count = results.length; return r; }, function (e) {
-    return { http: 0, message: 'Upload failed: ' + (e && e.message || 'error') };
-  });
+    return p.then(function () { return capUpload(id, res); }).then(null, function (e) {
+      return { http: 0, message: 'Upload failed: ' + (e && e.message || 'error') };
+    }).then(function (r) {
+      last = r; last.tier = res.tier;
+      if (r.http !== 201 && !bad) bad = r;
+      H.onShotState(id, res, r.http === 201 ? 'done' : 'error', '(' + (r.http || '?') + '): ' + (r.message || 'error'));
+    });
+  }, Promise.resolve()).then(function () { var r = bad || last; r.count = results.length; return r; });
 };
 // Resolves {http, count, tier, message}: capture then upload to an existing observation.
 H.captureObservation = function (item, full) {

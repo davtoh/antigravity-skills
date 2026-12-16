@@ -73,25 +73,34 @@ H.refreshDrawer = function (keepStatus) {
     return [];
   });
 };
-H.toggleDrawer = function (forceOpen) {
+H.toggleDrawer = function (forceOpen, keepStatus) {
   if (!H.drawerEl) return;
   drawerState.open = typeof forceOpen === 'boolean' ? forceOpen : !drawerState.open;
   H.drawerEl.hidden = !drawerState.open;
-  if (drawerState.open) H.refreshDrawer();
+  if (drawerState.open) H.refreshDrawer(keepStatus);
 };
 H.onSaved = function (res) {
   if (res && res.id) { if (H.clearDrawerDraft) H.clearDrawerDraft(res.id); else delete drawerState.drafts[res.id]; }
   if (drawerState.open) H.refreshDrawer();
   else H.refreshCounts();
 };
+// Resolves {good, text}: add picks to a stored observation; the text names them and says when the store refused.
+H.attachPicks = function (id, picks) {
+  var had = H.drawerUi.elementsFor(findItem(id)), said = picks.map(function (p) { return H.pickText(p, had); }).join('; ');
+  return H.patchObservation(id, { elements: H.drawerUi.mergeElements(had, picks) }).then(null, function (e) {
+    return { http: 0, message: (e && e.message) || 'network' };
+  }).then(function (res) {
+    return ok(res) ? { good: true, text: 'Updated ' + id + '. ' + said } : { good: false, text: failText(res, 'Attach to ' + id) };
+  });
+};
 H.onPicked = function (pick) {
   if (!drawerState.pendingPickObsId || !pick) return false;
-  var obsId = drawerState.pendingPickObsId, item = findItem(obsId);
+  var obsId = drawerState.pendingPickObsId;
   drawerState.pendingPickObsId = null;
-  var merged = H.drawerUi.mergeElements(H.drawerUi.elementsFor(item), [pick]);
-  H.patchObservation(obsId, { elements: merged }).then(function () {
-    if (H.updateUi) H.updateUi('Attached element to ' + obsId);
-    H.toggleDrawer(true);
+  H.attachPicks(obsId, [pick]).then(function (r) {
+    H.updateUi(r.text, !r.good);
+    setStatus(H.drawerEl, r.text);
+    H.toggleDrawer(true, true);
   });
   return true;
 };

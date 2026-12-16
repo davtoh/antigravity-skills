@@ -59,9 +59,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 7: Pill states, pick feedback, menu and alignment (OBS-015 C, D, E, G)
 
-- [ ] **system-diagnostics/assets/hud_drawer.js**: pills show pending, uploading and error states (a failed queued shot says why); reproduce the Attach menu staying open before changing it (it closed on click in the 2026-12-15 audit test); align the "Link" button with the Link OBS input.
-- [ ] **system-diagnostics/assets/hud_attach.js**: say what was picked ("Picked: img.course-banner"), tell the user when the pick is a parent or child of one already attached (identical selectors are already ignored), warn when the picked node has many descendants.
-- [ ] **system-diagnostics/tests/**: HUD tests for pill states, nested picks and menu close.
+- [x] **system-diagnostics/assets/hud_drawer.js**: pills show pending, uploading and error states (a failed queued shot says why); reproduce the Attach menu staying open before changing it (it closed on click in the 2026-12-15 audit test); align the "Link" button with the Link OBS input.
+- [x] **system-diagnostics/assets/hud_attach.js**: say what was picked ("Picked: img.course-banner"), tell the user when the pick is a parent or child of one already attached (identical selectors are already ignored), warn when the picked node has many descendants.
+- [x] **system-diagnostics/tests/**: HUD tests for pill states, nested picks and menu close.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

@@ -80,10 +80,10 @@ function handleDrawerAction(d, act, id, btn) {
   } else if (act === 'attach-pick') {
     var picks = H.activePicks();
     if (picks.length) {
-      var nextEls = H.drawerUi.mergeElements(H.drawerUi.elementsFor(item), picks);
-      H.patchObservation(id, { elements: nextEls }).then(function () {
+      H.attachPicks(id, picks).then(function (r) {
+        setStatus(d, r.text);
+        if (!r.good) return; /* the picks stay in the dialog for a retry */
         H.clearPicks();
-        setStatus(d, 'Attached element to ' + id);
         if (H.updateUi) H.updateUi();
         H.refreshDrawer(true);
       });

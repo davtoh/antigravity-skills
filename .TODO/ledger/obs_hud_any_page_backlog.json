@@ -125,6 +125,26 @@
       "went_wrong": [
         "Reading several HUD files in one cat overflowed the output limit and had to be repeated file by file; adding files made the ARCHITECTURE.md generated block stale and failed the first CI run | Better: Read large files individually, and run arch_block.py --write right after adding source or test files"
       ]
+    },
+    "obs_hud_any_page_backlog#7": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 7,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 23,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "cdp_transport": 5
+      },
+      "went_well": [
+        "Reproducing in Chrome first showed the Link misalignment was already fixed by M5 and the menu only stays open on an outside click or Esc"
+      ],
+      "went_wrong": [
+        "Better: Esc during a drawer pick leaves pendingPickObsId set, so the next dialog Pick attaches to that observation; fix in a later HUD milestone"
+      ]
     }
   },
   "schema": 2,

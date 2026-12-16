@@ -210,6 +210,7 @@ H.drawerUi = {
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
     h += H.drawerUi.renderShots(it, open);
+    h += H.upShotsBox(it.id);
     h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {

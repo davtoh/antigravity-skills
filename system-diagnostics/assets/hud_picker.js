@@ -43,9 +43,9 @@ function onPickClick(e) {
   H.exitPick();
   handled = H.onPicked ? H.onPicked(pick) : false;
   if (!handled) {
-    if (H.addPick) H.addPick(pick);
-    else H.lastPick = pick;
-    if (H.updateUi) H.updateUi('Picked (' + H.activePicks().length + '): ' + pick.selector);
+    var said = H.pickText(pick, H.activePicks());
+    H.addPick(pick);
+    H.updateUi(said);
   }
 }
 function softPause() {
