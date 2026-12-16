@@ -12,6 +12,7 @@ prevent context window explosion during AI agent interactions.
 """
 
 import ast
+import contextlib
 import ctypes
 import enum
 import importlib
@@ -115,12 +116,15 @@ def audit_callable_smoke(target: Path) -> list[dict[str, Any]]:
             issues.append({"type": "syntax_error", "file": str(p), "line": err.lineno or 1, "message": f"SyntaxError: {err.msg}"})
             continue
         try:
-            mod = importlib.import_module(".".join(p.relative_to(root).with_suffix("").parts))
-            members = list(vars(mod).items())
-        except Exception:
+            with contextlib.redirect_stdout(sys.stderr):  # imported code may print; stdout may be `--json`
+                mod = importlib.import_module(".".join(p.relative_to(root).with_suffix("").parts))
+                members = list(vars(mod).items())
+        except (Exception, SystemExit):  # a script that exits on import must not end the audit
             continue
         for name, obj in members:
-            if issue := _smoke_check_member(mod.__name__, name, obj, p):
+            with contextlib.redirect_stdout(sys.stderr):
+                issue = _smoke_check_member(mod.__name__, name, obj, p)
+            if issue:
                 issues.append(issue)
     return issues
 

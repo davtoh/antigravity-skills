@@ -32,8 +32,8 @@ _LINTERS: tuple[tuple[str, list[str], Callable[[str], bool], str], ...] = (
 
 
 def mark_stage(name: str) -> None:
-    """Print a `[stage]` marker and heartbeat the active run's state.json (if any)."""
-    print(f"[stage] {name}", flush=True)
+    """Print a `[stage]` marker to stderr (stdout may be `--json`) and heartbeat the active run's state.json (if any)."""
+    print(f"[stage] {name}", file=sys.stderr, flush=True)
     run = getattr(run_state, "ACTIVE", None)
     if run is not None:
         run.update(stage=name)

@@ -31,17 +31,22 @@ def _run(cmd: list[str], cwd: Path, timeout: float = 20.0) -> subprocess.Complet
     return subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
 
-def git(ws: Path, _ctx: dict) -> dict[str, Any]:
-    branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], ws)
-    if branch.returncode != 0:
-        raise SectionUnavailable("not a git repository")
-    lines = [f"branch: {branch.stdout.strip()}"]
+def _upstream_line(ws: Path) -> str:
     ab = _run(["git", "rev-list", "--left-right", "--count", "@{upstream}...HEAD"], ws)
     if ab.returncode == 0 and len(ab.stdout.split()) == 2:
         behind, ahead = ab.stdout.split()
-        lines.append(f"ahead {ahead} / behind {behind}")
-    else:
-        lines.append("no upstream configured")
+        return f"ahead {ahead} / behind {behind}"
+    return "no upstream configured"
+
+
+def git(ws: Path, _ctx: dict) -> dict[str, Any]:
+    if _run(["git", "rev-parse", "--is-inside-work-tree"], ws).stdout.strip() != "true":
+        raise SectionUnavailable("not a git repository")
+    branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], ws)
+    has_commits = branch.returncode == 0
+    if not has_commits:  # HEAD resolves to nothing until the first commit; its branch name still exists
+        branch = _run(["git", "symbolic-ref", "--short", "HEAD"], ws)
+    lines = [f"branch: {branch.stdout.strip()}", _upstream_line(ws) if has_commits else "no commits yet"]
     status = [ln for ln in _run(["git", "status", "--short"], ws).stdout.splitlines() if ln.strip()]
     counts = {"untracked": sum(1 for s in status if s.startswith("??")), "modified": sum(1 for s in status if not s.startswith("??"))}
     lines.append(f"working tree: {counts['modified']} modified, {counts['untracked']} untracked" if status else "working tree: clean")

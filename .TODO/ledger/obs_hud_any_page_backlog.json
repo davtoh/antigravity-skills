@@ -1,0 +1,29 @@
+{
+  "retrospectives": {
+    "obs_hud_any_page_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 29,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine status says 'No active or discovered plan' when a ledger exists but its plan file is missing; it should name the missing path and check git stashes"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 3
+      },
+      "went_well": [
+        "Running audit-brief on the real repository after the unit tests passed exposed a second cause (SystemExit on import) that the fixtures missed"
+      ],
+      "went_wrong": [
+        "The plan file was left uncommitted, then stashed before a branch switch, so the next session found only its ledger | Better: Commit a new plan file when it is registered, before switching branches"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_any_page_backlog"
+}

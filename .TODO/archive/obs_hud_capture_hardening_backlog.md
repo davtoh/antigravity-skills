@@ -1,5 +1,7 @@
 # HUD Capture Hardening (from obs_hud_capture_followups_backlog live check, 2026-12-15)
 
+> Status: SUPERSEDED (2026-12-15, not started). All tasks moved to `obs_hud_any_page_backlog`.
+
 Source: live check 2 in `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`. Observations live in the sidecar store `<sidecar repo>/.diagnostics`: OBS-005 (still failing), OBS-009 (never live-checked) and OBS-015 notes A to G. OBS-001, OBS-002 and OBS-010 to OBS-014 are separate HUD UX cards and out of scope here.
 
 Rules: one milestone = one commit = one `plan_engine.py advance`. Any new control type needs user approval before it is built. Before live re-checks, restart the sidecar (`sidecar.py 9911`) and re-paste `hud-loader.js`. HUD assets stay under 300 lines each (`test_observation_hud.py`).
