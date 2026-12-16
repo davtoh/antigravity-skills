@@ -36,9 +36,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 4: Split HUD files before growing them (no behavior change)
 
-- [ ] **system-diagnostics/assets/hud_styles.js**: move the panel CSS and markup strings out of `hud_core.js`.
-- [ ] **system-diagnostics/assets/hud_drawer_actions.js**: move `handleDrawerAction` out of `hud_drawer.js`.
-- [ ] **system-diagnostics/scripts/observation_assets.py**: add both files to `HUD_FILES` in the right order.
+- [x] **system-diagnostics/assets/hud_styles.js**: move the panel CSS and markup strings out of `hud_core.js`.
+- [x] **system-diagnostics/assets/hud_drawer_actions.js**: move `handleDrawerAction` out of `hud_drawer.js`.
+- [x] **system-diagnostics/scripts/observation_assets.py**: add both files to `HUD_FILES` in the right order.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

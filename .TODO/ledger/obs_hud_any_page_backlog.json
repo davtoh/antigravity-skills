@@ -66,6 +66,26 @@
       "went_wrong": [
         "First local TLS check was invalid: localhost resolved to ::1 while the server listened on 127.0.0.1, so refusals were connection errors, not certificate errors | Better: Print the underlying SSL reason and include a must-accept control case when proving a security refusal"
       ]
+    },
+    "obs_hud_any_page_backlog#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Moving code with a script and diffing the bundle before and after proved the split changed only wrapper lines; the rendered markup was byte-identical"
+      ],
+      "went_wrong": [
+        "First CI run stopped at the stale generated line count in ARCHITECTURE.md | Better: Run arch_block.py --write after changing Python script line counts, before CI"
+      ]
     }
   },
   "schema": 2,
