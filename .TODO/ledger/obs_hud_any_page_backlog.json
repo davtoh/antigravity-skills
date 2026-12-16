@@ -45,6 +45,27 @@
       "went_wrong": [
         "new CLI flag broke test_observation_cli_remote, whose fixture hand-builds the argparse Namespace; first full run caught it | Better: grep tests for hand-built Namespaces before adding a CLI flag"
       ]
+    },
+    "obs_hud_any_page_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "diagnose.py scan reports CROSS_MODULE_MISSING_ATTR for methods inherited from a stdlib base class (_Pinned extends http.client.HTTPConnection)"
+      ],
+      "tool_reliability_scores": {
+        "overall": 4
+      },
+      "went_well": [
+        "Tests failed first, then a throwaway local TLS server proved untrusted and wrong-host certificates are still refused"
+      ],
+      "went_wrong": [
+        "First local TLS check was invalid: localhost resolved to ::1 while the server listened on 127.0.0.1, so refusals were connection errors, not certificate errors | Better: Print the underlying SSL reason and include a must-accept control case when proving a security refusal"
+      ]
     }
   },
   "schema": 2,

@@ -29,8 +29,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Tier 3 fetch under strict X.509 (Python 3.13+)
 
-- [ ] **system-diagnostics/scripts/observation_fetch.py**: build the TLS context once with `ssl.create_default_context()` and clear only `ssl.VERIFY_X509_STRICT` (keep `CERT_REQUIRED` and hostname checks); live evidence: Homebrew Python 3.14 rejects a chain CA with "Basic Constraints of CA cert not marked critical" while curl and a non-strict context both return 200.
-- [ ] **system-diagnostics/tests/test_observation_fetch.py**: assert the context keeps `verify_mode == CERT_REQUIRED` and `check_hostname`, and has `VERIFY_X509_STRICT` cleared; no real network.
+- [x] **system-diagnostics/scripts/observation_fetch.py**: build the TLS context once with `ssl.create_default_context()` and clear only `ssl.VERIFY_X509_STRICT` (keep `CERT_REQUIRED` and hostname checks); live evidence: Homebrew Python 3.14 rejects a chain CA with "Basic Constraints of CA cert not marked critical" while curl and a non-strict context both return 200.
+- [x] **system-diagnostics/tests/test_observation_fetch.py**: assert the context keeps `verify_mode == CERT_REQUIRED` and `check_hostname`, and has `VERIFY_X509_STRICT` cleared; no real network.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_fetch*.py"`
 
