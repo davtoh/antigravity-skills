@@ -1,6 +1,6 @@
 # Ledger Export and Migration Survival
 
-> **Status:** NOT STARTED
+> **Status:** COMPLETED
 > Goal: everything `.frontier/` knows about finished work (retrospectives, SPIKE verdicts, learn queue, milestone completion) survives in tracked files, so a fresh clone or a new machine reconstructs it, including after rebases and squash merges.
 
 ## Architectural Pre-Flight

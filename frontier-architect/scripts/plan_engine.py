@@ -103,6 +103,8 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
         print(f"[plan_engine] DUPLICATE MILESTONE WARNING: Milestone(s) {dupes} declared multiple times in {ps['plan_path']}.")
     if port_msg := _check_plan_portability(raw_text):
         print(port_msg)
+    from plan_missing import init_commit_hint
+    print(init_commit_hint(ps))
     return 0
 
 
@@ -110,7 +112,8 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
     """Emit formatted status report or machine-readable JSON."""
     plan_p = resolve_plan_path(root, args.plan)
     if not plan_p:
-        print("[plan_engine] No active or discovered plan. Run 'plan_engine.py init <path>' first.")
+        from plan_missing import missing_plan_message
+        print(missing_plan_message(root, args.plan) or "[plan_engine] No active or discovered plan. Run 'plan_engine.py init <path>' first.")
         return 1
     ws, ps = bootstrap_plan(root, plan_p)
     reconcile_pending_commits(root, ps)

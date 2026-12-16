@@ -40,6 +40,24 @@
       "went_wrong": [
         "Plan task named DEFECT-001 as a cross-module alarm, but it was the clock-domain one; catalog ids had shifted. | Better: Plans should reference defects by fingerprint, not DEFECT-nnn."
       ]
+    },
+    "retro_13sess_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 22,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Small new module kept plan_engine under budget; full CI green"
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,

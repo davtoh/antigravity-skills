@@ -33,10 +33,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 4: Plan files and commit subjects
 
-- [ ] **frontier-architect/scripts/plan_engine.py**: `status` names the missing plan path when only its ledger exists and checks git stashes for it; `init` prints a commit hint for a new plan file.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: ask for `--title` instead of building a subject from file names.
-- [ ] **.TODO/archive/learning_proposal_claude_12sess_1211.md**: restore from `e58c8cd`, and run `plan-doctor --fix header-sync`.
-- [ ] **frontier-architect/tests/** and **system-diagnostics/tests/**: cover the three behavior changes.
+- [x] **frontier-architect/scripts/plan_engine.py**: `status` names the missing plan path when only its ledger exists and checks git stashes for it; `init` prints a commit hint for a new plan file.
+- [x] **system-diagnostics/scripts/commit_hint.py**: ask for `--title` instead of building a subject from file names.
+- [x] **.TODO/archive/learning_proposal_claude_12sess_1211.md**: restore from `e58c8cd`, and run `plan-doctor --fix header-sync`.
+- [x] **frontier-architect/tests/** and **system-diagnostics/tests/**: cover the three behavior changes.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

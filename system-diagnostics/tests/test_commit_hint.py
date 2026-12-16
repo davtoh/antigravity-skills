@@ -65,7 +65,7 @@ class TestPlanChoice(unittest.TestCase):
 
     def test_several_plans_without_an_active_one_name_no_plan(self) -> None:
         msg = ch.build_message(ARCHIVE_COMMIT, verify="v", root=self.root)
-        self.assertEqual(msg.splitlines()[0], "docs(plans): update followups_backlog, hardening_backlog")
+        self.assertEqual(msg.splitlines()[0], "docs(plans): " + ch._TITLE_PLACEHOLDER)
         self.assertNotIn("learning_proposal", msg)
 
     def test_active_plan_wins_among_several(self) -> None:
@@ -109,10 +109,22 @@ class TestCliWithGit(unittest.TestCase):
     def test_clean_tree_returns_1(self) -> None:
         self.assertEqual(self._run()[0], 1)
 
-    def test_dirty_tree_prints_hint_and_does_not_stage_or_commit(self) -> None:
+    def test_no_plan_title_asks_for_title_instead_of_file_names(self) -> None:
         (self.root / "pkg").mkdir()
         (self.root / "pkg" / "m.py").write_text("x = 1\n", encoding="utf-8")
         code, out = self._run()
+        self.assertEqual(code, 2)
+        self.assertIn("--title", out)
+        self.assertNotIn("update m", out)
+
+    def test_dirty_tree_prints_hint_and_does_not_stage_or_commit(self) -> None:
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg" / "m.py").write_text("x = 1\n", encoding="utf-8")
+        ns = argparse.Namespace(root=str(self.root), plan=None, title="t", verify=None, json=False)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = ch.cmd_commit_hint(ns)
+        out = buf.getvalue()
         self.assertEqual(code, 0)
         subject, blank, opener, first = out.splitlines()[:4]
         self.assertEqual((blank, opener), ("", "git commit -F - <<'EOF'"))
@@ -120,8 +132,7 @@ class TestCliWithGit(unittest.TestCase):
         self.assertTrue(out.rstrip().endswith("\nEOF"))
         self.assertNotIn("<imperative description>", out)
         self.assertNotIn("<exact command run>", out)
-        self.assertIn("update m", out)
-        self.assertIn("feat(pkg)", out)
+        self.assertIn("feat(pkg): t", out)
         self.assertNotIn("pkg/m.py", out)
         status = subprocess.run(["git", "status", "--porcelain"], cwd=self.root, capture_output=True, text=True).stdout
         self.assertTrue(status.startswith("??"))
