@@ -57,9 +57,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 ## Milestone 5: Nothing piles up unseen
 
-- [ ] **system-diagnostics/scripts/regress_checks.py**: each finding names the commit that introduced it.
-- [ ] **system-diagnostics/scripts/commit_hint_gate.py**: print the findings themselves, and ask for a fix or a recorded defect for each one.
-- [ ] **system-diagnostics/scripts/** (new module): `advance` and `commit-hint` print how many commits GitHub has not checked and the last CI result, and suggest a push at 5 or more. They never push, and print `UNVERIFIED` when `gh` is missing or offline.
-- [ ] **system-diagnostics/tests/**: cover the above with a fake `gh`, so tests never use the network.
+- [x] **system-diagnostics/scripts/regress_checks.py**: each finding names the commit that introduced it (commits may change on rebases or format-patches).
+- [x] **system-diagnostics/scripts/commit_hint_gate.py**: print the findings themselves, and ask for a fix or a recorded defect for each one.
+- [x] **system-diagnostics/scripts/** (new module): `advance` and `commit-hint` print how many commits GitHub has not checked and the last CI result, and suggest a push at 5 or more. They never push, and print `UNVERIFIED` when `gh` is missing or offline.
+- [x] **system-diagnostics/tests/**: cover the above with a fake `gh`, so tests never use the network.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

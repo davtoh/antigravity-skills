@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import regress_checks as checks
+import regress_origin as origin
 import regress_profile as profile_mod
 import regress_refs as refs
 import regress_worktree as wt
@@ -88,11 +89,13 @@ def build_report(root: Path, resolved: dict[str, Any], args: argparse.Namespace)
     skill_checks += checks.contract_diff(root, base, head, prof["skills"], prof["profile"], head_files)
     budget_rows, budget_found = checks.budget_delta(root, base, head, changed)
     command, tests, test_found = _test_section(root, resolved, args)
+    findings = test_found + [f for f in skill_checks if f.get("status") != "N/A"] + budget_found
+    origin.add_origins(root, resolved, findings)
     return {
         "refs": resolved, "profile": prof, "changed_units": units, "dirty_tree": wt.is_dirty(root),
         "test_command": command, "tests": tests, "budget": budget_rows,
         "not_applicable": [f for f in skill_checks if f.get("status") == "N/A"],
-        "findings": test_found + [f for f in skill_checks if f.get("status") != "N/A"] + budget_found,
+        "findings": findings,
     }
 
 
@@ -105,13 +108,13 @@ def render_markdown(report: dict[str, Any]) -> str:
     ]
     for item in report["not_applicable"]:
         lines.append(f"- N/A (not a pass): {item['check']}: {item['reason']}")
-    lines += ["", "| Severity | Check | Skill | Kind | Evidence | Detail |", "| :-- | :-- | :-- | :-- | :-- | :-- |"]
+    lines += ["", "| Severity | Id | Check | Skill | Evidence | Detail | Introduced by |", "| :-- | :-- | :-- | :-- | :-- | :-- | :-- |"]
     order = {"high": 0, "medium": 1, "low": 2, "info": 3}
     for f in sorted(report["findings"], key=lambda f: (order.get(f["severity"], 9), f["id"])):
         ev = f["evidence"]
-        lines.append(f"| {f['severity']} | {f['check']} | {f['skill']} | {f['kind']} | {ev['file']}:{ev['line']} @{ev['ref'][:10]} | {f['detail']} |")
+        lines.append(f"| {f['severity']} | {f['id']} | {f['check']} | {f['skill']} | {ev['file']}:{ev['line']} @{ev['ref'][:10]} | {f['detail']} | {origin.label(f)} |")
     if not report["findings"]:
-        lines.append("| - | - | - | none | - | no findings |")
+        lines.append("| - | none | - | - | - | no findings | - |")
     return "\n".join(lines)
 
 

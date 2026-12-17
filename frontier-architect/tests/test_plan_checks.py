@@ -97,6 +97,14 @@ class TestAdvanceTiers(unittest.TestCase):
         self.assertIn("CHECKS UNVERIFIED", out)
         self.assertNotIn("Checks passed", out)
 
+    def test_unchecked_commits_are_reported_on_every_advance(self) -> None:
+        self.tools()
+        self._write("system-diagnostics/scripts/push_status.py", "print('GitHub CI: 6 commit(s) not checked')\n")
+        for milestone in (1, 2):
+            self.assertIn("[plan_engine] GitHub CI: 6 commit(s) not checked", self.advance(milestone))
+        self._write("system-diagnostics/scripts/push_status.py", "raise SystemExit(3)\n")
+        self.assertIn("GitHub CI: UNVERIFIED", self.advance(2))
+
     def test_repo_without_the_tools_still_advances_silently(self) -> None:
         for milestone in (1, 2):
             out = self.advance(milestone)

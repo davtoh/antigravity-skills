@@ -81,6 +81,36 @@
       "went_wrong": [
         "The new AGENTS.md command order made regress-audit pick ci --checks, which runs no tests, as the repo test command | Better: Before editing a doc section, search for code that parses it; a guard test now covers this one"
       ]
+    },
+    "ci_parity_and_tiers_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A trailing echo hides a background verifier exit code"
+      ],
+      "milestone_index": 5,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Docs edits need test_token_baseline, which the Checks tier does not run"
+      ],
+      "steps": 37,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "ci --checks does not include the token budget"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Origin tracing and push status verified with real rebase, am and a fake gh"
+      ],
+      "went_wrong": [
+        "Read exit 0 from a trailing echo as a pass and advanced on a failed full run; M4 docs had exceeded the token budget | Better: Let the verifier own the exit code and chain advance with set -e; run test_token_baseline when skill docs change"
+      ]
     }
   },
   "schema": 2,

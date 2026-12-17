@@ -72,7 +72,7 @@ Run each tier at its moment; do not run the full suites on every milestone or co
 | Full | `ci --fast`: Checks, then all four test suites | last milestone of a plan, before opening a PR, or on request | about 3.5 min |
 | GitHub | Full on Linux and Windows | every push | outside the session |
 
-`advance` prints the Checks findings without blocking; fix them before committing. On the last milestone it asks for a Full run unless one passed on the current code (record: `.diagnostics/ci_full.json`).
+`advance` prints the Checks findings without blocking; fix them before committing. `commit-hint` lists the same findings and marks each one open until it is fixed or its `RA-` id is in a live `.TODO/*.md`. Both also print how many commits GitHub has not checked, and suggest a push at 5 (they never push). On the last milestone `advance` asks for a Full run unless one passed on the current code (record: `.diagnostics/ci_full.json`).
 
 ```bash
 # POSIX; on Windows PowerShell use py.cmd (Rule 10). Keep the Full run first: regress-audit uses the first command here as the repo's tests.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""CI tiers inside `plan_engine advance`: run the quick Checks every time, ask for the full run on the last milestone.
+"""CI tiers inside `plan_engine advance`: run the quick Checks every time, ask for the full run on the last milestone,
+and say how many commits GitHub has not checked.
 
 Applies only to a repository that ships `system-diagnostics/scripts/diagnose.py`; any other repo advances as before.
 Nothing here blocks `advance`: it prints what it found. The tier table is in AGENTS.md section 4.
@@ -48,6 +49,15 @@ def run_checks(root: Path) -> str:
     return "unverified" if code is None else "failed"
 
 
+def _print_push_status(root: Path) -> None:
+    """How many commits GitHub has not checked yet; the milestone being advanced is not committed, so it is not counted."""
+    if not (root / _SCRIPTS / "push_status.py").is_file():
+        return
+    code, output = _run(root, "push_status.py", "--root", ".")
+    for line in output.splitlines() if code == 0 else ["GitHub CI: UNVERIFIED (push_status.py did not finish)."]:
+        print(f"[plan_engine] {line}")
+
+
 def print_tier_notes(root: Path, checks: str, last_milestone: bool) -> None:
     """Next to the advance summary: what is still open before the commit, and before the plan is signed off."""
     if not checks:
@@ -56,6 +66,7 @@ def print_tier_notes(root: Path, checks: str, last_milestone: bool) -> None:
         print("[plan_engine] CHECKS FAILED: GitHub runs the same checks. Fix the findings printed above before committing.")
     elif checks == "unverified":
         print("[plan_engine] CHECKS UNVERIFIED: they did not finish (reason above). Run `diagnose.py ci --root . --checks`.")
+    _print_push_status(root)
     if not last_milestone or not (root / _SCRIPTS / "mini_ci_record.py").is_file():
         return
     code, output = _run(root, "mini_ci_record.py", "--root", ".")

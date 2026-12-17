@@ -14,7 +14,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from commit_hint_gate import regress_tag, tag_note
+from commit_hint_gate import gate_notes, regress_result
+from push_status import push_status, render
 
 _MAX_TITLE = 60
 _TITLE_PLACEHOLDER = "<imperative description: pass --title>"
@@ -179,16 +180,18 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         return 2
     message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
     hint = message if getattr(args, "message_only", False) else build_hint(message)
-    tag = None if getattr(args, "no_regress", False) else regress_tag(root)
+    tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
+    github = push_status(root)
     if args.json:
-        print(json.dumps({"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag}, indent=2))
+        print(json.dumps({"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag, "regress_findings": findings, "github_ci": github}, indent=2))
     else:
         print(hint)
         if not args.verify:
             print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
         print("# " + next_step(_plan_ref(changes, args.plan, root)), file=sys.stderr)
-        if tag:
-            print(tag_note(tag), file=sys.stderr)
+        notes = (gate_notes(root, tag, findings) if tag else []) + [f"# {line}" for line in render(github)]
+        for note in notes:
+            print(note, file=sys.stderr)
     if getattr(args, "copy", False):
         from pr_description import copy_to_clipboard
         ok = copy_to_clipboard(message if getattr(args, "message_only", False) else _heredoc(message))

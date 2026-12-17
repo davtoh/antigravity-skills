@@ -96,7 +96,7 @@ def _default_base(root: Path, head_sha: str) -> dict[str, Any]:
 
 
 def resolve_refs(root: Path, branch: str | None = None, base: str | None = None, uncommitted: bool = False) -> dict[str, Any]:
-    """Resolve the head/base pair. Success keys: head_sha, head_name, base_sha, base_source."""
+    """Resolve the head/base pair. Success keys: head_sha, head_name, uncommitted (head is a snapshot), base_sha, base_source."""
     rc, _ = git(root, "rev-parse", "--git-dir")
     if rc != 0:
         return _err("not-a-repo", f"{root} is not a git repository (or git is unavailable)")
@@ -117,10 +117,11 @@ def resolve_refs(root: Path, branch: str | None = None, base: str | None = None,
         picked = _default_base(root, head_sha)
     if "error" in picked:
         return picked
+    from_files = False
     if uncommitted:
         snapshot = snapshot_uncommitted(root, head_sha)
         if not snapshot:
             return _err("snapshot-failed", "git could not snapshot the uncommitted files")
         if snapshot != head_sha:
-            head_sha, head_name = snapshot, f"{head_name} + uncommitted files"
-    return {"head_sha": head_sha, "head_name": head_name, **picked}
+            head_sha, head_name, from_files = snapshot, f"{head_name} + uncommitted files", True
+    return {"head_sha": head_sha, "head_name": head_name, "uncommitted": from_files, **picked}
