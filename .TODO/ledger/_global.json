@@ -1067,6 +1067,20 @@
       "verdict": "inconclusive"
     },
     {
+      "decision_rule": "pass -> write only non-default styles; fail -> keep clone, lower full-page resolution, send large pages to tier 4",
+      "fail_threshold": "Block <30% shorter, or >5 s, or SSIM <0.90",
+      "fixture": "Synthetic 1k/5k/10k-node nested flex pages, headless Chrome and Edge, 1 day of work",
+      "metric": "Longest main-thread block and ms per sub-step (encode, decode, draw, PNG) via performance marks, long tasks and CDP Tracing; SSIM vs current output",
+      "pass_threshold": "Block >=60% shorter and <=2 s at 10k nodes, SSIM >=0.95",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_capture_paint_profile/",
+      "slug": "obs_capture_paint_profile",
+      "sra": "The full-page Painting freeze comes from serialized page size (every computed style on every node); writing only non-default styles removes most of it",
+      "status": "active",
+      "timebox_days": 14,
+      "verdict": null
+    },
+    {
       "decision_rule": "pass: Milestone 9 uses Blob URLs; fail: Milestone 9 falls to a lower maxPixels tier 2 pass on svg_decode_failed and skips the retry for full page",
       "evidence": ".frontier/scratch/obs_fullpage_decode/FINDINGS.md",
       "fail_threshold": "Blob URL taints the canvas, or fails on the same input as the data URL",
