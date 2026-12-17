@@ -1,0 +1,34 @@
+{
+  "parent": {
+    "milestone": 5,
+    "slug": "obs_hud_trust_and_agent_capture_master_roadmap"
+  },
+  "retrospectives": {
+    "step_5_agent_requested_captures#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "A file-backed store shared by bridge workers needs a lock file, not a threading lock, or two workers can both claim"
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 39,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine verify default timeout (180 s) is below the observation suite runtime (~220 s)"
+      ],
+      "tool_reliability_scores": {
+        "arch-map": 4
+      },
+      "went_well": [
+        "Explore map plus a separate reviewer caught a cross-process double-claim before advance"
+      ],
+      "went_wrong": [
+        "plan_engine verify hit its 180 s default timeout twice on the 415-test observation suite | Better: pass --timeout 600 to verify for the full test_observation_* suite"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "step_5_agent_requested_captures"
+}

@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_requests
 import observation_screenshots
 import observation_store as store
 import observation_token
@@ -24,7 +25,7 @@ LOOPBACK_HOSTS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 ERROR_CODES = (
     "invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type",
     "unauthorized",
-)
+) + observation_requests.ERROR_CODES
 ROUTES = (
     "GET /health",
     "POST /observation",
@@ -36,6 +37,7 @@ ROUTES = (
     "DELETE /observations/{id_or_fingerprint}",
     "POST /observations/{id_or_fingerprint}/screenshot",
     "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
+) + observation_requests.ROUTES + (
     "GET /hud.js",
 )
 OPEN_PATHS = ("/health", "/hud.js")  # readable without the opt-in token
@@ -240,6 +242,9 @@ def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str
         return _export(qs, ws)
     if method == "POST" and path == "/observations/import":
         return _import(body, hdrs, ws)
+    asked = observation_requests.route(method, path, body, hdrs, ws)
+    if asked is not None:
+        return _json(*asked)
     shot = _screenshot_route(method, path, body, hdrs, ws)
     if shot is not None:
         return shot
