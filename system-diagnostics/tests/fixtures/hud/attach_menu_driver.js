@@ -1,4 +1,4 @@
-/* Node VM driver for OBS-008 / OBS-003: the Attach menu in the expanded card and the dialog, pending shots uploaded after Log, one Link New per card. */
+/* Node VM driver for OBS-008 / OBS-003 / D5 / D6: the Attach menu in the expanded card, the flat dialog row, shot advice, pending shots uploaded after Log, one Link New per card. */
 const vm = require('vm'), fs = require('fs');
 const bundle = fs.readFileSync(process.argv[2], 'utf8');
 function makeEl(tag) {
@@ -29,8 +29,9 @@ const win = { __FRONTIER_DEBUG__: true, document: fakeDoc, innerWidth: 1000, inn
 vm.runInNewContext(bundle, { window: win });
 const H = win.__FRONTIER_HUD__, out = {};
 H.capture = () => Promise.resolve({ png: 'data:image/png;base64,SHOT', tier: 1, size: { w: 1, h: 1 }, dpr: 1, failures: [], tag: 'html', rect: { x: 0, y: 0, w: 1, h: 1 } });
-const nodes = { status: makeEl('span'), chips: makeEl('div'), msg: makeEl('textarea'), pending: makeEl('div') };
-H.panelEl.querySelector = sel => (sel.indexOf('status') >= 0 ? nodes.status : sel.indexOf('pending-shots') >= 0 ? nodes.pending : sel.indexOf('chips') >= 0 ? nodes.chips : sel === '[data-a=msg]' ? nodes.msg : null);
+const nodes = { status: makeEl('span'), chips: makeEl('div'), msg: makeEl('textarea'), pending: makeEl('div'), advice: makeEl('div'), toggle: makeEl('button') };
+H.panelEl.querySelector = sel => (sel.indexOf('status') >= 0 ? nodes.status : sel.indexOf('pending-shots') >= 0 ? nodes.pending : sel.indexOf('shot-advice') >= 0 ? nodes.advice :
+  sel.indexOf('chips') >= 0 ? nodes.chips : sel === '[data-a=msg]' ? nodes.msg : sel === '[data-a=toggle]' ? nodes.toggle : null);
 const count = (h, s) => h.split(s).length - 1;
 const shotPosts = () => calls.filter(c => /^POST .*\/screenshot$/.test(c));
 function clickPanel(attrs) {
@@ -43,9 +44,28 @@ const openHtml = H.drawerUi.renderCard(item, { selectedId: 'OBS-001', drafts: {}
 const closedHtml = H.drawerUi.renderCard(item, { selectedId: null, drafts: {}, items: [item] });
 const menu = (openHtml.match(/<details class="fh-menu" data-attach-menu="da">[\s\S]*?<\/details>/) || [''])[0];
 out.card = { menus: count(openHtml, 'data-attach-menu="da"'), linkNew: count(openHtml, 'data-da="link-new"'), closedMenus: count(closedHtml, 'data-attach-menu'),
-  inMenu: ['attach-pick', 'capture', 'capture-full'].filter(a => menu.indexOf('data-da="' + a + '" data-id="OBS-001"') >= 0),
+  inMenu: ['attach-pick', 'capture', 'capture-full', 'attach-trace'].filter(a => menu.indexOf('data-da="' + a + '" data-id="OBS-001"') >= 0),
   loose: count(openHtml.replace(menu, ''), 'data-da="capture'), pickLabel: /Pick element/.test(menu) };
-out.dialogMenu = H.dialogAttachMenu();
+out.dialogMarkup = H.panelMarkup();
+// D5 in the drawer card: advice with Link New from 4 shots on an open card, none below 4 or on a closed observation.
+const shots = k => [1, 2, 3, 4, 5].slice(0, k).map(n => ({ n, tier: 1, path: 'p' }));
+const cardWith = (k, status) => H.drawerUi.renderCard(Object.assign({}, item, { screenshots: shots(k), status: status || 'open' }), { selectedId: 'OBS-001', drafts: {}, items: [item] });
+const adviceIn = h => (h.match(/data-da="shot-advice">[^<]*<button[^>]*data-da="link-new" data-id="OBS-001"/) || [''])[0] ? (h.match(/shot-advice">([^<]*)/) || [])[1].trim() : '';
+out.cardAdvice = { three: adviceIn(cardWith(3)), four: adviceIn(cardWith(4)), dismissed: adviceIn(cardWith(5, 'dismissed')) };
+// D5 warning: arms once per key and mode, a second identical call goes ahead.
+out.warn = { first: H.captureWarning('k', true, 5, 1), again: H.captureWarning('k', true, 5, 1), underCap: H.captureWarning('k', true, 4, 1),
+  pickedOver: H.captureWarning('k', false, 4, 2), modeSwap: H.captureWarning('k', true, 5, 1) };
+// Review fix: a Shot picked click between two Full page clicks on a big page must not leave the two warnings out of step.
+const realQsa = fakeDoc.querySelectorAll; fakeDoc.querySelectorAll = () => ({ length: 1e6 });
+out.mixed = [H.captureWarning('m', true, 5, 1), H.captureWarning('m', false, 5, 1), H.captureWarning('m', true, 5, 1), H.captureWarning('m', true, 5, 1)].map(w => w.replace(/Large page[^]*/, 'BIG').replace(/Only 5[^.]*\. Choose again[^.]*/, 'CAP'));
+fakeDoc.querySelectorAll = realQsa;
+// Review fix: shots still uploading count toward the card's cap.
+H.upShots['OBS-077'] = [{ shot: {}, state: 'uploading' }, { shot: {}, state: 'error' }];
+let cardSay = ''; H.captureAction({ id: 'OBS-077', screenshots: shots(4) }, true, t => { cardSay = cardSay || t; });
+out.uploading = { n: H.uploadingShots('OBS-077'), says: cardSay };
+H.upShots['OBS-077'] = [];
+H.panelOpen = true; H.syncToggle(H.panelEl); out.toggle = [nodes.toggle.textContent, nodes.toggle.title];
+H.panelOpen = false; H.syncToggle(H.panelEl); out.toggle.push(nodes.toggle.textContent);
 
 H.editingId = null; H.clearPicks();
 H.dialogCapture(false).then(noPick => {
@@ -85,6 +105,25 @@ H.dialogCapture(false).then(noPick => {
   return H.dialogCapture(true);
 }).then(() => { bodies.length = 0; calls.length = 0; return H.logObservation('note', '  '); }).then(res => {
   out.shotsOnly = { http: res.http, message: (bodies[0] || {}).message, posts: shotPosts().length, pending: H.pendingShots.length };
+  // D5 in the dialog: 4 queued shots show advice with a one-click Log and start linked; a 6th waits for a second click.
+  H.pendingShots = shots(4).map(() => ({ png: 'data:image/png;base64,Q', tier: 1 })); H.renderPendingShots();
+  out.dialogAdvice = { hidden: nodes.advice.hidden, link: count(nodes.advice.innerHTML, 'data-a="shot-link"'), label: /Log and start linked/.test(nodes.advice.innerHTML) };
+  H.pendingShots.push({ png: 'data:image/png;base64,Q', tier: 1 });
+  return H.dialogCapture(true);
+}).then(text => {
+  out.sixth = { first: text, pending: H.pendingShots.length };
+  return H.dialogCapture(true);
+}).then(() => {
+  out.sixth.after = H.pendingShots.length;
+  nodes.msg.value = 'base'; calls.length = 0;
+  clickPanel({ 'data-a': 'shot-link' });
+  return new Promise(r => setTimeout(r, 50));
+}).then(() => {
+  out.logAndLink = { related: H.pendingRelated.slice(), msg: nodes.msg.value, open: H.panelOpen, posted: calls.filter(c => /^POST .*\/observation$/.test(c)).length };
+  // Review fix: when Save brings a parked card back, do not link that card; say how to start the follow-up instead.
+  const realParked = H.parkedCount; H.parkedCount = () => 1; H.pendingRelated = []; nodes.msg.value = 'second';
+  return H.logAndLink().then(() => { H.parkedCount = realParked; out.parkedLink = { related: H.pendingRelated.slice(), says: nodes.status.textContent }; });
+}).then(() => {
   console.log(JSON.stringify(out));
   process.exit(0);
 }).catch(e => { console.error(e && e.stack || e); process.exit(1); });

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OBS-008 / OBS-003: one Attach menu in the expanded card and the dialog; one Link New per card (Node VM; skips without `node`)."""
+"""OBS-008 / OBS-003: one Attach menu in the expanded card, flat capture buttons in the dialog (D6), shot advice (D5); one Link New per card (Node VM; skips without `node`)."""
 
 import json
 import shutil
@@ -30,7 +30,7 @@ class TestAttachMenu(unittest.TestCase):
     def test_expanded_card_has_one_attach_menu_and_no_loose_capture_buttons(self):
         card = self.out["card"]
         self.assertEqual(card["menus"], 1)
-        self.assertEqual(card["inMenu"], ["attach-pick", "capture", "capture-full"])
+        self.assertEqual(card["inMenu"], ["attach-pick", "capture", "capture-full", "attach-trace"])
         self.assertEqual(card["loose"], 0)
         self.assertTrue(card["pickLabel"])
         self.assertEqual(card["closedMenus"], 0)
@@ -38,12 +38,56 @@ class TestAttachMenu(unittest.TestCase):
     def test_expanded_card_keeps_only_the_header_link_new(self):
         self.assertEqual(self.out["card"]["linkNew"], 1)
 
-    def test_dialog_menu_offers_capture_picked_and_full_page(self):
-        html = self.out["dialogMenu"]
-        self.assertIn('data-attach-menu="a"', html)
+    def test_dialog_has_flat_capture_buttons_no_menu_and_no_history(self):
+        html = self.out["dialogMarkup"]
         self.assertIn('data-a="att-cap"', html)
         self.assertIn('data-a="att-full"', html)
-        self.assertNotIn("data-da=", html)
+        self.assertNotIn("data-attach-menu", html)
+        self.assertNotIn('data-a="drawer"', html)
+        self.assertNotIn("History", html)
+
+    def test_bar_and_log_buttons_have_titles(self):
+        html = self.out["dialogMarkup"]
+        for action in ("drawer-quick", "toggle", "log"):
+            self.assertRegex(html, r'data-a="%s" title="[^"]+"' % action)
+
+    def test_toggle_says_close_while_open_and_log_when_closed(self):
+        self.assertEqual(self.out["toggle"][0], "Close Observation")
+        self.assertIn("draft stays", self.out["toggle"][1])
+        self.assertEqual(self.out["toggle"][2], "Log Observation")
+
+    def test_card_advises_a_linked_observation_from_the_fourth_shot(self):
+        advice = self.out["cardAdvice"]
+        self.assertEqual(advice["three"], "")
+        self.assertTrue(advice["four"].startswith("4 of 5 shots"), advice)
+        self.assertEqual(advice["dismissed"], "")
+
+    def test_capture_over_the_cap_needs_a_second_click(self):
+        warn = self.out["warn"]
+        self.assertTrue(warn["first"].startswith("Only 5 shots are kept"), warn)
+        self.assertEqual((warn["again"], warn["underCap"]), ("", ""))
+        self.assertTrue(warn["pickedOver"].endswith("start a linked observation"), warn)
+        self.assertNotIn("oldest 1", warn["pickedOver"])
+        self.assertTrue(warn["modeSwap"], warn)
+
+    def test_shot_picked_between_full_page_clicks_keeps_warnings_in_step(self):
+        self.assertEqual(self.out["mixed"], ["CAP. BIG", "CAP", "CAP. BIG", ""])
+
+    def test_card_counts_shots_still_uploading(self):
+        self.assertEqual(self.out["uploading"]["n"], 1)
+        self.assertTrue(self.out["uploading"]["says"].startswith("Only 5 shots are kept"), self.out["uploading"])
+
+    def test_log_and_link_leaves_a_restored_parked_card_unlinked(self):
+        self.assertEqual(self.out["parkedLink"]["related"], [])
+        self.assertIn("use Link New on OBS-009", self.out["parkedLink"]["says"])
+
+    def test_dialog_advice_and_sixth_shot_confirmation(self):
+        self.assertEqual(self.out["dialogAdvice"], {"hidden": False, "link": 1, "label": True})
+        self.assertEqual(self.out["sixth"], {"first": self.out["sixth"]["first"], "pending": 5, "after": 6})
+        self.assertTrue(self.out["sixth"]["first"].startswith("Only 5 shots are kept"))
+
+    def test_log_and_start_linked_logs_then_opens_a_follow_up(self):
+        self.assertEqual(self.out["logAndLink"], {"related": ["OBS-009"], "msg": "Follow-up to OBS-009: ", "open": True, "posted": 1})
 
     def test_dialog_capture_without_pick_says_pick_first_and_captures_nothing(self):
         self.assertRegex(self.out["noPick"]["says"], r"^Pick an element first")

@@ -80,6 +80,30 @@
         "Font tests first passed without the feature: wrapped lines fell outside the picked box; the hand-built font needed a second try | Better: Run the feature-off check as soon as new capture tests pass",
         "Verifier hit its 180s default timeout; HUD was not running at first; removing pills deleted OBS-027 shots 1-8 including the tier 4 references; the picked shot was the button, not a text span, so OBS-028 stays unproven | Better: Check the HUD is loaded (sidecar listening plus a fresh shot in the store) before asking for HUD shots; copy reference shots out of the store before a live check"
       ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Two click-again warnings on the same control must share one armed state, or another button pressed in between desynchronizes them"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 61,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "diagnose.py audit with repeated --path audits only the last path; pass a folder instead"
+      ],
+      "tool_reliability_scores": {
+        "diagnose.audit": 3
+      },
+      "went_well": [
+        "Layout approved up front with a preview, so no rework; keeping action names (att-cap, att-full, attach-trace) left handlers and old drivers working"
+      ],
+      "went_wrong": [
+        "The first D5 cut armed the shot warning and the big-page warning separately, so a Shot picked click between Full page clicks put them out of step; the reviewer caught it, along with uploads not counted and Log and start linked linking a restored parked card | Better: When two click-again warnings can fire on one control, arm them with one token and test mixed sequences"
+      ]
     }
   },
   "schema": 2,

@@ -135,7 +135,7 @@ const clickEl = (container, target) => (container.listeners.click || []).forEach
   await flush();
   const out = {};
   // U6: initial active count populated before drawer opens
-  out.u6InitCount = [panelNodes.count.textContent, panelNodes.qcount.textContent];
+  out.u6InitCount = panelNodes.qcount.textContent; /* History and its counter were removed (D6) */
 
   // U3: multi-element composer pick preserves kind='note'
   const b1 = makeEl('button', { id: 'btn-1' }), b2 = makeEl('button', { id: 'btn-2' });

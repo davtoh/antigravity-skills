@@ -1,5 +1,5 @@
 /* Frontier debug HUD: the compact "Attach" menu (OBS-008). Uses `H`, `win`, `doc` from hud_core.js; loads after hud_capture.js.
-   The expanded drawer card and the Debug Observation dialog both get one <details> menu instead of loose capture buttons.
+   The expanded drawer card gets one <details> menu; the Debug Observation dialog has flat Shot picked / Full page buttons (D6, hud_styles.js).
    Dialog, editing (Open): captures upload straight to H.editingId. Dialog, new: shots queue in H.pendingShots and upload after Log creates the id. */
 H.pendingShots = []; H.attGen = 0;
 H.upShots = {}; H.loggedId = null; /* upShots[id] = [{shot, state: 'uploading'|'error', why}]: shots on their way to the store, or refused by it */
@@ -20,12 +20,8 @@ H.cardAttachMenu = function (id) {
   return H.attachMenuHtml('da', id, [
     ['attach-pick', H.activePicks().length ? 'Attach Pick' : 'Pick element', 'Attach the element you picked, or pick one now'],
     ['capture', 'Capture picked', 'Screenshot the elements attached to ' + id],
-    ['capture-full', 'Full page', 'Screenshot the whole visible page']]);
-};
-H.dialogAttachMenu = function () {
-  return H.attachMenuHtml('a', null, [
-    ['att-cap', 'Capture picked', 'Screenshot the elements picked in this dialog'],
-    ['att-full', 'Full page', 'Screenshot the whole visible page']]);
+    ['capture-full', 'Full page', 'Screenshot the whole visible page'],
+    ['attach-trace', 'Trace', 'Attach what you recorded with Record in the dialog']]);
 };
 
 function attSay(text, isErr) { if (H.updateUi) H.updateUi(text, isErr); }
@@ -34,7 +30,8 @@ function attRefresh() { if (H.drawerState.open) H.refreshDrawer(true); else H.re
 function attTiers(results) { return results.map(function (r) { return r.tier; }).join(','); }
 // Dialog capture: upload to the observation being edited, or queue until Log creates one. Resolves the status text.
 H.dialogCapture = function (full) {
-  var editId = H.editingId, gen = H.attGen, item = { id: editId, elements: H.activePicks() }, text, warn = full ? H.bigPageWarning('dialog ' + (editId || 'new')) : '';
+  var editId = H.editingId, gen = H.attGen, item = { id: editId, elements: H.activePicks() }, text;
+  var warn = H.captureWarning('dialog ' + (editId || 'new'), full, H.dialogShotCount(), full ? 1 : item.elements.length);
   // Once a Log, Open or Cancel moved the dialog on, its status line belongs to something else.
   function onStep(step, pct, pass) { if (gen === H.attGen && editId === H.editingId) attSay(H.stepText(step, pct, pass, full)); }
   if (warn) { attSay(warn); return Promise.resolve(warn); }
@@ -157,6 +154,7 @@ H.savedShots = null;
 H.renderSavedShots = function () {
   var box = H.panelEl && H.panelEl.querySelector && H.panelEl.querySelector('[data-a=saved-shots]'), s = H.savedShots;
   if (box) box.innerHTML = (s && s.id === H.editingId) ? H.drawerUi.renderShots(s, true) : '';
+  H.renderShotAdvice();
 };
 // Re-read the list from the store (after a capture, a delete or a reload); a failed read keeps what is shown.
 H.refreshSavedShots = function () {
@@ -175,6 +173,32 @@ H.refreshSavedShots = function () {
 H.renderPendingShots = function () {
   var box = H.panelEl && H.panelEl.querySelector && H.panelEl.querySelector('[data-a=pending-shots]');
   if (box) box.innerHTML = H.pendingShotChips() + H.upShotChips(H.editingId || H.loggedId);
+  H.renderShotAdvice();
+};
+// D5: shots on the dialog's observation (stored, uploading, or queued for a new one).
+H.dialogShotCount = function () {
+  var id = H.editingId, s = H.savedShots;
+  if (!id) return H.pendingShots.length;
+  return (s && s.id === id ? s.screenshots.length : 0) + H.uploadingShots(id);
+};
+H.renderShotAdvice = function () {
+  var box = H.panelEl && H.panelEl.querySelector && H.panelEl.querySelector('[data-a=shot-advice]'), text = H.shotAdvice(H.dialogShotCount());
+  if (!box) return;
+  box.hidden = !text;
+  box.innerHTML = text ? H.htmlEsc(text) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-a="shot-link" title="' + (H.editingId ? 'Save ' + H.htmlEsc(H.editingId) : 'Log this observation') +
+    ', then open a new one linked to it">' + (H.editingId ? 'Save' : 'Log') + ' and start linked</button>' : '';
+};
+// One click: Log (or Save) the dialog, then open a follow-up linked to it with the existing Link New flow.
+H.logAndLink = function () {
+  var p = H.panelEl, kindEl = p.querySelector('[data-a=kind]'), msg = p.querySelector('[data-a=msg]'), editId = H.editingId, parked = H.parkedCount ? H.parkedCount() : 0;
+  return H.logObservation(kindEl ? kindEl.value : 'note', msg ? msg.value : '').then(function (res) {
+    var id = editId || (res && res.id);
+    if (!res || res.http < 200 || res.http >= 300 || !id) return res;
+    /* Save brought a parked card back (hud_parking.js): linking now would attach the link to that card, so leave it to Link New. */
+    if (parked) attSay('Saved ' + id + ' and restored your parked card: use Link New on ' + id + ' in Observations for the follow-up');
+    else H.openFollowUp(id);
+    return res;
+  }, function () { return null; });
 };
 var attBaseCancel = H.cancelEdit;
 H.cancelEdit = function () { H.attGen++; attBaseCancel(); H.renderSavedShots(); H.renderPendingShots(); };
@@ -185,11 +209,10 @@ function closeMenus(p, keep) {
   return first;
 }
 function attWire(p) {
-  var style = doc.createElement('style'), pick = p.querySelector && p.querySelector('[data-a=pick]'), chips = p.querySelector && p.querySelector('[data-a=chips]');
+  var style = doc.createElement('style'), chips = p.querySelector && p.querySelector('[data-a=chips]');
   style.textContent = H.scopeCss(ATT_CSS);
   if (p.appendChild) p.appendChild(style);
-  if (pick && pick.insertAdjacentHTML) pick.insertAdjacentHTML('afterend', H.dialogAttachMenu());
-  if (chips && chips.insertAdjacentHTML) chips.insertAdjacentHTML('afterend', '<div data-a="saved-shots"></div><div class="fh-chips" data-a="pending-shots"></div>');
+  if (chips && chips.insertAdjacentHTML) chips.insertAdjacentHTML('afterend', '<div data-a="saved-shots"></div><div class="fh-chips" data-a="pending-shots"></div><div class="fh-muted" data-a="shot-advice" hidden></div>');
   doc.addEventListener('click', function (e) { closeMenus(p, e.target); }, true);
   p.addEventListener('keydown', function (e) {
     var menu = e.key === 'Escape' ? closeMenus(p, null) : null;
@@ -202,6 +225,7 @@ function attWire(p) {
     if (menu && btn.tagName !== 'SUMMARY') menu.open = false;
     var a = btn.getAttribute('data-a');
     if (a === 'att-cap' || a === 'att-full') H.dialogCapture(a === 'att-full');
+    else if (a === 'shot-link') H.logAndLink();
     else if (a === 'att-drop') { H.pendingShots.splice(parseInt(btn.getAttribute('data-idx'), 10), 1); H.renderPendingShots(); attSay('Removed pending shot'); }
     else if (btn.getAttribute('data-da') === 'up-drop') {
       var upId = btn.getAttribute('data-id');

@@ -267,9 +267,9 @@ H.captureObservation = function (item, full, onStep) {
 };
 // Drawer button handler: say(text, refresh) reports progress and the outcome.
 H.captureAction = function (item, full, say) {
-  if (!item || !item.id) { say('Observation not found in the list: reload History and retry'); return; }
+  if (!item || !item.id) { say('Observation not found in the list: reload Observations and retry'); return; }
   if (!full && !capPicked(item).length) { say(CAP_PICK_FIRST); return; }
-  var warn = full ? H.bigPageWarning(item.id) : '';
+  var warn = H.captureWarning(item.id, full, (item.screenshots || []).length + H.uploadingShots(item.id), full ? 1 : capPicked(item).length);
   if (warn) { say(warn); return; }
   say('Capturing...');
   H.captureObservation(item, full, function (step, pct, pass) { say(H.stepText(step, pct, pass, full)); }).then(function (res) {

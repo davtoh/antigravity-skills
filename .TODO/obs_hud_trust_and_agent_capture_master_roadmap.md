@@ -12,11 +12,11 @@ Goal: stop imports from destroying observations, make captures readable without 
 | D2 | Approval: the user picks when a request arrives: Allow once, Allow for this session, or Deny. If nothing was chosen, every request needs its own approval. If the user cannot be asked, nothing is captured and the request expires. Session approval ends on page reload. |
 | D3 | Selector not on the page: name the page to open, keep the request pending until the user gets there or it expires (2 minutes). The HUD never navigates. |
 | D4 | Limit: 1 pending request, 5 per minute. An agent request is refused when the observation already has 5 shots. |
-| D5 | The 5-shot cap stays, but the HUD discourages reaching it and suggests a separate linked observation. No reason for the number 5 is recorded in `obs_screenshot_capture_plan` or the code. |
+| D5 | The 5-shot cap stays, but the HUD discourages reaching it and suggests a separate linked observation. No reason for the number 5 is recorded in `obs_screenshot_capture_plan` or the code. Confirmed 2026-12-17: advice from the 4th shot with a one-click linked observation; a capture that would delete the oldest shot needs a second click. |
+| D6 | HUD layout (approved 2026-12-17): History is removed (Observations opens the same drawer). The dialog row is flat: Pick, Record, Shot picked, Full page, with no menu. In the drawer card, Attach ▾ gains Trace, which replaces the Attach Trace button. While the dialog is open the pill says Close Observation. Observations, the toggle and Log get titles. |
 
 ## Working assumptions (not yet confirmed by the user)
 
-- D5 in practice: advice from the 4th shot; a manual 6th shot needs a second click because it deletes the oldest (same pattern as the large-page warning).
 - Observation IDs keep the `OBS-NNN` format. OBS-019 also proposed a machine tag (`OBS-MAC-021`); a hidden permanent uid fixes the overwrite without changing every ID parser.
 
 ## Milestone 1: Observation identity and linked store (OBS-019, OBS-022)
@@ -51,9 +51,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **Approval**: show the user the proposed button layout before any edit (keep Observations and drop History; where Pick, Attach and Trace go).
-- [ ] **system-diagnostics/assets/hud_styles.js** and **hud_attach.js**: build the approved layout; titles on Observations, Log Observation and Log; the toggle says what it does when the dialog is open.
-- [ ] **system-diagnostics/assets/hud_attach.js**: shot advice per D5, with a one-click linked observation using the existing follow-up flow.
+- [x] **Approval**: show the user the proposed button layout before any edit (keep Observations and drop History; where Pick, Attach and Trace go).
+- [x] **system-diagnostics/assets/hud_styles.js** and **hud_attach.js**: build the approved layout; titles on Observations, Log Observation and Log; the toggle says what it does when the dialog is open.
+- [x] **system-diagnostics/assets/hud_attach.js**: shot advice per D5, with a one-click linked observation using the existing follow-up flow.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_hud*.py"`
 

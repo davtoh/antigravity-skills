@@ -74,3 +74,24 @@ H.bigPageWarning = function (key) {
   capArmed = key;
   return 'Large page: ' + String(n).replace(/\B(?=(\d{3})+$)/g, ',') + ' nodes, about ' + Math.round(n * CAP_MS_PER_NODE / 1000) + ' s. Choose Full page again to capture';
 };
+/* D5: the store keeps SHOT_CAP shots and deletes the oldest for each one over. From SHOT_ADVISE shots the HUD suggests a linked observation,
+   and a capture that would delete a shot needs a second click. Both warnings arm together, so one more click passes both. */
+H.SHOT_CAP = 5; H.SHOT_ADVISE = 4;
+var shotArmed = null;
+H.captureWarning = function (key, full, have, adding) {
+  var over = have + adding - H.SHOT_CAP, again = shotArmed === key + full, big = full ? H.bigPageWarning(key) : '', cap = '';
+  if (!full) capArmed = null; /* a Shot picked click in between must not leave the big-page warning armed out of step */
+  shotArmed = null;
+  if (over > 0 && !again) {
+    shotArmed = key + full;
+    cap = 'Only ' + H.SHOT_CAP + ' shots are kept: this capture deletes the oldest' + (over > 1 ? ' ' + over : '') + '. Choose again to capture anyway, or start a linked observation';
+  }
+  return [cap, big].filter(Boolean).join('. ');
+};
+// Shots of `id` still on their way to the store (H.upShots is filled by hud_attach.js); they count toward the cap.
+H.uploadingShots = function (id) {
+  return ((H.upShots && H.upShots[id]) || []).filter(function (u) { return u.state === 'uploading'; }).length;
+};
+H.shotAdvice = function (n) {
+  return n >= H.SHOT_ADVISE ? n + ' of ' + H.SHOT_CAP + ' shots: for something else, start a linked observation' : '';
+};
