@@ -76,6 +76,18 @@ Privacy: screenshots contain whatever the captured element showed (names, grades
 
 Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.
 
+## Agent captures (`request-capture`)
+
+The agent can ask the person at the browser for a shot instead of asking them to click Capture: `observations request-capture --id <ID> --url <app or sidecar> [--selector S | --full] [--note N]` (flags and exit codes: [`cli-reference.md`](./cli-reference.md)). With neither flag it captures the observation's picked elements, like Shot picked.
+
+1. The request waits on the store (`/capture-requests`, see the connector contract). Every visible HUD tab checks for one every 2 s; a tab in the background does not check, so a request nobody sees expires after 120 s.
+2. A tab on the observation's page, where at least one target is shown, puts a banner at the top of the page: what will be captured, for which observation, the agent's note, and **Allow once**, **Allow for this session** or **Deny**. On another page, or when no target is shown, the banner names the page to open and offers only Deny; the HUD never navigates.
+3. Allow claims the request (the first tab to answer wins; the others drop their banner), captures with the same code as Shot picked, uploads, and tells the agent `captured` with the shot number and tier. Deny tells it `denied`. The CLI waits for that outcome.
+
+Limits, enforced by the store: one request at a time, 5 created a minute, and none on an observation that already has 5 shots. An agent capture never deletes a stored shot: just before uploading the HUD reads the count again and keeps only what fits under 5 (the outcome says how many were skipped), and each upload carries `no_evict`, so if another tab or the CLI adds a shot meanwhile the store refuses the upload (`409 shot_cap`) instead of dropping the oldest. The outcome is `captured` when at least one shot was stored (its message says what was refused) and `failed` when none was. A claimed request gets 30 s more to finish uploading.
+
+Privacy: nothing is captured without a click in that tab. **Allow for this session** lasts until the page reloads and then asks again; it is never stored. The banner shows the selectors or "the full page" before you allow it, so check what is on screen first: a full-page shot contains everything visible, the HUD included. The checks never show up in a recorded trace (they use the fetch the recorder saved, not its wrapper), but until the first Record they go through the page's `fetch`, so an app that intercepts fetch sees a request every 2 s.
+
 ## Audit Hand-off
 
 For an audit (`/frontier-architect audit`, or the project's FOR AUDITS prompt):

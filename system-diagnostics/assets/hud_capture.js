@@ -212,6 +212,7 @@ function capUpload(id, res) {
       url = H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot';
   if (res.png) body.png = res.png;
   if (res.capture_failed) body.capture_failed = res.capture_failed;
+  if (res.no_evict) body.no_evict = true; /* agent captures (hud_requests.js): the store answers 409 shot_cap instead of dropping the oldest */
   function send(b) {
     return H.req(url, 'POST', b).then(function (r) {
       if (res.png && r.http === 201 && r.n != null) (H.capThumbs[id] = H.capThumbs[id] || {})[r.n] = res.png;
@@ -220,7 +221,7 @@ function capUpload(id, res) {
   }
   if (res.png || !res.fetch_url) return send(body);
   // Tier 3: ask the sidecar to download the image; if it refuses, store the placeholder and say why.
-  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures }).then(function (r) {
+  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures, no_evict: res.no_evict || undefined }).then(function (r) {
     if (r.http === 201) { res.tier = 3; return r; }
     body.failures = res.failures.concat('tier3: ' + (r.error || r.http) + (r.message ? ' ' + String(r.message).slice(0, 80) : '')).slice(-10);
     return send(body);

@@ -65,7 +65,8 @@
         "fetch_url": {"type": "string", "description": "Tier 3, instead of png: public http(s) image URL the sidecar downloads (stored with tier 3)."},
         "tier": {"type": "integer", "minimum": 1, "maximum": 5},
         "size": {"type": "object"}, "dpr": {"type": "number"}, "failures": {"type": "array", "items": {"type": "string"}},
-        "tag": {"type": "string"}, "rect": {"type": "object"}, "capture_failed": {"type": "string"}
+        "tag": {"type": "string"}, "rect": {"type": "object"}, "capture_failed": {"type": "string"},
+        "no_evict": {"type": "boolean", "description": "true: answer 409 shot_cap at 5 shots instead of dropping the oldest (agent captures, OBS-017)."}
       }
     },
     "timeline_event": {

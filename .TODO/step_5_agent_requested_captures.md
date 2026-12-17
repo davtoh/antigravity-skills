@@ -68,9 +68,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/hud_requests.js** (new) and **system-diagnostics/scripts/observation_assets.py**: poll while visible, page and selector check, banner, D2 choices, claim, capture, upload, complete. A manual shot taken between claim and upload can bring the observation to 5, and the upload would then drop the oldest: re-check the count before uploading and complete `failed` instead (or add a refuse-instead-of-evict upload flag).
-- [ ] **system-diagnostics/tests/test_observation_hud_requests.py** (new): the HUD rows above in headless Chrome (skip when Chrome is absent).
-- [ ] **system-diagnostics/references/observations.md**: agent captures, limits and privacy.
+- [x] **system-diagnostics/assets/hud_requests.js** (new) and **system-diagnostics/scripts/observation_assets.py**: poll while visible, page and selector check, banner, D2 choices, claim, capture, upload, complete. A manual shot taken between claim and upload can bring the observation to 5, and the upload would then drop the oldest: re-check the count before uploading and complete `failed` instead (or add a refuse-instead-of-evict upload flag).
+- [x] **system-diagnostics/tests/test_observation_hud_requests.py** (new): the HUD rows above in headless Chrome (skip when Chrome is absent).
+- [x] **system-diagnostics/references/observations.md**: agent captures, limits and privacy.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
