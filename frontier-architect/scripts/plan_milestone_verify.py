@@ -97,12 +97,20 @@ def warn_unverified(result: dict[str, Any], slug: str, index: int) -> None:
               f"Run `plan_engine.py verify {slug} --milestone {index}`, then `advance` again.")
 
 
+def _script(root: Path, name: str) -> str:
+    """Path of a script in this folder as typed from ``root``: relative when inside it, quoted when it has spaces."""
+    path = Path(__file__).resolve().parent / name
+    text = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
+    return f'"{text}"' if " " in text else text
+
+
+def launcher(root: Path) -> str:
+    return f"sh {_script(root, 'py.sh')}"
+
+
 def print_ready_commands(root: Path, slug: str, index: int) -> None:
     """Complete commands for this milestone, so nobody has to look up flags with ``--help``."""
-    scripts = Path(__file__).resolve().parent
-    base = scripts.relative_to(root).as_posix() if scripts.is_relative_to(root) else scripts.as_posix()
-    quote = '"' if " " in base else ""
-    engine = f"sh {quote}{base}/py.sh{quote} {quote}{base}/plan_engine.py{quote}"
+    engine = f"{launcher(root)} {_script(root, 'plan_engine.py')}"
     print("\nReady-to-Run Commands (in this order; PowerShell: `& \"...py.cmd\"`):")
     print(f"  {engine} verify {slug}")
     print(f'  {engine} advance {slug} --milestone {index} --note "<why, one sentence>"')

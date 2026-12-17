@@ -48,10 +48,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 4: Run each tier at the right moment
 
-- [ ] **frontier-architect/scripts/**: `advance` runs the Checks tier and prints the findings. On the last milestone it asks for a full `ci --fast` result when none is recorded for the current code.
-- [ ] **AGENTS.md** section 4: replace "always run the full test suites before committing" with the tier table.
-- [ ] **frontier-architect/references/phase-protocols.md** and **cli-cheatsheet.md**: same rule, linking to `AGENTS.md` section 4 instead of copying it.
-- [ ] **frontier-architect/tests/**: Checks run on every `advance`; the full run is requested only on the last milestone; a repo without these tools still advances.
+- [x] **frontier-architect/scripts/**: `advance` runs the Checks tier and prints the findings. On the last milestone it asks for a full `ci --fast` result when none is recorded for the current code.
+- [x] **AGENTS.md** section 4: replace "always run the full test suites before committing" with the tier table.
+- [x] **frontier-architect/references/phase-protocols.md** and **cli-cheatsheet.md**: same rule, linking to `AGENTS.md` section 4 instead of copying it.
+- [x] **frontier-architect/tests/**: Checks run on every `advance`; the full run is requested only on the last milestone; a repo without these tools still advances.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"`
 

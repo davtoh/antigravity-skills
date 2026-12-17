@@ -16,6 +16,7 @@ from unittest import mock
 from _regress_fixtures import RepoCase, commit, git, needs_git, write
 import mini_ci
 import mini_ci_checks as tiers
+import regress_profile
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
@@ -146,6 +147,11 @@ class TestWorkflowParity(unittest.TestCase):
         runs = workflow_runs(WORKFLOW.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(runs), 5)
         self.assertEqual(missing_locally(runs, *self._plan("--fast")), [])
+
+    @unittest.skipUnless((REPO / "AGENTS.md").is_file(), "AGENTS.md not shipped with this copy")
+    def test_regress_audit_takes_the_full_run_as_this_repos_tests(self) -> None:
+        command = regress_profile.discover_test_command(REPO)["command"]
+        self.assertIn("--fast", command)  # `--checks` runs no tests, so it would always look like a pass
 
     def test_a_new_workflow_check_is_reported(self) -> None:
         text = "      - name: New\n        run: python tools/new_check.py --strict\n      - run: |\n          python other.py\n"

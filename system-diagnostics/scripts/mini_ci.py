@@ -18,6 +18,7 @@ from typing import Any, Iterable
 
 import mini_ci_checks
 import mini_ci_flake
+import mini_ci_record
 from mini_ci_detect import (
     DEFAULT_EXCLUDES, PY_TOKEN, _arch_block_step, build_ci_steps, detect_layout,
     effective_pip_packages, load_config, resolve_requirements_files, write_init_config,
@@ -90,7 +91,10 @@ def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace)
         refresh_arch_block(work_root, py_bin, env, args.dry_run)
     try:
         checks, suites = mini_ci_checks.build_fast_plan(work_root, py_bin, config, args)
-        return mini_ci_checks.run_steps(checks, suites, work_root, env, args.dry_run)
+        state = mini_ci_record.start_full_run(work_root, args)
+        code = mini_ci_checks.run_steps(checks, suites, work_root, env, args.dry_run)
+        mini_ci_record.record(work_root, state, code)
+        return code
     finally:
         mini_ci_flake.stop_cpu_burner(burners)
 

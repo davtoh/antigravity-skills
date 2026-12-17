@@ -59,6 +59,28 @@
       "went_wrong": [
         "The new parity test split a quoted GitHub expression on spaces and failed once; full CI was started before the targeted tests were read | Better: Read the targeted test result before starting the full run"
       ]
+    },
+    "ci_parity_and_tiers_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "regress-audit uses the first command in AGENTS.md section 4 as the repo tests, so ci --fast must stay first"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 19,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "advance ran the new Checks on its own milestone; the last-run record survives a commit and plan edits"
+      ],
+      "went_wrong": [
+        "The new AGENTS.md command order made regress-audit pick ci --checks, which runs no tests, as the repo test command | Better: Before editing a doc section, search for code that parses it; a guard test now covers this one"
+      ]
     }
   },
   "schema": 2,

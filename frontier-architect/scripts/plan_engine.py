@@ -27,11 +27,13 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_backlog import add_backlog_args, init_backlog
+from plan_checks import print_tier_notes, run_checks
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
-from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
+from plan_commit_hint import advance_commit_context
+from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
 from plan_milestone_verify import print_ready_commands, resolve_command
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
@@ -204,6 +206,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
 
+    checks = run_checks(root)  # before any state changes: the record checks compare the plan with its exported ledger
     patched = patch_milestone_checkboxes(plan_p, target_idx)
     code_changes, is_git = _get_working_tree_code_changes(root)
     base_sha = get_git_sha(root)
@@ -233,9 +236,8 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False) if (ps["status"] == "completed" or ps.get("child_plans")) else None
     parent_synced = _auto_sync_parent(root, ps, sha, now_iso, getattr(args, "no_sync_parent", False))
     if ps["status"] == "completed":
-        from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    from plan_commit_hint import advance_commit_context
+    print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=has_code_diff)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0

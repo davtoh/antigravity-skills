@@ -63,10 +63,21 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
 
 ## 4. Verification Commands
 
-Always run the full test suites before committing changes (or `diagnose.py ci --root . --fast` via `py.cmd`/`py.sh` per Rule 10):
+Run each tier at its moment; do not run the full suites on every milestone or commit (times: macOS, 2026-12-17):
+
+| Tier | Runs | When | Time |
+| :-- | :-- | :-- | :-- |
+| Checks | `ci --checks`: validator, record checks, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 10 s |
+| Milestone tests | the milestone's own `Verifier:` command | every milestone, through `plan_engine.py verify` | depends on the milestone |
+| Full | `ci --fast`: Checks, then all four test suites | last milestone of a plan, before opening a PR, or on request | about 3.5 min |
+| GitHub | Full on Linux and Windows | every push | outside the session |
+
+`advance` prints the Checks findings without blocking; fix them before committing. On the last milestone it asks for a Full run unless one passed on the current code (record: `.diagnostics/ci_full.json`).
+
 ```bash
-# Unified Fast Mini-CI (runs validate_skills.py + all 4 test suites via discovered Python)
-sh system-diagnostics/scripts/diagnose.py ci --root . --fast  # or py.cmd / py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+# POSIX; on Windows PowerShell use py.cmd (Rule 10). Keep the Full run first: regress-audit uses the first command here as the repo's tests.
+sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks
 
 # Individual suites (via py.sh on POSIX / py.cmd on Windows PowerShell)
 sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"
