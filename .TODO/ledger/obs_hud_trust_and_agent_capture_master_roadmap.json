@@ -1,0 +1,55 @@
+{
+  "retrospectives": {
+    "obs_hud_trust_and_agent_capture_master_roadmap#1": {
+      "child_slug": "step_1_observation_identity_and_linked_store",
+      "hypotheses_tested": 4,
+      "learn_candidates": [
+        "When merging records from several stores, replace data only on proven ancestry; ask a person otherwise"
+      ],
+      "milestone_index": 1,
+      "refuted_by": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 196,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "tests written first reproduced the data loss; run against a copy of the real store confirmed old catalogs stay intact",
+        "Tests written first; the gate was checked against the real sidecar store",
+        "Independent review with real old code and random runs found losses the author's tests missed"
+      ],
+      "went_wrong": [
+        "plan match order contradicted its own scenario table on fingerprints with two uids; one piped audit was blocked by the Rule 12 hook | Better: check a plan's rules against its scenario table when writing it",
+        "Two designs that inferred who edited (fingerprint list, then revisions with fallbacks) failed review before the rule became proof or ask; full CI needed several runs | Better: Ask the user once the data cannot decide, and run ci --checks before the full run"
+      ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Merge long tasks less than 5 ms apart before reporting a freeze, and measure captures only in a visible tab"
+      ],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 27,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Pixel comparison with a no-styles control made the pass trustworthy"
+      ],
+      "went_wrong": [
+        "First trace parser picked the wrong task, and background tabs caused Edge stalls, so the matrix ran several times | Better: Open measured tabs in front and check the trace against long tasks on the first small run"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_trust_and_agent_capture_master_roadmap"
+}
