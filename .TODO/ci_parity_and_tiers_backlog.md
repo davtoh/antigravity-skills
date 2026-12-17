@@ -21,10 +21,10 @@ The `system-diagnostics` suite takes 164 s of the full run, and 99 s of that is 
 
 ## Milestone 1: Turn PR #16 green
 
-- [ ] **system-diagnostics/scripts/static_auditor.py** and **regress_checks.py**: count function lines with one shared helper that skips blank and comment-only lines.
-- [ ] **system-diagnostics/tests/**: both tools give the same length for a function with comments and blank lines, and both flag a function with 41 code lines.
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_xml.py**: start Chrome without `--hide-scrollbars`; check the other tests that use this class still pass.
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_forms.py**: run the multiple select case with forced space-taking scrollbars too, so a Mac catches this failure.
+- [x] **system-diagnostics/scripts/static_auditor.py** and **regress_checks.py**: count function lines with one shared helper that skips blank and comment-only lines.
+- [x] **system-diagnostics/tests/**: both tools give the same length for a function with comments and blank lines, and both flag a function with 41 code lines.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_xml.py**: start Chrome without `--hide-scrollbars`; check the other tests that use this class still pass.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_forms.py**: run the multiple select case with forced space-taking scrollbars too, so a Mac catches this failure.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
 

@@ -38,7 +38,8 @@ BAD_MARKUP = {
 
 
 class HudPageMixin:
-    """Headless Chrome with the real bundle on a plain page; also used by test_observation_hud_capture_steps.py."""
+    """Headless Chrome with the real bundle on a plain page; also used by the _steps and _forms tests.
+    No --hide-scrollbars: it hides them in the page but not in the captured SVG image, so the two would differ."""
 
     @classmethod
     def setUpClass(cls):
@@ -46,7 +47,7 @@ class HudPageMixin:
         cls.profile = Path(tempfile.mkdtemp()).resolve()
         cls.proc = subprocess.Popen(
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
-             "--no-first-run", "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+             "--no-first-run", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.port = wait_debug_port(cls.profile, cls.proc)
 
     @classmethod

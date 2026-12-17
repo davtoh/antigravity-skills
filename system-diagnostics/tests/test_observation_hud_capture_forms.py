@@ -26,6 +26,10 @@ CASES = {
     "radio": ("<input type=radio name=r>", "el.checked = true", "<input type=radio name=r checked>"),
     "textarea": ("<textarea>old</textarea>", r"el.value = 'a < b\nline 2'", "<textarea>a &lt; b\nline 2</textarea>"),
 }
+# Scrollbars that take space, as on Linux and Windows; macOS overlays them, which hid a CI failure.
+CLASSIC_BARS = "<style>::-webkit-scrollbar{width:15px;height:15px}</style>"
+CASES["multiple select, classic scrollbars"] = (
+    CLASSIC_BARS + CASES["multiple select"][0], CASES["multiple select"][1], CLASSIC_BARS + CASES["multiple select"][2])
 # The MUI outlined field: the label rests over the input and CSS hides the placeholder until it floats.
 LABEL = """<style>.f{position:relative;width:200px;height:56px} .f input{width:200px;height:56px;box-sizing:border-box;padding:16px 14px;font:16px Arial}
 .f label{position:absolute;left:0;top:0;transform:translate(14px,16px);font:16px Arial} .f.rest input::placeholder{opacity:0}</style>

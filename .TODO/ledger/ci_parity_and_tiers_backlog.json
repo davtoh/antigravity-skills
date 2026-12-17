@@ -1,0 +1,26 @@
+{
+  "retrospectives": {
+    "ci_parity_and_tiers_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Chrome --hide-scrollbars affects the live page but not SVG images, so capture tests must not use it"
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 19,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py": 4
+      },
+      "went_well": [
+        "Forced scrollbars reproduced the CI-only failure on macOS before any edit"
+      ],
+      "went_wrong": []
+    }
+  },
+  "schema": 2,
+  "slug": "ci_parity_and_tiers_backlog"
+}

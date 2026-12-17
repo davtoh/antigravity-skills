@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from function_length import code_lines
 from regress_refs import git
 
 SOFT, HARD, FN_MAX = 350, 500, 40
@@ -175,7 +176,7 @@ def _fn_lengths(src: str) -> dict[str, int]:
         tree = ast.parse(src)
     except SyntaxError:
         return {}
-    return {n.name: (n.end_lineno or n.lineno) - n.lineno + 1 for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    return {n.name: code_lines(src, n) for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
 def budget_delta(root: Path, base: str, head: str, changed: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
