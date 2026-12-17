@@ -40,6 +40,9 @@ def _pull(ws: Path, a: Any) -> int:
         print(json.dumps({"pulled": total, **counts}))
     else:
         print(f"pulled {total} (new {counts['new']}, updated {counts['updated']}, unchanged {counts['unchanged']})")
+        if counts["dropped_links"]:
+            lost = ", ".join(f"{d['id']} -> {d['link']}" for d in counts["dropped_links"])
+            print(f"note: dropped links to observations that were not pulled (remote IDs): {lost}")
         if counts["truncated"]:
             print("note: remote list truncated at 200; narrow with --status or --kind")
     return 0

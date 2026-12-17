@@ -19,9 +19,9 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 | :--- | :--- | :--- |
 | `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok"}` | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
-| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); rows include `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`) | `400 invalid_record`, `403` |
+| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); rows include `uid` (`null` on old records), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`) | `400 invalid_record`, `403` |
 | `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`) | `400 invalid_record`, `403` |
-| `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"total":T}` validated/redacted merge | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
+| `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"dropped_links":[{"id":"OBS-014","link":"OBS-002"}],"total":T}` validated/redacted merge | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
 | `DELETE /observations/{id_or_fingerprint}` | `200 {"deleted":true,"id":"OBS-001"}` | `404`, `403` |
@@ -31,9 +31,27 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 
 `PATCH` trace ops: `{"add_trace": {"recording_id", "window", "timeline"}}` appends (deduped by `recording_id`), `{"remove_trace": "<recording_id>"}` removes one, `{"traces": [...]}` replaces the list. Patching legacy `recording_id`/`window`/`timeline` keeps `traces[]` in step; a deduplicated `POST` adopts the first trace and merges `related_ids`. `traces` is also exported, imported and pulled.
 
+See [Identity](#identity) for how import and pull match observations and rewrite links.
+
 Screenshots (additive, v1 readers can ignore them): the HUD captures in the page and uploads the PNG; the server validates the PNG magic bytes, writes `.diagnostics/screenshots/<OBS-id>-<n>.png` and keeps a `screenshots[]` summary (max 5, oldest dropped with its file) on the entry. The capture cascade, first success wins, recorded in `tier`: 1 in-page direct, 2 in-page after a CORS retry, 3 sidecar fetch (`fetch_url`: public http/https image only, see `observations.md`), 4 CDP clip capture (`diagnose.py observations capture`), 5 placeholder (no file, `capture_failed` says why). Image bytes are never echoed in responses. `DELETE .../screenshot/{n}` removes one shot; the image file is only unlinked when it lies inside `.diagnostics/screenshots/`.
 
 The HUD sends `X-Debug-Recording-Id: rec-<6hex>` on every same-origin fetch/XHR while recording. An app that wants exact correlation stamps that value into its exception traces.
+
+## Identity
+
+`OBS-NNN` is a label inside one store: two machines both have an OBS-002. `uid` is the permanent identity that travels with an observation (additive, v1 readers can ignore it). The server creates it, and `POST` and `PATCH` ignore a client-sent one. It is an opaque string of 8 to 64 characters from `A-Z a-z 0-9 _ -`; a malformed one counts as missing. Observations created before uids have none and adopt one when they match a record that does.
+
+Import and pull look for the local observation in this order:
+
+1. Same `uid`.
+2. Same `fingerprint`, even with two different uids: the same finding logged on two machines becomes one, and the local `uid` stays.
+3. Same ID **and** same `first_seen`, only when at least one side has no `uid`.
+
+Anything else is new and gets the next local ID. The ID alone never matches. IDs are never reused, even after deleting the newest observation (the catalog keeps `highest_id`).
+
+`related_ids` are translated to the local IDs of the observations in the same import or pull. A link to an observation that is not among them (or whose ID appears twice for different observations) is dropped and listed in `dropped_links`: `id` is the local observation, `link` the ID it had at the source. When a list is incomplete this way, an import keeps the links the local observation already has. Pull sets links only on new observations.
+
+Pull also takes a message or element edited at the source when that edit (`updated_at`) is newer than the local one; a newer local edit stays.
 
 ## Access token
 

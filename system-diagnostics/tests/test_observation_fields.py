@@ -84,8 +84,8 @@ class ObservationFieldsTests(unittest.TestCase):
         cands = [dict(base, id="OBS-001", fingerprint="fp1", status="resolved"),
                  dict(base, id="OBS-050", fingerprint="fp2", status="open")]
         ids = iter(["OBS-002"])
-        res = f.apply_import_candidates(entries, cands, lambda _e: next(ids), "NOW")
-        self.assertEqual(res, (1, 1, 0))
+        res = f.apply_import_candidates(entries, cands, lambda: next(ids), "NOW")
+        self.assertEqual(res, ({"imported": 1, "updated": 1, "skipped": 0, "dropped_links": []}, True))
         self.assertEqual([e["id"] for e in entries], ["OBS-001", "OBS-002"])
 
 

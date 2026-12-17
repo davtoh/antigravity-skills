@@ -22,7 +22,9 @@ function exportObservations(d) {
 function importPayload(d, payload) {
   return H.req(H.baseEndpoint + '/observations/import', 'POST', payload).then(function (res) {
     if (!res || res.http < 200 || res.http >= 300) { setStatus(d, 'Import failed: ' + ((res && res.message) || 'error')); return res; }
-    setStatus(d, 'Imported ' + (res.imported || 0) + ', updated ' + (res.updated || 0) + ', skipped ' + (res.skipped || 0));
+    var lost = (res.dropped_links || []).length;
+    setStatus(d, 'Imported ' + (res.imported || 0) + ', updated ' + (res.updated || 0) + ', skipped ' + (res.skipped || 0) +
+      (lost ? ', links dropped ' + lost + ' (target not in the file)' : ''));
     return H.refreshDrawer(true).then(function () { return res; });
   }, function () { setStatus(d, 'Import failed: network error'); return null; });
 }

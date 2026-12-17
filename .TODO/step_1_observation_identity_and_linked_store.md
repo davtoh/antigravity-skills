@@ -6,7 +6,7 @@ Parent: `obs_hud_trust_and_agent_capture_master_roadmap`, Milestone 1.
 
 - **Reproduced (2026-12-17):** two stores with their own OBS-001 and OBS-002; importing B into A gives imported 0, updated 2, and A's messages are lost. Cause: `apply_import_candidates` (`system-diagnostics/scripts/observation_fields.py#L239-L259`) falls back to the bare `OBS-NNN`.
 - **Invariants:** IDs stay `OBS-NNN`; wire contract v1 stays readable by old clients (new fields are additive); old catalogs load without a migration step; re-importing an export, including after a message edit, still updates instead of duplicating.
-- **Match order:** same `uid`; then, when either side has no uid, same fingerprint; then same ID **and** same `first_seen` (it survives edits, so it identifies older records). Never the ID alone. Two different uids never match through the ID.
+- **Match order:** same `uid`; then same fingerprint, even with two different uids (see the table); then, when either side has no uid, same ID **and** same `first_seen` (it survives edits, so it identifies older records). Never the ID alone. Two different uids never match through the ID.
 - **Budgets:** `observation_store.py` is at 331 lines and `plan_cli_helpers.py` at 319: new logic goes in new modules.
 
 | Scenario | Expected |
@@ -24,12 +24,12 @@ Parent: `obs_hud_trust_and_agent_capture_master_roadmap`, Milestone 1.
 
 ## Milestone 1: Permanent identity, safe import and pull (OBS-019)
 
-- [ ] **system-diagnostics/scripts/observation_identity.py** (new): create a uid, match a candidate per the order above, remap `related_ids` from an old-to-new ID map.
-- [ ] **system-diagnostics/scripts/observation_store.py** and **observation_queries.py**: new entries get a uid; the catalog keeps the highest ID ever used so deleted IDs are not reused.
-- [ ] **system-diagnostics/scripts/observation_fields.py**: import uses the matcher and remaps links after all IDs are known; the result lists dropped links.
-- [ ] **system-diagnostics/scripts/observation_merge.py** and **observation_pull.py**: pull uses the same matcher and remap; the list route exposes `uid` so unchanged items are still skipped.
-- [ ] **system-diagnostics/tests/test_observation_identity.py** (new): every import, pull and ID row of the table, written first and failing on the current code.
-- [ ] **system-diagnostics/references/observation-connector-contract.md**: document `uid`, the match order and link remapping.
+- [x] **system-diagnostics/scripts/observation_identity.py** (new): create a uid, match a candidate per the order above, remap `related_ids` from an old-to-new ID map.
+- [x] **system-diagnostics/scripts/observation_store.py** and **observation_queries.py**: new entries get a uid; the catalog keeps the highest ID ever used so deleted IDs are not reused.
+- [x] **system-diagnostics/scripts/observation_fields.py**: import uses the matcher and remaps links after all IDs are known; the result lists dropped links.
+- [x] **system-diagnostics/scripts/observation_merge.py** and **observation_pull.py**: pull uses the same matcher and remap; the list route exposes `uid` so unchanged items are still skipped.
+- [x] **system-diagnostics/tests/test_observation_identity.py** (new): every import, pull and ID row of the table, written first and failing on the current code.
+- [x] **system-diagnostics/references/observation-connector-contract.md**: document `uid`, the match order and link remapping.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

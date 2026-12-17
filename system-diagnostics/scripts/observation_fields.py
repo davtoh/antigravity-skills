@@ -8,6 +8,7 @@ validation isolated from `observation_store.py` so both modules stay well under 
 import re
 from typing import Any
 
+import observation_identity
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace,
 )
@@ -236,24 +237,45 @@ def merge_imported_entry(existing: dict[str, Any], candidate: dict[str, Any], no
     return True
 
 
-def apply_import_candidates(
-    entries: list[dict[str, Any]], candidates: list[dict[str, Any]], next_id: Any, now: str
-) -> tuple[int, int, int]:
-    """Match and merge or append import candidates; return (imported, updated, skipped)."""
-    imported = updated = skipped = 0
+def _place_candidates(
+    entries: list[dict[str, Any]], candidates: list[dict[str, Any]], allocate_id: Any
+) -> tuple[list[tuple[dict[str, Any], dict[str, Any], str]], dict[str, str]]:
+    """Match or append every candidate; return (entry, candidate, source ID) rows and the source-to-local ID map."""
+    placed = []
+    id_map: dict[str, str] = {}
     claimed: set[int] = set()
-    for cand in candidates:
-        idx = next((i for i, e in enumerate(entries) if e.get("fingerprint") == cand["fingerprint"] and i not in claimed), None)
-        if idx is None and OBS_ID_RE.fullmatch(cand["id"]):
-            idx = next((i for i, e in enumerate(entries) if e.get("id", "").upper() == cand["id"] and i not in claimed), None)
-        if idx is not None:
-            claimed.add(idx)
-            if merge_imported_entry(entries[idx], cand, now):
-                updated += 1
-            else:
-                skipped += 1
-        else:
-            cand["id"] = next_id(entries)
+    for cand in observation_identity.uid_matches_first(entries, candidates):
+        source_id = observation_identity.obs_id(cand)
+        idx = observation_identity.match_index(entries, cand, claimed)
+        if idx is None:
+            cand["id"] = allocate_id()
+            cand["uid"] = cand.get("uid") or observation_identity.new_uid()
             entries.append(cand)
-            imported += 1
-    return imported, updated, skipped
+            entry = cand
+        else:
+            claimed.add(idx)
+            entry = entries[idx]
+        observation_identity.map_id(id_map, source_id, entry["id"])
+        placed.append((entry, cand, source_id))
+    return placed, id_map
+
+
+def apply_import_candidates(
+    entries: list[dict[str, Any]], candidates: list[dict[str, Any]], allocate_id: Any, now: str
+) -> tuple[dict[str, Any], bool]:
+    """Match and merge or append import candidates; return (counts with `dropped_links`, whether entries changed)."""
+    counts: dict[str, Any] = {"imported": 0, "updated": 0, "skipped": 0, "dropped_links": []}
+    adopted = False
+    placed, id_map = _place_candidates(entries, candidates, allocate_id)
+    for entry, cand, source_id in placed:
+        current = [] if entry is cand else entry.get("related_ids") or []
+        links, dropped = observation_identity.remap_links(
+            cand.get("related_ids") or [], id_map, entry["id"], source_id, current)
+        cand["related_ids"] = links[:MAX_RELATED]
+        counts["dropped_links"] += dropped
+        if entry is cand:
+            counts["imported"] += 1
+            continue
+        adopted |= observation_identity.adopt_uid(entry, cand)
+        counts["updated" if merge_imported_entry(entry, cand, now) else "skipped"] += 1
+    return counts, bool(counts["imported"] or counts["updated"] or adopted)

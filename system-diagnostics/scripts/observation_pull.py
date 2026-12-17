@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import observation_identity
 import observation_merge as merge
 import observation_store as store
 import observation_token
@@ -86,10 +87,40 @@ def preflight(base: str, timeout: float) -> None:
         raise PullError("app reports diagnostics disabled")
 
 
+def _merge_items(
+    catalog: dict[str, Any], items: list[Any], url: str, timeout: float, token: str | None,
+) -> tuple[dict[str, Any], bool]:
+    """Fetch and merge each listed item, then relink new entries. Returns (counts, catalog changed)."""
+    counts: dict[str, Any] = {"new": 0, "updated": 0, "unchanged": 0}
+    id_map: dict[str, str] = {}
+    fresh: list[dict[str, Any]] = []
+    adopted = False
+    for item in items:
+        if not isinstance(item, dict) or not item.get("id"):
+            raise PullError("remote /observations entry missing 'id'")
+        outcome, full = "unchanged", item
+        if merge.needs_fetch(catalog, item):
+            full, _ = get_json(f"{api_base(url)}/observations/{urllib.parse.quote(str(item['id']))}", timeout, token)
+            try:
+                outcome = merge.merge_remote(catalog, full, url)
+            except ValueError as exc:
+                raise PullError(f"invalid remote entry {item['id']}: {exc}") from exc
+        counts[outcome] += 1
+        local = catalog["observations"][-1] if outcome == "new" else merge.find_local(catalog, full)
+        if local is None:
+            continue
+        adopted |= observation_identity.adopt_uid(local, full)
+        observation_identity.map_id(id_map, observation_identity.obs_id(item), local["id"])
+        if outcome == "new":
+            fresh.append(local)
+    counts["dropped_links"] = merge.relink(fresh, id_map)
+    return counts, bool(counts["new"] or counts["updated"] or adopted)
+
+
 def pull(
     ws: Path, url: str, status: str = "all", kind: str | None = None, timeout: float = 10.0, token: str | None = None,
 ) -> dict[str, Any]:
-    """Fetch and merge; returns counts plus `truncated`. One atomic save at the end."""
+    """Fetch and merge; returns counts, `dropped_links` and `truncated`. One atomic save at the end."""
     base = api_base(url)
     preflight(base, timeout)
     query = {"status": status, "limit": "200"}
@@ -97,24 +128,13 @@ def pull(
         query["kind"] = kind
     listing, _ = get_json(base + "/observations?" + urllib.parse.urlencode(query), timeout, token)
     catalog = store.load_catalog(ws)
-    counts = {"new": 0, "updated": 0, "unchanged": 0}
     items = listing.get("observations")
     if items is None:
         items = []
     if not isinstance(items, list):
         raise PullError("remote /observations returned non-list 'observations'")
-    for item in items:
-        if not isinstance(item, dict) or not item.get("id"):
-            raise PullError("remote /observations entry missing 'id'")
-        if not merge.needs_fetch(catalog, item):
-            counts["unchanged"] += 1
-            continue
-        full, _ = get_json(f"{base}/observations/{urllib.parse.quote(str(item.get('id', '')))}", timeout, token)
-        try:
-            counts[merge.merge_remote(catalog, full, url)] += 1
-        except ValueError as exc:
-            raise PullError(f"invalid remote entry {item.get('id')}: {exc}") from exc
-    if counts["new"] or counts["updated"]:
+    counts, changed = _merge_items(catalog, items, url, timeout, token)
+    if changed:
         store.save_catalog(ws, catalog)
     counts["truncated"] = bool(listing.get("truncated"))
     return counts
