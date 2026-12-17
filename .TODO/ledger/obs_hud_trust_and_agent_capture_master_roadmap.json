@@ -104,6 +104,35 @@
       "went_wrong": [
         "The first D5 cut armed the shot warning and the big-page warning separately, so a Shot picked click between Full page clicks put them out of step; the reviewer caught it, along with uploads not counted and Log and start linked linking a restored parked card | Better: When two click-again warnings can fire on one control, arm them with one token and test mixed sequences"
       ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#5": {
+      "child_slug": "step_5_agent_requested_captures",
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A file-backed store shared by bridge workers needs a lock file, not a threading lock, or two workers can both claim",
+        "A CLI that polls a server must reject replies without a known status, or an empty 200 reads as a final outcome"
+      ],
+      "milestone_index": 5,
+      "refuted_by": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 73,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine verify default timeout (180 s) is below the observation suite runtime (~220 s)"
+      ],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Explore map plus a separate reviewer caught a cross-process double-claim before advance",
+        "Stub-server override playing the HUD made captured and denied paths deterministic without threads; a separate reviewer found the non-record 200 reply that exited 3 instead of 1"
+      ],
+      "went_wrong": [
+        "plan_engine verify hit its 180 s default timeout twice on the 415-test observation suite | Better: pass --timeout 600 to verify for the full test_observation_* suite",
+        "The first verify run was started before the review fixes and had to be stopped and rerun; the M1 retrospective was never exported, so Checks failed on a stale master ledger | Better: run plan_ledger_export --write right after each retrospective"
+      ]
     }
   },
   "schema": 2,

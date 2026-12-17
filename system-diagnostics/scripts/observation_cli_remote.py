@@ -14,10 +14,10 @@ ACTIONS = ["pull", "verify-connector"]
 
 
 def add_flags(p: Any) -> None:
-    p.add_argument("--url", default=None, help="pull/verify-connector: app base URL, e.g. http://127.0.0.1:8000")
+    p.add_argument("--url", default=None, help="pull/verify-connector/request-capture: app base URL, e.g. http://127.0.0.1:8000")
     p.add_argument("--allow-remote", action="store_true", help="pull: allow a non-loopback host (warns)")
-    p.add_argument("--timeout", type=float, default=10.0, help="pull/verify-connector: seconds per request")
-    p.add_argument("--token", default=None, help="pull/verify-connector: store access token (default: env FRONTIER_OBS_TOKEN)")
+    p.add_argument("--timeout", type=float, default=10.0, help="pull/verify-connector/request-capture: seconds per request")
+    p.add_argument("--token", default=None, help="pull/verify-connector/request-capture: store access token (default: env FRONTIER_OBS_TOKEN)")
     p.add_argument("--resolve", action="append", default=None, metavar="OBS-NNN=ours|theirs|both@VERSION",
                    help="pull: decide a wording that pull listed as undecided (repeatable)")
 

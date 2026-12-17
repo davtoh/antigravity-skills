@@ -27,6 +27,28 @@
       "went_wrong": [
         "plan_engine verify hit its 180 s default timeout twice on the 415-test observation suite | Better: pass --timeout 600 to verify for the full test_observation_* suite"
       ]
+    },
+    "step_5_agent_requested_captures#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "A CLI that polls a server must reject replies without a known status, or an empty 200 reads as a final outcome"
+      ],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 34,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Stub-server override playing the HUD made captured and denied paths deterministic without threads; a separate reviewer found the non-record 200 reply that exited 3 instead of 1"
+      ],
+      "went_wrong": [
+        "The first verify run was started before the review fixes and had to be stopped and rerun; the M1 retrospective was never exported, so Checks failed on a stale master ledger | Better: run plan_ledger_export --write right after each retrospective"
+      ]
     }
   },
   "schema": 2,

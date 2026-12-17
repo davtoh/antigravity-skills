@@ -59,8 +59,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/scripts/observation_cli_request.py** (new) and **observation_cli.py**: `observations request-capture --id <ID> [--selector S | --full] [--note N]`; creates, polls once a second until the request ends, prints the outcome (`--json` for the record).
-- [ ] **system-diagnostics/tests/test_observation_cli_request.py** (new): the CLI rows above against the stub server.
+- [x] **system-diagnostics/scripts/observation_cli_request.py** (new) and **observation_cli.py**: `observations request-capture --id <ID> [--selector S | --full] [--note N]`; creates, polls once a second until the request ends, prints the outcome (`--json` for the record).
+- [x] **system-diagnostics/tests/test_observation_cli_request.py** (new): the CLI rows above against the stub server.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
