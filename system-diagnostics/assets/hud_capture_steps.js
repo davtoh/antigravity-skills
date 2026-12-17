@@ -37,9 +37,19 @@ function capPairs(root, clone) {
   capLiveState(pairs);
   return pairs;
 }
+// Computed width/height of a content-box element leave out the scrollbar it carries; written back as is, the clone would shrink by its size.
+function capBarSize(src, cs) {
+  if (cs.boxSizing === 'border-box' || !src.clientWidth) return '';
+  var bw = src.offsetWidth - src.clientWidth - (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0),
+    bh = src.offsetHeight - src.clientHeight - (parseFloat(cs.borderTopWidth) || 0) - (parseFloat(cs.borderBottomWidth) || 0), t = '';
+  if (bw > 0.5) t += 'width:' + (parseFloat(cs.width) + bw) + 'px;';
+  if (bh > 0.5) t += 'height:' + (parseFloat(cs.height) + bh) + 'px;';
+  return t;
+}
 function capInline(src, dst) {
   var cs = win.getComputedStyle(src), t = '', i;
   for (i = 0; i < cs.length; i++) t += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
+  if (t) t += capBarSize(src, cs); // later declarations win
   if (t) dst.setAttribute('style', t); // empty when the page removed the element meanwhile: keep its own style attribute
 }
 // Inline styles in slices of CAP_SLICE_MS; say(pct) after each slice.

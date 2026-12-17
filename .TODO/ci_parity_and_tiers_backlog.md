@@ -32,8 +32,8 @@ Done when the user has pushed and the GitHub run is green on Linux and Windows. 
 
 ## Milestone 2: Captured scroll boxes keep their size
 
-- [ ] **system-diagnostics/assets/hud_capture_steps.js**: a content-box element with a space-taking scrollbar keeps its real width and height in the capture (today a 60px box is drawn 45px wide).
-- [ ] **system-diagnostics/tests/**: vertical, horizontal and both scrollbars, content-box and border-box, with forced space-taking scrollbars.
+- [x] **system-diagnostics/assets/hud_capture_steps.js**: a content-box element with a space-taking scrollbar keeps its real width and height in the capture (today a 60px box is drawn 45px wide).
+- [x] **system-diagnostics/tests/**: vertical, horizontal and both scrollbars, content-box and border-box, with forced space-taking scrollbars.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_hud_capture*.py"`
 
