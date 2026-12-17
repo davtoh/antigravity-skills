@@ -24,15 +24,15 @@ function capPainted() {
 // The HUD is taken out of the clone here, so it can stay visible and show progress.
 function capPairs(root, clone) {
   var pairs = [], drop = [];
-  function walk(src, dst, inMedia) {
-    var sk = src.children, dk = dst.children, media = CAP_MEDIA.test(src.tagName), i;
-    pairs.push({ src: src, dst: dst, media: media && !inMedia });
+  function walk(src, dst, inMedia, up) {
+    var sk = src.children, dk = dst.children, media = CAP_MEDIA.test(src.tagName), pair = { src: src, dst: dst, media: media && !inMedia, up: up }, i;
+    pairs.push(pair); // parents first: capInline compares with the parent's styles
     for (i = 0; i < sk.length; i++) {
       if (!dk[i]) continue;
-      if (sk[i] === H.panelEl) drop.push(dk[i]); else walk(sk[i], dk[i], inMedia || media);
+      if (sk[i] === H.panelEl) drop.push(dk[i]); else walk(sk[i], dk[i], inMedia || media, pair);
     }
   }
-  walk(root, clone, false);
+  walk(root, clone, false, null);
   drop.forEach(function (d) { d.parentNode.removeChild(d); });
   capLiveState(pairs);
   return pairs;
@@ -46,22 +46,20 @@ function capBarSize(src, cs) {
   if (bh > 0.5) t += 'height:' + (parseFloat(cs.height) + bh) + 'px;';
   return t;
 }
-function capInline(src, dst) {
-  var cs = win.getComputedStyle(src), t = '', i;
-  for (i = 0; i < cs.length; i++) t += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
-  if (t) t += capBarSize(src, cs); // later declarations win
-  if (t) dst.setAttribute('style', t); // empty when the page removed the element meanwhile: keep its own style attribute
-}
 // Inline styles in slices of CAP_SLICE_MS; say(pct) after each slice.
 function capInlineAll(pairs, say) {
-  var i = 0;
+  var i = 0, defaults = capDefaults();
   function slice() {
     var end = Date.now() + CAP_SLICE_MS;
-    while (i < pairs.length && Date.now() < end) { capInline(pairs[i].src, pairs[i].dst); i++; }
+    while (i < pairs.length && Date.now() < end) {
+      capInline(pairs[i], defaults);
+      capFilterSheet(pairs[i].src, pairs[i].dst);
+      i++;
+    }
     say(Math.floor(100 * i / pairs.length));
     return i < pairs.length ? capYield().then(slice) : null;
   }
-  return capYield().then(slice);
+  return capYield().then(slice).then(defaults.close, function (e) { defaults.close(); throw e; });
 }
 H.stepText = function (step, pct, pass, full) {
   var text = { clone: full ? 'Cloning the page' : 'Cloning the element', inline: 'Inlining styles ' + pct + '%', upload: 'Uploading' }[step] || 'Painting';

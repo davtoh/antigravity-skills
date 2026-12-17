@@ -1,0 +1,32 @@
+{
+  "parent": {
+    "milestone": 3,
+    "slug": "obs_hud_trust_and_agent_capture_master_roadmap"
+  },
+  "retrospectives": {
+    "step_3_readable_captures_without_freeze#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Capture fixtures need non-default text colors, and data: stylesheet links do load inside an SVG image"
+      ],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 30,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 4
+      },
+      "went_well": [
+        "Random pages compared byte for byte with the write-everything fallback found a defect the hand-picked cases missed"
+      ],
+      "went_wrong": [
+        "First version turned text black: a fixed color on the root reached children through -webkit-text-fill-color; the SPIKE fixture had black text so it could not show this | Better: Use non-black text and linked sheets in capture fixtures from the start"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "step_3_readable_captures_without_freeze"
+}
