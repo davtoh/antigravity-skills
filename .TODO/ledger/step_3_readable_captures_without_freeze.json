@@ -47,6 +47,32 @@
       "went_wrong": [
         "Font tests first passed without the feature: wrapped lines fell outside the picked box; the hand-built font needed a second try | Better: Run the feature-off check as soon as new capture tests pass"
       ]
+    },
+    "step_3_readable_captures_without_freeze#3": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Live checks: confirm the sidecar is on 9911 and loaded from this repo, and keep tier 4 references outside the store, because removing a HUD pill deletes the file at once"
+      ],
+      "milestone_index": 3,
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 61,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "No CLI to list an observation's screenshots with metadata; observations show --json did not list the newest shots"
+      ],
+      "tool_reliability_scores": {
+        "cdp_capture": 4,
+        "diagnose.observations": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Closest-tab error worked live on the first real case; tier 1 full page matched tier 4 on fonts and line breaks; no Page unresponsive"
+      ],
+      "went_wrong": [
+        "Verifier hit its 180s default timeout; HUD was not running at first; removing pills deleted OBS-027 shots 1-8 including the tier 4 references; the picked shot was the button, not a text span, so OBS-028 stays unproven | Better: Check the HUD is loaded (sidecar listening plus a fresh shot in the store) before asking for HUD shots; copy reference shots out of the store before a live check"
+      ]
     }
   },
   "schema": 2,

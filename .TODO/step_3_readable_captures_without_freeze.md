@@ -42,7 +42,7 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Name the closest tab, then check on the host app (OBS-030)
 
-- [ ] **system-diagnostics/scripts/observation_cdp_capture.py** and **system-diagnostics/tests/test_observation_cdp_capture.py**: when no tab matches exactly, the error names the closest open tab of the same page path; never capture a guessed tab.
-- [ ] **Live check on the host app (user present)**: full page, picked element and fonts, compared with a tier 4 capture; then resolve what passed with `diagnose.py observations resolve`.
+- [x] **system-diagnostics/scripts/observation_cdp_capture.py** and **system-diagnostics/tests/test_observation_cdp_capture.py**: when no tab matches exactly, the error names the closest open tab of the same page path; never capture a guessed tab.
+- [x] **Live check on the host app (user present)**: full page, picked element and fonts, compared with a tier 4 capture; then resolve what passed with `diagnose.py observations resolve`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`

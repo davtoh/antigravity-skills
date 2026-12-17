@@ -40,10 +40,10 @@ Verifier: `sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_e
 
 **Milestone 2 result (pass, 2026-12-17):** write only non-default styles. At 10,000 nodes the longest block fell from 2,453 to 412 ms in Chrome and from 1,972 to 249 ms in Edge, with identical pixels; lowering the resolution did not shorten it. Compare inherited properties with the parent and currentcolor properties with the element's own color, and always write `min-width`/`min-height` on flex and grid children. Not tested yet: a real host-app page, images, inline SVG, tables, pseudo-elements, Windows. In the test, merge long tasks less than 5 ms apart and keep the tab in front.
 
-- [ ] **system-diagnostics/assets/hud_capture_steps.js**: apply the Milestone 2 decision; a Chrome-gated test guards the longest main-thread block.
-- [ ] **system-diagnostics/assets/**: paint the nearest non-transparent ancestor background behind a picked element; embed the page's readable web fonts in the clone, and record a failure note when a font cannot be read. New module: `hud_capture.js` is at 275 of 300 lines.
-- [ ] **system-diagnostics/scripts/observation_cdp_capture.py**: when no tab matches exactly, name the closest open tab of the same page path in the error; never capture a guessed tab.
-- [ ] **Live check on the host app (user present)**: full page, picked element and fonts, compared with a tier 4 capture.
+- [x] **system-diagnostics/assets/hud_capture_steps.js**: apply the Milestone 2 decision; a Chrome-gated test guards the longest main-thread block.
+- [x] **system-diagnostics/assets/**: paint the nearest non-transparent ancestor background behind a picked element; embed the page's readable web fonts in the clone, and record a failure note when a font cannot be read. New module: `hud_capture.js` is at 275 of 300 lines.
+- [x] **system-diagnostics/scripts/observation_cdp_capture.py**: when no tab matches exactly, name the closest open tab of the same page path in the error; never capture a guessed tab.
+- [x] **Live check on the host app (user present)**: full page, picked element and fonts, compared with a tier 4 capture.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
