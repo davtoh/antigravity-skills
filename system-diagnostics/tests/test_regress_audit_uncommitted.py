@@ -4,6 +4,7 @@
 import argparse
 import io
 import json
+import os
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -71,6 +72,17 @@ class TestUncommitted(RepoCase):
         first = refs.snapshot_uncommitted(self.root, head)
         self.assertNotEqual(first, head)
         self.assertEqual(first, refs.snapshot_uncommitted(self.root, head))
+
+    def test_same_size_edit_in_the_second_of_the_last_index_write_is_seen(self) -> None:
+        """Git re-reads such a file only while the index looks as old as the edit, so the copied index must keep its time."""
+        git(self.root, "config", "core.trustctime", "false")  # ctime cannot be set from a test
+        then = 1_600_000_000
+        os.utime(self.root / "a.py", (then, then))
+        head = commit(self.root)
+        os.utime(self.root / ".git" / "index", (then, then))
+        write(self.root, "a.py", "x = 2\n")
+        os.utime(self.root / "a.py", (then, then))
+        self.assertNotEqual(refs.snapshot_uncommitted(self.root, head), head)
 
     def test_tests_run_on_the_uncommitted_code(self) -> None:
         write(self.root, "test_x.py", "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n")

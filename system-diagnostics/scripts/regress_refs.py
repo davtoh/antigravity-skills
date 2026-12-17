@@ -54,7 +54,7 @@ def snapshot_uncommitted(root: Path, head_sha: str) -> str | None:
     with tempfile.TemporaryDirectory(prefix="regress_index_") as tmp:
         real, copy = root / index.strip(), Path(tmp) / "index"
         if real.is_file():
-            shutil.copyfile(real, copy)
+            shutil.copy2(real, copy)  # keeps the index time: git compares it with file times to spot edits made in the same second
         env = {**os.environ, "GIT_INDEX_FILE": str(copy)}
         for role in ("AUTHOR", "COMMITTER"):
             env.update({f"GIT_{role}_NAME": "regress-audit", f"GIT_{role}_EMAIL": "regress-audit@localhost", f"GIT_{role}_DATE": "2000-01-01T00:00:00Z"})
