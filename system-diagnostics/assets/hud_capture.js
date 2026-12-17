@@ -75,21 +75,25 @@ function capPaint(svg, w, h, scale) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
   });
 }
-function capSvg(clone, w, h) {
+// fonts: @font-face CSS; back: markup painted behind the clone (both from hud_capture_look.js).
+function capSvg(clone, w, h, fonts, back) {
   // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
   var xml = new win.XMLSerializer().serializeToString(clone);
   if (!xml) throw new Error('serialize_empty'); // seen at 50k nodes: would paint a blank page as tier 1
-  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '">' + (fonts ? '<style>' + capXmlEscape(fonts) + '</style>' : '') + back +
+    '<foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
 }
 function capSubtree(root, rect, full, opts, allowCors, acc) {
-  var w = Math.ceil(rect.width), h = Math.ceil(rect.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg;
+  var w = Math.ceil(rect.width), h = Math.ceil(rect.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg, fonts, back = '';
   function step(name, pct) { if (opts.onStep) opts.onStep(name, pct, allowCors ? 2 : 1); }
   step('clone');
   return capPainted().then(function () {
+    if (!full) back = capBackdrop(root, rect, w, h, acc);
     clone = root.cloneNode(true); pairs = capPairs(root, clone);
     step('inline', 0);
     return capInlineAll(pairs, function (pct) { step('inline', pct); });
-  }).then(function () { return capSwap(pairs, dpr, allowCors, acc); }).then(function () {
+  }).then(function () { return Promise.all([capFonts(acc), capSwap(pairs, dpr, allowCors, acc)]); }).then(function (got) {
+    fonts = got[0];
     step('serialize');
     return capPainted();
   }).then(function () {
@@ -97,7 +101,7 @@ function capSubtree(root, rect, full, opts, allowCors, acc) {
     capCleanClone(clone);
     return capYield();
   }).then(function () {
-    svg = capSvg(clone, w, h);
+    svg = capSvg(clone, w, h, fonts, back);
     step('paint');
     return capPainted();
   }).then(function () { return capPaint(svg, w, h, capScale(w, h, dpr, opts.maxPixels || CAP_MAX_PIXELS)); });

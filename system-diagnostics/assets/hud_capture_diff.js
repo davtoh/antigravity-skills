@@ -80,7 +80,7 @@ function capSplitSelectors(text) {
 }
 function capSheetRule(rule) {
   var kids = rule.cssRules && rule.type !== 7 ? capSheetRules(rule.cssRules) : '', vars = '', pseudo, i, p;
-  if (rule.type === 3) return ''; // @import: never loaded inside an SVG image
+  if (rule.type === 3 || rule.type === 5) return ''; // @import never loads inside an SVG image; @font-face comes from hud_capture_look.js
   if (!rule.selectorText) return rule.cssRules && rule.type !== 7 ? (kids && rule.cssText.slice(0, rule.cssText.indexOf('{') + 1) + kids + '}') : rule.cssText;
   for (i = 0; i < rule.style.length; i++) {
     p = rule.style[i];

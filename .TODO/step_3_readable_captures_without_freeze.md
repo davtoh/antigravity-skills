@@ -34,9 +34,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Background and fonts (OBS-028, OBS-029)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_look.py** (new): background and font rows, including a web font whose captured text keeps its line count.
-- [ ] **system-diagnostics/assets/hud_capture_look.js** (new): ancestor background behind a picked element; embed the fonts the page really loaded as data URLs, cached per page, with a failure note for each one that cannot be read.
-- [ ] **system-diagnostics/assets/hud_capture.js** and **system-diagnostics/scripts/observation_assets.py**: use it.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_look.py** (new): background and font rows, including a web font whose captured text keeps its line count.
+- [x] **system-diagnostics/assets/hud_capture_look.js** (new): ancestor background behind a picked element; embed the fonts the page really loaded as data URLs, cached per page, with a failure note for each one that cannot be read.
+- [x] **system-diagnostics/assets/hud_capture.js** and **system-diagnostics/scripts/observation_assets.py**: use it.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_hud*.py"`
 

@@ -25,6 +25,28 @@
       "went_wrong": [
         "First version turned text black: a fixed color on the root reached children through -webkit-text-fill-color; the SPIKE fixture had black text so it could not show this | Better: Use non-black text and linked sheets in capture fixtures from the start"
       ]
+    },
+    "step_3_readable_captures_without_freeze#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Capture tests that count text lines need spare room below the text, or wrapped lines are clipped and the test passes; Chrome accepts only cmap format 4 in a hand-built font"
+      ],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 23,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py audit": 4
+      },
+      "went_well": [
+        "Disabling each feature showed which tests really guard it"
+      ],
+      "went_wrong": [
+        "Font tests first passed without the feature: wrapped lines fell outside the picked box; the hand-built font needed a second try | Better: Run the feature-off check as soon as new capture tests pass"
+      ]
     }
   },
   "schema": 2,

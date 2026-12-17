@@ -22,6 +22,7 @@ HUD_FILES = (
     "hud_capture_xml.js",
     "hud_capture_forms.js",
     "hud_capture_diff.js",
+    "hud_capture_look.js",
     "hud_capture_steps.js",
     "hud_capture.js",
     "hud_attach.js",
