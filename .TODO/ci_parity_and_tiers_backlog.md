@@ -39,10 +39,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: A 10-second check that matches GitHub
 
-- [ ] **system-diagnostics/scripts/regress_audit.py** and **regress_checks.py**: add a mode that reads uncommitted files. Today only committed code is compared, so a check before the commit misses the current milestone.
-- [ ] **system-diagnostics/scripts/mini_ci.py** plus a new module: `ci --checks` runs the Checks tier; `ci --fast` runs Checks first, then the suites, so cheap failures show up early.
-- [ ] **.github/workflows/ci.yml**: run the pull_request job for every base branch, so stacked PRs get the regress check.
-- [ ] **system-diagnostics/tests/**: fail when `ci.yml` has a check that `ci --fast` lacks; cover the uncommitted-file mode.
+- [x] **system-diagnostics/scripts/regress_audit.py** and **regress_checks.py**: add a mode that reads uncommitted files. Today only committed code is compared, so a check before the commit misses the current milestone.
+- [x] **system-diagnostics/scripts/mini_ci.py** plus a new module: `ci --checks` runs the Checks tier; `ci --fast` runs Checks first, then the suites, so cheap failures show up early.
+- [x] **.github/workflows/ci.yml**: run the pull_request job for every base branch, so stacked PRs get the regress check.
+- [x] **system-diagnostics/tests/**: fail when `ci.yml` has a check that `ci --fast` lacks; cover the uncommitted-file mode.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*ci*.py"; sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_regress*.py"`
 

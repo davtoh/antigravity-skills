@@ -26,6 +26,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--root", "--path", default=".", help="Repository root (default: .)")
     p.add_argument("--test-cmd", default=None, help="Override the discovered test command (shell-split)")
     p.add_argument("--no-tests", action="store_true", help="Skip running tests on both refs")
+    p.add_argument("--uncommitted", action="store_true", help="Audit HEAD plus staged, unstaged and untracked files (default: committed code only)")
     p.add_argument("--timeout", type=int, default=900, help="Per-ref test timeout in seconds (default: 900)")
     p.add_argument("--json", action="store_true", help="Output the full JSON document")
 
@@ -116,7 +117,7 @@ def render_markdown(report: dict[str, Any]) -> str:
 
 def cmd_regress_audit(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
-    resolved = refs.resolve_refs(root, args.branch, args.base)
+    resolved = refs.resolve_refs(root, args.branch, args.base, getattr(args, "uncommitted", False))
     if "error" in resolved:
         print(json.dumps(resolved) if args.json else f"[regress-audit] {resolved['message']}", file=sys.stderr if not args.json else sys.stdout)
         return 2

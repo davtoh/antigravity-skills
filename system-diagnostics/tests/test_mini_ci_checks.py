@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""`ci --checks` / `ci --fast` tiers, and parity between `.github/workflows/ci.yml` and the local run."""
+
+from __future__ import annotations
+
+import argparse
+import io
+import re
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from _regress_fixtures import RepoCase, commit, git, needs_git, write
+import mini_ci
+import mini_ci_checks as tiers
+
+REPO = Path(__file__).resolve().parents[2]
+WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
+OK, BAD = [sys.executable, "-c", "pass"], [sys.executable, "-c", "raise SystemExit(3)"]
+
+
+def parse(*argv: str) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    mini_ci.register_parser(parser.add_subparsers())
+    return parser.parse_args(["ci", *argv])
+
+
+def workflow_runs(text: str) -> list[str]:
+    """Every `run:` body in a workflow, single line or block, without needing PyYAML."""
+    lines, runs, idx = text.splitlines(), [], 0
+    while idx < len(lines):
+        match = re.match(r"^(\s*)(?:- )?run:\s*(.*)$", lines[idx])
+        idx += 1
+        if not match:
+            continue
+        body = match.group(2).strip()
+        if body[:1] in ("|", ">"):
+            block = []
+            while idx < len(lines) and (not lines[idx].strip() or len(lines[idx]) - len(lines[idx].lstrip()) > len(match.group(1))):
+                block.append(lines[idx])
+                idx += 1
+            body = "\n".join(block)
+        runs.append(body)
+    return runs
+
+
+def missing_locally(runs: list[str], checks: list[list[str]], suites: list[list[str]]) -> list[str]:
+    """Workflow `run:` bodies with no counterpart in the local plan (dependency installs are setup, not checks)."""
+    missing = []
+    for body in runs:
+        if re.match(r"python -m pip install [^\n;&|]*$", body):
+            continue
+        if "\n" in body:
+            covered = "unittest" in body and "discover" in body and bool(suites)
+        else:
+            # Refs differ between GitHub and a local run, so compare the script, subcommand and flags.
+            wanted = [t for t in re.sub(r'"[^"]*"', "", body).split()[1:] if t != "HEAD"]
+            covered = any(all(token in step for token in wanted) for step in checks)
+        if not covered:
+            missing.append(body)
+    return missing
+
+
+class TestTiers(unittest.TestCase):
+    def test_suite_steps_are_told_apart_from_checks(self) -> None:
+        for step in (["py", "-m", "unittest", "discover"], ["py", "-m", "pytest"], ["npm", "test"], ["go", "test", "./..."], ["make", "test"]):
+            self.assertTrue(tiers.is_suite_step(step), step)
+        for step in (["py", "-m", "ruff", "check", "."], ["ruff", "check", "."], ["py", "manage.py", "check"], ["npm", "run", "lint"], ["py", "tests_report.py"]):
+            self.assertFalse(tiers.is_suite_step(step), step)
+
+    def _run(self, checks: list, suites: list) -> tuple[int, str]:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tiers.run_steps(checks, suites, Path(tempfile.gettempdir()), None, False)
+        return code, buf.getvalue()
+
+    def test_every_check_runs_but_suites_wait_for_green_checks(self) -> None:
+        code, out = self._run([BAD, OK], [OK])
+        self.assertEqual(code, 3)
+        self.assertIn("[2/3]", out)
+        self.assertNotIn("[3/3]", out)
+        self.assertIn("not started", out)
+
+    def test_first_failing_suite_stops_the_run(self) -> None:
+        code, out = self._run([OK], [BAD, OK])
+        self.assertEqual(code, 3)
+        self.assertNotIn("[3/3]", out)
+
+    def test_flags_that_would_be_ignored_are_errors(self) -> None:
+        for argv in (["--checks", "--linux"], ["--checks", "--tests", "x.py"], ["--linux", "--base", "dev"]):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(mini_ci.cmd_ci(parse(*argv)), 2, argv)
+
+    def test_configured_steps_are_split_but_never_extended(self) -> None:
+        config = {"steps": ["{python} lint.py", "{python} -m unittest"]}
+        plan = tiers.build_fast_plan(REPO, "py", config, parse())
+        self.assertEqual(plan, ([["py", "lint.py"]], [["py", "-m", "unittest"]]))
+
+
+@needs_git
+class TestRegressStep(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, "system-diagnostics/scripts/diagnose.py", "")
+
+    def _step(self, base: str | None = None) -> tuple[list[list[str]], str]:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            steps = tiers.regress_step(self.root, "py", base)
+        return steps, buf.getvalue()
+
+    def test_reads_uncommitted_files_against_the_requested_base(self) -> None:
+        commit(self.root)
+        steps, _ = self._step()
+        self.assertIn("--uncommitted", steps[0])
+        git(self.root, "branch", "parent")
+        self.assertIn("parent", self._step("parent")[0][0])
+
+    def test_missing_default_base_is_unverified_not_a_pass(self) -> None:
+        commit(self.root)
+        git(self.root, "branch", "-m", "topic")
+        steps, out = self._step()
+        self.assertEqual(steps, [])
+        self.assertIn("UNVERIFIED", out)
+
+    def test_bad_explicit_base_still_runs_so_it_fails(self) -> None:
+        commit(self.root)
+        self.assertEqual(len(self._step("no-such-ref")[0]), 1)
+
+    def test_repo_without_the_tool_gets_no_step(self) -> None:
+        (self.root / "system-diagnostics/scripts/diagnose.py").unlink()
+        self.assertEqual(self._step(), ([], ""))
+
+
+@unittest.skipUnless(WORKFLOW.is_file(), "workflow not shipped with this copy")
+class TestWorkflowParity(unittest.TestCase):
+    def _plan(self, *argv: str) -> tuple[list[list[str]], list[list[str]]]:
+        # GitHub's unit-test job is a shallow clone with no main branch: fix the base so only the plan is tested.
+        with mock.patch.object(tiers.regress_refs, "resolve_refs", return_value={}):
+            return tiers.build_fast_plan(REPO, "python", {}, parse(*argv))
+
+    def test_local_ci_runs_everything_the_workflow_runs(self) -> None:
+        runs = workflow_runs(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(runs), 5)
+        self.assertEqual(missing_locally(runs, *self._plan("--fast")), [])
+
+    def test_a_new_workflow_check_is_reported(self) -> None:
+        text = "      - name: New\n        run: python tools/new_check.py --strict\n      - run: |\n          python other.py\n"
+        self.assertEqual(len(missing_locally(workflow_runs(text), *self._plan("--fast"))), 2)
+
+    def test_dropping_the_regress_step_would_be_reported(self) -> None:
+        checks, suites = self._plan("--fast")
+        runs = workflow_runs(WORKFLOW.read_text(encoding="utf-8"))
+        missing = missing_locally(runs, [c for c in checks if "regress-audit" not in c], suites)
+        self.assertEqual(len(missing), 1)
+
+    def test_checks_tier_has_the_same_checks_and_no_suites(self) -> None:
+        fast, quick = self._plan("--fast"), self._plan("--checks")
+        self.assertEqual((quick[0], quick[1]), (fast[0], []))
+        self.assertTrue(fast[1])
+
+    def test_pull_requests_run_for_every_base_branch(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        block = re.search(r"^  pull_request:.*\n((?:    .*\n)*)", text, re.M)
+        self.assertIsNotNone(block)
+        self.assertNotIn("branches", block.group(1))
+
+
+if __name__ == "__main__":
+    unittest.main()

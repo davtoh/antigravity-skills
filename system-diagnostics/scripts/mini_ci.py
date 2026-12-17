@@ -16,6 +16,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterable
 
+import mini_ci_checks
 import mini_ci_flake
 from mini_ci_detect import (
     DEFAULT_EXCLUDES, PY_TOKEN, _arch_block_step, build_ci_steps, detect_layout,
@@ -80,22 +81,16 @@ def refresh_arch_block(root: Path, py_bin: str, env: dict[str, str], dry_run: bo
 
 def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace) -> int:
     py_bin = _resolve_host_python(work_root)
-    steps = build_ci_steps(work_root, py_bin, config=config, tests=args.tests, skip_lint=args.skip_lint)
     env = build_fast_env(config=config, simulate_ci_chrome=getattr(args, "simulate_ci_chrome", False))
     stress = getattr(args, "stress", False)
     env = mini_ci_flake.stress_env(env) if stress else env
     burners = mini_ci_flake.start_cpu_burner() if stress and not args.dry_run else []
-    print(f"=== Mini-CI [fast] ({detect_layout(work_root)} @ {work_root}) ===")
+    print(f"=== Mini-CI [{'checks' if args.checks else 'fast'}] ({detect_layout(work_root)} @ {work_root}) ===")
     if not args.tests:
         refresh_arch_block(work_root, py_bin, env, args.dry_run)
     try:
-        for idx, step in enumerate(steps, 1):
-            print(f"  [{idx}/{len(steps)}] {' '.join(step)}")
-            if not args.dry_run:
-                res = subprocess.run(step, cwd=str(work_root), env=env)
-                if res.returncode != 0:
-                    return res.returncode
-        return 0
+        checks, suites = mini_ci_checks.build_fast_plan(work_root, py_bin, config, args)
+        return mini_ci_checks.run_steps(checks, suites, work_root, env, args.dry_run)
     finally:
         mini_ci_flake.stop_cpu_burner(burners)
 
@@ -184,6 +179,8 @@ def register_parser(sub: Any) -> None:
     p = sub.add_parser("ci", help="Project-agnostic local Mini-CI runner (host --fast or --linux WSL/Docker)")
     p.add_argument("--path", "--root", dest="path", default=".", help="Target repository root (default: .)")
     p.add_argument("--fast", action="store_true", help="Run on host virtualenv Python (default)")
+    p.add_argument("--checks", action="store_true", help="Run only the quick checks (validator, records, regress-audit), no test suites")
+    p.add_argument("--base", default=None, help="Base ref for the regress-audit check, e.g. a stacked PR's parent branch (default: merge-base with main)")
     p.add_argument("--linux", action="store_true", help="Run inside isolated Linux backend (WSL or Docker)")
     p.add_argument("--backend", choices=("auto", "wsl", "docker"), default="auto", help="Linux backend (default: auto)")
     p.add_argument("--wsl-distro", dest="wsl_distro", default=None, help="Specific WSL distro name")
@@ -204,6 +201,9 @@ def cmd_ci(args: argparse.Namespace) -> int:
     root = Path(args.path).resolve()
     if not root.is_dir():
         print(f"[diagnose ci] Error: Directory not found: {root}", file=sys.stderr)
+        return 2
+    if problem := mini_ci_checks.usage_error(args):
+        print(f"[diagnose ci] Error: {problem}", file=sys.stderr)
         return 2
     if getattr(args, "init", False):
         return write_init_config(root, force=getattr(args, "force", False), dry_run=getattr(args, "dry_run", False))

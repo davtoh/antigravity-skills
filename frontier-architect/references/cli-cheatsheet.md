@@ -22,11 +22,11 @@ One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Lo
 ## 2. Diagnostics (`DG`)
 
 - `DG tests <modules...>` — unittest with 180s guard.
-- `DG ci --path . --fast [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `ci --init [--force]` · `ci --linux [--backend auto|wsl|docker]`.
+- `DG ci --path . --checks [--base <ref>]` (quick checks, about 10 s) · `--fast [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `ci --init [--force]` · `ci --linux [--backend auto|wsl|docker]`.
 - `DG audit --path <files...> --max-lines 350 --max-fn-lines 40` — modularity audit before tests.
 - `DG scan --path <paths...>` — polyglot defect scan.
 - `DG arch-map --path . [--symbol N | --dependents F] [--json]` — architecture, symbols, reverse imports.
-- `DG regress-audit [<branch>] [<base>] --root . [--test-cmd ...] [--no-tests] [--timeout 900] [--json]` — exit 0/1/2.
+- `DG regress-audit [<branch>] [<base>] --root . [--test-cmd ...] [--no-tests] [--uncommitted] [--timeout 900] [--json]` — exit 0/1/2.
 - `DG observations list|resolve|confirm --path .` (uses `--path`, not `--root`); `resolve --id OBS-NNN --resolution "<s>" [--commit --plan --milestone --base-commit]`; `confirm --id OBS-NNN [--note ...]`.
 - `DG transcript-audit --cids <id...> [--json] [--brain-dir D]` — steps, failures, repeats (8-char prefixes ok).
 - `DG debug-retro --plan <slug> --cid <id> --symptom "<s>" --cause "<c>" --status verified|unconfirmed`.

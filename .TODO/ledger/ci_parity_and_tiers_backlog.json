@@ -37,6 +37,28 @@
         "Test failed without the fix (4 content-box cases) and passed with it."
       ],
       "went_wrong": []
+    },
+    "ci_parity_and_tiers_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Workflow run lines contain quoted expressions with spaces; strip quoted text before splitting them"
+      ],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 20,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "token_efficiency": 3
+      },
+      "went_well": [
+        "A temporary git index turned uncommitted files into a commit id, so no check in regress_checks.py had to change"
+      ],
+      "went_wrong": [
+        "The new parity test split a quoted GitHub expression on spaces and failed once; full CI was started before the targeted tests were read | Better: Read the targeted test result before starting the full run"
+      ]
     }
   },
   "schema": 2,
