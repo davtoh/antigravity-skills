@@ -28,15 +28,18 @@ def obs_id(entry: dict[str, Any]) -> str:
 
 
 def _same_old_record(entry: dict[str, Any], cand: dict[str, Any]) -> bool:
-    """Same ID and `first_seen`; only valid when one side predates uids."""
+    """Same ID at the source and same `first_seen`; only valid when one side predates uids."""
     if clean_uid(entry.get("uid")) and clean_uid(cand.get("uid")):
         return False
     key, seen = obs_id(cand), cand.get("first_seen")
-    return bool(seen and _OBS_ID_RE.fullmatch(key) and obs_id(entry) == key and entry.get("first_seen") == seen)
+    return bool(seen and _OBS_ID_RE.fullmatch(key) and (entry.get("origin_id") or obs_id(entry)) == key and entry.get("first_seen") == seen)
 
 
 def match_index(entries: list[dict[str, Any]], cand: dict[str, Any], claimed: Iterable[int] = ()) -> int | None:
-    """Find the local entry for *cand*: uid, then fingerprint, then ID + `first_seen`. Never the ID alone."""
+    """Find the local entry for *cand*: uid, then fingerprint, then ID + `first_seen`. Never the ID alone.
+
+    *claimed* entries already matched another record of the same run: two records of one source are two observations.
+    """
     uid, fp = clean_uid(cand.get("uid")), cand.get("fingerprint")
     if uid:
         idx = next((i for i, e in enumerate(entries) if e.get("uid") == uid), None)
@@ -53,6 +56,12 @@ def uid_matches_first(entries: list[dict[str, Any]], cands: list[dict[str, Any]]
     """Order candidates so a weaker match cannot claim an entry that another candidate owns by uid."""
     known = {e["uid"] for e in entries if clean_uid(e.get("uid"))}
     return sorted(cands, key=lambda c: clean_uid(c.get("uid")) not in known)
+
+
+def same_record(entry: dict[str, Any], cand: dict[str, Any]) -> bool:
+    """False when both sides have a uid and they differ: the same finding, logged separately on two machines."""
+    mine, theirs = clean_uid(entry.get("uid")), clean_uid(cand.get("uid"))
+    return not (mine and theirs) or mine == theirs
 
 
 def adopt_uid(entry: dict[str, Any], cand: dict[str, Any]) -> bool:

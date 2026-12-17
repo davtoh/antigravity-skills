@@ -19,6 +19,7 @@ try:
     import observation_fields
     import observation_identity
     import observation_queries
+    import observation_revisions
 except ImportError:  # pragma: no cover - package-style import
     import importlib
 
@@ -26,6 +27,7 @@ except ImportError:  # pragma: no cover - package-style import
     observation_fields = importlib.import_module(".observation_fields", __package__)
     observation_identity = importlib.import_module(".observation_identity", __package__)
     observation_queries = importlib.import_module(".observation_queries", __package__)
+    observation_revisions = importlib.import_module(".observation_revisions", __package__)
 
 SCHEMA_VERSION = "1.0"
 ACTIVE_STATUSES = ("open", "triaged", "in_progress")
@@ -169,7 +171,7 @@ def save_catalog(workspace: Path, catalog: dict[str, Any]) -> None:
 
 
 def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
-    return {
+    return observation_revisions.begin({
         "id": entry_id, "uid": observation_identity.new_uid(), "fingerprint": fp, "kind": rec["kind"], "status": "open",
         "first_seen": rec["ts"], "last_seen": rec["ts"], "updated_at": rec["ts"], "occurrence_count": 1,
         "page_path": rec.get("page_path", ""), "selector": rec.get("selector", ""),
@@ -181,7 +183,7 @@ def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
         "proposed_guard": "", "resolution": "", "linked_plan": "", "linked_commit": "",
         **{k: str(rec.get(k) or "") for k in observation_fields.PROVENANCE_FIELDS},
         "source_url": rec.get("source_url", ""), "history": [],
-    }
+    })
 
 
 def _target(rec: dict[str, Any]) -> str:
@@ -278,7 +280,7 @@ def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -
     entry = _find(catalog, id_or_fp)
     if entry is None:
         raise KeyError(id_or_fp)
-    old_status = entry["status"]
+    old_status, before = entry["status"], observation_revisions.snapshot(entry)
     if "status" in clean and clean["status"] != old_status:
         new_status = clean["status"]
         if new_status not in TRANSITIONS:
@@ -287,6 +289,7 @@ def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -
             raise ValueError(f"illegal transition {old_status} -> {new_status}")
         entry["status"] = new_status
     observation_fields.apply_patch_fields(entry, clean, KINDS, MAX_MESSAGE, MAX_TIMELINE)
+    observation_revisions.note_edit(entry, before)
     entry["fingerprint"] = make_fingerprint(entry["kind"], entry.get("page_path", ""), _target(entry), entry["message"])
     now = _now()
     if entry["status"] == "confirmed" and old_status != "confirmed" and not clean.get("confirmed_at"):
@@ -320,6 +323,7 @@ def _import_candidate(raw: dict[str, Any]) -> dict[str, Any]:
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
     cand = _new_entry(rec, fp, str(raw.get("id") or "").strip().upper())
     cand["uid"] = observation_identity.clean_uid(raw.get("uid"))
+    observation_revisions.record(cand, observation_revisions.revisions(raw), observation_revisions.standing(raw))
     observation_fields.apply_import_metadata(cand, raw, ACTIVE_STATUSES + CLOSED_STATUSES, _parse_missed_by)
     return cand
 

@@ -21,7 +21,7 @@ Goal: stop imports from destroying observations, make captures readable without 
 
 ## Milestone 1: Observation identity and linked store (OBS-019, OBS-022)
 
-- [ ] **.TODO/step_1_observation_identity_and_linked_store.md**: complete the child plan (import and pull match by uid, links remapped, IDs never reused, `advance` reads the linked store).
+- [x] **.TODO/step_1_observation_identity_and_linked_store.md**: complete the child plan (import and pull match by uid, links remapped, IDs never reused, `advance` reads the linked store).
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

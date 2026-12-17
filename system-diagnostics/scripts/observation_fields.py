@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 import observation_identity
+import observation_revisions
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace,
 )
@@ -250,11 +251,11 @@ def _place_candidates(
         if idx is None:
             cand["id"] = allocate_id()
             cand["uid"] = cand.get("uid") or observation_identity.new_uid()
+            cand["origin_id"] = source_id
             entries.append(cand)
-            entry = cand
-        else:
-            claimed.add(idx)
-            entry = entries[idx]
+            idx = len(entries) - 1
+        claimed.add(idx)
+        entry = entries[idx]
         observation_identity.map_id(id_map, source_id, entry["id"])
         placed.append((entry, cand, source_id))
     return placed, id_map
@@ -270,12 +271,15 @@ def apply_import_candidates(
     for entry, cand, source_id in placed:
         current = [] if entry is cand else entry.get("related_ids") or []
         links, dropped = observation_identity.remap_links(
-            cand.get("related_ids") or [], id_map, entry["id"], source_id, current)
+            cand.get("related_ids") or [], id_map, entry["id"],
+            source_id if observation_identity.same_record(entry, cand) else "", current)
         cand["related_ids"] = links[:MAX_RELATED]
         counts["dropped_links"] += dropped
         if entry is cand:
             counts["imported"] += 1
             continue
         adopted |= observation_identity.adopt_uid(entry, cand)
+        before = observation_revisions.snapshot(entry)
         counts["updated" if merge_imported_entry(entry, cand, now) else "skipped"] += 1
+        adopted |= observation_revisions.after_import(entry, before, cand)
     return counts, bool(counts["imported"] or counts["updated"] or adopted)

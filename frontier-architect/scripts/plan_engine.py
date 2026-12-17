@@ -29,12 +29,13 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_backlog import add_backlog_args, init_backlog
 from plan_checks import print_tier_notes, run_checks
 from plan_cli_helpers import (
-    add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
+    add_retrospective_parser, assess_plan_scope,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_commit_hint import advance_commit_context
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
 from plan_milestone_verify import print_ready_commands, resolve_command
+from plan_observations import find_unresolved_observations
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
 from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
@@ -239,7 +240,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
     print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=has_code_diff)
-    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
+    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
 

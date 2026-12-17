@@ -4,6 +4,7 @@
   "title": "Debug Observation Wire Contract v1",
   "$defs": {
     "uid": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$", "description": "Permanent identity, server-created and read-only for clients; absent on observations created before uids."},
+    "revisions": {"type": "array", "maxItems": 100, "items": {"type": "string", "pattern": "^[cr][0-9a-f]{16}$"}, "description": "Wording history, oldest first; server-created and read-only for clients."},
     "kind": {"enum": ["element", "error", "network", "note", "idea"]},
     "element_ref": {
       "type": "object",
@@ -88,7 +89,7 @@
         "truncated": {"type": "boolean"},
         "observations": {"type": "array", "items": {"type": "object",
           "required": ["id", "fingerprint", "status", "kind", "occurrence_count", "last_seen"],
-          "properties": {"uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}}}}
+          "properties": {"uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}, "revisions": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "same_wording": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "wording_key": {"type": ["string", "null"], "pattern": "^c[0-9a-f]{16}$"}}}}
       }
     },
     "error": {

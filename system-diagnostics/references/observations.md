@@ -13,9 +13,50 @@ Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skil
 3. **Read**: `observations list` (active only by default; `--kind`, `--status all`, `--json`), `observations show --id <ID> [--full]`. Remote or containerized app: `observations pull --url http://127.0.0.1:<port>` first (loopback only unless `--allow-remote`).
 4. **Triage**: `observations triage --id <ID> --root-cause "..." [--missed-by tests,surface,scan,audit,ui,probes,trace,other] [--guard "..."] [--plan <slug>]`. Status moves `open -> triaged -> in_progress`.
 5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
-6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in `.diagnostics/observation_catalog.json`.
+6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in the observation store (this repository's, or the linked one: see [Link a store](#link-a-store)).
 7. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
 8. **Conformance** (app implementers): `observations verify-connector --url http://127.0.0.1:<port>` reports `PASS`/`FAIL`/`SKIP` per check and stores nothing.
+
+## When pull cannot tell which side is newer
+
+`observations pull` replaces local wording only when the history proves the source is newer. Otherwise it shows both sides. In a terminal it asks:
+
+| Answer | Result |
+| :--- | :--- |
+| `ours` | The local wording stays and counts as newer than both. Asked again only after the source's wording changes. |
+| `theirs` | The source's wording is taken; the replaced message and elements stay in the observation's `history` (`replaced`, see `show --full`). |
+| `both` | The local one stays and the source's wording becomes a new observation, linked to it. |
+| `skip` | Nothing changes; asked again on the next pull. |
+
+Nothing is saved until every question is answered, so Ctrl+C writes nothing. Without a terminal, with `--json`, and in `brief --pull` or `audit-brief --pull`, pull never asks: it keeps the local wording and lists the pair (the brief cuts a long list; run `observations pull` for all of it). Decide later with the version it printed:
+
+```bash
+diagnose.py observations pull --url http://127.0.0.1:<port> --resolve OBS-004=theirs@1a2b3c4d
+```
+
+The command is refused, and nothing is written, when either side changed after it was shown. **Agents:** show both sides to the user and use `--resolve` only with the answer they gave; never choose for them.
+
+To combine two texts, answer `ours` and edit the observation.
+
+## Link a store
+
+When the observations a plan cites are kept in another folder (for example a sidecar next to the app), tell `plan_engine.py advance` where. It uses the first of these that is set:
+
+1. the environment variable `FRONTIER_OBS_STORE`;
+2. the one-line file `.diagnostics/observation_store` in the repository that holds the plan;
+3. the repository itself.
+
+The value is the folder that **contains** `.diagnostics/`, absolute, relative to the repository, or starting with `~`:
+
+```bash
+mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_store
+```
+
+In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
+
+- The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
+- The banner's commands already carry `--path <store>`. Only `advance` reads the link; pass `--path` yourself to every other `observations` command.
+- If the linked store is missing or unreadable, `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues. It does not fall back to the local store, where the same number may be a different observation.
 
 ## Screenshots (capture cascade)
 

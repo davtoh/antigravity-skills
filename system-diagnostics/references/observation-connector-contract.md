@@ -45,13 +45,24 @@ Import and pull look for the local observation in this order:
 
 1. Same `uid`.
 2. Same `fingerprint`, even with two different uids: the same finding logged on two machines becomes one, and the local `uid` stays.
-3. Same ID **and** same `first_seen`, only when at least one side has no `uid`.
+3. Same ID **and** same `first_seen`, only when at least one side has no `uid` (for an observation that came from a source, the ID it had there).
 
 Anything else is new and gets the next local ID. The ID alone never matches. IDs are never reused, even after deleting the newest observation (the catalog keeps `highest_id`).
 
 `related_ids` are translated to the local IDs of the observations in the same import or pull. A link to an observation that is not among them (or whose ID appears twice for different observations) is dropped and listed in `dropped_links`: `id` is the local observation, `link` the ID it had at the source. When a list is incomplete this way, an import keeps the links the local observation already has. Pull sets links only on new observations.
 
-Pull also takes a message or element edited at the source when that edit (`updated_at`) is newer than the local one; a newer local edit stays.
+One import or pull matches each local observation at most once (except a repeated `uid`), so two observations of one source never merge into one.
+
+Pull changes the wording of an observation (kind, page, message, elements) only when the source is proven newer. Each edit adds an opaque ID to `revisions` (oldest first, at most 100) and the list travels with the observation; `same_wording` names other revisions in it that stand for the current wording, and `wording_key` is a hash of that wording, so an edit made by software that does not know `revisions` is still noticed. All three are server-created and read-only for clients.
+
+| What the histories show | Pull does |
+| :--- | :--- |
+| The source's history contains what is said here now | takes the source's wording |
+| The local history contains what the source says now | nothing (the source is a stale copy) |
+| Same wording, separate histories | joins the histories |
+| Anything else: both edited, or a source without `revisions` that says something new | keeps the local wording and lists the pair in `conflicts` |
+
+A `conflicts` item has `id` (local), `source_id`, `version` and the two sides (`ours`, `theirs`). It is listed on every pull until someone decides (`ours`, `theirs` or `both`; see [`observations.md`](./observations.md#when-pull-cannot-tell-which-side-is-newer)) or both sides say the same. A source that sends no `revisions` works: new wording there is always listed, never taken. If it goes back to something this observation said before, that looks like a stale copy and is not listed. Importing a file is an explicit choice and always replaces the local wording.
 
 ## Access token
 
