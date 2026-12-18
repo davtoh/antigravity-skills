@@ -10,16 +10,21 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
+import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import regress_refs
+from cdp_chrome import find_chrome_executable
 
 RECORD = Path(".diagnostics") / "ci_full.json"
 TOOL = "system-diagnostics/scripts/diagnose.py"
 # Plan and tool state, not code: `advance` itself edits these, and that must not make a run stale.
 _NOT_CODE = (".TODO/", ".diagnostics/", ".frontier/", ".refactor/")
+_VERSION = re.compile(r"\d+(\.\d+){2,3}")
 
 
 def code_state(root: Path) -> str | None:
@@ -39,13 +44,35 @@ def start_full_run(root: Path, args: Any) -> str | None:
     return None if partial or not (root / TOOL).is_file() else code_state(root)
 
 
+def chrome_version() -> str | None:
+    """Version of the Chrome the browser tests would start, or None when there is none.
+
+    On Windows ``chrome.exe --version`` opens a window instead of printing, so the version folder next to it is read.
+    """
+    exe = Path(find_chrome_executable())
+    if platform.system() == "Windows":
+        dirs = sorted((d.name for d in exe.parent.glob("*") if _VERSION.fullmatch(d.name)), key=_version_key) if exe.is_file() else []
+        return f"{exe.stem} {dirs[-1]}" if dirs else None
+    try:
+        res = subprocess.run([str(exe), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (res.stdout.strip() or None) if res.returncode == 0 else None
+
+
+def _version_key(name: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in name.split("."))
+
+
 def record(root: Path, state: str | None, exit_code: int) -> None:
-    """Keep the last full run; a later failure replaces an earlier pass."""
+    """Keep the last full run, with the Chrome it used; a later failure replaces an earlier pass."""
     if state is None:
         return
+    chrome = chrome_version()
+    print(f"[mini-ci] Chrome: {chrome or 'not found (browser tests skip)'}")
     path = root / RECORD
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = {"state": state, "exit_code": exit_code, "timestamp": datetime.now(timezone.utc).isoformat()}
+    data = {"state": state, "exit_code": exit_code, "timestamp": datetime.now(timezone.utc).isoformat(), "chrome": chrome}
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -67,4 +94,6 @@ def status(root: Path) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Print whether the last full `ci --fast` covers the current code")
     parser.add_argument("--root", default=".", help="Repository root (default: .)")
-    print(status(Path(parser.parse_args().root).resolve()))
+    parser.add_argument("--chrome", action="store_true", help="Print the Chrome version the browser tests would use instead")
+    cli = parser.parse_args()
+    print(f"Chrome: {chrome_version() or 'not found'}" if cli.chrome else status(Path(cli.root).resolve()))

@@ -49,10 +49,13 @@ def workflow_runs(text: str) -> list[str]:
 
 
 def missing_locally(runs: list[str], checks: list[list[str]], suites: list[list[str]]) -> list[str]:
-    """Workflow `run:` bodies with no counterpart in the local plan (dependency installs are setup, not checks)."""
+    """Workflow `run:` bodies with no counterpart in the local plan.
+
+    Dependency installs are setup, and the Chrome version print is a report (a local full run prints it too), not checks.
+    """
     missing = []
     for body in runs:
-        if re.match(r"python -m pip install [^\n;&|]*$", body):
+        if re.match(r"python -m pip install [^\n;&|]*$", body) or body == "python system-diagnostics/scripts/mini_ci_record.py --chrome":
             continue
         if "\n" in body:
             covered = "unittest" in body and "discover" in body and bool(suites)

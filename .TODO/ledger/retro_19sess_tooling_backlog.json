@@ -96,6 +96,29 @@
       "went_wrong": [
         "the plan named 5 drifted plans, there were 6; one throwaway assertion written then removed before running"
       ]
+    },
+    "retro_19sess_tooling_backlog#5": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "a workflow step that only reports (no check) must be listed in the parity test's exemptions, never hidden inside another step"
+      ],
+      "milestone_index": 5,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 53,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "push_status already read gh runs, so the red-run warning reached both commit-hint and advance from one place"
+      ],
+      "went_wrong": [
+        "first verifier run went red on workflow parity: the new print-only workflow step had no local counterpart; one file was edited via a python heredoc against the user's Write/Edit rule | Better: check test_mini_ci_checks workflow parity whenever .github/workflows changes"
+      ]
     }
   },
   "schema": 2,

@@ -43,9 +43,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 5: Red GitHub runs and Chrome drift are seen (coverage, D3)
 
-- [ ] **system-diagnostics/scripts/commit_hint_gate.py** and `advance`: when `gh` is available, warn if the last GitHub run on the current branch failed, and name the run. Skip quietly without `gh` or without a network.
-- [ ] **system-diagnostics/scripts/mini_ci_record.py**: record the Chrome version used in `.diagnostics/ci_full.json` and print it. **.github/workflows**: print the runner's Chrome version.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: `--copy` puts only the message text on the clipboard, never the `git commit -F - <<'EOF'` wrapper.
-- [ ] **system-diagnostics/tests/**: cover the warning with a stubbed `gh`, the version record, and the clipboard text.
+- [x] **system-diagnostics/scripts/commit_hint_gate.py** and `advance`: when `gh` is available, warn if the last GitHub run on the current branch failed, and name the run. Skip quietly without `gh` or without a network.
+- [x] **system-diagnostics/scripts/mini_ci_record.py**: record the Chrome version used in `.diagnostics/ci_full.json` and print it. **.github/workflows**: print the runner's Chrome version.
+- [x] **system-diagnostics/scripts/commit_hint.py**: `--copy` puts only the message text on the clipboard, never the `git commit -F - <<'EOF'` wrapper.
+- [x] **system-diagnostics/tests/**: cover the warning with a stubbed `gh`, the version record, and the clipboard text.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

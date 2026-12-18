@@ -182,7 +182,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--why", default=None, help="Optional reason for the change, when the subject does not say it")
     p.add_argument("--verify", default=None, help="Verification command(s) you actually ran")
     p.add_argument("--message-only", action="store_true", help="Print only the commit message text (no git command wrapper)")
-    p.add_argument("--copy", action="store_true", help="Copy the output to the OS clipboard (like pr-desc)")
+    p.add_argument("--copy", action="store_true", help="Copy only the commit message text to the OS clipboard (never the git command wrapper)")
     p.add_argument("--no-regress", action="store_true", help="Skip the regress-audit gate tag")
     p.add_argument("--json", action="store_true", help="Output JSON")
 
@@ -202,7 +202,7 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
     message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
     if refused := leak_refusal(root, message, args.json):
         return refused
-    hint =message if getattr(args, "message_only", False) else build_hint(message)
+    hint = message if getattr(args, "message_only", False) else build_hint(message)
     tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
     github = push_status(root)
     if args.json:
@@ -217,6 +217,6 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
             print(note, file=sys.stderr)
     if getattr(args, "copy", False):
         from pr_description import copy_to_clipboard
-        ok = copy_to_clipboard(message if getattr(args, "message_only", False) else _heredoc(message))
-        print("[commit-hint] copied to clipboard" if ok else "[commit-hint] no clipboard tool found; not copied", file=sys.stderr)
+        ok = copy_to_clipboard(message)  # only the message: a pasted heredoc wrapper ends up inside the editor
+        print("[commit-hint] commit message copied to clipboard" if ok else "[commit-hint] no clipboard tool found; not copied", file=sys.stderr)
     return 0

@@ -61,6 +61,9 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip pyyaml
 
+      - name: Print the Chrome version the browser tests use
+        run: python system-diagnostics/scripts/mini_ci_record.py --chrome
+
       - name: Run unittest suites for all skills
         shell: python
         run: |
