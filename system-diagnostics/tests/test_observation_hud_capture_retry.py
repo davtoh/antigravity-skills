@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
+from _cdp_page import run_on_page, stop_servers  # noqa: E402
 from test_observation_hud_capture import _chrome_available, _serve, wait_debug_port  # noqa: E402
 
 STUB = """(() => { const H = window.__FRONTIER_HUD__; window.__posts = []; H.baseEndpoint = '/x';
@@ -57,16 +56,13 @@ class HudCaptureRetry(unittest.TestCase):
     def tearDownClass(cls):
         cls.proc.terminate()
         cls.proc.wait(timeout=15)
-        cls.main.shutdown()
-        cls.cross.shutdown()
+        stop_servers(cls.main, cls.cross)
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     def _capture(self, svg_fails, selector=None):
-        return asyncio.run(self._capture_async(svg_fails, selector))
+        return run_on_page(self.port, self._capture_async, svg_fails, selector)
 
-    async def _capture_async(self, svg_fails, selector):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
-        cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+    async def _capture_async(self, cdp, svg_fails, selector):
         ev = lambda e: cdp.send("Runtime.evaluate", {"expression": e, "returnByValue": True, "awaitPromise": True})  # noqa: E731
         await cdp.send("Page.enable")
         await cdp.send("Page.navigate", {"url": f"http://127.0.0.1:{self.main.server_address[1]}/fixture.html?xp={self.cross.server_address[1]}&xo=/xo.png"})

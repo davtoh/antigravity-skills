@@ -2,18 +2,14 @@
 """Chrome-gated OBS-013: after a window resize a dragged dialog keeps its gap to the nearest edges and stays on screen.
 
 Real bundle, real mouse drags, real viewport changes over CDP. An undragged dialog keeps its stylesheet position."""
-import asyncio
-import json
 import sys
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
 from test_observation_hud_capture import _chrome_available  # noqa: E402
 from test_observation_hud_feedback_dom import FeedbackProbe  # noqa: E402
 
@@ -66,9 +62,8 @@ class ResizeProbe(FeedbackProbe):
         return [await cls._resize(size) for size in sizes]
 
     @classmethod
-    async def _probe(cls):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{cls.port}/json"))
-        cls.cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+    async def _probe(cls, cdp):
+        cls.cdp = cdp
         html = cls.profile / "page.html"
         html.write_text("<!doctype html><html><body><p>host</p></body></html>", encoding="utf-8")
         await cls.cdp.send("Page.enable")

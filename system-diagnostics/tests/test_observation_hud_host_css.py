@@ -3,7 +3,6 @@
 
 Every visible control in the dialog and the drawer keeps readable text at rest, on hover and on focus, and every select
 paints its arrow. Hover and focus are forced over CDP, the arrow is checked in a screenshot. Skips without Chrome."""
-import asyncio
 import base64
 import json
 import shutil
@@ -11,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
+from _cdp_page import run_on_page  # noqa: E402
 from test_observation_hud_capture import _chrome_available, decode_gray, wait_debug_port  # noqa: E402
 
 # Foundation 5 form rules, without its background SVG arrow (the host's, not the HUD's) and its transitions (they hide the
@@ -66,7 +64,11 @@ class HudHostCss(unittest.TestCase):
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
              "--no-first-run", "--window-size=1200,900", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.port = wait_debug_port(cls.profile, cls.proc)
-        cls.out = {sel: asyncio.run(cls._probe(sel)) for sel in (".fh-card", ".fh-drawer")}
+        try:
+            cls.out = {sel: run_on_page(cls.port, cls._probe, sel) for sel in (".fh-card", ".fh-drawer")}
+        except BaseException:  # tearDownClass does not run when setUpClass fails, so stop Chrome here
+            cls.tearDownClass()
+            raise
 
     @classmethod
     def tearDownClass(cls):
@@ -75,9 +77,7 @@ class HudHostCss(unittest.TestCase):
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     @classmethod
-    async def _probe(cls, root_sel):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{cls.port}/json"))
-        cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+    async def _probe(cls, cdp, root_sel):
         page = f"<!doctype html><html><head><style>{HOST_CSS}</style></head><body><p>host</p></body></html>"
         for domain in ("Page", "DOM", "CSS"):
             await cdp.send(f"{domain}.enable")

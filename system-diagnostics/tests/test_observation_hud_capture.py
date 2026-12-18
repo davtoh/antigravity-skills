@@ -1,7 +1,6 @@
 """Chrome-gated tests for hud_capture.js (tiers 1, 2, 5). Skips without Chrome. Standard library only."""
 import asyncio
 import base64
-import json
 import re
 import shutil
 import struct
@@ -10,7 +9,6 @@ import sys
 import tempfile
 import threading
 import unittest
-import urllib.request
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
 from cdp_inspect import read_port_file  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
+from _cdp_page import run_on_page, stop_servers  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "capture_fixture.html"
 MAX_MEAN_DIFF = 12.0  # mean absolute grayscale difference (0..255) vs the CDP baseline
@@ -177,16 +175,13 @@ class HudCaptureTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.proc.terminate()
         cls.proc.wait(timeout=15)
-        cls.main.shutdown()
-        cls.cross.shutdown()
+        stop_servers(cls.main, cls.cross)
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     def _run(self, sel, full=False, dpr=1, xo="/xo.png", gate=True, probe=None):
-        return asyncio.run(self._run_async(sel, full, dpr, xo, gate, probe))
+        return run_on_page(self.port, self._run_async, sel, full, dpr, xo, gate, probe)
 
-    async def _run_async(self, sel, full, dpr, xo, gate, probe=None):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
-        cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+    async def _run_async(self, cdp, sel, full, dpr, xo, gate, probe=None):
         ev = lambda e: cdp.send("Runtime.evaluate", {"expression": e, "returnByValue": True, "awaitPromise": True})  # noqa: E731
         await cdp.send("Page.enable")
         await cdp.send("Emulation.setDeviceMetricsOverride", {"width": 800, "height": 700, "deviceScaleFactor": dpr, "mobile": False})

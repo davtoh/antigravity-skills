@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """Chrome-gated OBS-015 C, D, E, G: shot chips show pending, uploading and error states; a pick says what was picked and how it
 relates to what is attached; the Attach menu closes; "Link" lines up with its input. Real bundle, real mouse and keyboard."""
-import asyncio
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -16,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
+from _cdp_page import run_on_page  # noqa: E402
 from test_observation_hud_capture import _chrome_available, wait_debug_port  # noqa: E402
 from test_observation_hud_host_css import HOST_CSS  # noqa: E402
 
@@ -65,7 +63,11 @@ class FeedbackProbe:
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
              "--no-first-run", "--window-size=1200,900", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.port = wait_debug_port(cls.profile, cls.proc)
-        cls.out = asyncio.run(cls._probe())
+        try:
+            cls.out = run_on_page(cls.port, cls._probe)
+        except BaseException:  # tearDownClass does not run when setUpClass fails, so stop Chrome here
+            cls.tearDownClass()
+            raise
 
     @classmethod
     def tearDownClass(cls):
@@ -89,9 +91,8 @@ class FeedbackProbe:
             await cls.cdp.send("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1})
 
     @classmethod
-    async def _probe(cls):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{cls.port}/json"))
-        cls.cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+    async def _probe(cls, cdp):
+        cls.cdp = cdp
         await cls._ev(f"document.open();document.write({json.dumps(PAGE)});document.close();"
                       "window.__FRONTIER_DEBUG__=true;window.__FRONTIER_OBS_ENDPOINT__='/x/observation'")
         await cls._ev(observation_assets.hud_bundle())

@@ -13,6 +13,19 @@ import struct
 import time
 from urllib.parse import urlparse
 
+DEFAULT_SEND_TIMEOUT_S = 15.0  # per CDP call; slow test machines pass a longer timeout instead of raising this
+CLOSE_WAIT_S = 2.0  # a peer that never finishes the close must not hang the caller
+
+
+async def _close_writer(writer: asyncio.StreamWriter) -> None:
+    """Close ``writer`` and wait at most ``CLOSE_WAIT_S`` for the socket to go; never raises."""
+    writer.close()
+    try:
+        await asyncio.wait_for(writer.wait_closed(), timeout=CLOSE_WAIT_S)
+    except (OSError, asyncio.TimeoutError):
+        pass
+
+
 class StdlibWSClient:
     """Zero-dependency RFC 6455 WebSocket client using asyncio standard library."""
 
@@ -46,8 +59,7 @@ class StdlibWSClient:
 
         status_line = await asyncio.wait_for(reader.readline(), timeout=timeout)
         if b"101" not in status_line:
-            writer.close()
-            await writer.wait_closed()
+            await _close_writer(writer)
             raise ConnectionError(f"WebSocket upgrade rejected: {status_line.decode('latin1', errors='replace').strip()}")
 
         while True:
@@ -125,8 +137,7 @@ class StdlibWSClient:
 
             if opcode == 0x8:  # Close
                 self._closed = True
-                self.writer.close()
-                await self.writer.wait_closed()
+                await _close_writer(self.writer)
                 raise ConnectionResetError("WebSocket closed by peer")
             elif opcode == 0x9:  # Ping -> Pong (RFC 6455 §5.5.3: must echo the ping payload)
                 pong_mask = os.urandom(4)
@@ -152,11 +163,7 @@ class StdlibWSClient:
             except Exception:
                 pass
             finally:
-                self.writer.close()
-                try:
-                    await asyncio.wait_for(self.writer.wait_closed(), timeout=2.0)
-                except Exception:
-                    pass
+                await _close_writer(self.writer)
 
     async def __aenter__(self) -> "StdlibWSClient":
         return self
@@ -192,7 +199,7 @@ class CDPSession:
                 break
         return list(self.events)
 
-    async def send(self, method: str, params: dict | None = None, session_id: str | None = None, timeout: float = 30.0) -> dict:
+    async def send(self, method: str, params: dict | None = None, session_id: str | None = None, timeout: float = DEFAULT_SEND_TIMEOUT_S) -> dict:
         self.msg_id += 1
         call_id = self.msg_id
         payload = {"id": call_id, "method": method, "params": params or {}}

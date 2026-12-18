@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,7 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
+from _cdp_page import run_on_page, stop_servers  # noqa: E402
 from test_observation_hud_capture import _chrome_available, _serve, decode_gray, wait_debug_port  # noqa: E402
 
 BLOCK = '<div id="block" style="width:200px;height:100px;background:#000"></div>'
@@ -54,35 +53,31 @@ class HudPageMixin:
     def tearDownClass(cls):
         cls.proc.terminate()
         cls.proc.wait(timeout=15)
-        cls.main.shutdown()
-        cls.main.server_close()
+        stop_servers(cls.main)
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     def _run(self, *scripts):
-        return asyncio.run(self._run_async(scripts))
+        return run_on_page(self.port, self._run_async, scripts)
 
-    async def _run_async(self, scripts):
+    async def _run_async(self, cdp, scripts):
         """Load the HUD on a plain page, run each script in order and return their values."""
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
-        async with await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]) as ws:
-            cdp = CDPSession(ws)
 
-            async def ev(expression):
-                res = await cdp.send("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True})
-                self.assertNotIn("exceptionDetails", res, expression[:200])
-                return res["result"].get("value")
+        async def ev(expression):
+            res = await cdp.send("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True})
+            self.assertNotIn("exceptionDetails", res, expression[:200])
+            return res["result"].get("value")
 
-            await cdp.send("Page.enable")
-            await cdp.send("Emulation.setDeviceMetricsOverride", {"width": 400, "height": 300, "deviceScaleFactor": 1, "mobile": False})
-            await cdp.send("Page.navigate", {"url": f"http://127.0.0.1:{self.main.server_address[1]}/fixture.html"})
-            for _ in range(80):
-                await asyncio.sleep(0.1)
-                if await ev("location.pathname === '/fixture.html' && document.readyState === 'complete'"):
-                    break
-            await ev(f"document.body.style.margin = '0'; document.body.innerHTML = {json.dumps(BLOCK + '<div id=bad></div>')};"
-                     "window.bad = document.getElementById('bad'); window.__FRONTIER_DEBUG__ = true; window.__FRONTIER_OBS_ENDPOINT__ = '/x/observation'; 0")
-            await ev(observation_assets.hud_bundle())
-            return [await ev(s) for s in scripts]
+        await cdp.send("Page.enable")
+        await cdp.send("Emulation.setDeviceMetricsOverride", {"width": 400, "height": 300, "deviceScaleFactor": 1, "mobile": False})
+        await cdp.send("Page.navigate", {"url": f"http://127.0.0.1:{self.main.server_address[1]}/fixture.html"})
+        for _ in range(80):
+            await asyncio.sleep(0.1)
+            if await ev("location.pathname === '/fixture.html' && document.readyState === 'complete'"):
+                break
+        await ev(f"document.body.style.margin = '0'; document.body.innerHTML = {json.dumps(BLOCK + '<div id=bad></div>')};"
+                 "window.bad = document.getElementById('bad'); window.__FRONTIER_DEBUG__ = true; window.__FRONTIER_OBS_ENDPOINT__ = '/x/observation'; 0")
+        await ev(observation_assets.hud_bundle())
+        return [await ev(s) for s in scripts]
 
 
 @unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")

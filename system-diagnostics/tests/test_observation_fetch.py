@@ -56,6 +56,7 @@ class FetchTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.srv.shutdown()
+        cls.srv.server_close()
 
     def allow_loopback(self):
         original = F._is_public
@@ -153,6 +154,7 @@ class FetchRouteTests(unittest.TestCase):
     def test_route_stores_a_fetched_image_as_tier_3(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), _H)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)  # cleanups run last-in first-out: stop serving, then release the socket
         self.addCleanup(srv.shutdown)
         original = F._is_public
         F._is_public = lambda ip: True
