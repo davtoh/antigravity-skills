@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from plan_commit_resolve import reachable_commits
 from plan_parser import M_REGEX, discover_plans, parse_plan_markdown, slugify
 from plan_state import get_frontier_dir, ledger_lock, load_json, save_json
 
@@ -62,6 +63,7 @@ def inspect_workspace_plans(root: Path) -> list[dict[str, Any]]:
     state_dirs = sorted((fdir / "plans").glob("*/state.json"))
     seen_slugs: set[str] = set()
     rows: list[dict[str, Any]] = []
+    reachable = reachable_commits(root) if state_dirs else None
     for sp in state_dirs:
         ps = load_json(sp, {})
         slug = ps.get("slug") or sp.parent.name
@@ -70,16 +72,17 @@ def inspect_workspace_plans(root: Path) -> list[dict[str, Any]]:
         if not plan_p and (rel := ps.get("plan_path")):
             cand = (root / rel).resolve()
             plan_p = cand if cand.is_file() else None
-        rows.append(_analyze_one(root, slug, ps, plan_p, sp))
+        rows.append(_analyze_one(root, slug, ps, plan_p, sp, reachable))
     for slug, plan_p in sorted(plans_by_slug.items()):
         if slug not in seen_slugs:
             rows.append(_analyze_one(root, slug, {}, plan_p, None))
     return rows
 
 
-def _analyze_one(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None, sp: Path | None) -> dict[str, Any]:
+def _analyze_one(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None, sp: Path | None, reachable: dict[str, list[str]] | None = None) -> dict[str, Any]:
     """Build one diagnostic row for a plan slug."""
-    issues: list[str] = []
+    from plan_status import unreachable_drift
+    issues: list[str] = unreachable_drift(root, ps, reachable)
     state_status = ps.get("status", "untracked")
     unchecked_cb = plain_bullets = 0
     if not plan_p or not plan_p.is_file():
@@ -138,6 +141,8 @@ def cmd_reconcile(root: Path, args: argparse.Namespace) -> int:
         print(f"[plan_engine] Marked {len(applied)} stale ledger(s) completed: {', '.join(applied)}")
     elif any("stale_" in i or "legacy_" in i for r in flagged for i in r["issues"]):
         print("  Tip: pass `--apply` to mark stale in_progress ledgers completed.")
+    if any(i.startswith("unreachable_sha") for r in flagged for i in r["issues"]):
+        print("  Tip: `plan-doctor --fix unreachable-sha` re-resolves rewritten milestone SHAs by commit subject.")
     return 0
 
 

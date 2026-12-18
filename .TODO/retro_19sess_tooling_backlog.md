@@ -25,10 +25,10 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 3: Ledger SHAs survive branch rewrites (D2)
 
-- [ ] **frontier-architect/scripts/plan_status.py** and **plan_reconcile.py**: flag milestone SHAs that are not reachable from `HEAD` (`unreachable_sha`).
-- [ ] **frontier-architect/scripts/plan_doctor.py**: `--fix unreachable-sha` re-resolves each one by subject through `plan_commit_resolve.resolve_sha` and records the old SHA, so `--undo` can put it back.
-- [ ] **frontier-architect/scripts/plan_engine.py** (`advance`): refuse to record a milestone with the SHA already recorded for the previous milestone.
-- [ ] **frontier-architect/tests/**: cover a reset plus a rebase (moved SHAs), a squash (no match, which stays flagged) and the reuse refusal.
+- [x] **frontier-architect/scripts/plan_status.py** and **plan_reconcile.py**: flag milestone SHAs that are not reachable from `HEAD` (`unreachable_sha`).
+- [x] **frontier-architect/scripts/plan_doctor.py**: `--fix unreachable-sha` re-resolves each one by subject through `plan_commit_resolve.resolve_sha` and records the old SHA, so `--undo` can put it back.
+- [x] **frontier-architect/scripts/plan_engine.py** (`advance`): refuse to record a milestone with the SHA already recorded for the previous milestone.
+- [x] **frontier-architect/tests/**: cover a reset plus a rebase (moved SHAs), a squash (no match, which stays flagged) and the reuse refusal.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_*.py"`
 

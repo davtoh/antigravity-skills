@@ -45,6 +45,32 @@
       "went_wrong": [
         "edited the _global.json export instead of its .frontier spike source (stale check); verify's 180s default timed out ci --fast; M1 left eval 34 unmapped | Better: edit ledger sources then re-export; give verify a timeout matching ci --fast"
       ]
+    },
+    "retro_19sess_tooling_backlog#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "legacy step/phase subject fallback must skip subjects already in [M<i>/<n>] form: a numbered scope like step-1-x reads as Step 1"
+      ],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 46,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "about 21 plans stay flagged unreachable_sha with no subject or trailer match (squashed or pre-convention commits); no bulk acknowledge exists"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "git": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "detector found 27 plans with rewritten SHAs; doctor dry run on real ledgers exposed a resolver bug that unit fixtures missed"
+      ],
+      "went_wrong": [
+        "first edits to plan_status/plan_reconcile used an inline python3 file-write script, against the Write/Edit rule | Better: dry-run new fixers on the real repo before advancing, not after"
+      ]
     }
   },
   "schema": 2,

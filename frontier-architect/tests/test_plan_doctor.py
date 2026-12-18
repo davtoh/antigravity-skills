@@ -60,7 +60,7 @@ class TestPlanDoctor(unittest.TestCase):
     def test_dry_run_proposes_all_categories(self) -> None:
         self.drifted_workspace()
         cats = {a["fix"] for a in pd.plan_actions(self.root, pd.FIXES)}
-        self.assertEqual(cats, set(pd.FIXES))
+        self.assertEqual(cats, set(pd.FIXES) - {"unreachable-sha"})  # needs git history: test_plan_sha_rewrite.py
 
     def test_each_fix_is_idempotent(self) -> None:
         for fx in pd.FIXES:

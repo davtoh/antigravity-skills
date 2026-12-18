@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from plan_commit_resolve import reachable_commits, unreachable_milestones
 from plan_parser import discover_plans, parse_plan_markdown, slugify
 from spike_engine import summarize, summary_lines
 
@@ -87,7 +88,13 @@ def drift_reasons(ledger: str, header: str | None, done: int, total: int, plain:
     return reasons
 
 
-def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None) -> dict[str, Any]:
+def unreachable_drift(root: Path, ps: dict[str, Any], reachable: dict[str, list[str]] | None) -> list[str]:
+    """``unreachable_sha:<i,j>`` when milestone shas were rewritten away (reset, rebase, squash)."""
+    lost = unreachable_milestones(root, ps, reachable) if reachable else []
+    return [f"unreachable_sha:{','.join(str(i) for i, _ in lost)}"] if lost else []
+
+
+def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None, reachable: dict[str, list[str]] | None = None) -> dict[str, Any]:
     """Build one status row."""
     ledger = ps.get("status") or "untracked"
     kind = classify_kind(slug)
@@ -99,7 +106,7 @@ def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None) -> dict
     done, total, plain = _count_tasks(text)
     header = header_status(text)
     state = "artifact" if kind == "artifact" else derive_state(ledger, header, done, total)
-    drift = [] if kind == "artifact" else drift_reasons(ledger, header, done, total, plain)
+    drift = [] if kind == "artifact" else drift_reasons(ledger, header, done, total, plain) + unreachable_drift(root, ps, reachable)
     return {**row, "header": header, "done": done, "total": total, "state": state, "drift": drift}
 
 
@@ -107,6 +114,7 @@ def collect_rows(root: Path) -> list[dict[str, Any]]:
     """Merge discovered plan files with ledger entries into status rows."""
     files = {slugify(p.stem): p for p in discover_plans(root) if "ledger" not in p.parent.parts}
     ledgers = _load_ledgers(root)
+    reachable = reachable_commits(root) if any(ps.get("milestones") for ps in ledgers.values()) else None
     rows = []
     for slug in sorted(set(files) | set(ledgers)):
         plan_p = files.get(slug)
@@ -115,7 +123,7 @@ def collect_rows(root: Path) -> list[dict[str, Any]]:
             if not cand.is_file():  # plan moved to <dir>/archive/ by the hygiene archive step
                 cand = (root / Path(rel).parent / "archive" / Path(rel).name).resolve()
             plan_p = cand if cand.is_file() else None
-        rows.append(_row(root, slug, ledgers.get(slug, {}), plan_p))
+        rows.append(_row(root, slug, ledgers.get(slug, {}), plan_p, reachable))
     return rows
 
 
