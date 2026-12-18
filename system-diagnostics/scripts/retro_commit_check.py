@@ -3,8 +3,10 @@
 
 Rules: ``plan-missing`` (``Plan:`` names a file the commit does not hold), ``todo-deleted`` (a ``.TODO`` file removed
 with no tracked destination), ``file-list-body`` (bullets that repeat what git stores), ``milestone-unfinished``
-(``Plan-Milestone`` for a milestone still open) and ``ledger-redundant`` (an export that adds nothing to its plan).
-Every rule reads the commit's own tree, so a later fix does not hide the finding. Only commits reachable from HEAD count.
+(``Plan-Milestone`` for a milestone still open), ``ledger-redundant`` (an export that adds nothing to its plan),
+``file-list-subject`` (changed file names used as the subject) and ``verification-unrecorded`` (a ``Verification:``
+command the session never ran). A commit outside the grace window still belongs to the session that advanced its
+``Plan-Milestone``. Every rule reads the commit's own tree, so a later fix does not hide the finding. Only commits reachable from HEAD count.
 """
 
 import importlib.util
@@ -23,6 +25,11 @@ MAX_COMMITS = 500
 _BULLET = re.compile(r"^\s*[-*]\s+`?(?P<path>[^\s`]+)`?(?:\s+\([A-Z?]{1,2}\))?\s*$")
 _PLAN = re.compile(r"^Plan:\s*`?([^\s`#]+)(?:#[^\s`]*)?`?\s*$", re.M)  # older commits append "#milestone-5"
 _MILESTONE = re.compile(r"^Plan-Milestone:\s*([\w-]+)#(\d+)\s*$", re.M)
+_VERIFY = re.compile(r"^Verification:\s*(.+?)\s*$", re.M)
+_ADVANCE = re.compile(r"plan_engine\.py\s+advance\s+([\w-]+)\s+--milestone[ =](\d+)")
+_SUBJECT_TAG = re.compile(r"^[\w-]+(?:\([^)]*\))?!?:\s*(?:\[[^\]]*\]\s*)?")
+_MORE = re.compile(r"\band \d+ more\b")
+_NOT_RUN = re.compile(r"^(?:not run|none|n/a|skipped)\b", re.I)
 _LEDGER = re.compile(r"^\.TODO/ledger/(?!_)[^/]+\.json$")
 
 
@@ -66,6 +73,28 @@ def _check_bullets(body: str, changes: list[tuple[str, str]]) -> list[tuple[str,
     return [("file-list-body", f"{len(same)} bullet(s) only repeat the changed files")] if same else []
 
 
+def _check_subject(subject: str, changes: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """A subject that names changed files (``update a, b and 2 more``) says what git already stores."""
+    text = _SUBJECT_TAG.sub("", subject)
+    names = {PurePosixPath(p).stem for _, p in changes} | {PurePosixPath(p).name for _, p in changes}
+    named = sorted(n for n in names if len(n) >= 4 and re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w-])", text))
+    if len(named) >= 2 or (named and _MORE.search(text)):
+        return [("file-list-subject", f"subject names changed file(s): {', '.join(named[:3])}")]
+    return []
+
+
+def _check_verification(body: str, ran: str | None) -> list[tuple[str, str]]:
+    """``Verification:`` must show a command the session ran; ``None`` means no session log to compare with."""
+    line = _VERIFY.search(body)
+    if ran is None or not line:
+        return []
+    claim = re.sub(r"\s*\([^()]*\)\s*$", "", line.group(1)).strip()
+    cmds = [" ".join(c.split()) for c in claim.split(";") if c.strip()]
+    if not cmds or _NOT_RUN.match(claim) or any(c in ran for c in cmds):
+        return []
+    return [("verification-unrecorded", f"Verification: {claim[:80]} was not run in the session")]
+
+
 def _plan_parser() -> Any:
     """frontier-architect's ``plan_parser`` when that skill sits next to this one, else None (rule skipped)."""
     path = Path(__file__).resolve().parents[2] / "frontier-architect" / "scripts" / "plan_parser.py"
@@ -105,11 +134,13 @@ def _check_ledgers(root: Path, sha: str, changes: list[tuple[str, str]]) -> list
     return out
 
 
-def check_commit(root: Path, sha: str, message: str) -> list[dict[str, str]]:
-    """Findings for one commit as ``{"sha", "rule", "detail"}``."""
-    body, changes = message.partition("\n")[2], _changes(root, sha)
+def check_commit(root: Path, sha: str, message: str, ran: str | None = None) -> list[dict[str, str]]:
+    """Findings for one commit as ``{"sha", "rule", "detail"}``; ``ran`` is the owning session's normalized log."""
+    subject, _, body = message.partition("\n")
+    changes = _changes(root, sha)
     hits = [*_check_plan(root, sha, body), *_check_deleted(root, sha, changes), *_check_bullets(body, changes),
-            *_check_milestone(root, sha, body), *_check_ledgers(root, sha, changes)]
+            *_check_subject(subject, changes), *_check_milestone(root, sha, body), *_check_ledgers(root, sha, changes),
+            *_check_verification(body, ran)]
     return [{"sha": sha, "rule": rule, "detail": detail} for rule, detail in hits]
 
 
@@ -128,15 +159,19 @@ def _log_path(row: dict[str, Any], brain: Path, claude_dir: Path) -> Path | None
     return path if path.is_file() else None
 
 
-def _step_times(log: Path, root: Path) -> list[datetime]:
+def _blob(log: Path) -> str:
+    """The session log as one string with JSON escapes of paths and quotes undone; '' when unreadable."""
+    try:
+        return log.read_text(encoding="utf-8", errors="replace").replace("\\\\", "/").replace('\\"', '"')
+    except OSError:
+        return ""
+
+
+def _step_times(log: Path, root: Path, blob: str) -> list[datetime]:
     """Step timestamps of a session that mentions ``root``; empty for a session about another repository."""
     from transcript_list import _ts  # lazy: it imports this module's caller
     from transcript_io import _iter_steps
-    try:
-        blob = log.read_text(encoding="utf-8", errors="replace").replace("\\\\", "/").lower()
-    except OSError:
-        return []
-    if root.as_posix().lower() not in blob:
+    if root.as_posix().lower() not in blob.lower():
         return []
     steps = (s for s in _iter_steps(log) if isinstance(s, dict))
     return [t for s in steps if (t := _ts(s.get("timestamp") or s.get("created_at")))]
@@ -149,19 +184,33 @@ def _owner(when: datetime, times: dict[int, list[datetime]]) -> int | None:
     return max(near, key=lambda i: near[i]) if near else None
 
 
+def _advancer(message: str, blobs: dict[int, str]) -> int | None:
+    """Row whose session ran ``plan_engine.py advance`` for a ``Plan-Milestone`` the commit carries."""
+    wanted = {(slug, int(n)) for slug, n in _MILESTONE.findall(message)}
+    for i, blob in blobs.items():
+        if wanted & {(slug, int(n)) for slug, n in _ADVANCE.findall(blob)}:
+            return i
+    return None
+
+
 def attach(rows: list[dict[str, Any]], root: Path, brain: Path, claude_dir: Path | None = None) -> None:
     """Add ``commit_check`` (``checked`` count and ``findings``) to each row whose session made commits in ``root``."""
     times: dict[int, list[datetime]] = {}
+    blobs: dict[int, str] = {}
     for i, row in enumerate(rows):
         log = None if row.get("missing") else _log_path(row, brain, claude_dir or src.default_claude_dir())
-        if log and (found := _step_times(log, root)):
-            times[i] = found
+        blob = _blob(log) if log else ""
+        if log and (found := _step_times(log, root, blob)):
+            times[i], blobs[i] = found, blob
     for sha, when, message in _commits(root) if times else []:
-        if (i := _owner(when, times)) is None:
+        i = _owner(when, times)
+        if i is None:
+            i = _advancer(message, blobs)
+        if i is None:
             continue
         check = rows[i].setdefault("commit_check", {"checked": 0, "findings": []})
         check["checked"] += 1
-        check["findings"] += check_commit(root, sha, message)
+        check["findings"] += check_commit(root, sha, message, " ".join(blobs[i].split()))
 
 
 def format_notes(rows: list[dict[str, Any]]) -> str:

@@ -169,13 +169,26 @@ class TestPlanModeAndMarkers(_Base):
 
     def test_text_and_command_markers(self) -> None:
         row = self.row([
-            rec("user", text("please run /app-debugger now")),
+            rec("user", text("<command-name>/app-debugger</command-name>")),
             rec("assistant", text("Suggested: git commit -m x"), text("### Continuous Learning & Introspective Options")),
         ])
-        self.assertEqual((row["has_debug_retro"], row["has_commit_hint"], row["has_learning_block"]), (True, True, True))
-        cmd = self.row([rec("assistant", bash("1", "python diagnose.py debug-retro --cid x"))])
-        self.assertTrue(cmd["has_debug_retro"])
+        self.assertEqual((row["has_debug_retro"], row["has_commit_hint"], row["has_learning_block"]), (False, True, True))
+        self.assertTrue(row["is_debug_session"])
+        mention = self.row([rec("user", text("please run /app-debugger now, or paste: see /app-debugger docs"))])
+        self.assertNotIn("is_debug_session", mention)
+        self.assertTrue(self.row([rec("user", text("/app-debugger the login bug"))])["is_debug_session"])
         self.assertEqual(self.row([rec("assistant", text("hello"))])["has_debug_retro"], False)
+
+    def test_debug_retro_counts_only_when_the_command_ran(self) -> None:
+        cmd = "python diagnose.py debug-retro --cid x"
+        ran = self.row([rec("assistant", bash("1", cmd)), rec("user", result("1", "ok"))])
+        self.assertTrue(ran["has_debug_retro"])
+        failed = self.row([rec("assistant", bash("1", cmd)), rec("user", result("1", "Exit code 2\nboom", error=True))])
+        self.assertFalse(failed["has_debug_retro"])
+        rejected = self.row([rec("assistant", bash("1", cmd))])
+        self.assertFalse(rejected["has_debug_retro"])
+        quoted = self.row([rec("assistant", bash("1", "cat notes /app-debugger")), rec("user", result("1", "ok"))])
+        self.assertFalse(quoted["has_debug_retro"])
 
     def test_suggested_commit_wording_counts_as_commit_hint(self) -> None:
         row = self.row([rec("assistant", text("Suggested Commit: feat(x): [Plan - M1] do it"))])

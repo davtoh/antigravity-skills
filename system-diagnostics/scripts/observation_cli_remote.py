@@ -15,6 +15,7 @@ def add_flags(p: Any) -> None:
     p.add_argument("--url", default=None, help="pull/verify-connector: app base URL, e.g. http://127.0.0.1:8000")
     p.add_argument("--allow-remote", action="store_true", help="pull: allow a non-loopback host (warns)")
     p.add_argument("--timeout", type=float, default=10.0, help="pull/verify-connector: seconds per request")
+    p.add_argument("--token", default=None, help="pull/verify-connector: store access token (default: env FRONTIER_OBS_TOKEN)")
 
 
 def _err(action: str, msg: str, code: int) -> int:
@@ -29,7 +30,7 @@ def _pull(ws: Path, a: Any) -> int:
         warning = pull.check_url(a.url, a.allow_remote)
         if warning:
             print(warning, flush=True)
-        counts = pull.pull(ws, a.url, a.status or "all", a.kind, a.timeout)
+        counts = pull.pull(ws, a.url, a.status or "all", a.kind, a.timeout, a.token)
     except pull.PullUsageError as exc:
         return _err("pull", str(exc), 2)
     except pull.PullError as exc:
@@ -48,7 +49,7 @@ def _verify(ws: Path, a: Any) -> int:
     if not a.url:
         return _err("verify-connector", "--url is required", 2)
     try:
-        results = verify.run(a.url, a.timeout)
+        results = verify.run(a.url, a.timeout, a.token)
     except pull.PullError as exc:
         return _err("verify-connector", str(exc), 1)
     ok = verify.passed(results)

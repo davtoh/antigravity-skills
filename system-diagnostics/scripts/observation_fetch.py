@@ -12,6 +12,7 @@ the sidecar acts on a URL chosen by a web page, every guard here is mandatory:
   total time are capped. Standard library only.
 """
 
+import functools
 import http.client
 import ipaddress
 import socket
@@ -58,6 +59,18 @@ def _resolve(host: str, port: int) -> str:
     return addrs[0]
 
 
+@functools.lru_cache(maxsize=1)
+def _tls_context() -> ssl.SSLContext:
+    """Return the shared TLS context: full chain and hostname checks, without strict RFC 5280 linting.
+
+    Python 3.13+ turns on `VERIFY_X509_STRICT`, which rejects trusted chains whose CA certificate does not
+    mark Basic Constraints as critical (curl and browsers accept them).
+    """
+    ctx = ssl.create_default_context()
+    ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return ctx
+
+
 class _Pinned(http.client.HTTPConnection):
     """Connects to a pre-validated IP while keeping the original Host header (and TLS server name)."""
 
@@ -68,7 +81,7 @@ class _Pinned(http.client.HTTPConnection):
     def connect(self) -> None:
         sock = socket.create_connection((self._ip, self.port), self.timeout)
         if self._tls:
-            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=self.host)
+            sock = _tls_context().wrap_socket(sock, server_hostname=self.host)
         self.sock = sock
 
 

@@ -8,8 +8,9 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 
 - Base path `/api/diagnostics`. Routes exist only when env `FRONTIER_DEBUG_OBSERVATIONS=1`; otherwise every route answers `404`.
 - Loopback clients only (`127.0.0.1`, `::1`); anything else gets `403`.
+- Optional access token (off by default): with env `FRONTIER_OBS_REQUIRE_TOKEN=1`, every route except `/health` and `/hud.js` answers `401 unauthorized` unless the request carries the right `X-Frontier-Obs-Token`. See [Access token](#access-token).
 - Every response carries `X-Diagnostics-Contract: 1`.
-- Errors are JSON `{"error": "<code>", "message": "..."}` with codes `invalid_json`, `invalid_record`, `payload_too_large`, `forbidden`, `not_found`, `unsupported_media_type`.
+- Errors are JSON `{"error": "<code>", "message": "..."}` with codes `invalid_json`, `invalid_record`, `payload_too_large`, `forbidden`, `not_found`, `unsupported_media_type`, `unauthorized`.
 - The server drops any field named `value`, `password`, `authorization` or `cookie`, caps a record at 64 KB, `message` at 4000 chars (raised from 500, OBS-101), `traces[]` at 10 attached recordings (append-only; newest mirrors legacy `recording_id`/`window`/`timeline`, OBS-109), `timeline` at 50 events, `elements` at 20 selectors and `related_ids` at 30 `OBS-NNN` links.
 
 ## Routes
@@ -33,6 +34,18 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 Screenshots (additive, v1 readers can ignore them): the HUD captures in the page and uploads the PNG; the server validates the PNG magic bytes, writes `.diagnostics/screenshots/<OBS-id>-<n>.png` and keeps a `screenshots[]` summary (max 5, oldest dropped with its file) on the entry. The capture cascade, first success wins, recorded in `tier`: 1 in-page direct, 2 in-page after a CORS retry, 3 sidecar fetch (`fetch_url`: public http/https image only, see `observations.md`), 4 CDP clip capture (`diagnose.py observations capture`), 5 placeholder (no file, `capture_failed` says why). Image bytes are never echoed in responses. `DELETE .../screenshot/{n}` removes one shot; the image file is only unlinked when it lies inside `.diagnostics/screenshots/`.
 
 The HUD sends `X-Debug-Recording-Id: rec-<6hex>` on every same-origin fetch/XHR while recording. An app that wants exact correlation stamps that value into its exception traces.
+
+## Access token
+
+**When to turn it on:** whenever the store answers pages from another origin (a sidecar with CORS open to any site). Loopback only proves the request came from this machine, and a browser on this machine runs every site you visit. Without a token, any open page can list, add, edit or delete your observations. A connector served by the app itself, with no CORS headers, can stay on the default (off).
+
+1. Start the app or sidecar with `FRONTIER_OBS_REQUIRE_TOKEN=1`. The first store request creates a random secret in `.diagnostics/observation_token` (git-ignored, owner-only file) and later runs reuse it. Delete the file to rotate it.
+2. Set `window.__FRONTIER_OBS_TOKEN__ = "<value>"` before loading `hud.js`. The HUD sends it on every store request, and on `401` it says how to fix the snippet.
+3. For the CLI, set env `FRONTIER_OBS_TOKEN` (preferred, stays out of shell history) or pass `--token` to `observations pull` and `observations verify-connector`.
+
+A cross-origin server must also list `X-Frontier-Obs-Token` in `Access-Control-Allow-Headers` and answer the `OPTIONS` preflight itself, because a preflight never carries the token. No response contains the token; compare it in constant time.
+
+Limit: scripts on the page where you load the HUD can read `window.__FRONTIER_OBS_TOKEN__`. The token keeps out every other page, not the page you are debugging.
 
 ## Tier A: Python apps (uses the skill)
 

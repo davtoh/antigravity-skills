@@ -4,13 +4,11 @@ Skips, not fails, when Chrome is absent. Chrome runs headless on an ephemeral po
 Standard library only.
 """
 import asyncio
-import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +19,7 @@ import observation_fetch as F  # noqa: E402
 import observation_screenshots as SS  # noqa: E402
 import observation_store as S  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
+from _cdp_page import run_on_page, stop_servers  # noqa: E402
 from test_observation_hud_capture import _chrome_available, _serve, decode_gray, wait_debug_port  # noqa: E402
 
 SOLID_GRAY = 114  # grayscale of the fixture's solid (30, 140, 200) cross-origin image
@@ -38,12 +36,14 @@ class CdpCaptureE2E(unittest.TestCase):
             [find_chrome_executable(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={cls.profile}",
              "--no-first-run", "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.port = wait_debug_port(cls.profile, cls.proc)
-        asyncio.run(cls._open_fixture())
+        try:
+            run_on_page(cls.port, cls._open_fixture)
+        except BaseException:  # tearDownClass does not run when setUpClass fails, so stop Chrome here
+            cls.tearDownClass()
+            raise
 
     @classmethod
-    async def _open_fixture(cls):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{cls.port}/json"))
-        cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+    async def _open_fixture(cls, cdp):
         await cdp.send("Page.enable")
         await cdp.send("Emulation.setDeviceMetricsOverride", {"width": 800, "height": 700, "deviceScaleFactor": 1, "mobile": False})
         cls.cross_url = f"http://127.0.0.1:{cls.cross.server_address[1]}/nocors.png"
@@ -59,8 +59,7 @@ class CdpCaptureE2E(unittest.TestCase):
     def tearDownClass(cls):
         cls.proc.terminate()
         cls.proc.wait(timeout=15)
-        cls.main.shutdown()
-        cls.cross.shutdown()
+        stop_servers(cls.main, cls.cross)
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     def setUp(self):
@@ -110,12 +109,10 @@ class CdpCaptureHud(CdpCaptureE2E):
     """HUD hiding and the `--full` fallback; inherits the Chrome fixture (and its tests, which are cheap to re-run)."""
 
     def _page_eval(self, expression):
-        async def run():
-            tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
-            cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
+        async def run(cdp):
             res = await cdp.send("Runtime.evaluate", {"expression": expression, "returnByValue": True})
             return res["result"].get("value")
-        return asyncio.run(run())
+        return run_on_page(self.port, run)
 
     def test_tier4_hides_the_hud_during_capture_and_restores_it(self):
         self._page_eval("(() => { const h = document.createElement('div'); h.id = '__frontier_hud__';"

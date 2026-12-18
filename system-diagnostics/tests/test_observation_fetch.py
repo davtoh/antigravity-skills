@@ -1,11 +1,13 @@
 """Tier 3 sidecar fetch (`fetch_url`): SSRF guards, content checks, redirects and route wiring. No Chrome needed."""
 import json
+import ssl
 import sys
 import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -54,6 +56,7 @@ class FetchTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.srv.shutdown()
+        cls.srv.server_close()
 
     def allow_loopback(self):
         original = F._is_public
@@ -102,6 +105,35 @@ class FetchTests(unittest.TestCase):
         self.assertRefused("http://127.0.0.1:1/a.png", 502, "fetch_failed")
 
 
+class TlsContextTests(unittest.TestCase):
+    """Only the RFC 5280 strict flag (default since Python 3.13) is relaxed; trust and hostname checks stay on."""
+
+    def setUp(self):
+        F._tls_context.cache_clear()
+        self.addCleanup(F._tls_context.cache_clear)
+
+    def test_only_the_strict_flag_is_cleared(self):
+        default = ssl.create_default_context()
+        default.verify_flags |= ssl.VERIFY_X509_STRICT  # same starting point on Python < 3.13
+        before = default.verify_flags
+        with mock.patch.object(F.ssl, "create_default_context", return_value=default):
+            ctx = F._tls_context()
+        self.assertEqual(ctx.verify_flags, before & ~ssl.VERIFY_X509_STRICT)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(ctx.check_hostname)
+
+    def test_connect_uses_the_shared_context_pinned_ip_and_server_name(self):
+        raw, ctx = mock.Mock(), mock.Mock()
+        with mock.patch.object(F.ssl, "create_default_context", return_value=ctx) as build, \
+                mock.patch.object(F.socket, "create_connection", return_value=raw) as dial:
+            ctx.verify_flags = ssl.VERIFY_X509_STRICT
+            for _ in range(2):
+                F._Pinned("img.example", 443, "203.0.113.7", 1.0, True).connect()
+        build.assert_called_once_with()
+        dial.assert_called_with(("203.0.113.7", 443), 1.0)
+        ctx.wrap_socket.assert_called_with(raw, server_hostname="img.example")
+
+
 class FetchRouteTests(unittest.TestCase):
     def setUp(self):
         self.ws = Path(tempfile.mkdtemp()).resolve()
@@ -122,6 +154,7 @@ class FetchRouteTests(unittest.TestCase):
     def test_route_stores_a_fetched_image_as_tier_3(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), _H)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)  # cleanups run last-in first-out: stop serving, then release the socket
         self.addCleanup(srv.shutdown)
         original = F._is_public
         F._is_public = lambda ip: True

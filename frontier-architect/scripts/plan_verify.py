@@ -16,8 +16,9 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-from plan_parser import parse_plan_markdown
-from plan_state import get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
+from plan_milestone_verify import record_result, resolve_command
+from plan_parser import parse_plan_markdown, slugify
+from plan_state import _calc_active_milestone, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 
 
 def _extract_leading_env(cmd: str) -> tuple[dict[str, str], str]:
@@ -236,18 +237,22 @@ def _sum_test_counts(outputs: list[str]) -> tuple[int, int]:
     return sum(c[0] for c in counts), sum(c[1] for c in counts)
 
 
-def cmd_verify(root: Path, args: argparse.Namespace) -> int:
-    """Run verification command and update baseline ledger."""
-    cmd = args.command
+def _verify_target(root: Path, args: argparse.Namespace) -> tuple[str, str, int]:
+    """``(command, plan slug, milestone)`` to verify; the slug is empty without a plan."""
     plan_p = resolve_plan_path(root, args.plan)
-    if not cmd and plan_p:
-        parsed = parse_plan_markdown(plan_p.read_text(encoding="utf-8"))
-        if parsed["verification_commands"]:
-            cmd = parsed["verification_commands"][0]
+    if not plan_p:
+        return args.command or "", "", 0
+    content, slug = plan_p.read_text(encoding="utf-8"), slugify(plan_p.stem)
+    index = getattr(args, "milestone", None) or _calc_active_milestone(parse_plan_markdown(content)["milestones"])
+    return args.command or resolve_command(root, slug, content, index), slug, index
+
+
+def cmd_verify(root: Path, args: argparse.Namespace) -> int:
+    """Run the active milestone's verifier and record the result for that milestone."""
+    cmd, slug, index = _verify_target(root, args)
     if not cmd:
-        cmd = load_json(get_frontier_dir(root) / "state.json", {}).get("verification_baseline", {}).get("command")
-    if not cmd:
-        print("[plan_engine] Error: No verification command specified or found in plan. Pass --command \"<cmd>\" or include runnable commands in code blocks / Scenario Matrix tables.")
+        where = f"Milestone {index} of '{slug}'" if slug else "this workspace"
+        print(f"[plan_engine] Error: No verification command found for {where}. Pass --command \"<cmd>\", or add a line to the milestone: Verifier: `<cmd>`")
         return 1
     extra_env, stripped_cmd = _extract_leading_env(cmd)
     exec_cmd = _normalize_verify_cmd(stripped_cmd, root)
@@ -274,4 +279,6 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         if run:
             ws["verification_baseline"].update(run_id=run.get("id"), run_status=run.get("status"), run_stage=run.get("stage"))
         save_json(fdir / "state.json", ws)
+    if slug:
+        record_result(root, slug, index, cmd, rc)
     return rc

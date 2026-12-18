@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 import observation_pull as pull
+import observation_token
 
 VALID = {"kind": "note", "page_path": "/__verify__", "message": "verify-connector dry run"}
 OVERSIZE = {"kind": "note", "message": "x", "attrs": {"pad": "p" * 70000}}
@@ -20,14 +21,15 @@ Resp = tuple[int, dict[str, str], bytes]
 class _Client:
     """Tiny HTTP client that returns error statuses instead of raising and records every response."""
 
-    def __init__(self, base: str, timeout: float) -> None:
+    def __init__(self, base: str, timeout: float, token: str | None = None) -> None:
         self.base = base
         self.timeout = timeout
+        self.auth = observation_token.client_headers(token)
         self.seen: list[tuple[str, dict[str, str]]] = []
         self._opener = urllib.request.build_opener(pull._NoRedirect)
 
-    def call(self, method: str, path: str, body: bytes | None = None, ctype: str | None = None) -> Resp:
-        headers = {"Content-Type": ctype} if ctype else {}
+    def call(self, method: str, path: str, body: bytes | None = None, ctype: str | None = None, auth: bool = True) -> Resp:
+        headers = {**({"Content-Type": ctype} if ctype else {}), **(self.auth if auth else {})}
         req = urllib.request.Request(self.base + path, data=body, method=method, headers=headers)
         try:
             with self._opener.open(req, timeout=self.timeout) as resp:
@@ -103,14 +105,21 @@ def _check_redaction(c: _Client) -> dict[str, str]:
     return _expect("redaction of value/password", "secret" not in json.dumps(preview), "no secret in preview", preview)
 
 
+def _check_token(c: _Client) -> dict[str, str]:
+    name = "no token -> 401"
+    if not c.auth:
+        return {"check": name, "result": "SKIP", "detail": "no token given; pass --token to check enforcement"}
+    return _error_check(name, c.call("GET", "/observations?limit=1", auth=False), 401, "unauthorized")
+
+
 def _check_header(c: _Client) -> dict[str, str]:
     missing = [name for name, h in c.seen if h.get("x-diagnostics-contract") != "1"]
     return _expect("X-Diagnostics-Contract on every response", not missing, "header '1' on all responses", missing)
 
 
-def run(url: str, timeout: float = 10.0) -> list[dict[str, str]]:
+def run(url: str, timeout: float = 10.0, token: str | None = None) -> list[dict[str, str]]:
     """Run every check in contract order. Raises PullError only when the app is unreachable."""
-    c = _Client(pull.api_base(url), timeout)
+    c = _Client(pull.api_base(url), timeout, token)
     health = _check_health(c)  # also proves reachability; a network error propagates below
     checks: list[Callable[[], dict[str, str]]] = [
         lambda: _check_dry_run(c),
@@ -122,6 +131,7 @@ def run(url: str, timeout: float = 10.0) -> list[dict[str, str]]:
         lambda: _error_check("unknown id -> 404", c.call("GET", "/observations/OBS-DOES-NOT-EXIST"), 404, "not_found"),
         lambda: _check_hud(c),
         lambda: _check_redaction(c),
+        lambda: _check_token(c),
     ]
     results = [health] + [fn() for fn in checks]
     results.insert(1, _check_header(c))

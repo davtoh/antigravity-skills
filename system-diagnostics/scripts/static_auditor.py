@@ -12,6 +12,7 @@ prevent context window explosion during AI agent interactions.
 """
 
 import ast
+import contextlib
 import ctypes
 import enum
 import importlib
@@ -26,10 +27,12 @@ from typing import Any
 try:
     import audit_stages
     from defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS
+    from function_length import code_lines
     from platform_smells import audit_cross_os_smells
 except ImportError:
     from . import audit_stages  # type: ignore[no-redef]
     from .defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS  # type: ignore[no-redef]
+    from .function_length import code_lines  # type: ignore[no-redef]
     from .platform_smells import audit_cross_os_smells  # type: ignore[no-redef]
 
 PLATFORM_MODULE_HINTS = frozenset({
@@ -115,12 +118,15 @@ def audit_callable_smoke(target: Path) -> list[dict[str, Any]]:
             issues.append({"type": "syntax_error", "file": str(p), "line": err.lineno or 1, "message": f"SyntaxError: {err.msg}"})
             continue
         try:
-            mod = importlib.import_module(".".join(p.relative_to(root).with_suffix("").parts))
-            members = list(vars(mod).items())
-        except Exception:
+            with contextlib.redirect_stdout(sys.stderr):  # imported code may print; stdout may be `--json`
+                mod = importlib.import_module(".".join(p.relative_to(root).with_suffix("").parts))
+                members = list(vars(mod).items())
+        except (Exception, SystemExit):  # a script that exits on import must not end the audit
             continue
         for name, obj in members:
-            if issue := _smoke_check_member(mod.__name__, name, obj, p):
+            with contextlib.redirect_stdout(sys.stderr):
+                issue = _smoke_check_member(mod.__name__, name, obj, p)
+            if issue:
                 issues.append(issue)
     return issues
 
@@ -197,13 +203,7 @@ def audit_modularity_budgets(
             issues.append({"type": "file_budget_overrun", "file": str(p), "line": 1, "message": f"File has {lines} lines (budget < {max_lines})."})
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and getattr(node, "end_lineno", None):
-                seg = ast.get_source_segment(code, node)
-                if seg is not None:
-                    # Exclude blank and comment-only lines so helpful comments never penalize budgets
-                    span = sum(1 for ln in seg.splitlines() if ln.strip() and not ln.lstrip().startswith("#"))
-                else:
-                    span = (node.end_lineno or node.lineno) - node.lineno + 1
-                if span > max_fn_lines:
+                if (span := code_lines(code, node)) > max_fn_lines:
                     issues.append({"type": "function_budget_overrun", "file": str(p), "line": node.lineno, "message": f"Function '{node.name}' is {span} lines (budget <= {max_fn_lines})."})
             elif isinstance(node, ast.ClassDef):
                 methods = sum(1 for item in node.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)))

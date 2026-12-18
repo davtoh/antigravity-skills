@@ -1,0 +1,93 @@
+{
+  "retrospectives": {
+    "retro_13sess_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 43,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Reading the parser before fixing showed the logged cause (runs Milestone 1's verifier) was only a symptom; running the new code on both real plans confirmed every milestone resolves to its own command"
+      ],
+      "went_wrong": [
+        "The first version let the session's failure count replace an explicit --retries, and ignored the code block that closes a plan; existing tests caught both | Better: List the conventions existing tests pin before changing a resolver"
+      ]
+    },
+    "retro_13sess_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5
+      },
+      "went_well": [
+        "Fix and tests landed first try; scan confirmed zero active defects."
+      ],
+      "went_wrong": [
+        "Plan task named DEFECT-001 as a cross-module alarm, but it was the clock-domain one; catalog ids had shifted. | Better: Plans should reference defects by fingerprint, not DEFECT-nnn."
+      ]
+    },
+    "retro_13sess_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 22,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Small new module kept plan_engine under budget; full CI green"
+      ],
+      "went_wrong": []
+    },
+    "retro_13sess_tooling_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Tests that call plan_engine retrospective must stub plan_sessions.current_session."
+      ],
+      "milestone_index": 5,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 43,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_plan_engine read the live session's failures to cap tool_reliability"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Each retro rule got a test that fails without it; the late-commit rule reuses the session log already read."
+      ],
+      "went_wrong": [
+        "A bare py.sh call opened a REPL and stalled CI once; a piped verifier was blocked by the hook; a non-hermetic plan_engine test failed under a live session. | Better: Never call py.sh without arguments; keep tests independent of CLAUDE_CODE_SESSION_ID."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_13sess_tooling_backlog"
+}

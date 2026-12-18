@@ -34,7 +34,7 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `commit-hint`, `expose`, `debug-retro` | Read-only `Suggested Commit` block; PATH shims; post-debug retrospective |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
 | `observations` / `brief` / `audit-brief` | HUD observation connector (incl. `observations capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
-| `ci` | Project-agnostic mini-CI (`--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
+| `ci` | Project-agnostic mini-CI (`--checks`, `--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
 | `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
 
 ---
@@ -93,7 +93,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Evaluate Multi-Statement JS in Page** | Live or headless CDP | `--eval-file <js_path>` | `diagnose.py ui --live --eval-file scratch/check_dom.js` |
 | **Package Standalone `.skill` Bundle** | Distribution / `/skill-creator` | Resolves SSOT shims & strips `tests/` | `diagnose.py package-skill all --out dist/` |
 | **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --json --full --include-tests --out` | `diagnose.py arch-map --path . --json` |
-| **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
+| **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --uncommitted --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
 | **One-Call Audit Baseline (`audit-brief`)** | Repo / optional `--pull URL` | Composes `brief`, `observations_by_kind`, `audit`, `plan_portfolio`; `--json`, `--run-probes`, `--skip-audit`; `UNAVAILABLE(reason)` = `[UNVERIFIED]` | `diagnose.py audit-brief --json` |
 
 ---

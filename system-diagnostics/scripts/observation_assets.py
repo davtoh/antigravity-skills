@@ -1,6 +1,6 @@
 """Bundles the DevTools observation HUD (assets/hud_*.js) into one script.
 
-The three asset files are plain ES5 fragments concatenated in a fixed order inside a wrapper that
+The asset files are plain ES5 fragments concatenated in a fixed order inside a wrapper that
 enforces the gate: unless ``window.__FRONTIER_DEBUG__ === true`` the bundle returns immediately and
 touches nothing (no listeners, DOM or timers). Python standard library only.
 
@@ -11,7 +11,24 @@ Wire notes the HUD relies on: observations carry an append-only ``traces[]`` (ma
 
 from pathlib import Path
 
-HUD_FILES = ("hud_core.js", "hud_picker.js", "hud_recorder.js", "hud_drawer_render.js", "hud_followup.js", "hud_transfer.js", "hud_capture.js", "hud_attach.js", "hud_drawer.js")
+HUD_FILES = (
+    "hud_core.js",
+    "hud_styles.js",
+    "hud_picker.js",
+    "hud_recorder.js",
+    "hud_drawer_render.js",
+    "hud_followup.js",
+    "hud_transfer.js",
+    "hud_capture_xml.js",
+    "hud_capture_forms.js",
+    "hud_capture_steps.js",
+    "hud_capture.js",
+    "hud_attach.js",
+    "hud_links.js",
+    "hud_parking.js",
+    "hud_drawer_actions.js",
+    "hud_drawer.js",  # last: installs the HUD, so everything above must already be defined
+)
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 _HEAD = (

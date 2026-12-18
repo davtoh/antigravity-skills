@@ -10,9 +10,11 @@ import hashlib
 import json
 import posixpath
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from function_length import code_lines
 from regress_refs import git
 
 SOFT, HARD, FN_MAX = 350, 500, 40
@@ -20,6 +22,7 @@ _HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$")
 _LINK = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
 _DOC_CMD = re.compile(r"`[^`\n]*?([\w.-]+\.py)\s+([a-z][a-z-]+)[^`\n]*`")
 _PARSER = re.compile(r"""add_parser\(\s*["']([\w-]+)["']""")
+_COUNTS = re.compile(r"\d+ -> \d+|\bis \d+ lines|^\d+ test")
 
 
 def show(root: Path, sha: str, path: str) -> str | None:
@@ -29,7 +32,8 @@ def show(root: Path, sha: str, path: str) -> str | None:
 
 
 def finding(check: str, skill: str, kind: str, severity: str, file: str, line: int, ref: str, detail: str) -> dict[str, Any]:
-    digest = hashlib.sha1(f"{check}|{skill}|{kind}|{file}|{detail}".encode()).hexdigest()[:6]
+    """The id leaves out commits and counts, so it stays the same after a rebase or while a file keeps growing."""
+    digest = hashlib.sha1(f"{check}|{skill}|{kind}|{file}|{_COUNTS.sub('', detail)}".encode()).hexdigest()[:6]
     return {
         "id": f"RA-{kind.upper()}-{digest}", "check": check, "skill": skill, "kind": kind, "severity": severity,
         "evidence": {"file": file, "line": line, "ref": ref}, "detail": detail,
@@ -57,6 +61,7 @@ def _names_in(text: str) -> list[tuple[str, int]]:
     return hits
 
 
+@lru_cache(maxsize=None)  # a commit id never changes content
 def parser_names(root: Path, sha: str) -> dict[str, tuple[str, int]]:
     """Every subcommand registered at ``sha`` -> ``(file, line)``; scans only files that call ``add_parser``."""
     rc, out = git(root, "grep", "-l", "-F", "add_parser(", sha, "--", "*.py")
@@ -175,7 +180,7 @@ def _fn_lengths(src: str) -> dict[str, int]:
         tree = ast.parse(src)
     except SyntaxError:
         return {}
-    return {n.name: (n.end_lineno or n.lineno) - n.lineno + 1 for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    return {n.name: code_lines(src, n) for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
 def budget_delta(root: Path, base: str, head: str, changed: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

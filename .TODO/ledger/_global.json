@@ -112,11 +112,76 @@
       "notes": "",
       "scope": "retro_6sess_1215",
       "steps_avg": null
+    },
+    {
+      "date": "2026-12-16",
+      "fails_avg": 0.31,
+      "findings": [
+        "verify-wrong-command",
+        "commit-verification-fixed-text",
+        "commit-hint-not-echoed",
+        "plan-file-uncommitted",
+        "arch-block-stale",
+        "commit-subject-lists-files",
+        "scanner-false-positive",
+        "cli-help-relookup",
+        "piped-verifier",
+        "plan-header-ledger-drift",
+        "retro-steps-missing",
+        "debug-retro-marker-always-true"
+      ],
+      "notes": "",
+      "practices": [
+        "one-milestone-per-session",
+        "test-first-found-extra-bugs",
+        "bundle-diff-proves-no-change"
+      ],
+      "scope": "retro_13sess_1216",
+      "steps_avg": 23.38
+    },
+    {
+      "date": "2026-12-17",
+      "fails_avg": 0.36,
+      "findings": [
+        "local-ci-missing-github-step",
+        "budget-counter-mismatch",
+        "gate-finding-not-recorded",
+        "unpushed-commits-hide-ci",
+        "platform-only-test-failure"
+      ],
+      "notes": "",
+      "practices": [],
+      "scope": "retro_14sess_pr16_1217",
+      "steps_avg": 24.64
     }
   ],
   "retro_issues": {
+    "arch-block-stale": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "arch-block-stale"
+    },
     "archive-looks-like-deletion": {
-      "clean_streak": 0,
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -135,14 +200,76 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
-      "status": "monitoring",
+      "status": "closed",
       "tag": "archive-looks-like-deletion"
     },
-    "commit-body-repeats-git": {
+    "budget-counter-mismatch": {
       "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "metric_history": [
+        {
+          "date": "2026-12-17",
+          "note": "observed",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "budget-counter-mismatch"
+    },
+    "cli-help-relookup": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of retro_13sess_tooling_backlog",
+          "commit": "",
+          "date": "2026-12-16",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "cli-help-relookup"
+    },
+    "commit-body-repeats-git": {
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -161,14 +288,50 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
-      "status": "monitoring",
+      "status": "closed",
       "tag": "commit-body-repeats-git"
     },
+    "commit-hint-not-echoed": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "commit-hint-not-echoed"
+    },
     "commit-hint-premature-milestone-trailer": {
-      "clean_streak": 0,
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -187,14 +350,26 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
-      "status": "monitoring",
+      "status": "closed",
       "tag": "commit-hint-premature-milestone-trailer"
     },
     "commit-hint-wrong-plan": {
-      "clean_streak": 0,
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -213,11 +388,121 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "commit-hint-wrong-plan"
+    },
+    "commit-subject-lists-files": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "commit-subject-lists-files"
+    },
+    "commit-verification-fixed-text": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of retro_13sess_tooling_backlog",
+          "commit": "",
+          "date": "2026-12-16",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
       "status": "monitoring",
-      "tag": "commit-hint-wrong-plan"
+      "tag": "commit-verification-fixed-text"
+    },
+    "debug-retro-marker-always-true": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "debug-retro-marker-always-true"
+    },
+    "gate-finding-not-recorded": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "metric_history": [
+        {
+          "date": "2026-12-17",
+          "scope": "retro_14sess_pr16_1217",
+          "total": 14,
+          "value": 3
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "gate-finding-not-recorded"
     },
     "hook-block-mislabelled": {
       "clean_streak": 2,
@@ -258,7 +543,7 @@
       "tag": "hook-block-mislabelled"
     },
     "ledger-duplicates-plan": {
-      "clean_streak": 0,
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -277,10 +562,22 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
-      "status": "monitoring",
+      "status": "closed",
       "tag": "ledger-duplicates-plan"
     },
     "ledger-lost-update": {
@@ -359,6 +656,24 @@
       "status": "closed",
       "tag": "ledger-overwrite-corrupt-default"
     },
+    "local-ci-missing-github-step": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "metric_history": [
+        {
+          "date": "2026-12-17",
+          "note": "observed",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "local-ci-missing-github-step"
+    },
     "masked-failure-false-positive": {
       "clean_streak": 2,
       "close_threshold": 2,
@@ -397,8 +712,32 @@
       "status": "closed",
       "tag": "masked-failure-false-positive"
     },
-    "plan-catch-all-milestone": {
+    "piped-verifier": {
       "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "piped-verifier"
+    },
+    "plan-catch-all-milestone": {
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [],
       "first_seen": "2026-12-14",
@@ -415,18 +754,48 @@
           "note": "clean",
           "scope": "retro_6sess_1215",
           "value": 0
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "plan-catch-all-milestone"
+    },
+    "plan-file-uncommitted": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
       "status": "open",
-      "tag": "plan-catch-all-milestone"
+      "tag": "plan-file-uncommitted"
     },
     "plan-header-ledger-drift": {
       "clean_streak": 1,
       "close_threshold": 2,
       "correctives": [],
       "first_seen": "2026-12-14",
-      "last_seen": "2026-12-14",
+      "last_seen": "2026-12-16",
       "metric_history": [
         {
           "date": "2026-12-14",
@@ -439,14 +808,44 @@
           "note": "clean",
           "scope": "retro_6sess_1215",
           "value": 0
+        },
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 2,
+      "status": "open",
+      "tag": "plan-header-ledger-drift"
+    },
+    "platform-only-test-failure": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "metric_history": [
+        {
+          "date": "2026-12-17",
+          "note": "observed",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 1
         }
       ],
       "occurrences": 1,
       "status": "open",
-      "tag": "plan-header-ledger-drift"
+      "tag": "platform-only-test-failure"
     },
     "retro-no-went-wrong": {
-      "clean_streak": 0,
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -468,14 +867,132 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "retro-no-went-wrong"
+    },
+    "retro-steps-missing": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of retro_13sess_tooling_backlog",
+          "commit": "",
+          "date": "2026-12-16",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 1,
       "status": "monitoring",
-      "tag": "retro-no-went-wrong"
+      "tag": "retro-steps-missing"
+    },
+    "scanner-false-positive": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "scanner-false-positive"
+    },
+    "unpushed-commits-hide-ci": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "metric_history": [
+        {
+          "date": "2026-12-17",
+          "note": "observed",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "unpushed-commits-hide-ci"
+    },
+    "verify-wrong-command": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of retro_13sess_tooling_backlog",
+          "commit": "",
+          "date": "2026-12-16",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-16",
+      "last_seen": "2026-12-16",
+      "metric_history": [
+        {
+          "date": "2026-12-16",
+          "note": "observed",
+          "scope": "retro_13sess_1216",
+          "value": 1
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "verify-wrong-command"
     },
     "zsh-var-command": {
-      "clean_streak": 0,
+      "clean_streak": 2,
       "close_threshold": 2,
       "correctives": [
         {
@@ -512,10 +1029,22 @@
           "note": "observed",
           "scope": "retro_6sess_1215",
           "value": 1
+        },
+        {
+          "date": "2026-12-16",
+          "note": "clean",
+          "scope": "retro_13sess_1216",
+          "value": 0
+        },
+        {
+          "date": "2026-12-17",
+          "note": "clean",
+          "scope": "retro_14sess_pr16_1217",
+          "value": 0
         }
       ],
       "occurrences": 2,
-      "status": "monitoring",
+      "status": "closed",
       "tag": "zsh-var-command"
     }
   },
@@ -536,6 +1065,38 @@
       "status": "closed",
       "timebox_days": 1,
       "verdict": "inconclusive"
+    },
+    {
+      "decision_rule": "pass: Milestone 9 uses Blob URLs; fail: Milestone 9 falls to a lower maxPixels tier 2 pass on svg_decode_failed and skips the retry for full page",
+      "evidence": ".frontier/scratch/obs_fullpage_decode/FINDINGS.md",
+      "fail_threshold": "Blob URL taints the canvas, or fails on the same input as the data URL",
+      "fixture": "Synthetic pages served on loopback, real hud_capture.js with the xmlns fix (e209f34), headless Chrome and Edge, throwaway profiles",
+      "measured": "Data URL decoded 206 to 50k nodes in Chrome 158 and 206 to 40k in Edge 158; Blob URL tainted the canvas in every non-empty case; XML-invalid markup reproduced svg_decode_failed at 107 nodes; cleaning the clone fixed 6 of 6 cases",
+      "metric": "Decode success, canvas taint and wall time for data URL vs Blob URL on 1k to 40k node pages, plus small pages with XML-invalid markup as a control",
+      "pass_threshold": "Blob URL decodes where the data URL fails and toDataURL does not throw, in both browsers",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_fullpage_decode/",
+      "slug": "obs_fullpage_decode",
+      "sra": "The full-page svg_decode_failed comes from the size of the data:image/svg+xml URL built by encodeURIComponent, and a Blob URL (or scaled clone) decodes without tainting the canvas in Chrome and Edge",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "fail"
+    },
+    {
+      "decision_rule": "pass -> propose an extension plan to the user; fail -> document the limit and make the loader print a clear message",
+      "evidence": "Trusted Types blocks the snippet at innerHTML in buildPanel; connect-src blocks its save. Isolated-world content script plus service worker relay saves on all pages with no page policy changed and no token visible to the page. Gap: Record sees clicks only, not page fetch, console or navigation",
+      "fail_threshold": "HUD does not open or nothing is saved in either browser, or a page policy had to be weakened",
+      "fixture": "Local pages on ephemeral loopback ports (open, TT only, connect-src only, both, max), real observation_routes store in a temp workspace",
+      "measured": "Extension: HUD opened and saved on 5/5 pages in Chrome 158 and Edge 158 (2 runs each), policies intact. Snippet: saved only on the page without a policy",
+      "metric": "On local fixtures with both policies: HUD opens by a real click and one observation lands in the real store; page policies still enforced in the main world afterwards",
+      "pass_threshold": "Both work in Chrome and Edge, policies intact, snippet control fails on the same page and works on the open page",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_hud_strict_pages/",
+      "slug": "obs_hud_strict_pages",
+      "sra": "A small unpacked MV3 extension can run the HUD on pages enforcing Trusted Types and a strict connect-src, where a pasted snippet cannot",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "pass"
     },
     {
       "decision_rule": "Pass: in-page method for element/ROI, CDP optional for full page. Partial (4-5/6 or prompt required): hybrid getDisplayMedia + CDP. Fail: CDP-only, HUD posts rect to a local endpoint.",

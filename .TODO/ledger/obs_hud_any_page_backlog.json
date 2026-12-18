@@ -1,0 +1,330 @@
+{
+  "retrospectives": {
+    "obs_hud_any_page_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 29,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine status says 'No active or discovered plan' when a ledger exists but its plan file is missing; it should name the missing path and check git stashes"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 3
+      },
+      "went_well": [
+        "Running audit-brief on the real repository after the unit tests passed exposed a second cause (SystemExit on import) that the fixtures missed"
+      ],
+      "went_wrong": [
+        "The plan file was left uncommitted, then stashed before a branch switch, so the next session found only its ledger | Better: Commit a new plan file when it is registered, before switching branches"
+      ]
+    },
+    "obs_hud_any_page_backlog#10": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Once a capture yields, the live DOM can change: pair nodes with their clones before the first yield, never by child index afterwards"
+      ],
+      "milestone_index": 10,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Measured the longest main-thread block per step against the previous bundle: 7.9 s to 54 ms while inlining at 10k nodes"
+      ],
+      "went_wrong": [
+        "Better: Painting (SVG decode, draw, PNG encode) still blocks about 2.8 s at 10k and 6.1 s at 20k nodes; it is browser-internal work"
+      ]
+    },
+    "obs_hud_any_page_backlog#11": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Inline styles cannot carry ::placeholder rules; keep fixture CSS outside the captured element or the clone takes it along and hides the bug"
+      ],
+      "milestone_index": 11,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 16,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Pixel comparison with equivalent static markup proved each control without font-dependent assertions; red run before the fix"
+      ],
+      "went_wrong": [
+        "First placeholder fixture kept its style tag inside the captured element, so the test passed without the fix | Better: Read the red run for every new test before writing the fix"
+      ]
+    },
+    "obs_hud_any_page_backlog#12": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A box larger than the viewport has a negative far gap: clamp it to 0 before choosing the nearest edge"
+      ],
+      "milestone_index": 12,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Test written first reproduced the bug and then exposed two edge cases in the fix"
+      ],
+      "went_wrong": [
+        "The first test drag moved nothing, so it fired no pointermove | Better: Give every simulated drag a nonzero distance"
+      ]
+    },
+    "obs_hud_any_page_backlog#13": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A datalist choice arrives as an input event without inputType (or insertReplacementText) whose value equals an option; typing the same ID has inputType insertText, so only the former may auto-submit"
+      ],
+      "milestone_index": 13,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 23,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 4
+      },
+      "went_well": [
+        "One parser and one field serve the drawer and the dialog; real-Chrome tests passed on the first run"
+      ],
+      "went_wrong": [
+        "Reworded an existing status message that an older test asserts | Better: Grep tests for status texts before rewording them"
+      ]
+    },
+    "obs_hud_any_page_backlog#14": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A HUD in an extension's isolated world records only DOM clicks; page fetch, console and history need a main-world script"
+      ],
+      "milestone_index": 14,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 32,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "A snippet control per policy showed which policy breaks what"
+      ],
+      "went_wrong": [
+        "Fixtures shared one origin, so a restored open card made the first click close it | Better: Clear origin storage between fixtures from the start"
+      ]
+    },
+    "obs_hud_any_page_backlog#15": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A tier 1 pill only means a PNG was produced: open the image, since transparent backgrounds and fallback fonts still pass"
+      ],
+      "milestone_index": 15,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 41,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "observations capture needs an exact page path and does not name the closest open tab (OBS-030)"
+      ],
+      "tool_reliability_scores": {
+        "observations": 4
+      },
+      "went_well": [
+        "Reading the stored images, not only the tier pills, found an unreadable tier 1 capture and font fallback"
+      ],
+      "went_wrong": [
+        "Checklist did not make the user confirm the light theme, so step 3 first ran in dark | Better: Have the checklist ask for evidence of each precondition"
+      ]
+    },
+    "obs_hud_any_page_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine verify <slug> without --command runs the Milestone 1 verifier instead of the active milestone's, so it can pass without testing the work"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 3
+      },
+      "went_well": [
+        "every HUD store call already went through H.req, so one line covered all of them"
+      ],
+      "went_wrong": [
+        "new CLI flag broke test_observation_cli_remote, whose fixture hand-builds the argparse Namespace; first full run caught it | Better: grep tests for hand-built Namespaces before adding a CLI flag"
+      ]
+    },
+    "obs_hud_any_page_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "diagnose.py scan reports CROSS_MODULE_MISSING_ATTR for methods inherited from a stdlib base class (_Pinned extends http.client.HTTPConnection)"
+      ],
+      "tool_reliability_scores": {
+        "overall": 4
+      },
+      "went_well": [
+        "Tests failed first, then a throwaway local TLS server proved untrusted and wrong-host certificates are still refused"
+      ],
+      "went_wrong": [
+        "First local TLS check was invalid: localhost resolved to ::1 while the server listened on 127.0.0.1, so refusals were connection errors, not certificate errors | Better: Print the underlying SSL reason and include a must-accept control case when proving a security refusal"
+      ]
+    },
+    "obs_hud_any_page_backlog#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Moving code with a script and diffing the bundle before and after proved the split changed only wrapper lines; the rendered markup was byte-identical"
+      ],
+      "went_wrong": [
+        "First CI run stopped at the stale generated line count in ARCHITECTURE.md | Better: Run arch_block.py --write after changing Python script line counts, before CI"
+      ]
+    },
+    "obs_hud_any_page_backlog#5": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 5,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Wrote the Chrome test first; it reproduced both bugs and found a third (host display rule un-hid the Cancel button)"
+      ],
+      "went_wrong": [
+        "font-family:inherit on controls widened the drawer toolbar 8px; all tests were green and only a screenshot showed it | Better: Screenshot HUD style changes and compare widths with the previous assets before verify"
+      ]
+    },
+    "obs_hud_any_page_backlog#6": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 6,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Parking reuses the composer-draft snapshot and restore, so one code path covers reload, Save and Cancel; the Chrome test clicks the real Save button"
+      ],
+      "went_wrong": [
+        "Reading several HUD files in one cat overflowed the output limit and had to be repeated file by file; adding files made the ARCHITECTURE.md generated block stale and failed the first CI run | Better: Read large files individually, and run arch_block.py --write right after adding source or test files"
+      ]
+    },
+    "obs_hud_any_page_backlog#7": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 7,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 24,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "cdp_transport": 5
+      },
+      "went_well": [
+        "Reproducing in Chrome first showed the Link misalignment was already fixed by M5 and the menu only stays open on an outside click or Esc"
+      ],
+      "went_wrong": [
+        "Better: Esc during a drawer pick leaves pendingPickObsId set, so the next dialog Pick attaches to that observation; fix in a later HUD milestone"
+      ]
+    },
+    "obs_hud_any_page_backlog#8": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Full-page SVG capture breaks on HTML that is not valid XML; canvas sides over 65535 px give an empty PNG without an error"
+      ],
+      "milestone_index": 8,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 18,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Testing small XML-invalid pages as a control next to the size sweep found the cause on the first run"
+      ],
+      "went_wrong": [
+        "The first 40k runs timed out in my harness because CDPSession.send defaults to 15 s; the plan's fail branch could not have fixed the real cause | Better: Check tool timeouts before a size sweep, and include a non-size control in the spec"
+      ]
+    },
+    "obs_hud_any_page_backlog#9": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Template contents and tag names like o:p also break XMLSerializer output; TreeWalker does not visit template content, so drop templates from the clone"
+      ],
+      "milestone_index": 9,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 15,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "SPIKE findings made the fix direct; mutating each fix in a temp copy showed which tests really guard it"
+      ],
+      "went_wrong": [
+        "added an xmlns guard that mutation testing showed was unnecessary, then removed it | Better: run the mutation check before adding guards the spike did not prove"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_any_page_backlog"
+}

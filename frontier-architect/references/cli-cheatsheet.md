@@ -1,6 +1,6 @@
 # Frontier Architect & System Diagnostics CLI Cheatsheet
 
-One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Long notes (timeouts, `advance`, `retrospective`, `plan-doctor`, `ci`, `expose`): [`system-diagnostics/references/cli-reference.md`](../../system-diagnostics/references/cli-reference.md) §3 and per-subcommand sections.
+One line per command; common flags only. Exact flags: `<cmd> --help`. Long notes (timeouts, `advance`, `retrospective`, `plan-doctor`, `ci`, `expose`): [`system-diagnostics/references/cli-reference.md`](../../system-diagnostics/references/cli-reference.md) §3 and per-subcommand sections.
 
 - **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script> ...` (POSIX) or `& "<skill_dir>/scripts/py.cmd" <script> ...` (PowerShell). It checks `$VIRTUAL_ENV` first, then `py -3`, `python`, `python3` (3.10+), and preserves exit codes. Below, `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"` and `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"`. See [`claude-adapter.md`](./claude-adapter.md#python-interpreter-py). Use full quoted paths from a product repo; `git -C "<config_dir>/skills"` for skill git state.
 
@@ -9,8 +9,8 @@ One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Lo
 - `PE discover` — list existing plans.
 - `PE init <plan_or_slug> [--parent <master> --milestone N]` — register a plan (child of a master roadmap with `--parent`).
 - `PE status [<slug>]` — ONE plan (bare = active). `PE plan-status [--state S] [--all] [--json] [--strict]` (aliases `plans`, `portfolio`) — ALL plans.
-- `PE next [<slug>]` — active milestone checklist and verifiers only.
-- `PE verify <slug> --command "<cmd>" [--timeout 180]` — run verifier (exit 124 on timeout).
+- `PE next [<slug>]` — active milestone checklist, its verifier, and ready-to-run `verify`/`advance`/`retrospective` commands.
+- `PE verify <slug> [--milestone N] [--command "<cmd>"] [--timeout 180]` — run the milestone's `Verifier:` line (default: active milestone; exit 124 on timeout) and record the result. `advance` writes that record into the commit: the command with `(exit 0)`, `FAILED (exit N)`, or `not run`.
 - `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — mark milestone done, emit commit snippet; never commit before it.
 - `PE retrospective <slug> --milestone N --grade A --cid <id> --steps N --retries R --tri "5,5,5,5" --hypotheses 1 --went-well ... --went-wrong "<what>|none" --better "<improved approach>" --learn ... --skill-learn ... --tool-gap ...` — 4-D telemetry; run after `advance`, sequentially.
 - `PE retro-history trend|show|issues|record|corrective|close` — ledger; `record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings ...] [--practices ...] [--metrics tag=val/total]`; `corrective --tag T --action "<d>"`; `retro-history close --tag T` (needs `clean_streak >= 2`; recurrences become `regressed`).
@@ -22,11 +22,11 @@ One line per command; flags are the common ones. Exact flags: `<cmd> --help`. Lo
 ## 2. Diagnostics (`DG`)
 
 - `DG tests <modules...>` — unittest with 180s guard.
-- `DG ci --path . --fast [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `ci --init [--force]` · `ci --linux [--backend auto|wsl|docker]`.
+- `DG ci --path . --checks [--base <ref>]` · `--fast [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `ci --init [--force]` · `ci --linux [--backend auto|wsl|docker]`.
 - `DG audit --path <files...> --max-lines 350 --max-fn-lines 40` — modularity audit before tests.
 - `DG scan --path <paths...>` — polyglot defect scan.
 - `DG arch-map --path . [--symbol N | --dependents F] [--json]` — architecture, symbols, reverse imports.
-- `DG regress-audit [<branch>] [<base>] --root . [--test-cmd ...] [--no-tests] [--timeout 900] [--json]` — exit 0/1/2.
+- `DG regress-audit [<branch>] [<base>] --root . [--test-cmd ...] [--no-tests] [--uncommitted] [--timeout 900] [--json]` — exit 0/1/2.
 - `DG observations list|resolve|confirm --path .` (uses `--path`, not `--root`); `resolve --id OBS-NNN --resolution "<s>" [--commit --plan --milestone --base-commit]`; `confirm --id OBS-NNN [--note ...]`.
 - `DG transcript-audit --cids <id...> [--json] [--brain-dir D]` — steps, failures, repeats (8-char prefixes ok).
 - `DG debug-retro --plan <slug> --cid <id> --symptom "<s>" --cause "<c>" --status verified|unconfirmed`.

@@ -1,0 +1,118 @@
+{
+  "retrospectives": {
+    "ci_parity_and_tiers_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Chrome --hide-scrollbars affects the live page but not SVG images, so capture tests must not use it"
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 19,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py": 4
+      },
+      "went_well": [
+        "Forced scrollbars reproduced the CI-only failure on macOS before any edit"
+      ],
+      "went_wrong": []
+    },
+    "ci_parity_and_tiers_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 19,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Test failed without the fix (4 content-box cases) and passed with it."
+      ],
+      "went_wrong": []
+    },
+    "ci_parity_and_tiers_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Workflow run lines contain quoted expressions with spaces; strip quoted text before splitting them"
+      ],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 20,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "token_efficiency": 3
+      },
+      "went_well": [
+        "A temporary git index turned uncommitted files into a commit id, so no check in regress_checks.py had to change"
+      ],
+      "went_wrong": [
+        "The new parity test split a quoted GitHub expression on spaces and failed once; full CI was started before the targeted tests were read | Better: Read the targeted test result before starting the full run"
+      ]
+    },
+    "ci_parity_and_tiers_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "regress-audit uses the first command in AGENTS.md section 4 as the repo tests, so ci --fast must stay first"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 19,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "advance ran the new Checks on its own milestone; the last-run record survives a commit and plan edits"
+      ],
+      "went_wrong": [
+        "The new AGENTS.md command order made regress-audit pick ci --checks, which runs no tests, as the repo test command | Better: Before editing a doc section, search for code that parses it; a guard test now covers this one"
+      ]
+    },
+    "ci_parity_and_tiers_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A trailing echo hides a background verifier exit code"
+      ],
+      "milestone_index": 5,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Docs edits need test_token_baseline, which the Checks tier does not run"
+      ],
+      "steps": 37,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "ci --checks does not include the token budget"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Origin tracing and push status verified with real rebase, am and a fake gh"
+      ],
+      "went_wrong": [
+        "Read exit 0 from a trailing echo as a pass and advanced on a failed full run; M4 docs had exceeded the token budget | Better: Let the verifier own the exit code and chain advance with set -e; run test_token_baseline when skill docs change"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "ci_parity_and_tiers_backlog"
+}

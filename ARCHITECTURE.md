@@ -8,12 +8,12 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 96 | 15308 |
-| `frontier-architect` | 34 | 5503 |
+| `system-diagnostics` | 102 | 15943 |
+| `frontier-architect` | 37 | 5791 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
 
-Largest scripts (budget: 350 warn, 500 hard): `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `frontier-architect/scripts/plan_telemetry.py` 337, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335, `system-diagnostics/scripts/observation_store.py` 331, `system-diagnostics/scripts/cross_module_rules.py` 330.
+Largest scripts (budget: 350 warn, 500 hard): `frontier-architect/scripts/plan_telemetry.py` 344, `system-diagnostics/scripts/cross_module_rules.py` 342, `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335, `system-diagnostics/scripts/observation_store.py` 331.
 
 `diagnose.py` subcommands (26): `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `observations`, `package-skill`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`.
 
@@ -57,8 +57,8 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 - **Browser / CDP:** `cdp_inspect.py` (335), `cdp_transport.py` (217), `cdp_runtime.py` (128), `cdp_viewport.py` (87), `audit_layout.js` (313), `audit_layout_extra.js` (102), `css_inspector.py` (161).
 - **Docker:** `docker_audit.py` (113).
 - **Surface / AST scanners:** `surface_scanners.py` (**359**), `surface_verifier.py` (342), `surface_contracts.py` (329), `surface_layout_checks.py` (81), `arch_mapper.py` (327), `cross_module_rules.py` (323), `ast_guard_rules.py` (65), `signature_drift_rules.py` (117).
-- **Defects, audit, probes:** `shadow_prober.py` (349), `defect_catalog.py` (346), `scaffold_templates.py` (198, *defect* templates, not connector templates), `static_auditor.py` (313), `probe_runner.py` (293) + `probes/camera_hardware.py`.
-- **Observation connector (M1-M5):** `observation_store.py` (257; `.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` (182) + `observation_cli_remote.py` (64), `observation_correlate.py` (93), `observation_routes.py` (123; wire contract v1), `observation_pull.py` (108), `observation_merge.py` (70), `observation_verify.py` (134; `verify-connector`), `observation_assets.py` (25) + `assets/hud_core.js`, `hud_picker.js`, `hud_recorder.js` (the HUD), `connector_templates_obs.py` (97), `connector_bridge_common.py` (40), `brief.py` (97) + `brief_sections.py` (146), `probe_history.py` (59; `.diagnostics/probe_last_run.json`). Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
+- **Defects, audit, probes:** `shadow_prober.py` (349), `defect_catalog.py` (346), `scaffold_templates.py` (198, *defect* templates, not connector templates), `static_auditor.py` (297), `function_length.py` (the one function-length counter, shared with `regress_checks.py`), `probe_runner.py` (293) + `probes/camera_hardware.py`.
+- **Observation connector (M1-M5):** `observation_store.py` (257; `.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` (182) + `observation_cli_remote.py` (64), `observation_correlate.py` (93), `observation_routes.py` (252; wire contract v1), `observation_token.py` (65; opt-in store token, `FRONTIER_OBS_REQUIRE_TOKEN=1`), `observation_pull.py` (108), `observation_merge.py` (70), `observation_verify.py` (134; `verify-connector`), `observation_assets.py` (41; `HUD_FILES` is the load order) + `assets/hud_*.js` (the HUD; `hud_styles.js` = panel CSS/markup, `hud_drawer_actions.js` = drawer buttons, `hud_links.js` = linking observations from the drawer and the dialog), `connector_templates_obs.py` (97), `connector_bridge_common.py` (40), `brief.py` (97) + `brief_sections.py` (146), `probe_history.py` (59; `.diagnostics/probe_last_run.json`). Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
 - **Runtime traces and connectors:** `trace_recorder.py` (282; `.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py` (63), `connector_scaffolder.py` (150; writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py` (24).
 - **Changelog, transcripts, PR text:** `changelog_manager.py` (278), `changelog_archive.py` (144), `pr_description.py` (153), `transcript_auditor.py` (345), `transcript_checks.py` (134), `debug_retro.py` (169), `skill_packager.py` (166).
 

@@ -26,6 +26,8 @@ VERIFIER_PREFIXES = (
     "python", "pytest", "npm", "cargo", "go test", "unittest",
     "node", "deno", "bun", "mvn", "gradle", "flutter", "dotnet", ".venv",
 )
+# Our launcher: `sh <dir>/py.sh` followed by a test runner. Other scripts run through it are not verifiers.
+_LAUNCHER_TEST_RE = re.compile(r"^sh\s+[\"']?\S*py\.sh[\"']?\s+(?:-m\s+(?:unittest|pytest)\b|\S*diagnose\.py[\"']?\s+(?:ci|tests|audit)\b)")
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 _VERIFIER_SUBHEADING_RE = re.compile(r"^#{3,6}\s+verif", re.IGNORECASE)
 
@@ -154,7 +156,7 @@ def _is_valid_verifier(line: str) -> bool:
         return False
     if "plan_engine.py" in line or ("<" in line and ">" in line):
         return False
-    return any(line.startswith(p) for p in VERIFIER_PREFIXES)
+    return any(line.startswith(p) for p in VERIFIER_PREFIXES) or bool(_LAUNCHER_TEST_RE.match(line))
 
 
 def _extract_verifiers(content: str) -> list[str]:

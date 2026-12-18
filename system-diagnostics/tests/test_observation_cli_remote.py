@@ -17,7 +17,7 @@ import observation_cli_remote as rem
 
 
 def ns(**kw):
-    base = dict(url=None, allow_remote=False, timeout=1.0, status=None, kind=None, json=False)
+    base = dict(url=None, allow_remote=False, timeout=1.0, token=None, status=None, kind=None, json=False)
     base.update(kw)
     return argparse.Namespace(**base)
 

@@ -50,6 +50,7 @@ Under Claude Code, `ask_question` is `AskUserQuestion` and `Model: 'flash'` rese
 
 - `diagnose.py scan` runs bug-class guards: `SILENT_SHAPE_SKIP`, `UNSAFE_IMWRITE_FILENAME` and `WIN_DSHOW_REGISTRY_ONLY_ENUM` (Python AST, `ast_guard_rules.py`) plus the `JS_*` runtime rules such as `JS_RAF_DPR_RESIZE` and `JS_VIDEO_SEEK_BEFORE_READY` (`js_guard_rules.py`). Findings carry dual-key IDs and persist to `.diagnostics/defect_catalog.json`.
 - `diagnose.py brief` appends a read-only SPIKEs section from `.frontier/spikes/*/state.json` (active, closed, promoted, stale past the timebox); a malformed ledger entry is skipped, and an empty ledger prints `no SPIKEs recorded`.
+- Opening an observation in the HUD dialog parks whatever was unsaved there; Save or Cancel brings it back. It survives a reload, except queued screenshots (the status line says how many were lost).
 - HUD contract v1: `MAX_MESSAGE=4000` characters per observation message and a `traces[]` array of timelines (`PATCH` `add_trace`, deduped by `recording_id`); see `observation-connector-contract.md`.
 
 ## Privacy

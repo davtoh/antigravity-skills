@@ -14,9 +14,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from commit_hint_gate import regress_tag, tag_note
+from commit_hint_gate import gate_notes, regress_result
+from push_status import push_status, render
 
 _MAX_TITLE = 60
+_TITLE_PLACEHOLDER = "<imperative description: pass --title>"
 _IGNORED = (".diagnostics/", ".frontier/", ".refactor/", "__pycache__/")
 
 
@@ -69,15 +71,9 @@ def _plan_title(root: Path, plan_ref: str) -> str:
     return ""
 
 
-def infer_title(changes: list[tuple[str, str]], root: Path, plan_ref: str) -> str:
-    """Zero-input subject: the plan title when one is touched, else ``update <file stems>``."""
-    if plan_ref != "n/a" and (t := _plan_title(root, plan_ref)):
-        return t
-    if all(_is_plan_file(p) for _, p in changes):
-        changes = [(s, p) for s, p in changes if p in _plan_candidates(changes)] or changes
-    stems = [Path(p).stem for _, p in changes if not p.endswith(".md") or len(changes) == 1]
-    stems = list(dict.fromkeys(stems or [Path(p).stem for _, p in changes]))
-    return "update " + ", ".join(stems[:3]) + (f" and {len(stems) - 3} more" if len(stems) > 3 else "")
+def infer_title(root: Path, plan_ref: str) -> str:
+    """Zero-input subject: the touched plan's title, or '' (file names make a poor subject, so ``--title`` is asked for)."""
+    return _plan_title(root, plan_ref) if plan_ref != "n/a" else ""
 
 
 def infer_verify(changes: list[tuple[str, str]], root: Path) -> str:
@@ -101,7 +97,7 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     ctype, scope = infer_type_scope(changes, plan_ref)
     stem = Path(plan_ref).stem
     label = f"[{stem}] " if plan_ref != "n/a" and stem != scope else ""
-    subject = f"{ctype}({scope}): {label}{title or infer_title(changes, root, plan_ref)}"
+    subject = f"{ctype}({scope}): {label}{title or infer_title(root, plan_ref) or _TITLE_PLACEHOLDER}"
     body = [why.strip(), ""] if why and why.strip() else []
     return "\n".join([subject, ""] + body + [f"Verification: {verify or infer_verify(changes, root)}"])
 
@@ -179,18 +175,23 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
     root = Path(args.root).resolve()
+    if not args.title and not infer_title(root, _plan_ref(changes, args.plan, root)):
+        print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
+        return 2
     message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
     hint = message if getattr(args, "message_only", False) else build_hint(message)
-    tag = None if getattr(args, "no_regress", False) else regress_tag(root)
+    tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
+    github = push_status(root)
     if args.json:
-        print(json.dumps({"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag}, indent=2))
+        print(json.dumps({"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag, "regress_findings": findings, "github_ci": github}, indent=2))
     else:
         print(hint)
         if not args.verify:
             print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
         print("# " + next_step(_plan_ref(changes, args.plan, root)), file=sys.stderr)
-        if tag:
-            print(tag_note(tag), file=sys.stderr)
+        notes = (gate_notes(root, tag, findings) if tag else []) + [f"# {line}" for line in render(github)]
+        for note in notes:
+            print(note, file=sys.stderr)
     if getattr(args, "copy", False):
         from pr_description import copy_to_clipboard
         ok = copy_to_clipboard(message if getattr(args, "message_only", False) else _heredoc(message))

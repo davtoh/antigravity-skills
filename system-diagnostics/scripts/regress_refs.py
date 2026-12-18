@@ -6,8 +6,11 @@ Defaults: HEAD vs ``git merge-base HEAD main`` (falling back to ``origin/main``,
 Never guesses silently: failures return ``{"error": <code>, "message": ...}`` (CLI maps them to exit 2).
 """
 
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +18,10 @@ MAIN_CANDIDATES = ("main", "origin/main", "master", "origin/master")
 _PR_RE = re.compile(r"^(?:#|pr-?)?(\d+)$|/pull/(\d+)", re.IGNORECASE)
 
 
-def git(root: Path, *args: str, timeout: int = 60) -> tuple[int, str]:
+def git(root: Path, *args: str, timeout: int = 60, env: dict[str, str] | None = None) -> tuple[int, str]:
     """Run git in ``root`` (no shell); return ``(exit_code, stdout)``; ``127`` when git is missing."""
     try:
-        res = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        res = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired):
         return 127, ""
     return res.returncode, res.stdout
@@ -37,6 +40,33 @@ def parse_pr_number(base: str) -> str | None:
     """Return the PR number when ``base`` looks like ``11``, ``#11``, ``pr-11`` or a ``/pull/11`` URL."""
     match = _PR_RE.search(base.strip())
     return (match.group(1) or match.group(2)) if match else None
+
+
+def snapshot_uncommitted(root: Path, head_sha: str) -> str | None:
+    """Commit id holding HEAD plus staged, unstaged and untracked (not ignored) files; ``None`` when git fails.
+
+    Built through a temporary index, so the user's index, branch and files stay as they are. The commit is on no
+    branch, and git garbage-collects it. Fixed author and dates: the same content always gives the same id.
+    """
+    rc, index = git(root, "rev-parse", "--git-path", "index")
+    if rc != 0:
+        return None
+    with tempfile.TemporaryDirectory(prefix="regress_index_") as tmp:
+        real, copy = root / index.strip(), Path(tmp) / "index"
+        if real.is_file():
+            shutil.copy2(real, copy)  # keeps the index time: git compares it with file times to spot edits made in the same second
+        env = {**os.environ, "GIT_INDEX_FILE": str(copy)}
+        for role in ("AUTHOR", "COMMITTER"):
+            env.update({f"GIT_{role}_NAME": "regress-audit", f"GIT_{role}_EMAIL": "regress-audit@localhost", f"GIT_{role}_DATE": "2000-01-01T00:00:00Z"})
+        if git(root, "add", "-A", env=env)[0] != 0:
+            return None
+        rc, tree = git(root, "write-tree", env=env)
+        if rc != 0:
+            return None
+        if tree == git(root, "rev-parse", f"{head_sha}^{{tree}}")[1]:
+            return head_sha
+        rc, sha = git(root, "commit-tree", tree.strip(), "-p", head_sha, "-m", "regress-audit snapshot", env=env)
+    return sha.strip() if rc == 0 and sha.strip() else None
 
 
 def _resolve_pr(root: Path, number: str, head_sha: str) -> dict[str, Any]:
@@ -65,11 +95,13 @@ def _default_base(root: Path, head_sha: str) -> dict[str, Any]:
     return _err("no-base", "no main/master branch found to merge-base against; pass <base> explicitly")
 
 
-def resolve_refs(root: Path, branch: str | None = None, base: str | None = None) -> dict[str, Any]:
-    """Resolve the head/base pair. Success keys: head_sha, head_name, base_sha, base_source."""
+def resolve_refs(root: Path, branch: str | None = None, base: str | None = None, uncommitted: bool = False) -> dict[str, Any]:
+    """Resolve the head/base pair. Success keys: head_sha, head_name, uncommitted (head is a snapshot), base_sha, base_source."""
     rc, _ = git(root, "rev-parse", "--git-dir")
     if rc != 0:
         return _err("not-a-repo", f"{root} is not a git repository (or git is unavailable)")
+    if uncommitted and branch not in (None, "HEAD"):
+        return _err("bad-head", f"--uncommitted reads the checked-out files, so it cannot audit '{branch}'; use HEAD")
     head_sha = rev_parse(root, branch or "HEAD")
     if not head_sha:
         return _err("bad-head", f"cannot resolve branch/ref '{branch or 'HEAD'}'")
@@ -85,4 +117,11 @@ def resolve_refs(root: Path, branch: str | None = None, base: str | None = None)
         picked = _default_base(root, head_sha)
     if "error" in picked:
         return picked
-    return {"head_sha": head_sha, "head_name": head_name, **picked}
+    from_files = False
+    if uncommitted:
+        snapshot = snapshot_uncommitted(root, head_sha)
+        if not snapshot:
+            return _err("snapshot-failed", "git could not snapshot the uncommitted files")
+        if snapshot != head_sha:
+            head_sha, head_name, from_files = snapshot, f"{head_name} + uncommitted files", True
+    return {"head_sha": head_sha, "head_name": head_name, "uncommitted": from_files, **picked}

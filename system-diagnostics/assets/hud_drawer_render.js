@@ -106,23 +106,46 @@ H.drawerUi = {
     h += '<div class="fh-chips">';
     for (i = 0; i < els.length; i++) {
       h += '<span class="fh-chip" title="' + H.htmlEsc(els[i].selector) + '"><span class="fh-chip-label">' + H.htmlEsc(els[i].selector) + '</span>';
-      if (open) h += '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-el" data-id="' + H.htmlEsc(it.id) + '" data-idx="' + i + '">x</button>';
+      if (open) h += '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-el" data-id="' + H.htmlEsc(it.id) + '" data-idx="' + i + '" title="Remove this element from ' + H.htmlEsc(it.id) + '">x</button>';
       h += '</span>';
     }
     return h + '</div>';
   },
+  /* A stored capture reason in plain words; the code stays in parentheses for whoever debugs the capture. */
+  plainFailure: function (raw) {
+    var code = String(raw || 'unknown').replace(/^attempt1: /, '').replace(/^(tier[1-5]|error): /, ''), i, known = [
+      [/svg_decode_failed/, 'the browser could not draw the copied page content'],
+      [/empty_png/, 'the picture was too large for the browser to save'],
+      [/serialize_empty/, 'the page has too many elements to copy'],
+      [/forbidden_target/, 'the image is on a private or local address, which the store does not download from'],
+      [/fetch_failed/, 'the store could not download the image'],
+      [/cors|taint|SecurityError/i, 'an image from another site does not allow copying'],
+      [/raster_failed/, 'an image, video or canvas could not be drawn'],
+      [/no_src/, 'the image has no address to load']];
+    for (i = 0; i < known.length; i++) if (known[i][0].test(code)) return known[i][1] + ' (' + code + ')';
+    return code === 'unknown' ? 'the reason was not recorded' : code;
+  },
+  /* OBS-018: how a shot was made, and what went wrong. Entries without a tier prefix are parts missing from a stored picture. */
+  shotHelp: function (s) {
+    var tiers = { 1: 'drawn directly from the page', 2: 'drawn after loading images from other sites again, with their permission',
+      3: 'the image was downloaded by the observation store', 4: 'photographed by the browser itself' };
+    var fails = Array.isArray(s.failures) ? s.failures : [], lost;
+    if (!s.path) return 'Shot ' + s.n + ', tier ' + s.tier + ': no image was saved, only this note. Reason: ' + H.drawerUi.plainFailure(s.capture_failed || fails[fails.length - 1]);
+    lost = fails.filter(function (f) { return /^(tainted|raster_failed) /.test(f); }).map(H.drawerUi.plainFailure);
+    return 'Shot ' + s.n + ', tier ' + s.tier + ': ' + (tiers[s.tier] || 'unknown method') + (lost.length ? '. Missing in the picture: ' + lost.join('; ') : '') + '. File: ' + s.path;
+  },
   /* OBS-007: one chip per shot (tier badge, thumbnail when captured in this tab, x to delete when the card is open). */
   renderShots: function (it, open) {
-    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, h = '';
+    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, help, h = '';
     if (!shots.length) return '';
     h += '<div class="fh-chips" data-da="shots">';
     for (i = 0; i < shots.length; i++) {
-      s = shots[i]; n = H.htmlEsc(String(s.n));
-      h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '" title="' + H.htmlEsc(s.path || s.capture_failed || 'placeholder') + '">' +
-        '<span class="fh-chip" data-da="shot-tier" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
+      s = shots[i]; n = H.htmlEsc(String(s.n)); help = H.htmlEsc(H.drawerUi.shotHelp(s));
+      h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '" title="' + help + '">' +
+        '<span class="fh-chip" data-da="shot-tier" tabindex="0" role="note" aria-label="' + help + '" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
         (thumbs[s.n] ? '<img data-da="shot-thumb" alt="Shot ' + n + '" src="' + H.htmlEsc(thumbs[s.n]) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
         '<span class="fh-chip-label">Shot ' + n + (s.path ? '' : ' (no image)') + '</span>' +
-        (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-shot" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="Delete shot ' + n + '">x</button>' : '') + '</span>';
+        (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-shot" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="Delete shot ' + n + '">x</button>' : '') + '</span><span class="fh-shot-help" data-da="shot-help" aria-hidden="true">' + help + '</span>';
     }
     return h + '</div>';
   },
@@ -132,7 +155,7 @@ H.drawerUi = {
       for (j = 0; j < trs.length; j++) {
         t = trs[j];
         th += '<span class="fh-chip" data-da="trace-chip" title="' + H.htmlEsc(t.recording_id + ' (' + t.count + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(t.recording_id) + ' (' + t.count + ')</span>' +
-          (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(t.recording_id) + '">x</button>' : '') + '</span>';
+          (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(t.recording_id) + '" title="Remove this trace from ' + H.htmlEsc(it.id) + '">x</button>' : '') + '</span>';
       }
       return '<div class="fh-chips">' + th + '</div>';
     }
@@ -140,7 +163,7 @@ H.drawerUi = {
     var cnt = (it && typeof it.trace_count === 'number') ? it.trace_count : tl.length;
     if (!rid && !w && !cnt) return '';
     var label = rid || 'trace';
-    var rm = (open && rid) ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(rid) + '">x</button>' : '';
+    var rm = (open && rid) ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(rid) + '" title="Remove this trace from ' + H.htmlEsc(it.id) + '">x</button>' : '';
     return '<div class="fh-chips"><span class="fh-chip" data-da="trace-chip" title="' +
       H.htmlEsc(label + ' (' + cnt + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(label) + ' (' + cnt + ')</span>' + rm + '</span></div>';
   },
@@ -149,28 +172,15 @@ H.drawerUi = {
     if (rels.length) {
       h += '<div class="fh-chips">';
       for (i = 0; i < rels.length; i++) {
-        h += '<span class="fh-chip fh-chip-link" data-da="jump-rel" data-id="' + H.htmlEsc(rels[i]) + '">' + H.htmlEsc(rels[i]);
-        if (open) h += ' <button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="unlink-rel" data-id="' + H.htmlEsc(it.id) + '" data-rel="' + H.htmlEsc(rels[i]) + '">x</button>';
+        h += '<span class="fh-chip fh-chip-link" data-da="jump-rel" data-id="' + H.htmlEsc(rels[i]) + '" title="Go to ' + H.htmlEsc(rels[i]) + '">' + H.htmlEsc(rels[i]);
+        if (open) h += ' <button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="unlink-rel" data-id="' + H.htmlEsc(it.id) + '" data-rel="' + H.htmlEsc(rels[i]) + '" title="Remove the link to ' + H.htmlEsc(rels[i]) + '">x</button>';
         h += '</span>';
       }
       h += '</div>';
     }
     if (open) {
       var listId = 'fh-rel-list-' + String(it.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
-      var seen = {}, opts = [], cands = Array.isArray(allItems) ? allItems.slice() : [];
-      seen[String(it.id || '').toUpperCase()] = 1;
-      for (i = 0; i < rels.length; i++) seen[String(rels[i] || '').toUpperCase()] = 1;
-      cands.sort(function (a, b) { return H.drawerUi.obsNum(b.id) - H.drawerUi.obsNum(a.id); });
-      for (i = 0; i < cands.length && opts.length < 25; i++) {
-        var cid = String((cands[i] && cands[i].id) || '').toUpperCase();
-        if (!cid || seen[cid]) continue;
-        seen[cid] = 1;
-        var sum = String((cands[i] && cands[i].message) || '').replace(/\s+/g, ' ').slice(0, 60);
-        opts.push('<option value="' + H.htmlEsc(cid) + '">' + H.htmlEsc(cid + (sum ? ': ' + sum : '')) + '</option>');
-      }
-      h += '<div class="fh-row"><input type="text" class="fh-input" data-da="rel-input" list="' + H.htmlEsc(listId) + '" placeholder="Link OBS-NNN..." style="min-height:0;width:auto;flex:1;padding:4px 6px">' +
-        '<datalist id="' + H.htmlEsc(listId) + '" data-da="rel-datalist">' + opts.join('') + '</datalist>' +
-        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button></div>' +
+      h += H.linkFieldHtml('da', it.id, listId, H.linkOptions(allItems, [it.id].concat(rels))) +
         '<div class="fh-muted" data-da="rel-preview"></div>';
     }
     return h;
@@ -192,8 +202,8 @@ H.drawerUi = {
     if (badges.length) h += '<div class="fh-chips" data-da="provenance">' + badges.join('') + '</div>';
     if (it.status === 'resolved') {
       h += '<div class="fh-row" data-da="resolve-actions">' +
-        '<button type="button" class="fh-btn active" data-da="confirm" data-id="' + idEsc + '">Confirm</button>' +
-        '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '">Reopen</button></div>';
+        '<button type="button" class="fh-btn active" data-da="confirm" data-id="' + idEsc + '" title="Confirm that the fix works">Confirm</button>' +
+        '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '" title="Put it back in the open list">Reopen</button></div>';
     }
     return h;
   },
@@ -210,6 +220,7 @@ H.drawerUi = {
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
     h += H.drawerUi.renderShots(it, open);
+    h += H.upShotsBox(it.id);
     h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
@@ -221,18 +232,18 @@ H.drawerUi = {
       h += '<textarea class="fh-input" data-da="msg" style="min-height:54px">' + H.htmlEsc(curMsg) + '</textarea>';
       h += '<div class="fh-muted" data-da="msg-count" style="text-align:right">' + H.htmlEsc(H.drawerUi.countText(curMsg)) + '</div>';
       h += '<div class="fh-row">';
-      h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '">' + (dirty ? 'Save *' : 'Save') + '</button>';
-      h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '">Open</button>';
+      h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '" title="Save the kind and message edited here">' + (dirty ? 'Save *' : 'Save') + '</button>';
+      h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '" title="Edit ' + idEsc + ' in the Debug Observation dialog">Open</button>';
       h += H.cardAttachMenu(it.id);
-      h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '">Attach Trace</button>';
+      h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '" title="Attach what you recorded with Record in the dialog">Attach Trace</button>';
       h += closed
-        ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '">Reopen</button>'
-        : '<button type="button" class="fh-btn" data-da="dismiss" data-id="' + idEsc + '">Dismiss</button>';
+        ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '" title="Put it back in the open list">Reopen</button>'
+        : '<button type="button" class="fh-btn" data-da="dismiss" data-id="' + idEsc + '" title="Close without a fix: it stays stored and can be reopened">Dismiss</button>';
       if (state.confirmDeleteId === it.id) {
-        h += '<button type="button" class="fh-btn danger" data-da="delete-confirm" data-id="' + idEsc + '">Confirm Delete</button>';
-        h += '<button type="button" class="fh-btn" data-da="delete-cancel" data-id="' + idEsc + '">Cancel</button>';
+        h += '<button type="button" class="fh-btn danger" data-da="delete-confirm" data-id="' + idEsc + '" title="Delete ' + idEsc + ' and its screenshots: this cannot be undone">Confirm Delete</button>';
+        h += '<button type="button" class="fh-btn" data-da="delete-cancel" data-id="' + idEsc + '" title="Keep ' + idEsc + '">Cancel</button>';
       } else {
-        h += '<button type="button" class="fh-btn danger" data-da="delete" data-id="' + idEsc + '">Delete</button>';
+        h += '<button type="button" class="fh-btn danger" data-da="delete" data-id="' + idEsc + '" title="Delete for good: asks you to confirm first">Delete</button>';
       }
       h += '</div>';
     }

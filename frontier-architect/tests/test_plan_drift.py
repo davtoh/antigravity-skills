@@ -51,13 +51,13 @@ class TestSuggestedCommit(unittest.TestCase):
         self.assertEqual(plan_commit_hint.build_commit_suggestion(ps, 1),
                          'git commit -m "feat(formalized-spike-lifecycle): [M1/3] core a.py ledger"')
         trailers = plan_commit_hint.build_commit_trailers(ps, 1)
-        self.assertEqual(trailers, ["Verification: plan_engine.py verify formalized_spike_lifecycle_plan (exit 0)",
+        self.assertEqual(trailers, ["Verification: not run",
                                     "Plan-Milestone: formalized_spike_lifecycle_plan#1"])
 
     def test_heredoc_is_one_unindented_paste_unit_without_placeholders_or_coauthor(self) -> None:
         ps = {"slug": "s", "plan_path": ".TODO/s.md", "total_milestones": 2}
-        parsed = {"milestones": [{"index": 2, "tasks": [{"text": "**a/b.py**: add `x`"}]}], "verification_commands": ["python -m unittest"]}
-        ctx = plan_commit_hint.milestone_commit_context(parsed, "s", "Why it changed.")
+        ps["milestones"] = [{"index": 2, "title": "Do it", "tasks": [{"text": "**a/b.py**: add `x`"}]}]
+        ctx = plan_commit_hint.milestone_commit_context({"command": "python -m unittest", "exit_code": 0}, "Why it changed.")
         out = plan_commit_hint.with_trailers('git commit -m "feat(s): do it"', ps, 2, ctx)
         self.assertEqual(out.splitlines()[0], "git commit -F - <<'EOF'")
         self.assertEqual(out.splitlines()[-1], "EOF")
@@ -65,7 +65,7 @@ class TestSuggestedCommit(unittest.TestCase):
         self.assertIn("\n\nWhy it changed.\n\n", out)
         self.assertEqual(plan_commit_hint.with_subject_first(out), "feat(s): do it\n\n" + out)
         self.assertEqual(plan_commit_hint.with_subject_first("(Already committed as abc)"), "(Already committed as abc)")
-        self.assertIn("\nVerification: python -m unittest\n", out)
+        self.assertIn("\nVerification: python -m unittest (exit 0)\n", out)
         self.assertFalse(any(ln.startswith(" ") for ln in out.splitlines()))
         for bad in ("<", "Co-Authored-By", "Commit body"):
             self.assertNotIn(bad, out.replace("<<'EOF'", ""))

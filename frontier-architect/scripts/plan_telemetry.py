@@ -165,15 +165,22 @@ def _build_retrospective_entry(
 def _resolve_cid_telemetry(
     args: argparse.Namespace, steps: int | None, retries: int | None
 ) -> tuple[int | None, int | None, str | None]:
-    """Populate steps/retries (preferring empirical --cid transcript counts) and canonicalize short CIDs."""
+    """Populate steps/retries from --cid, else from the running session, and canonicalize short CIDs.
+
+    An explicit --cid replaces the given counts; the running session only fills the missing ones.
+    """
     cid = getattr(args, "cid", None)
+    inferred = not cid and steps is None
+    if inferred:
+        from plan_sessions import current_session
+        cid = current_session()[1]
     if not cid:
         return steps, retries, None
     from plan_digest import audit_single_cid
     if row := audit_single_cid(cid, getattr(args, "brain_dir", None)):
         cid = str(row.get("cid") or cid)
         steps = row["steps"]
-        retries = row["total_failures"]
+        retries = retries if inferred and retries is not None else row["total_failures"]
     return steps, retries, cid
 
 

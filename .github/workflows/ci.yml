@@ -3,8 +3,7 @@ name: Skills CI
 on:
   push:
     branches: [main, "feature/**"]
-  pull_request:
-    branches: [main]
+  pull_request: # every base branch, so stacked PRs get the regress-audit step too
   workflow_dispatch:
 
 concurrency:

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import regress_checks as checks
+import regress_origin as origin
 import regress_profile as profile_mod
 import regress_refs as refs
 import regress_worktree as wt
@@ -26,6 +27,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--root", "--path", default=".", help="Repository root (default: .)")
     p.add_argument("--test-cmd", default=None, help="Override the discovered test command (shell-split)")
     p.add_argument("--no-tests", action="store_true", help="Skip running tests on both refs")
+    p.add_argument("--uncommitted", action="store_true", help="Audit HEAD plus staged, unstaged and untracked files (default: committed code only)")
     p.add_argument("--timeout", type=int, default=900, help="Per-ref test timeout in seconds (default: 900)")
     p.add_argument("--json", action="store_true", help="Output the full JSON document")
 
@@ -87,11 +89,13 @@ def build_report(root: Path, resolved: dict[str, Any], args: argparse.Namespace)
     skill_checks += checks.contract_diff(root, base, head, prof["skills"], prof["profile"], head_files)
     budget_rows, budget_found = checks.budget_delta(root, base, head, changed)
     command, tests, test_found = _test_section(root, resolved, args)
+    findings = test_found + [f for f in skill_checks if f.get("status") != "N/A"] + budget_found
+    origin.add_origins(root, resolved, findings)
     return {
         "refs": resolved, "profile": prof, "changed_units": units, "dirty_tree": wt.is_dirty(root),
         "test_command": command, "tests": tests, "budget": budget_rows,
         "not_applicable": [f for f in skill_checks if f.get("status") == "N/A"],
-        "findings": test_found + [f for f in skill_checks if f.get("status") != "N/A"] + budget_found,
+        "findings": findings,
     }
 
 
@@ -104,19 +108,19 @@ def render_markdown(report: dict[str, Any]) -> str:
     ]
     for item in report["not_applicable"]:
         lines.append(f"- N/A (not a pass): {item['check']}: {item['reason']}")
-    lines += ["", "| Severity | Check | Skill | Kind | Evidence | Detail |", "| :-- | :-- | :-- | :-- | :-- | :-- |"]
+    lines += ["", "| Severity | Id | Check | Skill | Evidence | Detail | Introduced by |", "| :-- | :-- | :-- | :-- | :-- | :-- | :-- |"]
     order = {"high": 0, "medium": 1, "low": 2, "info": 3}
     for f in sorted(report["findings"], key=lambda f: (order.get(f["severity"], 9), f["id"])):
         ev = f["evidence"]
-        lines.append(f"| {f['severity']} | {f['check']} | {f['skill']} | {f['kind']} | {ev['file']}:{ev['line']} @{ev['ref'][:10]} | {f['detail']} |")
+        lines.append(f"| {f['severity']} | {f['id']} | {f['check']} | {f['skill']} | {ev['file']}:{ev['line']} @{ev['ref'][:10]} | {f['detail']} | {origin.label(f)} |")
     if not report["findings"]:
-        lines.append("| - | - | - | none | - | no findings |")
+        lines.append("| - | none | - | - | - | no findings | - |")
     return "\n".join(lines)
 
 
 def cmd_regress_audit(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
-    resolved = refs.resolve_refs(root, args.branch, args.base)
+    resolved = refs.resolve_refs(root, args.branch, args.base, getattr(args, "uncommitted", False))
     if "error" in resolved:
         print(json.dumps(resolved) if args.json else f"[regress-audit] {resolved['message']}", file=sys.stderr if not args.json else sys.stdout)
         return 2

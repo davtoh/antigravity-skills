@@ -27,11 +27,14 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_backlog import add_backlog_args, init_backlog
+from plan_checks import print_tier_notes, run_checks
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
-from plan_digest import cmd_digest, register_digest_parser, write_learning_scaffold
+from plan_commit_hint import advance_commit_context
+from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
+from plan_milestone_verify import print_ready_commands, resolve_command
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
 from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
@@ -102,6 +105,8 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
         print(f"[plan_engine] DUPLICATE MILESTONE WARNING: Milestone(s) {dupes} declared multiple times in {ps['plan_path']}.")
     if port_msg := _check_plan_portability(raw_text):
         print(port_msg)
+    from plan_missing import init_commit_hint
+    print(init_commit_hint(ps))
     return 0
 
 
@@ -109,7 +114,8 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
     """Emit formatted status report or machine-readable JSON."""
     plan_p = resolve_plan_path(root, args.plan)
     if not plan_p:
-        print("[plan_engine] No active or discovered plan. Run 'plan_engine.py init <path>' first.")
+        from plan_missing import missing_plan_message
+        print(missing_plan_message(root, args.plan) or "[plan_engine] No active or discovered plan. Run 'plan_engine.py init <path>' first.")
         return 1
     ws, ps = bootstrap_plan(root, plan_p)
     reconcile_pending_commits(root, ps)
@@ -154,8 +160,8 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
         print("[plan_engine] No plan resolved. Run 'init' first.")
         return 1
     _ws, ps = bootstrap_plan(root, plan_p)
-    parsed = parse_plan_markdown(plan_p.read_text(encoding="utf-8"))
-    active_idx = ps["active_milestone_index"]
+    content = plan_p.read_text(encoding="utf-8")
+    parsed, active_idx = parse_plan_markdown(content), ps["active_milestone_index"]
     target_m = next((m for m in parsed["milestones"] if m["index"] == active_idx), None)
     prior_learns, prior_gaps = get_prior_learn_candidates(root, ps["slug"]), get_prior_tool_gaps(root, ps["slug"])
 
@@ -169,6 +175,7 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
             if p := ps.get("parent_plan"):
                 from plan_handoff import parent_handoff; print("\n".join(parent_handoff(root, p)))  # noqa: E702
         return 0
+    parsed["verification_commands"] = [c for c in [resolve_command(root, ps["slug"], content, active_idx)] if c]
     if args.json:
         print(json.dumps({"milestone": target_m, "verifiers": parsed["verification_commands"], "prior_learn_candidates": prior_learns, "prior_tool_gaps": prior_gaps}, indent=2))
         return 0
@@ -183,6 +190,7 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     else:
         print_master_gate(ps, active_idx, target_m.get("child_plan"), tasks=target_m.get("tasks"))
     print_milestone_body(target_m, parsed, prior_learns, prior_gaps)
+    print_ready_commands(root, ps["slug"], active_idx)
     if warns := milestone_warnings(root, parsed, active_idx):
         print("\n" + "\n".join(warns))
     return 0
@@ -198,6 +206,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
 
+    checks = run_checks(root)  # before any state changes: the record checks compare the plan with its exported ledger
     patched = patch_milestone_checkboxes(plan_p, target_idx)
     code_changes, is_git = _get_working_tree_code_changes(root)
     base_sha = get_git_sha(root)
@@ -227,10 +236,9 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False) if (ps["status"] == "completed" or ps.get("child_plans")) else None
     parent_synced = _auto_sync_parent(root, ps, sha, now_iso, getattr(args, "no_sync_parent", False))
     if ps["status"] == "completed":
-        from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    from plan_commit_hint import milestone_commit_context
-    commit_ctx = milestone_commit_context(parse_plan_markdown(plan_p.read_text(encoding="utf-8")), ps["slug"], getattr(args, "note", None))
+    print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
+    commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=has_code_diff)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
@@ -268,6 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_look.add_argument("query", help="Search term, slug, or commit SHA")
     p_ver = sub.add_parser("verify", parents=[plan_parent], help="Run plan verification baseline")
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
+    p_ver.add_argument("--milestone", type=int, default=None, help="Milestone to verify (default: the active one)")
     p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
     register_digest_parser(sub, plan_parent)
     for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser):
