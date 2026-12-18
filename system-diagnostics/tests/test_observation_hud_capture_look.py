@@ -8,6 +8,7 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 
+from _cdp_page import stop_servers
 from test_observation_hud_capture import _chrome_available, _Handler, decode_gray
 from test_observation_hud_capture_xml import HudPageMixin
 
@@ -145,8 +146,7 @@ class HudCaptureFonts(HudPageMixin, unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
-        cls.far.shutdown()
-        cls.far.server_close()
+        stop_servers(cls.far)
 
     def setUp(self):
         _FontHandler.asked = []

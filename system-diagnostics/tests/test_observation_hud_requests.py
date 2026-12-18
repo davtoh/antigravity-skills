@@ -5,21 +5,19 @@ Runs the real bundle in headless Chrome; `window.fetch` is replaced by an in-pag
 observation and screenshot routes before the bundle loads, so H.req and the recorder both go through it. Skips without Chrome.
 """
 import asyncio
-import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import observation_assets  # noqa: E402
+from _cdp_page import run_on_page, stop_servers  # noqa: E402
 from cdp_chrome import find_chrome_executable  # noqa: E402
-from cdp_transport import CDPSession, connect_ws  # noqa: E402
 from test_observation_hud_capture import _chrome_available, _serve, wait_debug_port  # noqa: E402
 
 FAKE = r"""(() => {
@@ -86,21 +84,17 @@ class _HudPage(unittest.TestCase):
     def tearDownClass(cls):
         cls.proc.terminate()
         cls.proc.wait(timeout=15)
-        cls.main.shutdown()
+        stop_servers(cls.main)
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     def run_page(self, steps):
-        return asyncio.run(self._run(steps))
+        return run_on_page(self.port, self._run, steps)
 
-    async def _run(self, steps):
-        tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
-        self.cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
-        try:
-            await self.cdp.send("Page.enable")
-            await self.load()
-            return await steps(self)
-        finally:
-            await self.cdp.ws.close()
+    async def _run(self, cdp, steps):
+        self.cdp = cdp
+        await cdp.send("Page.enable")
+        await self.load()
+        return await steps(self)
 
     async def ev(self, expr):
         res = await self.cdp.send("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": True})
