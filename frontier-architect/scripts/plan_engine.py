@@ -230,7 +230,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
         from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
     from plan_commit_hint import milestone_commit_context
-    commit_ctx = milestone_commit_context(parse_plan_markdown(plan_p.read_text(encoding="utf-8")), ps["slug"], target_idx)
+    commit_ctx = milestone_commit_context(parse_plan_markdown(plan_p.read_text(encoding="utf-8")), ps["slug"], getattr(args, "note", None))
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
@@ -284,12 +284,12 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     arg_root = getattr(args, "root", None)
     repo_root = root or (arg_root.resolve() if arg_root is not None else get_repo_root())
     cmd = args.subcommand or "status"
-    if cmd in ("status", "next", "continue", "plan-status"):
+    if cmd not in ("discover", "lookup", "verify"):
         try:
-            from plan_ledger_export import hydrate_missing
-            hydrate_missing(repo_root)
-        except Exception as exc:  # hydration is best effort; status must still work
-            print(f"[plan_ledger_export] WARNING: hydrate skipped: {exc}", file=sys.stderr)
+            from plan_shared_results import restore_shared
+            restore_shared(repo_root)
+        except Exception as exc:  # restore is best effort; the command must still work
+            print(f"[plan_shared_results] WARNING: restore skipped: {exc}", file=sys.stderr)
 
     handlers = {
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,

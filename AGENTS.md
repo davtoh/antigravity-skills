@@ -79,16 +79,18 @@ sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/t
 
 ## 5. Commit Structure Convention
 
-Use **Structured Plan-Referencing Commits**:
+Short subject first; everything else only when it adds something git does not already store:
 ```
-<type>(<scope>): [<Plan Name> - <Tier/Slice>] <imperative description>
+<type>(<plan or skill>): [<tag>] <imperative description>
 
-- <bullet point of deliverable 1>
-- <bullet point of deliverable 2>
+<optional: why, when the subject does not say it>
 
-Plan: .TODO/<plan_file>.md#<section>
-Milestone Status: <Slice X of Y / Status>
 Verification: <exact command run>
+Plan-Milestone: <slug>#<n>      (only from `advance`)
 ```
 
-**Paste-ready contract:** both `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--message-only`, `--copy`, `--json`) emit one `git commit -F - <<'EOF' ... EOF` heredoc with no indentation or prose inside, and work with zero arguments (title, bullets, `Verification:` are inferred from the plan or the diff). Echo the block verbatim; never re-author it. `Co-Authored-By` is not engine output: the harness adds it where it applies (Claude yes, Gemini no). Subjects carry a bracket tag: `[M<i>/<n>]` from `advance` (scope already names the plan), `[<plan stem>]` from `commit-hint`. `commit-hint` also prints a `Next:` line on stderr (`/frontier-architect continue <slug>` for plan work, a register/retro nudge otherwise).
+- **No file lists and no copied plan text:** git records the files (`git show --stat`), the plan records the tasks.
+- **The subject alone is a valid commit:** `[M<i>/<n>]` is enough for `plan_commit_resolve.resolve_sha` to find the milestone's commit.
+- **Tags:** `[M<i>/<n>]` from `advance` (scope names the plan); `[<plan stem>]` from `commit-hint` when code and a plan changed together; none when no plan applies. Plan-only changes are `docs(<plan>)`.
+
+**Paste-ready contract:** both `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--why`, `--message-only`, `--copy`, `--json`) print the short message on its own line, then one `git commit -F - <<'EOF' ... EOF` heredoc with no indentation or prose inside. Both work with zero arguments; `advance --note` / `commit-hint --why` fill the reason. Echo both verbatim so the user can copy either; never re-author them. `Co-Authored-By` is not engine output: the harness adds it where it applies (Claude yes, Gemini no). `commit-hint` also prints a `Next:` line on stderr (`/frontier-architect continue <slug>` for plan work, a register/retro nudge otherwise).

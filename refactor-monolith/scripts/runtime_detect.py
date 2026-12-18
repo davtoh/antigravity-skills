@@ -52,19 +52,29 @@ def auto_detect_container() -> str:
         pass
     return ""
 
+_NOT_AN_APP = re.compile(r"airtunes|airplay", re.I)  # macOS AirPlay Receiver holds :5000 and answers 403
+
+
+def _is_app(status: int, headers) -> bool:
+    server = headers.get("Server", "") if headers is not None else ""
+    return status < 500 and not (isinstance(server, str) and _NOT_AN_APP.search(server))
+
+
 def auto_detect_app_url() -> str:
-    """Attempt to detect active application URL from env or common localhost ports."""
+    """Return APP_URL, else the first common localhost port serving an app; FRONTIER_NO_PORT_PROBE=1 disables probing."""
     if os.environ.get("APP_URL"):
         return os.environ["APP_URL"]
+    if os.environ.get("FRONTIER_NO_PORT_PROBE") == "1":
+        return ""
     for port in (8000, 3000, 5000, 8080):
         url = f"http://127.0.0.1:{port}"
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Antigravity/Diagnostic"})
             with urllib.request.urlopen(req, timeout=0.8) as resp:
-                if resp.status < 500:
+                if _is_app(resp.status, resp.headers):
                     return url
         except urllib.error.HTTPError as err:
-            if err.code < 500:
+            if _is_app(err.code, err.headers):
                 return url
         except Exception:
             pass

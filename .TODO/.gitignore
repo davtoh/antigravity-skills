@@ -4,3 +4,6 @@
 !*.md
 !ledger/
 !ledger/*.json
+!archive/
+archive/*
+!archive/*.md

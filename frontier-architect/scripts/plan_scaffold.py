@@ -23,6 +23,13 @@ def _build_health_alerts(d: dict[str, Any]) -> list[str]:
     return alerts
 
 
+_DIGEST_SECTIONS = (
+    ("What Went Well", "went_well"), ("What Went Wrong (and a better approach)", "went_wrong"),
+    ("Unresolved /learn candidates", "learn_candidates"), ("Skill & Tooling /learn candidates", "skill_learn_candidates"),
+    ("Tooling & Script Gaps", "tool_gaps"),
+)
+
+
 def format_digest(d: dict[str, Any]) -> str:
     """Render the digest as compact dual-axis markdown with /learn readiness and user-selectable commands."""
     done = sum(1 for m in d["milestones"] if m["status"] == "completed")
@@ -33,10 +40,8 @@ def format_digest(d: dict[str, Any]) -> str:
     alerts = _build_health_alerts(d)
     if alerts or d["escalations"]:
         lines += ["", "## Health Alerts"] + [f"- {a}" for a in alerts] + [f"- Escalated: {e}" for e in d["escalations"]]
-    lines += ["", "## What Went Well"] + ([f"- {i}" for i in d.get("went_well", [])] or ["- none"])
-    lines += ["", "## Unresolved /learn candidates"] + ([f"- {i}" for i in d["learn_candidates"]] or ["- none"])
-    lines += ["", "## Skill & Tooling /learn candidates"] + ([f"- {i}" for i in d.get("skill_learn_candidates", [])] or ["- none"])
-    lines += ["", "## Tooling & Script Gaps"] + ([f"- {i}" for i in d.get("tool_gaps", [])] or ["- none"])
+    for heading, key in _DIGEST_SECTIONS:
+        lines += ["", f"## {heading}"] + ([f"- {i}" for i in d.get(key, [])] or ["- none"])
     lines += ["", "## Escalated root causes (/app-debugger)"] + ([f"- {i}" for i in d["escalations"]] or ["- none"])
     if d["transcripts_unavailable"]:
         lines += ["", "## Transcripts", "- system-diagnostics not found; skipped telemetry."]
@@ -164,8 +169,13 @@ def record_followup_cid(root: Path, slug: str, cid: str | None, brain_dir: str |
     fcids = [str(c) for c in (ps.get("followup_cids") or []) if c]
     if any(c.lower().startswith(full_cid.lower()) or full_cid.lower().startswith(c.lower()) for c in fcids):
         return False
-    ps["followup_cids"] = [*fcids, full_cid]
-    save_json(st_path, ps)
+    from plan_state import ledger_lock
+    with ledger_lock(st_path):  # reload under the lock so concurrent followup/status edits survive
+        cur = load_json(st_path, {})
+        cur_f = [str(c) for c in (cur.get("followup_cids") or []) if c]
+        if full_cid not in cur_f:
+            cur["followup_cids"] = [*cur_f, full_cid]
+            save_json(st_path, cur)
     return True
 
 
@@ -255,9 +265,11 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
         plans.append({"slug": d["slug"], "title": d["title"], "status": d["status"], "done": done, "total": len(d["milestones"]), "retro_entries": d["retro_entries"], "integrity_issues": len(d["integrity_issues"])})
         (completed_digests if d["status"] == "completed" else active_digests).append(d)
     if prev_ws.get("active_plan_slug") and ws_path.is_file():
-        cur_ws = load_json(ws_path, {})
-        cur_ws["active_plan_slug"], cur_ws["active_plan"] = prev_ws["active_plan_slug"], prev_ws.get("active_plan", {})
-        save_json(ws_path, cur_ws)
+        from plan_state import ledger_lock
+        with ledger_lock(ws_path):
+            cur_ws = load_json(ws_path, {})
+            cur_ws["active_plan_slug"], cur_ws["active_plan"] = prev_ws["active_plan_slug"], prev_ws.get("active_plan", {})
+            save_json(ws_path, cur_ws)
     completed_digests.sort(key=_completed_digest_sort_key, reverse=True)
     queued = active_digests + completed_digests[:5]
     learns = [item for d in queued for item in d["learn_candidates"]]

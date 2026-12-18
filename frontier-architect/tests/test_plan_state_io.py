@@ -1,0 +1,73 @@
+"""Ledger-overwrite regressions: corrupt-file quarantine and lost-update locking."""
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from plan_state import load_json, save_json  # noqa: E402
+from plan_state_io import ledger_lock, locked_update, patch_plan_state  # noqa: E402
+
+
+class LedgerIoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp()).resolve()
+        self.p = self.dir / "retrospectives.json"
+
+    def test_corrupt_ledger_is_quarantined_not_destroyed(self) -> None:
+        self.p.write_text('[{"a": 1}', encoding="utf-8")
+        data = load_json(self.p, [])
+        self.assertEqual(data, [])
+        save_json(self.p, [{"b": 2}])
+        kept = list(self.dir.glob("retrospectives.json.corrupt-*"))
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0].read_text(encoding="utf-8"), '[{"a": 1}')
+
+    def test_empty_file_is_not_quarantined(self) -> None:
+        self.p.write_text("", encoding="utf-8")
+        self.assertEqual(load_json(self.p, []), [])
+        self.assertEqual(list(self.dir.glob("*.corrupt-*")), [])
+
+    def test_concurrent_updates_keep_every_entry(self) -> None:
+        save_json(self.p, [])
+
+        def worker(i: int) -> None:
+            def fn(rows):
+                time.sleep(0.02)
+                rows.append(i)
+            locked_update(self.p, fn, [])
+
+        ts = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        self.assertEqual(sorted(load_json(self.p, [])), list(range(6)))
+
+    def test_stale_lock_is_broken(self) -> None:
+        lock = self.dir / ".retrospectives.json.lock"
+        lock.write_text("", encoding="utf-8")
+        old = time.time() - 120
+        import os
+        os.utime(lock, (old, old))
+        with ledger_lock(self.p, timeout=1.0):
+            pass
+        self.assertFalse(lock.exists())
+
+    def test_patch_keeps_concurrent_disk_changes(self) -> None:
+        sp = self.dir / "state.json"
+        save_json(sp, {"status": "in_progress", "followup_cids": [], "milestones": [{"index": 1, "commit_sha": "pending:a"}]})
+        stale = load_json(sp, {})
+        save_json(sp, {**stale, "status": "completed"})  # another session finishes the plan
+        stale["followup_cids"] = ["abc"]
+        stale["milestones"][0]["commit_sha"] = "deadbeef"
+        patch_plan_state(sp, stale, keys=("followup_cids",), shas=True)
+        cur = load_json(sp, {})
+        self.assertEqual(cur["status"], "completed")
+        self.assertEqual(cur["followup_cids"], ["abc"])
+        self.assertEqual(cur["milestones"][0]["commit_sha"], "deadbeef")
+
+
+if __name__ == "__main__":
+    unittest.main()

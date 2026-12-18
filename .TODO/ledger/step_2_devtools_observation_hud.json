@@ -1,0 +1,9 @@
+{
+  "parent": {
+    "milestone": 2,
+    "slug": "universal_debug_observation_connector_plan"
+  },
+  "retrospectives": {},
+  "schema": 2,
+  "slug": "step_2_devtools_observation_hud"
+}

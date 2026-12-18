@@ -24,7 +24,7 @@ def _chrome_stress_env(simulate_ci_chrome: bool = False, stress: bool = False) -
 def build_fast_env(base_env: Mapping[str, str] | None = None, config: Mapping[str, Any] | None = None, simulate_ci_chrome: bool = False) -> dict[str, str]:
     """Construct clean host CI environment without mutating caller env."""
     env = dict(base_env if base_env is not None else os.environ)
-    env.update({"CI": "true", "MPLBACKEND": "Agg", "QT_QPA_PLATFORM": "offscreen", "PYTHONUTF8": "1"})
+    env.update({"CI": "true", "MPLBACKEND": "Agg", "QT_QPA_PLATFORM": "offscreen", "PYTHONUTF8": "1", "FRONTIER_NO_PORT_PROBE": "1"})
     env.update(_chrome_stress_env(simulate_ci_chrome=simulate_ci_chrome))
     for key, val in (config or {}).get("env", {}).items():
         env[str(key)] = str(val)

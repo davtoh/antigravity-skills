@@ -3,11 +3,14 @@
 
 ``digest --backfill`` calls :func:`fold_learning_proposals`. Each proposal becomes one entry in
 ``.frontier/learn_folded.md`` (keyed by file stem, so a second run adds nothing) and the file moves
-to ``.TODO/archive/``. ``write_workspace_scaffold`` appends the ledger to ``.frontier/LEARN_QUEUE.md``.
+to ``.TODO/archive/``, with a warning when git ignores that copy. ``write_workspace_scaffold`` appends the ledger to ``.frontier/LEARN_QUEUE.md``.
 """
 
 import re
+import sys
 from pathlib import Path
+
+from plan_commit_resolve import _git
 
 FOLDED_NAME = "learn_folded.md"
 _ENTRY = re.compile(r"^### (\S+) ", re.MULTILINE)
@@ -32,6 +35,15 @@ def _summarize(text: str, stem: str) -> str:
     return "\n".join([f"### {stem} {title}"] + picked[:5]) + "\n"
 
 
+def _warn_if_ignored(root: Path, archived: list[Path]) -> None:
+    """Warn when git ignores an archived proposal: the move would then commit as a plain deletion."""
+    rels = [p.relative_to(root).as_posix() for p in archived]
+    code, out = _git(root, "check-ignore", "--", *rels)
+    if code == 0 and out.strip():
+        print(f"[plan_learn_fold] WARNING: git ignores {len(out.splitlines())} archived proposal(s) in .TODO/archive/; "
+              "un-ignore `archive/*.md` in .TODO/.gitignore or they are lost to other clones.", file=sys.stderr)
+
+
 def fold_learning_proposals(root: Path) -> list[str]:
     """Fold and archive every ``learning_proposal*.md`` under ``.TODO``; return stems newly folded."""
     todo = root / ".TODO"
@@ -54,6 +66,7 @@ def fold_learning_proposals(root: Path) -> list[str]:
     (todo / "archive").mkdir(exist_ok=True)
     for f in files:
         f.replace(todo / "archive" / f.name)
+    _warn_if_ignored(root, [todo / "archive" / f.name for f in files])
     return folded
 
 

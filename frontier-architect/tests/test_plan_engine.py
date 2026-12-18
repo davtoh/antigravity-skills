@@ -313,7 +313,8 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.assertIn("PASTE VERBATIM into your closing reply", tail)
         self.assertIn("git commit -F - <<'EOF'", tail)
         self.assertTrue(tail.rstrip().endswith("EOF"))
-        self.assertIn("\nPlan: ", tail)
+        self.assertIn("\nPlan-Milestone: sample_plan#1\n", tail)
+        self.assertNotIn("\nPlan: ", tail)
         self.assertNotIn("<exact command run>", tail)
         self.assertGreater(out.rfind("PASTE VERBATIM"), out.rfind("=" * 72))
 

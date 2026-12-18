@@ -57,6 +57,12 @@ class TestBlockPipedVerifiers(unittest.TestCase):
         self.assertFalse(self.v("python -m unittest > out.txt 2>&1; echo $?"))
         self.assertFalse(self.v(""))
 
+
+@unittest.skipUnless(HOOK.exists(), "hook not present in this checkout")
+class TestQuotingAndHeredocs(unittest.TestCase):
+    def setUp(self) -> None:
+        self.v = _load().violates
+
     def test_heredoc_bodies_are_data_not_commands(self) -> None:
         body = "import unittest\ncmd = 'python -m unittest x | tail -3'\n"
         self.assertFalse(self.v(f"cat > t.py <<'EOF'\n{body}EOF"))
@@ -91,6 +97,24 @@ class TestBlockPipedVerifiers(unittest.TestCase):
         self.assertTrue(self.v("printf %s $'a'; python -m unittest x | tail -3"))
 
 
+@unittest.skipUnless(HOOK.exists(), "hook not present in this checkout")
+class TestBlockCommandInVariable(unittest.TestCase):
+    def setUp(self) -> None:
+        self.v = _load().var_command
+
+    def test_denies_multi_word_command_run_from_a_variable(self) -> None:
+        for command in ('P="sh fa/py.sh plan_engine.py"; $P status', "P='git -C x'\n${P} log", 'cd x && PE="sh a.sh" && $PE next',
+                        'P="sh \\"$D/py.sh\\" x.py"; $P status', 'P=".venv/bin/python -m unittest"; $P',
+                        'A=1 P="sh x"; ls | $P', 'P="sh x"; out=$($P y)', 'P="sh x"; if $P; then ls; fi'):
+            self.assertTrue(self.v(command), command)
+
+    def test_allows_paths_arguments_and_functions(self) -> None:
+        for command in ('VAR=path; sh "$VAR"', 'P=/usr/bin/git; $P status', 'M="a b"; echo $M', 'M="fix the bug"; git commit -m "$M"',
+                        'A="/Applications/My App/bin"; "$A"', 'p() { sh x.sh "$@"; }; p status', 'P="sh x"; P=ls; $P',
+                        'setopt shwordsplit; P="sh x"; $P', "echo 'P=\"sh x\"; $P'", "cat > f <<'EOF'\nP=\"sh x\"; $P\nEOF"):
+            self.assertFalse(self.v(command), command)
+
+
 @unittest.skipUnless(HOOK.exists() and SETTINGS.exists(), "hook or settings not present")
 class TestHookWiring(unittest.TestCase):
     def _run(self, command: str) -> int:
@@ -107,6 +131,13 @@ class TestHookWiring(unittest.TestCase):
     def test_exit_codes_via_stdin(self) -> None:
         self.assertEqual(self._run("python -m unittest | tail -5"), 2)
         self.assertEqual(self._run("ls | head"), 0)
+        self.assertEqual(self._run('P="sh x.sh"; $P status'), 2)
+        self.assertEqual(self._run('VAR=path; sh "$VAR"'), 0)
+
+    def test_variable_message_shows_the_function_form(self) -> None:
+        payload = json.dumps({"tool_input": {"command": 'PE="sh x.sh"; $PE status'}})
+        proc = subprocess.run([sys.executable, str(HOOK)], input=payload, text=True, capture_output=True)
+        self.assertIn('pe() { sh', proc.stderr)
 
     def test_malformed_stdin_allows(self) -> None:
         proc = subprocess.run([sys.executable, str(HOOK)], input="not json", text=True, capture_output=True)

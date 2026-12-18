@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Portable ledger export: mirror ``.frontier/`` plan state into tracked ``.TODO/ledger/*.json``.
+"""Portable per-plan ledger: ``.TODO/ledger/<slug>.json`` holds only what the plan ``.md`` cannot (retros, parent link).
 
-Schema and strip rules: ``references/ledger-export-contract.md``. Deterministic, SHA-free, never raises.
+Cross-plan results and restore live in ``plan_shared_results.py``. Schema and strip rules:
+``references/ledger-export-contract.md``. Deterministic, SHA-free, never raises.
 """
 
 from pathlib import Path
@@ -10,10 +11,17 @@ import json
 import re
 import sys
 
-SCHEMA = 1
+SCHEMA = 2
+READABLE_SCHEMAS = (1, 2)
 LEDGER_DIR = ".TODO/ledger"
-_STRIP_KEYS = {"timestamp", "updated_at", "created", "closed", "commit_sha", "cid"}
-_ABS_RE = re.compile(r"^(?:/|~|[A-Za-z]:[\\/])")
+_STRIP_KEYS = {"timestamp", "updated_at", "created", "closed", "completed_at", "commit_sha",
+               "cid", "cids", "followup_cids", "session_id", "conversation_id"}
+_ABS_RE = re.compile(r"^(?:/|~|[A-Za-z]:[\\/])\S*$")  # a bare path; prose such as "/learn the rule" is kept
+_SCRUB = (
+    (re.compile(r"(?:/Users/|/home/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s/\\\"'`:;,)]+", re.I), "<home>"),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "<email>"),
+    (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I), "<session>"),
+)
 
 
 def _warn(msg: str) -> None:
@@ -30,13 +38,32 @@ def _read_json(path: Path) -> Any:
         return None
 
 
-def strip(value: Any) -> Any:
-    """Recursively drop timestamps, SHAs, machine ids, ``pending:`` markers and absolute paths."""
+def _is_private(value: Any) -> bool:
+    return isinstance(value, str) and bool(_ABS_RE.match(value) or value.startswith("pending:"))
+
+
+def _scrub(text: str, ids: tuple[str, ...]) -> str:
+    for pattern, label in _SCRUB:
+        text = pattern.sub(label, text)
+    for sid in ids:
+        text = text.replace(sid, "<session>")
+    return text
+
+
+def strip(value: Any, ids: tuple[str, ...] = ()) -> Any:
+    """Drop timestamps, SHAs, session ids, ``pending:`` markers and absolute paths; mask the same inside prose.
+
+    ``ids`` are session ids known to belong to this record; their 8-character short form is masked too.
+    """
     if isinstance(value, dict):
-        return {k: strip(v) for k, v in value.items() if k not in _STRIP_KEYS and not k.endswith("_sha")}
+        own = [value.get("cid"), *(value.get("cids") or [])]
+        ids += tuple(s for c in own if isinstance(c, str) and len(c) >= 8 for s in (c, c[:8]))
+        return {k: strip(v, ids) for k, v in value.items() if k not in _STRIP_KEYS and not k.endswith("_sha")}
     if isinstance(value, list):
-        return [strip(v) for v in value if not (isinstance(v, str) and (_ABS_RE.match(v) or v.startswith("pending")))]
-    return None if isinstance(value, str) and (_ABS_RE.match(value) or value.startswith("pending:")) else value
+        return [strip(v, ids) for v in value if not _is_private(v)]
+    if _is_private(value):
+        return None
+    return _scrub(value, ids) if isinstance(value, str) else value
 
 
 def render(doc: dict[str, Any]) -> str:
@@ -58,116 +85,70 @@ def write_if_changed(path: Path, doc: dict[str, Any]) -> bool:
     return True
 
 
+def plan_files(root: Path) -> dict[str, Path]:
+    """Map slug to its plan markdown; live plans win over ``.TODO/archive/``."""
+    from plan_parser import discover_plans, slugify
+    archived = sorted((root / ".TODO" / "archive").glob("*.md"))
+    return {slugify(p.stem): p for p in [*archived, *reversed(discover_plans(root))]}
+
+
+def _join_retros(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """Two local retros for one milestone share a key: keep every list item, newest scalar wins."""
+    out = {**old, **new}
+    for k, v in old.items():
+        if isinstance(v, list) and isinstance(new.get(k), list):
+            out[k] = v + [x for x in new[k] if x not in v]
+    return out
+
+
 def build_plan_doc(root: Path, slug: str) -> dict[str, Any] | None:
-    """Assemble the export document for one plan from its local ledger, or None when absent."""
+    """Retros and parent link of one plan, plus entries other machines exported. None when there is nothing to share."""
     pdir = root / ".frontier" / "plans" / slug
     state = _read_json(pdir / "state.json")
     if not isinstance(state, dict):
         return None
     retros = _read_json(pdir / "retrospectives.json")
-    retros = retros if isinstance(retros, list) else []
-    doc: dict[str, Any] = {
-        "schema": SCHEMA, "slug": slug, "title": state.get("title"), "plan_path": state.get("plan_path"),
-        "status": state.get("status"), "milestones": {}, "retrospectives": {},
-        "learn": {"project": [], "skill": [], "tool_gaps": []},
-    }
-    if isinstance(state.get("parent_plan"), dict):
-        doc["parent"] = {"slug": state["parent_plan"].get("slug"), "milestone": state["parent_plan"].get("milestone")}
-    for m in state.get("milestones", []):
-        doc["milestones"][f"{slug}#{m.get('index')}"] = strip({k: m.get(k) for k in ("title", "status", "total_tasks", "completed_tasks")})
-    for r in retros:  # later entry wins per key
+    local: dict[str, Any] = {}
+    for r in retros if isinstance(retros, list) else []:
         if isinstance(r, dict) and r.get("milestone_index") is not None:
-            doc["retrospectives"][f"{slug}#{r['milestone_index']}"] = strip(r)
-    for r in retros:
-        for dst, src in (("project", "learn_candidates"), ("skill", "skill_learn_candidates"), ("tool_gaps", "tool_gaps")):
-            doc["learn"][dst] += [x for x in (r.get(src) or []) if isinstance(x, str) and x not in doc["learn"][dst]]
-    return strip(doc)
+            key, entry = f"{slug}#{r['milestone_index']}", strip(r)
+            local[key] = _join_retros(local[key], entry) if key in local else entry
+    shared = _read_json(root / LEDGER_DIR / f"{slug}.json")
+    shared = shared if isinstance(shared, dict) else {}
+    doc: dict[str, Any] = {"schema": SCHEMA, "slug": slug, "retrospectives": {**strip(shared.get("retrospectives") or {}), **local}}
+    parent = state.get("parent_plan") or shared.get("parent")
+    if isinstance(parent, dict) and parent.get("slug"):
+        doc["parent"] = {"slug": parent["slug"], "milestone": parent.get("milestone")}
+    return doc if doc["retrospectives"] or "parent" in doc else None
 
 
-def build_global_doc(root: Path) -> dict[str, Any]:
-    """SPIKE specs/verdicts and folded /learn text."""
-    spikes = []
-    for sp in sorted((root / ".frontier" / "spikes").glob("*/state.json")):
-        if isinstance(s := _read_json(sp), dict):
-            spikes.append(strip(s))
-    folded = root / ".frontier" / "learn_folded.md"
-    text = folded.read_text(encoding="utf-8").replace("\r\n", "\n") if folded.is_file() else ""
-    return {"schema": SCHEMA, "spikes": spikes, "folded_learn": text}
+def is_malformed(path: Path) -> bool:
+    """True for an existing export that is not a JSON object (for example unresolved merge markers)."""
+    return path.is_file() and not isinstance(_read_json(path), dict)
 
 
 def export_plan(root: Path, slug: str) -> bool:
-    """Write ``.TODO/ledger/<slug>.json``; True when the file changed. No-op when unchanged or no ledger."""
-    doc = build_plan_doc(root, slug)
-    return bool(doc) and write_if_changed(root / LEDGER_DIR / f"{slug}.json", doc)
-
-
-def export_global(root: Path) -> bool:
-    """Write ``.TODO/ledger/_global.json`` when SPIKE or folded-learn data exists and ``.TODO/`` already exists."""
-    if not (root / ".TODO").is_dir():
+    """Write ``.TODO/ledger/<slug>.json``, or drop it when it adds nothing to the plan. True when the disk changed."""
+    out = root / LEDGER_DIR / f"{slug}.json"
+    if is_malformed(out):
+        _warn(f"{out.name} is malformed; fix it first, nothing was overwritten")
         return False
-    doc = build_global_doc(root)
-    return bool(doc["spikes"] or doc["folded_learn"]) and write_if_changed(root / LEDGER_DIR / "_global.json", doc)
+    if doc := build_plan_doc(root, slug):
+        return write_if_changed(out, doc)
+    if out.is_file() and (root / ".frontier" / "plans" / slug / "state.json").is_file() and not _is_unreadable_local(root, slug):
+        out.unlink()
+        return True
+    return False
 
 
-def _state_from_doc(doc: dict[str, Any]) -> dict[str, Any]:
-    """Rebuild a local ``state.json`` from an export document. ``commit_sha`` stays empty: it is re-resolved from git."""
-    slug = str(doc["slug"])
-    prefix = f"{slug}#"
-    ms = []
-    for key, m in doc.get("milestones", {}).items():
-        if key.startswith(prefix) and key[len(prefix):].isdigit():
-            ms.append({"index": int(key[len(prefix):]), "title": m.get("title"), "total_tasks": m.get("total_tasks", 0),
-                       "completed_tasks": m.get("completed_tasks", 0), "status": m.get("status"), "commit_sha": ""})
-    ms.sort(key=lambda m: m["index"])
-    open_ms = [m["index"] for m in ms if m["status"] != "completed"]
-    state: dict[str, Any] = {
-        "slug": slug, "title": doc.get("title"), "plan_path": doc.get("plan_path"), "status": doc.get("status"),
-        "active_milestone_index": open_ms[0] if open_ms else (ms[-1]["index"] if ms else 1),
-        "total_milestones": len(ms), "milestones": ms,
-    }
-    if isinstance(doc.get("parent"), dict):
-        state["parent_plan"] = dict(doc["parent"])
-    return state
+def _is_unreadable_local(root: Path, slug: str) -> bool:
+    pdir = root / ".frontier" / "plans" / slug
+    return any(is_malformed_local(pdir / n, kind) for n, kind in (("state.json", dict), ("retrospectives.json", list)))
 
 
-def _retros_from_doc(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    out = []
-    for key, r in sorted(doc.get("retrospectives", {}).items()):
-        if isinstance(r, dict):
-            out.append({**r, "milestone_index": r.get("milestone_index", int(key.rsplit("#", 1)[-1]) if key.rsplit("#", 1)[-1].isdigit() else None)})
-    return out
-
-
-def hydrate_missing(root: Path) -> list[str]:
-    """Rebuild ``.frontier/plans/<slug>/`` from ``.TODO/ledger/<slug>.json`` when that ledger is absent.
-
-    Never overwrites an existing local ledger (a differing local copy only produces a warning).
-    Malformed exports are skipped. Returns the slugs that were hydrated.
-    """
-    done: list[str] = []
-    for path in sorted((root / LEDGER_DIR).glob("*.json")):
-        if path.stem.startswith("_"):
-            continue
-        doc = _read_json(path)
-        slug = doc.get("slug") if isinstance(doc, dict) else None
-        if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", slug) or doc.get("schema") != SCHEMA:
-            continue
-        pdir = root / ".frontier" / "plans" / slug
-        if (pdir / "state.json").is_file():
-            local = build_plan_doc(root, slug)
-            if local and local.get("milestones") != doc.get("milestones"):
-                _warn(f"local ledger for {slug} differs from {LEDGER_DIR}/{path.name}; local kept")
-            continue
-        try:
-            (pdir / "artifacts").mkdir(parents=True, exist_ok=True)
-            (pdir / "state.json").write_text(json.dumps(_state_from_doc(doc), indent=2) + "\n", encoding="utf-8")
-            if not (pdir / "retrospectives.json").exists():
-                (pdir / "retrospectives.json").write_text(json.dumps(_retros_from_doc(doc), indent=2) + "\n", encoding="utf-8")
-        except OSError as exc:
-            _warn(f"cannot hydrate {slug}: {exc}")
-            continue
-        done.append(slug)
-    return done
+def is_malformed_local(path: Path, kind: type) -> bool:
+    """True when a local ledger exists but does not hold ``kind``; callers must not overwrite it."""
+    return path.is_file() and not isinstance(_read_json(path), kind)
 
 
 _SUBJECT_RE = re.compile(r"^\w+\((?P<scope>[^)]+)\): \[M(?P<i>\d+)/(?P<n>\d+)\]")
@@ -216,17 +197,21 @@ OUTCOME_BEGIN = "<!-- BEGIN GENERATED: outcome (python frontier-architect/script
 OUTCOME_END = "<!-- END GENERATED: outcome -->"
 
 
-def render_outcome(doc: dict[str, Any]) -> str:
-    """Deterministic markdown for the ``## Outcome`` body of one export document."""
-    ms = doc.get("milestones", {})
-    done = sum(1 for m in ms.values() if m.get("status") == "completed")
-    lines = [f"- **Status:** {doc.get('status')}; {done}/{len(ms)} milestones completed."]
-    for key in sorted(ms, key=lambda k: (int(k.rsplit("#", 1)[-1]) if k.rsplit("#", 1)[-1].isdigit() else 0)):
-        lines.append(f"- **{key}:** {ms[key].get('title')} ({ms[key].get('status')})")
+def render_outcome(slug: str, plan_text: str, doc: dict[str, Any]) -> str:
+    """Deterministic ``## Outcome`` body: milestones come from the plan text, retros from the export."""
+    from plan_parser import parse_plan_markdown
+    ms = parse_plan_markdown(plan_text)["milestones"]
+    done = sum(1 for m in ms if m["is_complete"])
+    active = next((m["index"] for m in ms if not m["is_complete"]), None)
+    lines = [f"- **Status:** {'completed' if ms and active is None else 'in_progress'}; {done}/{len(ms)} milestones completed."]
+    for m in ms:
+        state = "completed" if m["is_complete"] else ("active" if m["index"] == active else "pending")
+        lines.append(f"- **{slug}#{m['index']}:** {m['title']} ({state})")
     for key, r in sorted(doc.get("retrospectives", {}).items()):
         tri = (r.get("tool_reliability_scores") or {}).get("overall")
         lines.append(f"- **Retrospective {key}:** grade {r.get('token_efficiency_grade')}, overall {tri}, retries {r.get('retries')}")
         lines += [f"  - Went well: {x}" for x in r.get("went_well") or []]
+        lines += [f"  - Went wrong: {x}" for x in r.get("went_wrong") or []]
         lines += [f"  - Tool gap: {x}" for x in r.get("tool_gaps") or []]
         lines += [f"  - `/learn` candidate: {x}" for x in r.get("learn_candidates") or []]
     return "\n".join(lines) + "\n"
@@ -244,7 +229,7 @@ def apply_outcome(plan_file: Path, doc: dict[str, Any], write: bool = True) -> b
         text = plan_file.read_text(encoding="utf-8").replace("\r\n", "\n")
     except OSError:
         return False
-    block = f"{OUTCOME_BEGIN}\n{render_outcome(doc)}{OUTCOME_END}"
+    block = f"{OUTCOME_BEGIN}\n{render_outcome(str(doc.get('slug')), text, doc)}{OUTCOME_END}"
     if _OUTCOME_RE.search(text):
         new = _OUTCOME_RE.sub(lambda _m: block, text)
     else:
@@ -260,8 +245,9 @@ def apply_outcome(plan_file: Path, doc: dict[str, Any], write: bool = True) -> b
 
 
 def stale_exports(root: Path) -> list[str]:
-    """Names of exports or rendered Outcomes that differ from the local ledger / export. Empty when fresh or no ledger."""
-    bad: list[str] = []
+    """Names of exports or rendered Outcomes that differ from the local ledger. Empty when fresh or no ledger."""
+    from plan_shared_results import stale_global
+    bad, plans = stale_global(root), plan_files(root)
     for path in sorted((root / LEDGER_DIR).glob("*.json")):
         if path.stem.startswith("_"):
             continue
@@ -269,13 +255,30 @@ def stale_exports(root: Path) -> list[str]:
         if not isinstance(doc, dict):
             bad.append(f"{path.name}: malformed")
             continue
-        local = build_plan_doc(root, path.stem)
-        if local and render(local) != render(doc):
-            bad.append(f"{path.name}: export differs from local ledger")
-        plan_file = root / str(doc.get("plan_path") or "")
-        if plan_file.is_file() and OUTCOME_BEGIN in plan_file.read_text(encoding="utf-8", errors="replace") and apply_outcome(plan_file, doc, write=False):
-            bad.append(f"{doc.get('plan_path')}: rendered Outcome stale")
+        if isinstance(_read_json(root / ".frontier" / "plans" / path.stem / "state.json"), dict):
+            local = build_plan_doc(root, path.stem)
+            if local is None:
+                bad.append(f"{path.name}: adds nothing to its plan")
+            elif render(local) != render(doc):
+                bad.append(f"{path.name}: export differs from local ledger")
+        plan = plans.get(path.stem)
+        if plan and OUTCOME_BEGIN in plan.read_text(encoding="utf-8", errors="replace") and apply_outcome(plan, doc, write=False):
+            bad.append(f"{plan.name}: rendered Outcome stale")
     return bad
+
+
+def refresh_all(root: Path) -> None:
+    """Re-export every local plan that has a markdown file, the global results, and rendered Outcomes."""
+    from plan_shared_results import export_global
+    plans = plan_files(root)
+    exported = {p.stem for p in (root / LEDGER_DIR).glob("*.json") if not p.stem.startswith("_")}
+    local = {p.parent.name for p in (root / ".frontier" / "plans").glob("*/state.json")}
+    for slug in sorted(exported | (local & set(plans))):
+        export_plan(root, slug)
+        doc = _read_json(root / LEDGER_DIR / f"{slug}.json")
+        if isinstance(doc, dict) and slug in plans:
+            apply_outcome(plans[slug], doc)
+    export_global(root)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -291,12 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(backfill_from_git(root, a.backfill), indent=2, sort_keys=True))
         return 0
     if a.write:
-        for path in sorted((root / LEDGER_DIR).glob("*.json")):
-            if not path.stem.startswith("_"):
-                export_plan(root, path.stem)
-                doc = _read_json(path)
-                if isinstance(doc, dict) and doc.get("plan_path"):
-                    apply_outcome(root / doc["plan_path"], doc)
+        refresh_all(root)
         return 0
     bad = stale_exports(root)
     for b in bad:

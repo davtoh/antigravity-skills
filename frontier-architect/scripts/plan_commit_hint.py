@@ -36,20 +36,22 @@ def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
     return f'git commit -m "feat({scope}): [M{target_idx}/{total}] {subject}"'
 
 
-def milestone_commit_context(parsed: dict[str, Any], slug: str, target_idx: int) -> dict[str, Any]:
-    """Body bullets (the milestone's task texts) and verifier commands pulled from the parsed plan, so nothing is typed by hand."""
-    ms = next((m for m in parsed.get("milestones", []) if m.get("index") == target_idx), {})
-    bullets = [re.sub(r"[`*]", "", t["text"]).strip() for t in ms.get("tasks", []) if t.get("text")]
+def milestone_commit_context(parsed: dict[str, Any], slug: str, why: str | None = None) -> dict[str, Any]:
+    """Optional reason (``advance --note``) and the plan's verifier commands. Task texts stay in the plan, not in the commit."""
     verify = "; ".join((parsed.get("verification_commands") or [])[:3]) or f"plan_engine.py verify {slug} (exit 0)"
-    return {"bullets": bullets[:10], "verify": verify}
+    return {"why": (why or "").strip(), "verify": verify}
 
 
-def render_heredoc(subject: str, body: list[str], trailers: list[str]) -> str:
+def render_heredoc(subject: str, why: str, trailers: list[str]) -> str:
     """One paste-ready ``git commit -F -`` heredoc; nothing but commit text inside it, no indentation, no prose."""
-    parts = [subject, ""]
-    if body:
-        parts += [f"- {b}" for b in body] + [""]
+    parts = [subject, ""] + ([why, ""] if why else [])
     return "git commit -F - <<'EOF'\n" + "\n".join(parts + trailers) + "\nEOF"
+
+
+def with_subject_first(block: str) -> str:
+    """Put the short message on its own first line, so it can be copied without the rest; pass plain notes through."""
+    lines = block.splitlines()
+    return f"{lines[1]}\n\n{block}" if block.startswith("git commit -F") and len(lines) > 1 else block
 
 
 def with_trailers(hint: str, ps: dict[str, Any], target_idx: int, ctx: dict[str, Any] | None = None) -> str:
@@ -61,17 +63,10 @@ def with_trailers(hint: str, ps: dict[str, Any], target_idx: int, ctx: dict[str,
     if not m:
         return hint
     ctx = ctx or {}
-    return render_heredoc(m.group(1), ctx.get("bullets", []), build_commit_trailers(ps, target_idx, ctx.get("verify")))
+    return render_heredoc(m.group(1), ctx.get("why", ""), build_commit_trailers(ps, target_idx, ctx.get("verify")))
 
 
 def build_commit_trailers(ps: dict[str, Any], target_idx: int, verify: str | None = None) -> list[str]:
-    """AGENTS.md section 5 trailer lines; Verification is the plan's registered verifier unless the caller knows better."""
-    plan_ref = ps.get("plan_path") or f".TODO/{ps.get('slug', 'plan')}.md"
-    total = ps.get("total_milestones") or "?"
+    """Trailer lines (AGENTS.md section 5). Plan and milestone are already in the subject and ``Plan-Milestone``."""
     slug = ps.get("slug", "plan")
-    return [
-        f"Plan: {plan_ref}#milestone-{target_idx}",
-        f"Milestone Status: Milestone {target_idx} of {total}",
-        f"Verification: {verify or f'plan_engine.py verify {slug} (exit 0)'}",
-        f"Plan-Milestone: {slug}#{target_idx}",
-    ]
+    return [f"Verification: {verify or f'plan_engine.py verify {slug} (exit 0)'}", f"Plan-Milestone: {slug}#{target_idx}"]

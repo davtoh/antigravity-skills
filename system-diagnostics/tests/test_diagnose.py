@@ -25,8 +25,13 @@ import diagnose
 class TestAutoDiscovery(unittest.TestCase):
     """Test environment and service auto-discovery helpers."""
 
+    def setUp(self):
+        env = patch.dict(os.environ, {"FRONTIER_NO_PORT_PROBE": ""})
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_probe_local_port_found(self):
-        with patch("socket.create_connection") as mock_conn:
+        with patch("socket.create_connection") as mock_conn, patch("diagnose._is_airplay", return_value=False):
             mock_conn.return_value.__enter__.return_value = MagicMock()
             url = diagnose.probe_local_port([8000])
             self.assertEqual(url, "http://localhost:8000")
@@ -35,6 +40,22 @@ class TestAutoDiscovery(unittest.TestCase):
         with patch("socket.create_connection", side_effect=ConnectionRefusedError):
             url = diagnose.probe_local_port([8000, 3000])
             self.assertIsNone(url)
+
+    def test_probe_local_port_skips_macos_airplay_receiver(self):
+        with patch("socket.create_connection") as mock_conn, patch("diagnose._is_airplay", side_effect=lambda p: p == 5000):
+            mock_conn.return_value.__enter__.return_value = MagicMock()
+            self.assertEqual(diagnose.probe_local_port([5000, 8080]), "http://localhost:8080")
+
+    def test_is_airplay_reads_the_server_header(self):
+        for server, expected in (("AirTunes/960.13.25", True), ("Werkzeug/3.0", False)):
+            with patch("http.client.HTTPConnection") as conn:
+                conn.return_value.getresponse.return_value.getheader.return_value = server
+                self.assertIs(diagnose._is_airplay(5000), expected)
+
+    def test_no_port_probe_env_opens_no_socket(self):
+        with patch.dict(os.environ, {"FRONTIER_NO_PORT_PROBE": "1"}), patch("socket.create_connection") as mock_conn:
+            self.assertIsNone(diagnose.probe_local_port())
+            mock_conn.assert_not_called()
 
     def test_probe_docker_container_no_cli(self):
         with patch("shutil.which", return_value=None):

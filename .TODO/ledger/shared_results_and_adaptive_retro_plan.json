@@ -1,0 +1,121 @@
+{
+  "retrospectives": {
+    "shared_results_and_adaptive_retro_plan#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Trace a wrong stored value to the code that writes it before naming the cause in a plan; finding 6 blamed advance, but the pending-marker lookup was at fault"
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 39,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "Went wrong: the plan stated an unverified cause for the wrong M5 commit, a scripted test edit broke indentation, and the generated ARCHITECTURE block was not refreshed before CI"
+      ],
+      "tool_reliability_scores": {
+        "overall": 4
+      },
+      "went_well": [
+        "Reproducing the 9ae2708 change list first gave an exact regression fixture"
+      ]
+    },
+    "shared_results_and_adaptive_retro_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 5,
+        "token_efficiency": 5,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Keeping the problem and its better approach in one string survives rollup and dedupe without pairing logic"
+      ],
+      "went_wrong": [
+        "The first CI run came before the audit result was read, so a one-line function budget overrun forced a second full CI run | Better: Run the audit on changed files first and start CI only when it passes"
+      ]
+    },
+    "shared_results_and_adaptive_retro_plan#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "verify reports a stale ARCHITECTURE block only as a CI failure, two milestones in a row; advance or verify could refresh it"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Dropping folded_learn also needed export_global to refresh an existing file when no SPIKEs exist; a test covers that upgrade case"
+      ],
+      "went_wrong": [
+        "ARCHITECTURE.md generated block was stale at CI again, same as Milestone 2; the first privacy grep crashed on regex complexity and proved nothing until redone in Python | Better: Run arch_block.py --write after the last script edit and before verify; use a Python scan for bounded-context regexes"
+      ]
+    },
+    "shared_results_and_adaptive_retro_plan#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Strip rules for shared files must match whole values, not prefixes: a 'pending' prefix rule would have dropped the pending-commit-sha finding tag"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Comparing a simulated clone of the real ledger with the local one, besides unit tests, proved the migration lost nothing"
+      ],
+      "went_wrong": [
+        "The first merge kept the local order, which would have made two machines rewrite the same file in turn | Better: For any shared file, check that both machines reach the same bytes before writing the export"
+      ]
+    },
+    "shared_results_and_adaptive_retro_plan#5": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 5,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 21,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Running the new check on the six audited sessions, not only on fixtures, exposed a false positive on plan paths with a #milestone anchor"
+      ],
+      "went_wrong": [
+        "A stray cat with no input hung a shell call for two minutes, and unit tests passed while the check still misread older Plan lines | Better: Run a new history check over real commits before calling it done, and keep exploratory commands out of the call that writes files"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "shared_results_and_adaptive_retro_plan"
+}

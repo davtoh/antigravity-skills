@@ -1,5 +1,557 @@
 {
-  "folded_learn": "# Folded Learning Proposals\n\n### learning_proposal_claude_12sess_1211 Learning Proposal: Claude retrospective, 12 sessions (2026-12-10 to 2026-12-11)\n\n",
-  "schema": 1,
-  "spikes": []
+  "retro_history": [
+    {
+      "date": "2026-12-03",
+      "fails_avg": 0.57,
+      "findings": [
+        "piped-verifier",
+        "stale-active-label",
+        "pending-commit-sha",
+        "empty-retro-history"
+      ],
+      "notes": "Rule 12 hook, advance label fix, rebase-safe sha resolution",
+      "scope": "retro_7sess_1203",
+      "steps_avg": 37.7
+    },
+    {
+      "date": "2026-12-03",
+      "fails_avg": 0.4,
+      "findings": [
+        "commit-hint-not-echoed",
+        "queue-status-mismatch",
+        "plan-portfolio-drift"
+      ],
+      "notes": "advance prints paste-verbatim hint last; digest queue follows plan-status",
+      "scope": "retro_5sess_pr11_1203",
+      "steps_avg": 42.0
+    },
+    {
+      "date": "2026-12-04",
+      "fails_avg": null,
+      "findings": [
+        "commit-hint-not-echoed",
+        "commit-hint-unpasteable-split-format",
+        "commit-hint-placeholders-hand-filled",
+        "commit-hint-no-next-step"
+      ],
+      "notes": "Fixed at SSOT: advance + commit-hint emit one paste-ready heredoc, zero-input inference, Next line. Agent repeated commit-hint-not-echoed in the fixing session itself.",
+      "scope": "retro_commit_hint_format_1204",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-04",
+      "fails_avg": 0.5,
+      "findings": [
+        "hook-heredoc-false-positive",
+        "audit-masked-failure-unattributed",
+        "retro-history-null-averages"
+      ],
+      "notes": "Hook skips heredoc bodies; audit lists masked commands; record fills averages. Step 9 cmd_fail cause UNVERIFIED, classification unchanged.",
+      "scope": "retro_4sess_tooling_plan_1204",
+      "steps_avg": 24.5
+    },
+    {
+      "date": "2026-12-04",
+      "fails_avg": null,
+      "findings": [
+        "commit-hint-not-echoed",
+        "piped-verifier",
+        "hook-heredoc-false-positive",
+        "manual-regress-audit-prompt"
+      ],
+      "notes": "regress-audit plan registered; fp #6/#7 UNVERIFIED",
+      "scope": "regress_audit_origin_9sess",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-11",
+      "fails_avg": null,
+      "findings": [
+        "masked-failure-false-positive",
+        "hook-block-mislabelled",
+        "zsh-var-command"
+      ],
+      "notes": "",
+      "scope": "claude_12sess_1211",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-14",
+      "fails_avg": null,
+      "findings": [
+        "ledger-overwrite-corrupt-default",
+        "ledger-lost-update"
+      ],
+      "notes": "",
+      "scope": "ledger_overwrite",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-14",
+      "fails_avg": null,
+      "findings": [
+        "plan-catch-all-milestone",
+        "plan-header-ledger-drift"
+      ],
+      "notes": "",
+      "scope": "plan_layout_marking",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-15",
+      "fails_avg": null,
+      "findings": [
+        "retro-no-went-wrong",
+        "commit-hint-wrong-plan",
+        "commit-hint-premature-milestone-trailer",
+        "commit-body-repeats-git",
+        "archive-looks-like-deletion",
+        "ledger-duplicates-plan",
+        "zsh-var-command"
+      ],
+      "notes": "",
+      "scope": "retro_6sess_1215",
+      "steps_avg": null
+    }
+  ],
+  "retro_issues": {
+    "archive-looks-like-deletion": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 3 of shared_results_and_adaptive_retro_plan: .TODO/archive is tracked, so archiving shows as a rename",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "archive-looks-like-deletion"
+    },
+    "commit-body-repeats-git": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of shared_results_and_adaptive_retro_plan",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "commit-body-repeats-git"
+    },
+    "commit-hint-premature-milestone-trailer": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of shared_results_and_adaptive_retro_plan",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "commit-hint-premature-milestone-trailer"
+    },
+    "commit-hint-wrong-plan": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 1 of shared_results_and_adaptive_retro_plan",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "commit-hint-wrong-plan"
+    },
+    "hook-block-mislabelled": {
+      "clean_streak": 2,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "audit tags hook denials as hook_block with full command; hook honours $'..\\'..' quoting",
+          "commit": "",
+          "date": "2026-12-11",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-11",
+      "last_seen": "2026-12-11",
+      "metric_history": [
+        {
+          "date": "2026-12-11",
+          "note": "observed",
+          "scope": "claude_12sess_1211",
+          "value": 1
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "ledger_overwrite",
+          "value": 0
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "plan_layout_marking",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "hook-block-mislabelled"
+    },
+    "ledger-duplicates-plan": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 4 of shared_results_and_adaptive_retro_plan: ledger holds only results the plan file cannot",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "ledger-duplicates-plan"
+    },
+    "ledger-lost-update": {
+      "clean_streak": 2,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "1cef4a3: ledger_lock/locked_update around ledger writes",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-14",
+      "last_seen": "2026-12-14",
+      "metric_history": [
+        {
+          "date": "2026-12-14",
+          "note": "observed",
+          "scope": "ledger_overwrite",
+          "value": 1
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "plan_layout_marking",
+          "value": 0
+        },
+        {
+          "date": "2026-12-15",
+          "note": "clean",
+          "scope": "retro_6sess_1215",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "ledger-lost-update"
+    },
+    "ledger-overwrite-corrupt-default": {
+      "clean_streak": 2,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "1cef4a3: corrupt ledger copied aside instead of overwritten",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-14",
+      "last_seen": "2026-12-14",
+      "metric_history": [
+        {
+          "date": "2026-12-14",
+          "note": "observed",
+          "scope": "ledger_overwrite",
+          "value": 1
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "plan_layout_marking",
+          "value": 0
+        },
+        {
+          "date": "2026-12-15",
+          "note": "clean",
+          "scope": "retro_6sess_1215",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "ledger-overwrite-corrupt-default"
+    },
+    "masked-failure-false-positive": {
+      "clean_streak": 2,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "transcript_claude: masked_failure only for runner commands piped to head/tail, not log reads",
+          "commit": "",
+          "date": "2026-12-11",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-11",
+      "last_seen": "2026-12-11",
+      "metric_history": [
+        {
+          "date": "2026-12-11",
+          "note": "observed",
+          "scope": "claude_12sess_1211",
+          "value": 1
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "ledger_overwrite",
+          "value": 0
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "plan_layout_marking",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "closed",
+      "tag": "masked-failure-false-positive"
+    },
+    "plan-catch-all-milestone": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-14",
+      "last_seen": "2026-12-14",
+      "metric_history": [
+        {
+          "date": "2026-12-14",
+          "note": "observed",
+          "scope": "plan_layout_marking",
+          "value": 1
+        },
+        {
+          "date": "2026-12-15",
+          "note": "clean",
+          "scope": "retro_6sess_1215",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "plan-catch-all-milestone"
+    },
+    "plan-header-ledger-drift": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-14",
+      "last_seen": "2026-12-14",
+      "metric_history": [
+        {
+          "date": "2026-12-14",
+          "note": "observed",
+          "scope": "plan_layout_marking",
+          "value": 1
+        },
+        {
+          "date": "2026-12-15",
+          "note": "clean",
+          "scope": "retro_6sess_1215",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "open",
+      "tag": "plan-header-ledger-drift"
+    },
+    "retro-no-went-wrong": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 2 of shared_results_and_adaptive_retro_plan: --went-wrong/--better, evidence suggestions, --refuted-by",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [
+            "frontier-architect/scripts/plan_retro_signals.py",
+            "frontier-architect/scripts/plan_cli_retro.py"
+          ],
+          "scope": "shared_results_and_adaptive_retro_plan"
+        }
+      ],
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "retro-no-went-wrong"
+    },
+    "zsh-var-command": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Milestone 5 of shared_results_and_adaptive_retro_plan: Bash hook denies a multi-word command run from a variable",
+          "commit": "",
+          "date": "2026-12-15",
+          "files": [],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-11",
+      "last_seen": "2026-12-15",
+      "metric_history": [
+        {
+          "date": "2026-12-11",
+          "note": "observed",
+          "scope": "claude_12sess_1211",
+          "value": 1
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "ledger_overwrite",
+          "value": 0
+        },
+        {
+          "date": "2026-12-14",
+          "note": "clean",
+          "scope": "plan_layout_marking",
+          "value": 0
+        },
+        {
+          "date": "2026-12-15",
+          "note": "observed",
+          "scope": "retro_6sess_1215",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "monitoring",
+      "tag": "zsh-var-command"
+    }
+  },
+  "schema": 2,
+  "spikes": [
+    {
+      "decision_rule": "pass: ship handoff.json; fail or inconclusive: drop, existing observations + brief carry the chain",
+      "evidence": "retro history has no per-handoff tool-call counts; diagnose.py brief and observations already carry cross-skill context",
+      "fail_threshold": "no reduction versus baseline",
+      "fixture": "3 recorded chained sessions using diagnose.py brief + observations as the current baseline",
+      "measured": "not measured: no baseline of chained sessions exists in this repo",
+      "metric": "tool calls spent re-discovering context per handoff",
+      "pass_threshold": "<= 2 calls with handoff.json and >= 50% fewer than the current baseline",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/handoff_contract/",
+      "slug": "handoff_contract",
+      "sra": "Agents chain app-debugger -> frontier-architect -> refactor-monolith without re-explaining context if given a .frontier/handoff.json keyed by observation id",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "inconclusive"
+    },
+    {
+      "decision_rule": "Pass: in-page method for element/ROI, CDP optional for full page. Partial (4-5/6 or prompt required): hybrid getDisplayMedia + CDP. Fail: CDP-only, HUD posts rect to a local endpoint.",
+      "evidence": ".frontier/scratch/obs_screenshot_capture/results_foreignObject.json; run2.log; headless Chrome only, static video source, live Edge/host app not measured",
+      "fail_threshold": "<4/6 cases pass for every in-page method",
+      "fixture": ".frontier/scratch/obs-screenshot-capture/fixture.html",
+      "measured": "foreignObject+direct-rasterise in-page method: SSIM>=0.95 on 5/6 fixture cases (styled 0.985, video 1.0, canvas 1.0, scrolled full page 0.989, DPR2 0.967); cross_origin_img fails (tainted canvas, SecurityError)",
+      "metric": "Pixel fidelity vs CDP Page.captureScreenshot baseline: fraction of fixture cases (styled element, video, canvas, cross-origin img, scrolled full page, DPR 2) with SSIM >= 0.95",
+      "pass_threshold": "SSIM>=0.95 on >=5/6 fixture cases for one in-page method, no per-capture prompt",
+      "promoted_plan": ".TODO/obs_screenshot_capture_plan.md",
+      "scratch": ".frontier/scratch/obs_screenshot_capture/",
+      "slug": "obs_screenshot_capture",
+      "sra": "An in-page HUD can capture element, ROI and full-page images accurate enough for an agent to judge styling, including video/canvas content, without a CDP debug port",
+      "status": "promoted",
+      "timebox_days": 3,
+      "verdict": "pass"
+    }
+  ]
 }

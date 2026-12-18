@@ -61,6 +61,26 @@ class TestRetroHistory(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["escalations"][0]["finding"], "subagent_overlap_reads")
 
+    def test_practice_seen_twice_is_proposed_for_adoption(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        base = ["retro-history", "record", "--cids", "c", "--date", "2026-12-01"]
+        plan_engine.main([*base, "--scope", "s1", "--practices", "fixture_from_real_commit", "seen_once", "--findings", "zsh_var"], root=self.root)
+        plan_engine.main([*base, "--scope", "s2", "--practices", "fixture_from_real_commit", "fixture_from_real_commit", "--findings", "zsh_var"], root=self.root)
+        trend = retro_history.compute_trend(retro_history.load_entries(self.root))
+        self.assertEqual(trend["practices"], {"fixture_from_real_commit": 2, "seen_once": 1})
+        self.assertEqual([(p["kind"], p["tag"], p["count"]) for p in trend["proposals"]],
+                         [("fix", "zsh_var", 2), ("adopt", "fixture_from_real_commit", 2)])
+        self.assertEqual([e["finding"] for e in trend["escalations"]], ["zsh_var"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(plan_engine.main(["retro-history", "trend"], root=self.root), 0)
+        self.assertIn("[adopt] fixture_from_real_commit (2x: s1, s2)", buf.getvalue())
+
+    def test_trend_reads_records_written_before_practices_existed(self) -> None:
+        trend = retro_history.compute_trend([{"scope": "old", "findings": ["x"]}])
+        self.assertEqual((trend["practices"], trend["proposals"]), ({}, []))
+
     def test_record_fills_averages_from_audit_json(self) -> None:
         audit = self.root / "audit.json"
         audit.write_text(json.dumps([{"steps": 10, "total_failures": 0}, {"steps": 20, "total_failures": 2}, {"cid": "x", "missing": True}]), encoding="utf-8")
@@ -78,7 +98,7 @@ class TestRetroHistory(unittest.TestCase):
         import plan_digest as pd
         p = plan_engine.build_parser()
         self.assertEqual(p.parse_args(["advance", "demo", "--evidence", "34 passed"]).note, "34 passed")
-        self.assertEqual(p.parse_args(["retrospective", "demo", "--evidence", "clean run"]).went_well, "clean run")
+        self.assertEqual(p.parse_args(["retrospective", "demo", "--evidence", "clean run"]).notes, "clean run")
         self.assertEqual(p.parse_args(["retrospective", "demo", "--worked", "helper split"]).went_well, "helper split")
         (self.root / ".TODO").mkdir()
         (self.root / ".TODO" / "demo.md").write_text("# Demo\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")

@@ -54,15 +54,33 @@ if hasattr(sys.stdout, "reconfigure"):
     except Exception:
         pass
 
+def _is_airplay(port: int) -> bool:
+    """True when the listener is macOS AirPlay Receiver (owns :5000/:7000, answers 403 with Server: AirTunes)."""
+    import http.client
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=0.3)
+    try:
+        conn.request("HEAD", "/")
+        server = conn.getresponse().getheader("Server", "") or ""
+        return "airtunes" in server.lower() or "airplay" in server.lower()
+    except Exception:
+        return False
+    finally:
+        conn.close()
+
 def probe_local_port(ports: list[int] | None = None) -> str | None:
-    """Probe common dev server ports on 127.0.0.1 to auto-discover active web app."""
+    """Probe common dev server ports on 127.0.0.1 to auto-discover an app; FRONTIER_NO_PORT_PROBE=1 disables probing."""
+    if os.getenv("FRONTIER_NO_PORT_PROBE") == "1":
+        return None
     target_ports = ports or [8000, 3000, 5000, 8080, 5173, 4200]
     for port in target_ports:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.15):
-                return f"http://localhost:{port}"
+                pass
         except (OSError, ConnectionRefusedError, TimeoutError):
             continue
+        if not _is_airplay(port):
+            print(f"[diagnose] auto-detected http://localhost:{port} (pass --url to choose)", file=sys.stderr)
+            return f"http://localhost:{port}"
     return None
 
 def probe_docker_container() -> str | None:

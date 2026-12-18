@@ -111,6 +111,21 @@ H.drawerUi = {
     }
     return h + '</div>';
   },
+  /* OBS-007: one chip per shot (tier badge, thumbnail when captured in this tab, x to delete when the card is open). */
+  renderShots: function (it, open) {
+    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, h = '';
+    if (!shots.length) return '';
+    h += '<div class="fh-chips" data-da="shots">';
+    for (i = 0; i < shots.length; i++) {
+      s = shots[i]; n = H.htmlEsc(String(s.n));
+      h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '" title="' + H.htmlEsc(s.path || s.capture_failed || 'placeholder') + '">' +
+        '<span class="fh-chip" data-da="shot-tier" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
+        (thumbs[s.n] ? '<img data-da="shot-thumb" alt="Shot ' + n + '" src="' + H.htmlEsc(thumbs[s.n]) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
+        '<span class="fh-chip-label">Shot ' + n + (s.path ? '' : ' (no image)') + '</span>' +
+        (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-shot" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="Delete shot ' + n + '">x</button>' : '') + '</span>';
+    }
+    return h + '</div>';
+  },
   renderTrace: function (it, open) {
     var rid = it && it.recording_id, w = it && it.window, trs = (it && Array.isArray(it.traces)) ? it.traces : [], j, th = '', t;
     if (trs.length > 1 || (trs.length === 1 && open)) {
@@ -155,8 +170,7 @@ H.drawerUi = {
       }
       h += '<div class="fh-row"><input type="text" class="fh-input" data-da="rel-input" list="' + H.htmlEsc(listId) + '" placeholder="Link OBS-NNN..." style="min-height:0;width:auto;flex:1;padding:4px 6px">' +
         '<datalist id="' + H.htmlEsc(listId) + '" data-da="rel-datalist">' + opts.join('') + '</datalist>' +
-        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button>' +
-        '<button type="button" class="fh-btn" data-da="link-new" data-id="' + H.htmlEsc(it.id) + '" title="Open Debug Observation pre-linked to ' + H.htmlEsc(it.id) + '">Link New</button></div>' +
+        '<button type="button" class="fh-btn" data-da="link-rel" data-id="' + H.htmlEsc(it.id) + '">Link</button></div>' +
         '<div class="fh-muted" data-da="rel-preview"></div>';
     }
     return h;
@@ -195,6 +209,7 @@ H.drawerUi = {
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
+    h += H.drawerUi.renderShots(it, open);
     h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
@@ -208,7 +223,7 @@ H.drawerUi = {
       h += '<div class="fh-row">';
       h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '">' + (dirty ? 'Save *' : 'Save') + '</button>';
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '">Open</button>';
-      h += '<button type="button" class="fh-btn" data-da="attach-pick" data-id="' + idEsc + '">' + (H.activePicks().length ? 'Attach Pick' : 'Pick & Attach') + '</button>';
+      h += H.cardAttachMenu(it.id);
       h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '">Attach Trace</button>';
       h += closed
         ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '">Reopen</button>'

@@ -18,7 +18,7 @@ _PR_RE = re.compile(r"^(?:#|pr-?)?(\d+)$|/pull/(\d+)", re.IGNORECASE)
 def git(root: Path, *args: str, timeout: int = 60) -> tuple[int, str]:
     """Run git in ``root`` (no shell); return ``(exit_code, stdout)``; ``127`` when git is missing."""
     try:
-        res = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=timeout)
+        res = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         return 127, ""
     return res.returncode, res.stdout

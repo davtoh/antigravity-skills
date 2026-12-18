@@ -31,8 +31,39 @@
         "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}},
         "traces": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/trace_ref"}},
+        "screenshots": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/screenshot"}, "description": "Server-written only (POST .../screenshot, removed by DELETE .../screenshot/{n}); read-only for clients."},
         "add_trace": {"$ref": "#/$defs/trace_ref", "description": "PATCH only: append one trace (deduped by recording_id)."},
         "remove_trace": {"type": "string", "description": "PATCH only: remove the trace with this recording_id."}
+      }
+    },
+    "screenshot": {
+      "type": "object", "required": ["n", "tier"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 1},
+        "path": {"type": ["string", "null"], "description": "Workspace-relative image path (.png; tier 3 may be .jpg, .gif or .webp); null for a tier 5 placeholder."},
+        "bytes": {"type": "integer"},
+        "ts": {"type": "string"},
+        "tier": {"type": "integer", "minimum": 1, "maximum": 5},
+        "size": {"type": ["object", "null"], "properties": {"w": {"type": "integer"}, "h": {"type": "integer"}}},
+        "dpr": {"type": "number"},
+        "failures": {"type": "array", "maxItems": 10, "items": {"type": "string"}},
+        "tag": {"type": "string"},
+        "rect": {"type": ["object", "null"], "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "w": {"type": "integer"}, "h": {"type": "integer"}}},
+        "capture_failed": {"type": "string"}
+      }
+    },
+    "screenshot_deleted": {
+      "type": "object", "required": ["deleted", "id", "n"],
+      "properties": {"deleted": {"const": true}, "id": {"type": "string"}, "n": {"type": "integer", "minimum": 1}}
+    },
+    "screenshot_upload": {
+      "type": "object",
+      "properties": {
+        "png": {"type": "string", "description": "Base64 PNG (max 5 MiB decoded); omit for a tier 5 placeholder."},
+        "fetch_url": {"type": "string", "description": "Tier 3, instead of png: public http(s) image URL the sidecar downloads (stored with tier 3)."},
+        "tier": {"type": "integer", "minimum": 1, "maximum": 5},
+        "size": {"type": "object"}, "dpr": {"type": "number"}, "failures": {"type": "array", "items": {"type": "string"}},
+        "tag": {"type": "string"}, "rect": {"type": "object"}, "capture_failed": {"type": "string"}
       }
     },
     "timeline_event": {

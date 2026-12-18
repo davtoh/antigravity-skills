@@ -3,6 +3,7 @@
 
 import argparse
 import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -35,8 +36,60 @@ class TestParseAndInfer(unittest.TestCase):
     def test_build_hint_uses_plan_title_and_verify(self) -> None:
         hint = ch.build_message([(" M", "s/a.py"), ("??", ".TODO/my_plan.md")], title="do it", verify="pytest -q")
         self.assertIn("(s): [my_plan] do it", hint.splitlines()[0])
-        self.assertIn("Plan: .TODO/my_plan.md", hint)
-        self.assertIn("Verification: pytest -q", hint)
+        self.assertEqual(hint.splitlines()[1:], ["", "Verification: pytest -q"])
+
+    def test_why_is_the_only_body_text(self) -> None:
+        msg = ch.build_message([(" M", "s/a.py")], title="do it", verify="v", why="The old path broke on zsh.")
+        self.assertEqual(msg, "fix(s): do it\n\nThe old path broke on zsh.\n\nVerification: v")
+
+
+# The change list of commit 9ae2708, whose hint named a deleted proposal as its plan.
+ARCHIVE_COMMIT = [
+    (" D", ".TODO/learning_proposal_ledger_overwrite.md"), (" D", ".TODO/learning_proposal_plan_layout_marking.md"),
+    (" M", ".TODO/ledger/_global.json"), (" M", ".TODO/ledger/followups_backlog.json"),
+    (" M", ".TODO/followups_backlog.md"), ("??", ".TODO/ledger/hardening_backlog.json"), ("??", ".TODO/hardening_backlog.md"),
+]
+
+
+class TestPlanChoice(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def _active(self, slug: str) -> None:
+        (self.root / ".frontier" / "plans" / slug).mkdir(parents=True)
+        (self.root / ".frontier" / "state.json").write_text(json.dumps({"active_plan_slug": slug}), encoding="utf-8")
+        (self.root / ".frontier" / "plans" / slug / "state.json").write_text(
+            json.dumps({"slug": slug, "active_milestone_index": 1}), encoding="utf-8")
+
+    def test_several_plans_without_an_active_one_name_no_plan(self) -> None:
+        msg = ch.build_message(ARCHIVE_COMMIT, verify="v", root=self.root)
+        self.assertEqual(msg.splitlines()[0], "docs(plans): update followups_backlog, hardening_backlog")
+        self.assertNotIn("learning_proposal", msg)
+
+    def test_active_plan_wins_among_several(self) -> None:
+        self._active("hardening_backlog")
+        msg = ch.build_message(ARCHIVE_COMMIT, title="t", verify="v", root=self.root)
+        self.assertEqual(msg.splitlines()[0], "docs(hardening_backlog): t")
+
+    def test_active_plan_outside_the_diff_is_ignored(self) -> None:
+        self._active("unrelated_plan")
+        self.assertEqual(ch._plan_ref(ARCHIVE_COMMIT, None, self.root), "n/a")
+
+    def test_deleted_archived_and_proposal_files_are_never_the_plan(self) -> None:
+        changes = [("D ", ".TODO/gone.md"), ("R ", ".TODO/archive/old.md"), ("??", ".TODO/learning_proposal_x.md"), (" M", ".TODO/real.md")]
+        self.assertEqual(ch._plan_ref(changes, None, self.root), ".TODO/real.md")
+        self.assertEqual(ch._plan_ref(changes[:3], None, self.root), "n/a")
+
+    def test_registering_a_plan_claims_no_milestone(self) -> None:
+        self._active("new_plan")
+        msg = ch.build_message([("??", ".TODO/new_plan.md"), ("??", ".TODO/ledger/new_plan.json")], title="register", verify="v", root=self.root)
+        self.assertEqual(msg, "docs(new_plan): register\n\nVerification: v")
+
+    def test_plan_files_do_not_decide_type_or_scope_of_code(self) -> None:
+        changes = [(" M", "s/a.py"), ("??", ".TODO/p.md"), ("??", ".TODO/ledger/p.json"), (" M", ".TODO/ledger/_global.json")]
+        self.assertEqual(ch.build_message(changes, title="t", verify="v", root=self.root).splitlines()[0], "fix(s): [p] t")
 
 
 class TestCliWithGit(unittest.TestCase):
@@ -61,13 +114,15 @@ class TestCliWithGit(unittest.TestCase):
         (self.root / "pkg" / "m.py").write_text("x = 1\n", encoding="utf-8")
         code, out = self._run()
         self.assertEqual(code, 0)
-        self.assertTrue(out.startswith("git commit -F - <<'EOF'\n"))
+        subject, blank, opener, first = out.splitlines()[:4]
+        self.assertEqual((blank, opener), ("", "git commit -F - <<'EOF'"))
+        self.assertEqual(subject, first)
         self.assertTrue(out.rstrip().endswith("\nEOF"))
         self.assertNotIn("<imperative description>", out)
         self.assertNotIn("<exact command run>", out)
         self.assertIn("update m", out)
         self.assertIn("feat(pkg)", out)
-        self.assertIn("pkg/m.py", out)
+        self.assertNotIn("pkg/m.py", out)
         status = subprocess.run(["git", "status", "--porcelain"], cwd=self.root, capture_output=True, text=True).stdout
         self.assertTrue(status.startswith("??"))
 
@@ -81,6 +136,11 @@ class TestCliWithGit(unittest.TestCase):
         self.assertIn("[p] my plan fix it", out.splitlines()[0])
         self.assertIn('Verification: python -m unittest discover -s s/tests -p "test_*.py"', out)
         self.assertNotIn("git commit", out)
+
+    def test_long_plan_title_is_cut_at_its_colon(self) -> None:
+        (self.root / ".TODO").mkdir()
+        (self.root / ".TODO" / "p.md").write_text("# Shared Results: one source per fact, honest commit hints, retros that learn\n", encoding="utf-8")
+        self.assertEqual(self._run(message_only=True)[1].splitlines()[0], "docs(p): shared results")
 
     def test_next_step_points_at_continue_for_plans_and_registration_otherwise(self) -> None:
         self.assertIn("/frontier-architect continue my_plan", ch.next_step(".TODO/my_plan.md"))

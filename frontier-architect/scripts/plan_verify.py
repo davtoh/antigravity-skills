@@ -17,7 +17,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_parser import parse_plan_markdown
-from plan_state import get_frontier_dir, load_json, resolve_plan_path, save_json
+from plan_state import get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 
 
 def _extract_leading_env(cmd: str) -> tuple[dict[str, str], str]:
@@ -265,12 +265,13 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         rc = run.get("exit_code") or 1
     passed, failed = _sum_test_counts(logs or [output])
     fdir = get_frontier_dir(root)
-    ws = load_json(fdir / "state.json", {})
-    ws["verification_baseline"] = {
-        "command": cmd, "last_exit_code": rc,
-        "passed_tests": passed, "failed_tests": failed, "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
-    if run:
-        ws["verification_baseline"].update(run_id=run.get("id"), run_status=run.get("status"), run_stage=run.get("stage"))
-    save_json(fdir / "state.json", ws)
+    with ledger_lock(fdir / "state.json"):
+        ws = load_json(fdir / "state.json", {})
+        ws["verification_baseline"] = {
+            "command": cmd, "last_exit_code": rc,
+            "passed_tests": passed, "failed_tests": failed, "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        if run:
+            ws["verification_baseline"].update(run_id=run.get("id"), run_status=run.get("status"), run_stage=run.get("stage"))
+        save_json(fdir / "state.json", ws)
     return rc

@@ -11,12 +11,14 @@ try:
     import observation_store as store
     import observation_correlate as correlate
     import observation_cli_remote as remote
+    import observation_cli_capture as capture
 except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
     from . import observation_correlate as correlate
     from . import observation_cli_remote as remote
+    from . import observation_cli_capture as capture
 
-ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS
+ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
 
 
@@ -32,7 +34,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--status", default=None, help="list: active|all|<status>; triage: triaged|in_progress")
     p.add_argument("--kind", default=None, choices=list(store.KINDS))
     p.add_argument("--limit", type=int, default=20)
-    p.add_argument("--full", action="store_true", help="show: include full history")
+    p.add_argument("--full", action="store_true", help="show: include full history; capture: whole page instead of the stored selector")
     p.add_argument("--page", default="", help="add: page path")
     p.add_argument("--selector", default="", help="add: CSS selector")
     p.add_argument("--message", default=None, help="add: what was observed")
@@ -51,6 +53,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--note", default=None, help="confirm: optional confirmation note")
     p.add_argument("--reason", default=None, help="dismiss: reason")
     remote.add_flags(p)
+    capture.add_flags(p)
 
 
 def _compact(entry: dict[str, Any]) -> dict[str, Any]:
@@ -135,6 +138,9 @@ def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
         print(f"  timeline: {json.dumps(ev, ensure_ascii=False)}")
     for fp in entry.get("correlated_traces", []):
         print(f"  trace: {_trace_summary(ws, fp)}")
+    for shot in entry.get("screenshots", []):
+        where = shot.get("path") or f'none ({shot.get("capture_failed", "placeholder")})'
+        print(f'  screenshot: {where} tier={shot.get("tier")} size={shot.get("size")} dpr={shot.get("dpr")}')
     hist = entry.get("history", [])
     for h in (hist if full else hist[-3:]):
         print(f'  history: {h.get("ts")} {h.get("from")} -> {h.get("to")} {h.get("note", "")}')
@@ -261,6 +267,6 @@ def cmd_observations(args: Any) -> int:
     ws = Path(args.path).resolve() if getattr(args, "path", None) else Path.cwd().resolve()
     handlers = {
         "list": _list, "show": _show, "add": _add, "triage": _triage,
-        "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS,
+        "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS, **capture.HANDLERS,
     }
     return handlers[getattr(args, "action", None) or "list"](ws, args)

@@ -39,6 +39,20 @@ from scripts.surface_scanners import (
 )
 
 
+from unittest import mock  # noqa: E402
+
+# Keep the suite off the host: never probe real localhost dev ports (macOS AirPlay answers on :5000).
+_NO_PORT_PROBE = mock.patch.dict(os.environ, {"FRONTIER_NO_PORT_PROBE": "1"})
+
+
+def setUpModule():
+    _NO_PORT_PROBE.start()
+
+
+def tearDownModule():
+    _NO_PORT_PROBE.stop()
+
+
 class TestSurfaceScanners(unittest.TestCase):
     def test_scan_html_surface(self):
         html = """

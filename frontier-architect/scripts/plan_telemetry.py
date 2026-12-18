@@ -12,7 +12,8 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_cli_helpers import print_retrospective_summary
-from plan_state import bootstrap_plan, get_frontier_dir, load_json, resolve_plan_path, save_json
+from plan_retro_signals import apply_went_wrong, mark_refuted
+from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 from plan_verify import (  # noqa: F401
     _extract_leading_env,
     _normalize_verify_cmd,
@@ -151,6 +152,9 @@ def _build_retrospective_entry(
         "tool_gaps": _clean_list(getattr(args, "tool_gap", None)),
         "went_well": went_well,
     }
+    for key in ("notes", "hypotheses_text"):
+        if text := _clean_list(getattr(args, key, None)):
+            entry[key] = text[0]
     if retries is not None:
         entry["retries"] = retries
     if steps is not None:
@@ -182,17 +186,17 @@ from plan_rollup import (  # noqa: F401
 )
 
 
-def _enrich_entry_from_audit(entry: dict[str, Any], cid: str | None, brain_dir: str | None) -> None:
-    """Auto-surface transcript-audit flags and high repeat reads into skill_learn_candidates."""
+def _enrich_entry_from_audit(entry: dict[str, Any], cid: str | None, brain_dir: str | None) -> dict[str, Any] | None:
+    """Auto-surface transcript-audit flags into skill_learn_candidates; returns the audit row, if any."""
     if not cid:
-        return
+        return None
     try:
         from plan_digest import audit_single_cid
         row = audit_single_cid(cid, brain_dir)
     except Exception:
-        return
+        return None
     if not row:
-        return
+        return None
     cands = entry.setdefault("skill_learn_candidates", [])
     parallel_items = row.get("parallel_same_file_edits") or []
     if parallel_items:
@@ -209,6 +213,7 @@ def _enrich_entry_from_audit(entry: dict[str, Any], cid: str | None, brain_dir: 
         msg = f"Transcript audit: repeated file reads (>=3x): {', '.join(heavy_repeats[:4])}"
         if msg not in cands:
             cands.append(msg)
+    return row
 
 
 def _apply_retry_floors(tri_scores: dict[str, Any], entry: dict[str, Any], retries: int | None, raw_hyp: int | None) -> None:
@@ -241,6 +246,16 @@ def _resolve_retro_inputs(args: argparse.Namespace) -> tuple[dict[str, Any], int
     return tri_scores, retries, steps, cid
 
 
+def _refute_milestone(root: Path, ps: dict[str, Any], milestone_idx: int, args: argparse.Namespace) -> int:
+    """Amend a logged retrospective with ``--refuted-by`` and refresh the scaffold and parent rollup."""
+    if not mark_refuted(root, ps["slug"], milestone_idx, args):
+        return 1
+    from plan_digest import write_learning_scaffold
+    write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
+    _refresh_parent_rollup(root, ps, getattr(args, "brain_dir", None))
+    return 0
+
+
 def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     """Record Token Efficiency Grade, TRI, /learn candidates, and refresh LEARNING_SCAFFOLD.md."""
     plan_p = resolve_plan_path(root, args.plan)
@@ -250,21 +265,27 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     fdir = get_frontier_dir(root)
     retro_path = fdir / "plans" / ps["slug"] / "retrospectives.json"
-    retros = load_json(retro_path, [])
     milestone_idx = args.milestone if args.milestone is not None else ps.get("last_advanced_milestone", ps["active_milestone_index"])
+    if getattr(args, "refuted_by", None):
+        return _refute_milestone(root, ps, milestone_idx, args)
     tri_scores, retries, steps, cid = _resolve_retro_inputs(args)
     grade = _cap_grade_by_rubric((args.grade or "A").upper(), retries, steps)
     tri_scores = _cap_tri_by_grade(tri_scores, grade)
     entry = _build_retrospective_entry(milestone_idx, tri_scores, grade, retries, steps, args)
     _apply_retry_floors(tri_scores, entry, retries, args.hypotheses)
+    row = None
     if cid:
         entry["cid"] = cid
-        _enrich_entry_from_audit(entry, cid, getattr(args, "brain_dir", None))
-    _upsert_retro(retros, entry)
-    save_json(retro_path, retros)
-    ws = load_json(fdir / "state.json", {})
-    _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
-    save_json(fdir / "state.json", ws)
+        row = _enrich_entry_from_audit(entry, cid, getattr(args, "brain_dir", None))
+    apply_went_wrong(entry, args, row)
+    with ledger_lock(retro_path):
+        retros = load_json(retro_path, [])
+        _upsert_retro(retros, entry)
+        save_json(retro_path, retros)
+    with ledger_lock(fdir / "state.json"):
+        ws = load_json(fdir / "state.json", {})
+        _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
+        save_json(fdir / "state.json", ws)
     from plan_sessions import record_session; record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid)  # noqa: E702
     from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))

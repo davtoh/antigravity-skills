@@ -1,4 +1,4 @@
-"""Tests for plan_ledger_export: determinism, stripped fields, no-op rewrite, malformed input, discover skip."""
+"""Tests for plan_ledger_export and the _global export: determinism, stripped fields, no-op rewrite, malformed input, discover skip."""
 
 import contextlib
 import io
@@ -14,6 +14,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import plan_ledger_export as le  # noqa: E402
+import plan_shared_results as sr  # noqa: E402
 import plan_status  # noqa: E402
 
 STATE = {
@@ -41,10 +42,50 @@ class LedgerExportTests(unittest.TestCase):
         for bad in ("2026-01-01", "abc1234", "pending:", "/Users/me", "x-1", "/abs/m.md"):
             self.assertNotIn(bad, text)
         doc = json.loads(text)
-        self.assertEqual(doc["milestones"]["p#1"]["status"], "completed")
         self.assertEqual(doc["retrospectives"]["p#1"]["went_well"], ["ok"])
-        self.assertEqual(doc["learn"]["project"], ["lesson"])
+        self.assertEqual(doc["retrospectives"]["p#1"]["learn_candidates"], ["lesson"])
         self.assertEqual(doc["parent"], {"slug": "m", "milestone": 1})
+        self.assertEqual(set(doc), {"schema", "slug", "parent", "retrospectives"})
+
+    def test_strip_keeps_prose_and_masks_private_text(self) -> None:
+        sid = "1894a8cb-ded2-4289-a995-cea62df23440"
+        got = le.strip({"cids": [sid], "findings": ["pending-commit-sha", "/learn the rule"],
+                        "notes": f"see /Users/jane/x.py, C:\\Users\\jane\\y and {sid} (1894a8cb) by jane@example.com"})
+        self.assertEqual(got["findings"], ["pending-commit-sha", "/learn the rule"])
+        self.assertEqual(got["notes"], "see <home>/x.py, <home>\\y and <session> (<session>) by <email>")
+        self.assertNotIn("cids", got)
+
+    def test_nothing_to_share_writes_no_file_and_drops_an_old_one(self) -> None:
+        pdir = self.root / ".frontier" / "plans" / "p"
+        (pdir / "state.json").write_text(json.dumps({**STATE, "parent_plan": None}), encoding="utf-8")
+        (pdir / "retrospectives.json").write_text("[]", encoding="utf-8")
+        self.assertFalse(le.export_plan(self.root, "p"))
+        self.assertFalse(self.out.exists())
+        self.out.parent.mkdir(parents=True)
+        self.out.write_text(json.dumps({"schema": 1, "slug": "p", "milestones": {}, "retrospectives": {}}), encoding="utf-8")
+        self.assertIn("p.json: adds nothing to its plan", le.stale_exports(self.root))
+        self.assertTrue(le.export_plan(self.root, "p"))
+        self.assertFalse(self.out.exists())
+
+    def test_export_keeps_retros_from_another_machine(self) -> None:
+        self.out.parent.mkdir(parents=True)
+        self.out.write_text(json.dumps({"schema": 2, "slug": "p", "retrospectives": {"p#2": {"went_well": ["theirs"]}}}), encoding="utf-8")
+        le.export_plan(self.root, "p")
+        self.assertEqual(set(json.loads(self.out.read_text(encoding="utf-8"))["retrospectives"]), {"p#1", "p#2"})
+
+    def test_merge_markers_are_never_overwritten(self) -> None:
+        self.out.parent.mkdir(parents=True)
+        self.out.write_text("<<<<<<< HEAD\n{}\n", encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertFalse(le.export_plan(self.root, "p"))
+            self.assertIn("p.json: malformed", le.stale_exports(self.root))
+        self.assertIn("<<<<<<<", self.out.read_text(encoding="utf-8"))
+
+    def test_two_local_retros_for_one_milestone_keep_every_lesson(self) -> None:
+        rows = [{"milestone_index": 1, "learn_candidates": ["a"], "retries": 1}, {"milestone_index": 1, "learn_candidates": ["b"], "retries": 0}]
+        (self.root / ".frontier" / "plans" / "p" / "retrospectives.json").write_text(json.dumps(rows), encoding="utf-8")
+        got = le.build_plan_doc(self.root, "p")["retrospectives"]["p#1"]
+        self.assertEqual((got["learn_candidates"], got["retries"]), (["a", "b"], 0))
 
     def test_deterministic_and_noop_when_unchanged(self) -> None:
         le.export_plan(self.root, "p")
@@ -66,15 +107,23 @@ class LedgerExportTests(unittest.TestCase):
             self.assertFalse(le.export_plan(self.root, "p"))
         self.assertFalse(le.export_plan(self.root, "missing"))
 
-    def test_global_export_spikes_and_folded(self) -> None:
+    def test_global_export_spikes_without_folded_learn(self) -> None:
         (self.root / ".TODO").mkdir(exist_ok=True)
-        self.assertFalse(le.export_global(self.root))
+        self.assertFalse(sr.export_global(self.root))
         sd = self.root / ".frontier" / "spikes" / "s"
         sd.mkdir(parents=True)
         (sd / "state.json").write_text(json.dumps({"slug": "s", "verdict": "pass", "closed": "2026-01-01"}), encoding="utf-8")
-        self.assertTrue(le.export_global(self.root))
+        self.assertTrue(sr.export_global(self.root))
         doc = json.loads((self.root / ".TODO" / "ledger" / "_global.json").read_text(encoding="utf-8"))
         self.assertEqual(doc["spikes"], [{"slug": "s", "verdict": "pass"}])
+        self.assertNotIn("folded_learn", doc)
+
+    def test_global_export_refreshes_old_file_without_spikes(self) -> None:
+        out = self.root / ".TODO" / "ledger" / "_global.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"schema": 1, "spikes": [], "folded_learn": "old"}), encoding="utf-8")
+        self.assertTrue(sr.export_global(self.root))
+        self.assertEqual(json.loads(out.read_text(encoding="utf-8")), {"schema": 2, "spikes": [], "retro_history": [], "retro_issues": {}})
 
     def test_plan_status_ignores_ledger_dir(self) -> None:
         (self.root / ".TODO").mkdir(exist_ok=True)
@@ -84,18 +133,14 @@ class LedgerExportTests(unittest.TestCase):
         slugs = [r["slug"] for r in plan_status.collect_rows(self.root)]
         self.assertEqual(slugs, ["p"])
 
-    def test_init_exports_portable_ledger(self) -> None:
+    def test_init_without_results_writes_no_ledger(self) -> None:
         import plan_engine  # noqa: E402
         (self.root / ".TODO").mkdir(exist_ok=True)
         plan = self.root / ".TODO" / "b.md"
         plan.write_text("# Backlog\n\n- [ ] fix thing\n", encoding="utf-8")
         rc = plan_engine.main(["init", ".TODO/b.md", "--backlog", "--verify", "python -m unittest"], root=self.root)
         self.assertEqual(rc, 0)
-        exported = self.root / ".TODO" / "ledger" / "b.json"
-        self.assertTrue(exported.is_file(), f"Missing exported ledger at {exported}")
-        doc = json.loads(exported.read_text(encoding="utf-8"))
-        self.assertEqual(doc["slug"], "b")
-        self.assertEqual(doc["milestones"]["b#1"]["status"], "active")
+        self.assertFalse((self.root / ".TODO" / "ledger" / "b.json").exists())
 
 
 if __name__ == "__main__":

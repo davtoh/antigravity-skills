@@ -1,0 +1,43 @@
+{
+  "retrospectives": {
+    "retrospective_claude_support_plan#3": {
+      "child_slug": "step_3_session_discovery_ledger",
+      "hypotheses_tested": 8,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "retries": 7,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 269,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 3.75
+      },
+      "went_well": []
+    },
+    "retrospective_claude_support_plan#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 22,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 4.75,
+        "token_efficiency": 5,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Completed within budget (steps=21, retries=1)"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retrospective_claude_support_plan"
+}

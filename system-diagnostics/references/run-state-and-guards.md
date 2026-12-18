@@ -14,8 +14,9 @@ Read this when a long `diagnose.py` command was cut off, when you need one audit
 
 ## Zero-input commit hint (`diagnose.py commit-hint`)
 
-- Works with zero arguments: title, bullets and `Verification:` are inferred from the plan or the diff.
-- Emits one paste-ready `git commit -F - <<'EOF'` heredoc (`--message-only`, `--copy`, `--json`, optional `--title`/`--verify`/`--plan`).
+- Works with zero arguments: title and `Verification:` are inferred from the plan or the diff.
+- Prints the short message on its own line, then one paste-ready `git commit -F - <<'EOF'` heredoc (`--message-only`, `--copy`, `--json`, optional `--title`/`--why`/`--verify`/`--plan`). No file list: git records it.
+- Plan choice: the only changed `.TODO/*.md` plan; the active plan when several changed; otherwise none. Deleted files, `.TODO/archive/` and `learning_proposal*` never count. It never writes `Plan-Milestone`; only `plan_engine.py advance` does.
 - Read-only: commit-hint never stages or commits.
 
 ## Session 5 static guards

@@ -77,6 +77,25 @@ class TestCommitResolve(unittest.TestCase):
         want = self._commit("feat: [View Thing - Milestone 1] right plan")
         self.assertEqual(pcr.find_by_subject(self.root, "view_thing_plan", 1), want)
 
+    def test_short_message_alone_resolves_and_later_commits_do_not_win(self) -> None:
+        m5 = self._commit("feat(hud-capture-backlog): [M5/8] full page first click")
+        self._commit("fix(tests): keep tests off localhost")
+        ps = {"slug": "hud_capture_backlog", "milestones": [{"index": 5, "status": "completed", "commit_sha": "pending:abc1234"}]}
+        self.assertTrue(pcr.refresh_milestone_shas(self.root, ps))
+        self.assertEqual(ps["milestones"][0]["commit_sha"], m5)
+        self.assertEqual(pcr.resolve_sha(self.root, "hud_capture_backlog", 5), m5)
+
+    def test_mentioning_a_milestone_is_not_finishing_it(self) -> None:
+        self._commit("fix(TODO): [hud_capture_backlog] re-lay out and back-fill M1-M4")
+        self._commit("feat(hud-capture-backlog): [M10/12] other")
+        self._commit("feat(hud-capture-backlog-two): [M1/8] other plan")
+        self.assertEqual(pcr.resolve_sha(self.root, "hud_capture_backlog", 1), "unresolved")
+
+    def test_subject_beats_an_early_trailer(self) -> None:
+        done = self._commit("feat(demo): [M1/2] done")
+        self._commit("docs(TODO): [demo_plan] edit plan\n\nPlan-Milestone: demo_plan#1")
+        self.assertEqual(pcr.resolve_sha(self.root, "demo_plan", 1), done)
+
     def test_step_and_phase_subjects_match(self) -> None:
         step = self._commit("feat: [Demo Thing - Step 2] x")
         phase = self._commit("feat: [Demo Thing - Phase 3] y")

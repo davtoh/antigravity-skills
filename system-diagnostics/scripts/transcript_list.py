@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import retro_commit_check
 import transcript_auditor as ta
 import transcript_sources as src
 from transcript_claude import iter_records, read_session
@@ -188,8 +189,12 @@ def run_cli(args: argparse.Namespace, brain: Path, root: Path | None = None) -> 
         rows = audit_for_cli(args, brain, cids)
     if rows is None:
         return 2
+    claude = getattr(args, "claude_dir", None)
+    retro_commit_check.attach(rows, root, brain, Path(claude) if claude else None)
     if getattr(args, "export_summary", False):
         for r in rows:
             export_summary(root, r)
     print(json.dumps(rows, indent=2) if args.json else format_rows(rows))
+    if not args.json and (notes := retro_commit_check.format_notes(rows)):
+        print(notes)
     return 0 if any(not r.get("missing") for r in rows) else 1

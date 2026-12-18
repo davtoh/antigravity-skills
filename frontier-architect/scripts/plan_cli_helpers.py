@@ -14,20 +14,23 @@ _OBS_ACTIVE_STATUSES = ("open", "triaged", "in_progress")
 _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 
 
-from plan_commit_hint import build_commit_suggestion, with_trailers
+from plan_commit_hint import build_commit_suggestion, with_subject_first, with_trailers
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
 
 def export_after_command(root: Path, args: argparse.Namespace) -> None:
     """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
     cmd = getattr(args, "subcommand", None)
-    if cmd not in ("init", "advance", "retrospective", "spike", "digest"):
+    if cmd not in ("init", "advance", "retrospective", "spike", "digest", "retro-history"):
         return
-    if cmd == "spike" and getattr(args, "spike_action", None) not in ("verdict", "promote"):
+    if cmd == "spike" and getattr(args, "spike_action", None) not in ("init", "verdict", "promote"):
+        return
+    if cmd == "retro-history" and getattr(args, "retro_action", None) not in ("record", "corrective", "close"):
         return
     try:
-        from plan_ledger_export import export_global, export_plan
+        from plan_ledger_export import export_plan
         from plan_parser import slugify
+        from plan_shared_results import export_global
         from plan_state import resolve_plan_path
         slugs = []
         if cmd in ("init", "advance", "retrospective") or (cmd == "digest" and getattr(args, "plan", None)):
@@ -35,7 +38,7 @@ def export_after_command(root: Path, args: argparse.Namespace) -> None:
             slugs = [slugify(plan_p.stem)] if plan_p else []
         for slug in slugs:
             export_plan(root, slug)
-        if cmd in ("spike", "digest"):
+        if cmd in ("spike", "digest", "retro-history"):
             export_global(root)
     except Exception as exc:  # export is best effort and must not fail the command
         print(f"[plan_ledger_export] WARNING: export skipped: {exc}", file=sys.stderr)
@@ -305,7 +308,7 @@ def print_advance_summary(
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
     if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
-        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; the block is the whole commit, run from the repo root, do not rewrite it):\n{block}")
+        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; first line = short message on its own, block = the whole commit, run from the repo root, do not rewrite either):\n{with_subject_first(block)}")
 
 
 def print_child_init_gate(ps: dict[str, Any]) -> None:

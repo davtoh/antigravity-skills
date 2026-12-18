@@ -1,25 +1,4 @@
 {
-  "learn": {
-    "project": [
-      "Keep existing section headings intact in system-diagnostics/references/cli-reference.md because test_observation_docs.py splits on exact heading text."
-    ],
-    "skill": [
-      "plan_cli_helpers.export_after_command must export on init as well as advance/retrospective/digest, and .TODO/.gitignore must whitelist !ledger/.",
-      "Transcript audit: repeated file reads (>=3x): regress_checks.py (3x), task-74.log (3x)"
-    ],
-    "tool_gaps": [
-      "validate_skills.py scans gitignored local skill directories (project_workflow_management) causing ci --fast to fail locally."
-    ]
-  },
-  "milestones": {
-    "regress_audit_strengthening5_backlog#1": {
-      "completed_tasks": 1,
-      "status": "completed",
-      "title": "Work through the backlog",
-      "total_tasks": 1
-    }
-  },
-  "plan_path": ".TODO/regress_audit_strengthening5_backlog.md",
   "retrospectives": {
     "regress_audit_strengthening5_backlog#1": {
       "hypotheses_tested": 8,
@@ -50,8 +29,6 @@
       ]
     }
   },
-  "schema": 1,
-  "slug": "regress_audit_strengthening5_backlog",
-  "status": "completed",
-  "title": "Regress-Audit Backlog (e58c8cdc vs c649fe3f)"
+  "schema": 2,
+  "slug": "regress_audit_strengthening5_backlog"
 }
