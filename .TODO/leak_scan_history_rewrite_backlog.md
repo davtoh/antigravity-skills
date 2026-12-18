@@ -17,9 +17,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Author and committer identities
 
-- [ ] **system-diagnostics/scripts/leak_scan.py**: `--range` (and `--messages`) also scans author and committer name and email of each commit; report `commit:<sha> author` or `committer` with the rule, never the value.
-- [ ] **system-diagnostics/scripts/commit_hint.py**, **frontier-architect/scripts/plan_commit_hint.py** and `advance`: refuse when the identity that would author the commit (`GIT_AUTHOR_EMAIL`, else `git config user.email`) matches a private term, and print the fix (`git config user.email <personal address>` in this repo).
-- [ ] **tests**: identity hit in a range, identity hit before commit, allow entry for an identity.
+- [x] **system-diagnostics/scripts/leak_scan.py**: `--range` (and `--messages`) also scans author and committer name and email of each commit; report `commit:<sha> author` or `committer` with the rule, never the value.
+- [x] **system-diagnostics/scripts/commit_hint.py**, **frontier-architect/scripts/plan_commit_hint.py** and `advance`: refuse when the identity that would author the commit (`GIT_AUTHOR_EMAIL`, else `git config user.email`) matches a private term, and print the fix (`git config user.email <personal address>` in this repo).
+- [x] **tests**: identity hit in a range, identity hit before commit, allow entry for an identity.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_leak_*.py"`
 

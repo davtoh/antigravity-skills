@@ -15,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import leak_identity
 import leak_scan
 from commit_hint_gate import gate_notes, regress_result
 from push_status import push_status, render
@@ -171,6 +172,8 @@ def leak_refusal(root: Path, message: str, as_json: bool) -> int:
     for hit in hits:
         print(f"  {hit.render()}")
     print("  Replace them with neutral placeholders (<host app>, /app/page, example.test), then re-run commit-hint.")
+    if any(h.where == leak_identity.PENDING_WHERE for h in hits):
+        print(f"  The next commit would carry a private identity. Fix: {leak_identity.FIX}")
     return 3
 
 

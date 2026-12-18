@@ -17,6 +17,24 @@
         "Small slice, one new function, tests green first run"
       ],
       "went_wrong": []
+    },
+    "leak_scan_history_rewrite_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 28,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Identity check reuses the pending gate, so commit-hint and advance both refuse with one code path."
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,

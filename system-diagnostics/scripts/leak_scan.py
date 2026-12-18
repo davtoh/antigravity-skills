@@ -4,7 +4,8 @@
 Modes (one per run): ``--all-files`` (default; every tracked file and its path), ``--staged`` (lines added in the
 index), ``--pending`` (lines added since ``HEAD`` plus untracked files: what the next commit would hold) and
 ``--range a..b`` (lines each commit adds, reported as ``commit:<sha> file:line``, plus each commit's subject and
-body; ``--net`` scans the net diff instead, which misses a line a later commit removes; ``--messages`` keeps only
+body and its author and committer name and email, reported as ``commit:<sha> author`` or ``committer``;
+``--pending`` also checks the identity the next commit would carry; ``--net`` scans the net diff instead, which misses a line a later commit removes; ``--messages`` keeps only
 the messages, to list the commits to amend before ``format-patch``). ``--message-file`` (``-`` = stdin) also scans a
 drafted commit message. Exit 0 clean, 1 hits, 2 usage, git or rule error. Private terms are never printed.
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import leak_guard
+import leak_identity
 from leak_guard import Hit, RuleSet
 
 _MAX_BYTES = 5 * 1024 * 1024
@@ -128,10 +130,12 @@ def run_scan(root: Path, args: Any, ruleset: RuleSet, message: str | None = None
         kind = "net diff and messages" if net else "each commit's diff and messages"
         mode = f"commit messages in {args.range}" if args.messages else f"range {args.range} ({kind})"
         hits += scan_messages(root, args.range, ruleset)
+        hits += leak_identity.scan_range_identities(root, args.range, ruleset)
     elif getattr(args, "staged", False):
         mode, hits = "staged diff", leak_guard.scan_lines(added_lines(_git(root, *_DIFF, "--cached")), ruleset)
     elif getattr(args, "pending", False):
-        mode, hits = "pending changes", _pending(root, ruleset)
+        mode = "pending changes"
+        hits = _pending(root, ruleset) + leak_identity.scan_pending_identity(root, ruleset)
     else:
         mode, hits = "all tracked files", scan_files(root, _ls(root), ruleset)
     if message is not None:
@@ -166,6 +170,8 @@ def _report(mode: str, hits: list[Hit], ruleset: RuleSet, as_json: bool) -> None
         print(f"  {hit.render()}")
     print("  Replace each with a neutral placeholder (<host app>, /app/page, example.test). Private terms are never "
           "printed: the rule names the entry in FRONTIER_PRIVATE_TERMS or .diagnostics/private_terms.txt.")
+    if any(h.where == leak_identity.PENDING_WHERE for h in hits):
+        print(f"  The next commit would carry a private identity. Fix: {leak_identity.FIX}")
 
 
 def cmd_leak_scan(args: argparse.Namespace) -> int:
