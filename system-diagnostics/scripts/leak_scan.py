@@ -3,8 +3,9 @@
 
 Modes (one per run): ``--all-files`` (default; every tracked file and its path), ``--staged`` (lines added in the
 index), ``--pending`` (lines added since ``HEAD`` plus untracked files: what the next commit would hold) and
-``--range a..b`` (lines added in the range plus each commit's subject and body; ``--messages`` keeps only the
-messages, to list the commits to amend before ``format-patch``). ``--message-file`` (``-`` = stdin) also scans a
+``--range a..b`` (lines each commit adds, reported as ``commit:<sha> file:line``, plus each commit's subject and
+body; ``--net`` scans the net diff instead, which misses a line a later commit removes; ``--messages`` keeps only
+the messages, to list the commits to amend before ``format-patch``). ``--message-file`` (``-`` = stdin) also scans a
 drafted commit message. Exit 0 clean, 1 hits, 2 usage, git or rule error. Private terms are never printed.
 """
 
@@ -96,6 +97,15 @@ def scan_messages(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
     return hits
 
 
+def scan_commit_diffs(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
+    """Hits in the lines each commit of the range adds itself (``commit:<sha> file:line``), even when a later commit removes them."""
+    hits: list[Hit] = []
+    for sha in _git(root, "rev-list", "--reverse", "--no-merges", rev_range).split():
+        diff = _git(root, "show", "-U0", "--format=", "--no-color", "--no-ext-diff", "--text", sha)
+        hits += leak_guard.scan_lines(((f"commit:{sha[:12]} {where}", text) for where, text in added_lines(diff)), ruleset)
+    return hits
+
+
 def _pending(root: Path, ruleset: RuleSet) -> list[Hit]:
     try:
         _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
@@ -108,8 +118,15 @@ def _pending(root: Path, ruleset: RuleSet) -> list[Hit]:
 def run_scan(root: Path, args: Any, ruleset: RuleSet, message: str | None = None) -> tuple[str, list[Hit]]:
     """``(mode label, hits)`` for the mode chosen in ``args``; raises ``GitError``."""
     if getattr(args, "range", None):
-        hits = [] if args.messages else leak_guard.scan_lines(added_lines(_git(root, *_DIFF, args.range)), ruleset)
-        mode = f"commit messages in {args.range}" if args.messages else f"range {args.range} (diff and messages)"
+        net = getattr(args, "net", False)
+        if args.messages:
+            hits = []
+        elif net:
+            hits = leak_guard.scan_lines(added_lines(_git(root, *_DIFF, args.range)), ruleset)
+        else:
+            hits = scan_commit_diffs(root, args.range, ruleset)
+        kind = "net diff and messages" if net else "each commit's diff and messages"
+        mode = f"commit messages in {args.range}" if args.messages else f"range {args.range} ({kind})"
         hits += scan_messages(root, args.range, ruleset)
     elif getattr(args, "staged", False):
         mode, hits = "staged diff", leak_guard.scan_lines(added_lines(_git(root, *_DIFF, "--cached")), ruleset)
@@ -174,6 +191,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     mode.add_argument("--pending", action="store_true", help="Lines added since HEAD plus untracked files")
     mode.add_argument("--range", default=None, metavar="A..B", help="Lines added in the range plus commit subjects and bodies")
     p.add_argument("--messages", action="store_true", help="With --range: scan only the commit messages")
+    p.add_argument("--net", action="store_true", help="With --range: scan the net diff of the range, not each commit's own added lines")
     p.add_argument("--message-file", default=None, metavar="PATH", help="Also scan a drafted commit message (- = stdin)")
     p.add_argument("--json", action="store_true", help="Output JSON")
 

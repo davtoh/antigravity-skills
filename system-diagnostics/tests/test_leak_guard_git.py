@@ -84,11 +84,23 @@ class Modes(RepoCase):
         sha = commit(self.root, f"feat: add the {TERM} page\n\nbody line\nmore {TERM}")
         code, out = self._scan("--range", f"{self.base}..HEAD")
         self.assertEqual(code, 1)
-        for where in ("a.md:1", f"commit:{sha[:12]} subject", f"commit:{sha[:12]} body:4"):
+        for where in (f"commit:{sha[:12]} a.md:1", f"commit:{sha[:12]} subject", f"commit:{sha[:12]} body:4"):
             self.assertIn(where, out)
         code, out = self._scan("--range", f"{self.base}..HEAD", "--messages")
         self.assertNotIn("a.md:1", out)
         self.assertIn("subject", out)
+
+    def test_range_sees_a_line_that_a_later_commit_removes_but_net_does_not(self) -> None:
+        write(self.root, "a.md", f"keep\nleaky {TERM}\n")
+        first = commit(self.root, "feat: add page")
+        write(self.root, "a.md", "keep\n")
+        commit(self.root, "fix: scrub page")
+        code, out = self._scan("--range", f"{self.base}..HEAD")
+        self.assertEqual(code, 1)
+        self.assertIn(f"commit:{first[:12]} a.md:2", out)
+        code, out = self._scan("--range", f"{self.base}..HEAD", "--net")
+        self.assertEqual(code, 0)
+        self.assertIn("clean", out)
 
     def test_drafted_message_from_stdin(self) -> None:
         code, out = self._scan("--staged", "--message-file", "-", stdin=f"fix: {TERM}\n")
