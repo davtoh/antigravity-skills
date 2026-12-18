@@ -4,17 +4,14 @@
 from pathlib import Path
 from typing import Any
 import argparse
-import json
 import re
 import sys
 
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
-_OBS_ID_RE = re.compile(r"\bOBS-\d+\b", re.IGNORECASE)
-_OBS_ACTIVE_STATUSES = ("open", "triaged", "in_progress")
-_MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 
 
-from plan_commit_hint import build_commit_suggestion, with_subject_first, with_trailers
+from plan_commit_hint import build_commit_suggestion, leak_refusal, with_subject_first, with_trailers
+from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
 
@@ -203,59 +200,6 @@ def print_milestone_body(
     print("  3. Modularity Line Budgets: Target < 350 lines; hard split ceiling at 500 lines.")
 
 
-def _extract_milestone_text(raw_text: str, target_idx: int) -> str:
-    """Return raw markdown lines belonging to *target_idx* (or full text if headers absent)."""
-    lines, capturing, out = raw_text.splitlines(), False, []
-    for line in lines:
-        m = _MILESTONE_HDR_RE.match(line.strip())
-        if m:
-            capturing = int(m.group(1)) == target_idx
-        if capturing:
-            out.append(line)
-    return "\n".join(out) if out else raw_text
-
-
-def find_unresolved_observations(
-    root: Path, plan_path: Path, target_idx: int, is_plan_completed: bool = False,
-) -> list[str]:
-    """Return sorted active OBS-NNN IDs referenced in the milestone/plan and still active in catalog."""
-    catalog_path = Path(root) / ".diagnostics" / "observation_catalog.json"
-    if not catalog_path.is_file() or not Path(plan_path).is_file():
-        return []
-    try:
-        raw_plan = Path(plan_path).read_text(encoding="utf-8")
-        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    scope_text = raw_plan if is_plan_completed else _extract_milestone_text(raw_plan, target_idx)
-    refs = {m.upper() for m in _OBS_ID_RE.findall(scope_text)}
-    if not refs or not isinstance(catalog, dict):
-        return []
-    entries = catalog.get("observations", [])
-    if not isinstance(entries, list):
-        return []
-    active = {
-        str(e.get("id") or "").upper()
-        for e in entries
-        if isinstance(e, dict) and e.get("status") in _OBS_ACTIVE_STATUSES
-    }
-    return sorted(refs & active)
-
-
-def _print_observation_warning(unresolved_obs: list[str] | None, slug: str, target_idx: int) -> None:
-    """Emit OBSERVATION WARNING banner when referenced observations remain active."""
-    if not unresolved_obs:
-        return
-    print("=" * 72)
-    print(f"[plan_engine] OBSERVATION WARNING: Unresolved active observation(s): {', '.join(unresolved_obs)}")
-    print("  Close each verified observation before sign-off:")
-    for obs_id in unresolved_obs[:5]:
-        print(f'    diagnose.py observations resolve --id {obs_id} --resolution "<summary>" --plan {slug} --milestone M{target_idx} --path .')
-    if len(unresolved_obs) > 5:
-        print(f"    ... and {len(unresolved_obs) - 5} more (run `diagnose.py observations list --path .`).")
-    print("=" * 72)
-
-
 def _print_parent_sync(ps: dict[str, Any], parent_synced: tuple[str, int] | tuple[str, int, bool] | None) -> None:
     """Print master-roadmap sync status when a child plan finishes."""
     if not ps.get("parent_plan"):
@@ -274,7 +218,7 @@ def _print_parent_sync(ps: dict[str, Any], parent_synced: tuple[str, int] | tupl
 def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
     missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
-    parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, unresolved_obs: list[str] | None = None,
+    parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, obs_gate: ObservationGate | None = None,
     commit_ctx: dict[str, Any] | None = None,
 ) -> None:
     """Print the milestone-advance result, turn gate, and user-selectable introspective commands."""
@@ -283,9 +227,10 @@ def print_advance_summary(
     if patched == 0 and next((m.get("total_tasks", 0) for m in ps.get("milestones", []) if m.get("index") == target_idx), 0) == 0:
         print(f"[plan_engine] WARNING: Milestone {target_idx} patched 0 checkboxes (0 parsed tasks) — verify markdown headings/tasks.")
     block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
+    block = leak_refusal(block, commit_ctx) or block
     shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
-    _print_observation_warning(unresolved_obs, ps["slug"], target_idx)
+    print_observation_gate(obs_gate, ps["slug"], target_idx)
     if missing_prior_retro is not None:
         print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")
     if ps["status"] == "completed":
@@ -308,7 +253,15 @@ def print_advance_summary(
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
     if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
-        print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; first line = short message on its own, block = the whole commit, run from the repo root, do not rewrite either):\n{with_subject_first(block)}")
+        _print_commit_block(block)
+
+
+def _print_commit_block(block: str) -> None:
+    """The paste-ready commit, or the leak-scan refusal that replaced it."""
+    if block.startswith("REFUSED"):
+        print(f"[plan_engine] Suggested Commit {block}")
+        return
+    print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; first line = short message on its own, block = the whole commit, run from the repo root, do not rewrite either):\n{with_subject_first(block)}")
 
 
 def print_child_init_gate(ps: dict[str, Any]) -> None:

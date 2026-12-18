@@ -269,7 +269,7 @@ class HudLogicTests(unittest.TestCase):
         )
         self.assertEqual(p.returncode, 0, p.stderr)
         o = json.loads(p.stdout)
-        self.assertEqual(o["u6InitCount"], ["(1)", "(1)"])
+        self.assertEqual(o["u6InitCount"], "(1)")
         self.assertEqual(o["u3KindAfterPick"], "note")
         self.assertEqual(o["u3PickCount"], 2)
         self.assertEqual((o["u3PostKind"], o["u3PostElements"]), ("note", ["#btn-1", "#btn-2"]))

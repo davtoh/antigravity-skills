@@ -73,10 +73,10 @@ class TestSanitizationRules(unittest.TestCase):
         self.assertIn("services/app.py", sanitized_internal)
 
         # Path outside repo
-        outside_path = "C:\\Users\\RandomUser\\secrets.txt"
+        outside_path = "C:\\Users\\someone\\secrets.txt"
         sanitized_outside = sanitize_text(f"Read {outside_path}", self.root)
         self.assertIn("<local_path>", sanitized_outside)
-        self.assertNotIn("RandomUser", sanitized_outside)
+        self.assertNotIn("someone", sanitized_outside)
 
 
 class TestArchiveDiscovery(unittest.TestCase):

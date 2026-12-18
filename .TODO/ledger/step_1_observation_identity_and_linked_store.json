@@ -1,0 +1,72 @@
+{
+  "parent": {
+    "milestone": 1,
+    "slug": "obs_hud_trust_and_agent_capture_master_roadmap"
+  },
+  "retrospectives": {
+    "step_1_observation_identity_and_linked_store#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 22,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "unittest": 5
+      },
+      "went_well": [
+        "tests written first reproduced the data loss; run against a copy of the real store confirmed old catalogs stay intact"
+      ],
+      "went_wrong": [
+        "plan match order contradicted its own scenario table on fingerprints with two uids; one piped audit was blocked by the Rule 12 hook | Better: check a plan's rules against its scenario table when writing it"
+      ]
+    },
+    "step_1_observation_identity_and_linked_store#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 87,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Tests written first; the gate was checked against the real sidecar store"
+      ],
+      "went_wrong": []
+    },
+    "step_1_observation_identity_and_linked_store#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When merging records from several stores, replace data only on proven ancestry; ask a person otherwise"
+      ],
+      "milestone_index": 3,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 89,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Independent review with real old code and random runs found losses the author's tests missed"
+      ],
+      "went_wrong": [
+        "Two designs that inferred who edited (fingerprint list, then revisions with fallbacks) failed review before the rule became proof or ask; full CI needed several runs | Better: Ask the user once the data cannot decide, and run ci --checks before the full run"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "step_1_observation_identity_and_linked_store"
+}

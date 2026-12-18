@@ -46,7 +46,7 @@ function syncDraft(drawer, card) {
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
 }
 H.refreshCounts = function () {
-  if (!H.panelEl || (!H.panelEl.querySelector('[data-a=count]') && !H.panelEl.querySelector('[data-a=qcount]'))) {
+  if (!H.panelEl || !H.panelEl.querySelector('[data-a=qcount]')) {
     return Promise.resolve(null);
   }
   return H.listObservations('active', 200).then(function (res) {

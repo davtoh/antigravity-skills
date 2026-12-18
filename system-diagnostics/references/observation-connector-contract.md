@@ -10,7 +10,7 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 - Loopback clients only (`127.0.0.1`, `::1`); anything else gets `403`.
 - Optional access token (off by default): with env `FRONTIER_OBS_REQUIRE_TOKEN=1`, every route except `/health` and `/hud.js` answers `401 unauthorized` unless the request carries the right `X-Frontier-Obs-Token`. See [Access token](#access-token).
 - Every response carries `X-Diagnostics-Contract: 1`.
-- Errors are JSON `{"error": "<code>", "message": "..."}` with codes `invalid_json`, `invalid_record`, `payload_too_large`, `forbidden`, `not_found`, `unsupported_media_type`, `unauthorized`.
+- Errors are JSON `{"error": "<code>", "message": "..."}` with codes `invalid_json`, `invalid_record`, `payload_too_large`, `forbidden`, `not_found`, `unsupported_media_type`, `unauthorized`, and for capture requests `request_pending`, `rate_limited`, `shot_cap`, `request_closed`.
 - The server drops any field named `value`, `password`, `authorization` or `cookie`, caps a record at 64 KB, `message` at 4000 chars (raised from 500, OBS-101), `traces[]` at 10 attached recordings (append-only; newest mirrors legacy `recording_id`/`window`/`timeline`, OBS-109), `timeline` at 50 events, `elements` at 20 selectors and `related_ids` at 30 `OBS-NNN` links.
 
 ## Routes
@@ -19,21 +19,57 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 | :--- | :--- | :--- |
 | `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok"}` | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
-| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); rows include `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`) | `400 invalid_record`, `403` |
+| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); rows include `uid` (`null` on old records), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`) | `400 invalid_record`, `403` |
 | `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`) | `400 invalid_record`, `403` |
-| `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"total":T}` validated/redacted merge | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
+| `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"dropped_links":[{"id":"OBS-014","link":"OBS-002"}],"total":T}` validated/redacted merge | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
 | `DELETE /observations/{id_or_fingerprint}` | `200 {"deleted":true,"id":"OBS-001"}` | `404`, `403` |
-| `POST /observations/{id_or_fingerprint}/screenshot` | `201` screenshot summary `{"n","path","bytes","ts","tier","size","dpr","failures","tag","rect"}`; body `{"png":"<base64>","tier":1-5,"size":{"w","h"},"dpr","failures":[],"tag","rect","capture_failed"}` (omit `png` for a tier 5 placeholder; send `fetch_url` instead of `png` for tier 3) | `400 invalid_json\|invalid_record`, `403` (also `forbidden_target`), `404`, `413` (body over 8 MiB or image over 5 MiB), `415` (not JSON, or the image is not PNG/JPEG/GIF/WebP), `502 fetch_failed`, `504 fetch_timeout` (tier 3 only) |
+| `POST /observations/{id_or_fingerprint}/screenshot` | `201` screenshot summary `{"n","path","bytes","ts","tier","size","dpr","failures","tag","rect"}`; body `{"png":"<base64>","tier":1-5,"size":{"w","h"},"dpr","failures":[],"tag","rect","capture_failed"}` (omit `png` for a tier 5 placeholder; send `fetch_url` instead of `png` for tier 3; `"no_evict": true` refuses at 5 shots instead of dropping the oldest) | `400 invalid_json\|invalid_record`, `403` (also `forbidden_target`), `404`, `409 shot_cap` (only with `no_evict`), `413` (body over 8 MiB or image over 5 MiB), `415` (not JSON, or the image is not PNG/JPEG/GIF/WebP), `502 fetch_failed`, `504 fetch_timeout` (tier 3 only) |
 | `DELETE /observations/{id_or_fingerprint}/screenshot/{n}` | `200 {"deleted":true,"id":"OBS-001","n":2}`; removes the `screenshots[]` entry and its image file (a tier 5 placeholder has no file) | `404` (unknown observation, unknown or non-integer `n`), `403` |
+| `POST /capture-requests` | `201` request `{"request_id":"REQ-<8hex>","obs_id","page_path","full","targets":[selectors],"note","status":"pending","created_at","expires_at","expires_in","result":null}`; body `{"obs_id","selector"?,"full"?,"note"?}` (neither `selector` nor `full`: the observation's picked elements) | `400 invalid_json\|invalid_record`, `404`, `409 request_pending` (one live request), `409 shot_cap` (observation has 5 shots; the request is stored as `refused`), `413`, `415`, `429 rate_limited` (5 per 60 s) |
+| `GET /capture-requests/next` | `200 {"request": <oldest pending request> \| null}` (the HUD polls this) | `403` |
+| `GET /capture-requests/{request_id}` | `200` request; `status` is `pending`, `claimed`, `captured`, `denied`, `failed`, `expired` or `refused`; `result` is `{"n","tier","message"}` when captured, else `{"message"}` | `404`, `403` |
+| `POST /capture-requests/{request_id}/claim` | `200` request with `status:"claimed"` (the user allowed it in this tab) | `404`, `409 request_closed` (not pending; body carries `request`), `409 shot_cap` |
+| `POST /capture-requests/{request_id}/complete` | `200` request; body `{"outcome":"captured"\|"denied"\|"failed","shot":{"n","tier"},"message"}` (`shot` only for captured, which needs a claim first) | `400 invalid_json\|invalid_record`, `404`, `409 request_closed`, `413`, `415` |
 | `GET /hud.js` | `200 application/javascript`, `Cache-Control: no-store` | `403` |
 
 `PATCH` trace ops: `{"add_trace": {"recording_id", "window", "timeline"}}` appends (deduped by `recording_id`), `{"remove_trace": "<recording_id>"}` removes one, `{"traces": [...]}` replaces the list. Patching legacy `recording_id`/`window`/`timeline` keeps `traces[]` in step; a deduplicated `POST` adopts the first trace and merges `related_ids`. `traces` is also exported, imported and pulled.
 
+See [Identity](#identity) for how import and pull match observations and rewrite links.
+
 Screenshots (additive, v1 readers can ignore them): the HUD captures in the page and uploads the PNG; the server validates the PNG magic bytes, writes `.diagnostics/screenshots/<OBS-id>-<n>.png` and keeps a `screenshots[]` summary (max 5, oldest dropped with its file) on the entry. The capture cascade, first success wins, recorded in `tier`: 1 in-page direct, 2 in-page after a CORS retry, 3 sidecar fetch (`fetch_url`: public http/https image only, see `observations.md`), 4 CDP clip capture (`diagnose.py observations capture`), 5 placeholder (no file, `capture_failed` says why). Image bytes are never echoed in responses. `DELETE .../screenshot/{n}` removes one shot; the image file is only unlinked when it lies inside `.diagnostics/screenshots/`.
 
+Capture requests (additive, OBS-017): an agent asks for a shot with `diagnose.py observations request-capture`; the HUD shows the request, the user allows it once, for the session (until the page reloads) or denies it, and the HUD captures with the same code as Shot picked / Full page, uploads through `POST .../screenshot`, then completes the request. Requests are stored in `.diagnostics/capture_requests.json`, pruned after 10 minutes. A pending request expires 120 s after it was created; a claimed one gets 30 s more to finish. When the page path or selector does not match, the HUD names the page to open and leaves the request pending; it never navigates. An agent request never deletes a shot: it is refused at creation and again at claim when the observation already has 5.
+
 The HUD sends `X-Debug-Recording-Id: rec-<6hex>` on every same-origin fetch/XHR while recording. An app that wants exact correlation stamps that value into its exception traces.
+
+## Identity
+
+`OBS-NNN` is a label inside one store: two machines both have an OBS-002. `uid` is the permanent identity that travels with an observation (additive, v1 readers can ignore it). The server creates it, and `POST` and `PATCH` ignore a client-sent one. It is an opaque string of 8 to 64 characters from `A-Z a-z 0-9 _ -`; a malformed one counts as missing. Observations created before uids have none and adopt one when they match a record that does.
+
+Import and pull look for the local observation in this order:
+
+1. Same `uid`.
+2. Same `fingerprint`, even with two different uids: the same finding logged on two machines becomes one, and the local `uid` stays.
+3. Same ID **and** same `first_seen`, only when at least one side has no `uid` (for an observation that came from a source, the ID it had there).
+
+Anything else is new and gets the next local ID. The ID alone never matches. IDs are never reused, even after deleting the newest observation (the catalog keeps `highest_id`).
+
+`related_ids` are translated to the local IDs of the observations in the same import or pull. A link to an observation that is not among them (or whose ID appears twice for different observations) is dropped and listed in `dropped_links`: `id` is the local observation, `link` the ID it had at the source. When a list is incomplete this way, an import keeps the links the local observation already has. Pull sets links only on new observations.
+
+One import or pull matches each local observation at most once (except a repeated `uid`), so two observations of one source never merge into one.
+
+Pull changes the wording of an observation (kind, page, message, elements) only when the source is proven newer. Each edit adds an opaque ID to `revisions` (oldest first, at most 100) and the list travels with the observation; `same_wording` names other revisions in it that stand for the current wording, and `wording_key` is a hash of that wording, so an edit made by software that does not know `revisions` is still noticed. All three are server-created and read-only for clients.
+
+| What the histories show | Pull does |
+| :--- | :--- |
+| The source's history contains what is said here now | takes the source's wording |
+| The local history contains what the source says now | nothing (the source is a stale copy) |
+| Same wording, separate histories | joins the histories |
+| Anything else: both edited, or a source without `revisions` that says something new | keeps the local wording and lists the pair in `conflicts` |
+
+A `conflicts` item has `id` (local), `source_id`, `version` and the two sides (`ours`, `theirs`). It is listed on every pull until someone decides (`ours`, `theirs` or `both`; see [`observations.md`](./observations.md#when-pull-cannot-tell-which-side-is-newer)) or both sides say the same. A source that sends no `revisions` works: new wording there is always listed, never taken. If it goes back to something this observation said before, that looks like a stale copy and is not listed. Importing a file is an explicit choice and always replaces the local wording.
 
 ## Access token
 

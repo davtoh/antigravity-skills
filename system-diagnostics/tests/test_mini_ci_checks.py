@@ -49,10 +49,13 @@ def workflow_runs(text: str) -> list[str]:
 
 
 def missing_locally(runs: list[str], checks: list[list[str]], suites: list[list[str]]) -> list[str]:
-    """Workflow `run:` bodies with no counterpart in the local plan (dependency installs are setup, not checks)."""
+    """Workflow `run:` bodies with no counterpart in the local plan.
+
+    Dependency installs are setup, and the Chrome version print is a report (a local full run prints it too), not checks.
+    """
     missing = []
     for body in runs:
-        if re.match(r"python -m pip install [^\n;&|]*$", body):
+        if re.match(r"python -m pip install [^\n;&|]*$", body) or body == "python system-diagnostics/scripts/mini_ci_record.py --chrome":
             continue
         if "\n" in body:
             covered = "unittest" in body and "discover" in body and bool(suites)
@@ -134,6 +137,31 @@ class TestRegressStep(RepoCase):
     def test_repo_without_the_tool_gets_no_step(self) -> None:
         (self.root / "system-diagnostics/scripts/diagnose.py").unlink()
         self.assertEqual(self._step(), ([], ""))
+
+
+class TestPlanDriftStep(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def test_runs_only_where_plan_engine_and_local_ledgers_exist(self) -> None:
+        self.assertEqual(tiers.plan_drift_step(self.root, "py"), [])
+        write(self.root, "frontier-architect/scripts/plan_engine.py", "")
+        self.assertEqual(tiers.plan_drift_step(self.root, "py"), [])  # GitHub: no git-ignored ledgers
+        (self.root / ".frontier" / "plans").mkdir(parents=True)
+        step = tiers.plan_drift_step(self.root, "py")
+        self.assertEqual(len(step), 1)
+        self.assertEqual(step[0][1:3], ["frontier-architect/scripts/plan_engine.py", "plan-doctor"])
+        self.assertEqual(step[0][-2:], ["--check", "header-sync"])
+
+    def test_is_part_of_the_checks_tier(self) -> None:
+        write(self.root, "frontier-architect/scripts/plan_engine.py", "")
+        (self.root / ".frontier" / "plans").mkdir(parents=True)
+        with mock.patch.object(tiers, "build_ci_steps", return_value=[]):
+            checks, suites = tiers.build_fast_plan(self.root, "py", {}, parse("--checks"))
+        self.assertIn("plan-doctor", [c[2] for c in checks if len(c) > 2])
+        self.assertEqual(suites, [])
 
 
 @unittest.skipUnless(WORKFLOW.is_file(), "workflow not shipped with this copy")

@@ -21,12 +21,15 @@ HUD_FILES = (
     "hud_transfer.js",
     "hud_capture_xml.js",
     "hud_capture_forms.js",
+    "hud_capture_diff.js",
+    "hud_capture_look.js",
     "hud_capture_steps.js",
     "hud_capture.js",
     "hud_attach.js",
     "hud_links.js",
     "hud_parking.js",
     "hud_drawer_actions.js",
+    "hud_requests.js",  # agent-requested captures (OBS-017): wraps H.buildPanel, polls /capture-requests
     "hud_drawer.js",  # last: installs the HUD, so everything above must already be defined
 )
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"

@@ -8,8 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -100,7 +101,7 @@ class TestCliWithGit(unittest.TestCase):
         _git(self.root, "init", "-q")
 
     def _run(self, **kw: object) -> tuple[int, str]:
-        ns = argparse.Namespace(root=str(self.root), plan=None, title=None, verify=None, json=False, **kw)
+        ns = argparse.Namespace(**{"root": str(self.root), "plan": None, "title": None, "verify": None, "json": False, **kw})
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = ch.cmd_commit_hint(ns)
@@ -147,6 +148,20 @@ class TestCliWithGit(unittest.TestCase):
         self.assertIn("[p] my plan fix it", out.splitlines()[0])
         self.assertIn('Verification: python -m unittest discover -s s/tests -p "test_*.py"', out)
         self.assertNotIn("git commit", out)
+
+    def test_copy_puts_only_the_message_on_the_clipboard(self) -> None:
+        import pr_description
+        (self.root / "s").mkdir()
+        (self.root / "s" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        for message_only in (False, True):
+            with self.subTest(message_only=message_only), mock.patch.object(pr_description, "copy_to_clipboard", return_value=True) as clip, \
+                    redirect_stderr(io.StringIO()):
+                code, out = self._run(title="t", verify="v", copy=True, message_only=message_only, no_regress=True)
+            self.assertEqual(code, 0)
+            copied = clip.call_args.args[0]
+            self.assertEqual(copied, "feat(s): t\n\nVerification: v")
+            self.assertNotIn("git commit", copied)
+            self.assertNotIn("EOF", copied)
 
     def test_long_plan_title_is_cut_at_its_colon(self) -> None:
         (self.root / ".TODO").mkdir()

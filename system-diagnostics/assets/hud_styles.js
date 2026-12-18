@@ -14,6 +14,10 @@ var HOST_RESET = '*{box-sizing:border-box;}[hidden]{display:none !important;}' +
 function controlColors(sel, bg, fg) {
   return sel + ',' + sel + ':hover,' + sel + ':focus{background-color:' + bg + ' !important;color:' + fg + ' !important;}';
 }
+// OBS-026: help text for the bar pill and Log, kept current by H.updateUi and H.syncToggle in hud_core.js.
+H.TOGGLE_OPEN_TITLE = 'Open the Debug Observation dialog to log a bug, an idea or a note';
+H.TOGGLE_CLOSE_TITLE = 'Close the Debug Observation dialog: your draft stays until you come back';
+H.LOG_TITLE = 'Save this observation to the store';
 H.panelMarkup = function () {
   var css = HOST_RESET, root;
   root = '#__frontier_hud__{position:fixed;right:16px;bottom:16px;z-index:2147483647;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-end;gap:8px;color:#f3f4f6;}';
@@ -30,9 +34,11 @@ H.panelMarkup = function () {
   css += controlColors('.fh-pill', '#b45309', '#fff') + controlColors('.fh-input', '#1f2937', '#f9fafb') + controlColors('.fh-select', '#1f2937', '#f9fafb');
   var html = '<style>' + root + H.scopeCss(css) + '</style><div class="fh-card" data-a="card" hidden>';
   html += '<div class="fh-row fh-drag" data-a="card-head"><strong class="fh-drag" style="font-size:12px;color:#fbbf24" data-a="title">Debug Observation</strong><select class="fh-select" data-a="kind" title="Observation kind: pick what you are logging" style="width:auto;padding:3px 6px"><option value="note" title="note: a general remark about this page">note</option><option value="element" title="element: a problem with a specific element (use Pick)">element</option><option value="idea" title="idea: a UX or feature suggestion">idea</option><option value="error" title="error: something broken, crashing or throwing">error</option><option value="network" title="network: a failed or slow request or API response">network</option></select></div>';
-  html += '<div class="fh-row"><button type="button" class="fh-btn" data-a="pick" title="Pick: click any page element to attach it (click again or Esc to cancel)">Pick</button><button type="button" class="fh-btn" data-a="rec" title="Record: capture clicks and page activity as a trace (click again to stop)">Record</button><button type="button" class="fh-btn" data-a="drawer" title="History: review, edit and export logged observations">History <span data-a="count"></span></button></div>';
+  html += '<div class="fh-row"><button type="button" class="fh-btn" data-a="pick" title="Pick: click any page element to attach it (click again or Esc to cancel)">Pick</button><button type="button" class="fh-btn" data-a="rec" title="Record: capture clicks and page activity as a trace (click again to stop)">Record</button>' +
+    '<button type="button" class="fh-btn" data-a="att-cap" title="Shot picked: screenshot the elements picked in this dialog">Shot picked</button><button type="button" class="fh-btn" data-a="att-full" title="Full page: screenshot the whole visible page">Full page</button></div>';
   html += '<div class="fh-chips" data-a="chips"></div><textarea class="fh-input" data-a="msg" placeholder="Describe bug or idea (or attach Pick/Trace)..."></textarea>';
-  html += '<div class="fh-muted" data-a="msg-count" style="text-align:right"></div><div class="fh-row"><span class="fh-status" data-a="status">Ready</span><div class="fh-bar"><button type="button" class="fh-btn" data-a="cancel-edit" hidden>Cancel</button><button type="button" class="fh-pill" data-a="log">Log</button></div></div></div>';
-  html += '<div class="fh-bar"><button type="button" class="fh-btn" data-a="drawer-quick">Observations <span data-a="qcount"></span></button><button type="button" class="fh-pill" data-a="toggle">Log Observation</button></div>';
+  html += '<div class="fh-muted" data-a="msg-count" style="text-align:right"></div><div class="fh-row"><span class="fh-status" data-a="status">Ready</span><div class="fh-bar"><button type="button" class="fh-btn" data-a="cancel-edit" hidden>Cancel</button><button type="button" class="fh-pill" data-a="log" title="' + H.LOG_TITLE + '">Log</button></div></div></div>';
+  html += '<div class="fh-bar"><button type="button" class="fh-btn" data-a="drawer-quick" title="Observations: review, edit and export logged observations">Observations <span data-a="qcount"></span></button>' +
+    '<button type="button" class="fh-pill" data-a="toggle" title="' + H.TOGGLE_OPEN_TITLE + '">Log Observation</button></div>';
   return html;
 };

@@ -17,7 +17,7 @@ from typing import Any
 from regress_refs import MAIN_CANDIDATES, git, rev_parse
 
 PUSH_AT = 5
-_FIELDS = "headSha,status,conclusion,createdAt,url"
+_FIELDS = "headSha,status,conclusion,createdAt,url,workflowName,databaseId"
 # A cancelled or skipped run says nothing about the code.
 _VERDICTS = {"success": "passed", "failure": "FAILED", "timed_out": "FAILED", "startup_failure": "FAILED"}
 
@@ -40,15 +40,16 @@ def _gh_runs(root: Path, branch: str) -> list[dict[str, Any]] | str:
     return runs
 
 
-def _last_checked(runs: list[dict[str, Any]]) -> tuple[str, str, str] | None:
-    """``(sha, verdict, url)`` of the newest commit with a finished run; one failed run makes that commit FAILED."""
+def _last_checked(runs: list[dict[str, Any]]) -> dict[str, str] | None:
+    """Newest commit with a finished run: sha, verdict, url, workflow and run id. One failed run makes that commit FAILED."""
     done = [r for r in runs if r.get("conclusion") in _VERDICTS]
     if not done:
         return None
     done.sort(key=lambda r: str(r.get("createdAt")), reverse=True)
     same = [r for r in done if r["headSha"] == done[0]["headSha"]]
     worst = next((r for r in same if _VERDICTS[r["conclusion"]] == "FAILED"), same[0])
-    return worst["headSha"], _VERDICTS[worst["conclusion"]], str(worst.get("url", ""))
+    return {"last_sha": worst["headSha"], "last_result": _VERDICTS[worst["conclusion"]], "url": str(worst.get("url", "")),
+            "workflow": str(worst.get("workflowName") or ""), "run_id": str(worst.get("databaseId") or "")}
 
 
 def _count(root: Path, *revs: str) -> int | None:
@@ -78,12 +79,20 @@ def push_status(root: Path) -> dict[str, Any] | None:
     if isinstance(runs, str):
         return {"state": "UNVERIFIED", "reason": runs}
     last = _last_checked(runs)
-    count, note = _unchecked(root, last[0] if last else None)
+    count, note = _unchecked(root, last["last_sha"] if last else None)
     if count is None:
         return {"state": "UNVERIFIED", "reason": "git could not count the commits"}
-    sha, verdict, url = last or ("", "none", "")
-    return {"state": "ok", "unchecked": count, "note": note, "last_result": verdict, "last_sha": sha, "url": url,
+    facts = last or {"last_sha": "", "last_result": "none", "url": "", "workflow": "", "run_id": ""}
+    return {"state": "ok", "unchecked": count, "note": note, **facts, "branch": branch.strip(),
             "running": any(r.get("status") != "completed" for r in runs), "suggest_push": count >= PUSH_AT}
+
+
+def _failed_warning(status: dict[str, Any]) -> str:
+    """Names the red run, so it is read before more commits are stacked on top of it."""
+    run = " ".join(filter(None, ["run", status.get("run_id"), f"({status['workflow']})" if status.get("workflow") else ""]))
+    view = f"gh run view {status['run_id']} --log-failed" if status.get("run_id") else "gh run list"
+    return (f"  WARNING: the last GitHub {run} on {status.get('branch') or 'this branch'} FAILED: {status['url'] or 'no url'}. "
+            f"Read why ({view}) before adding commits on top.")
 
 
 def render(status: dict[str, Any] | None) -> list[str]:
@@ -97,6 +106,8 @@ def render(status: dict[str, Any] | None) -> list[str]:
              + (" (a newer run may be in progress)" if status["running"] else "")]
     if status["note"]:
         lines.append(f"  Note: {status['note']}.")
+    if status["last_result"] == "FAILED":
+        lines.append(_failed_warning(status))
     if status["suggest_push"]:
         lines.append(f"  {PUSH_AT} or more commits are waiting: consider a push after this commit, so CI problems show up now. Nothing is pushed for you.")
     return lines

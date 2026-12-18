@@ -64,12 +64,36 @@ def _page_matches(page_url: str, entry: dict[str, Any], url: str | None) -> bool
     return bool(wanted) and urlsplit(page_url).path.rstrip("/") == wanted.split("?", 1)[0].rstrip("/")
 
 
+def _segments(path: str) -> list[str]:
+    return [s for s in path.split("?", 1)[0].split("#", 1)[0].split("/") if s]
+
+
+def closest_tab_url(page_urls: list[str], wanted: str) -> str | None:
+    """The open tab whose path shares the longest leading run of segments with `wanted`; None when none share one.
+
+    Only used to name a tab in the error: the capture itself never uses a guessed tab.
+    """
+    want = _segments(urlsplit(wanted).path if "://" in wanted else wanted)
+    best, best_score = None, 0
+    for page_url in page_urls:
+        have = _segments(urlsplit(page_url).path)
+        score = next((i for i, (a, b) in enumerate(zip(want, have)) if a != b), min(len(want), len(have)))
+        if score > best_score:
+            best, best_score = page_url, score
+    return best
+
+
 async def _pick_tab(cdp: CDPSession, entry: dict[str, Any], url: str | None) -> str:
     targets = (await cdp.send("Target.getTargets", timeout=15.0)).get("targetInfos", [])
     pages = [t for t in targets if t.get("type") == "page"]
     match = next((t for t in pages if _page_matches(str(t.get("url", "")), entry, url)), None)
     if match is None:
-        raise CaptureError(f"no open tab matches page {url or entry.get('page_path') or '(unknown)'}; open it in the browser or pass --url")
+        wanted = url or str(entry.get("page_path") or "")
+        msg = f"no open tab matches page {wanted or '(unknown)'}"
+        near = closest_tab_url([str(t.get("url", "")) for t in pages], wanted) if wanted else None
+        if near:  # single quotes: tab URLs often carry '&', and both POSIX shells and PowerShell accept them
+            raise CaptureError(f"{msg}; closest open tab is {near} (not captured). If it is the right page, pass --url '{near}'")
+        raise CaptureError(f"{msg}; open it in the browser or pass --url")
     return str(match["targetId"])
 
 

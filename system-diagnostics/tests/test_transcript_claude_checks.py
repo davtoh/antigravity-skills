@@ -282,6 +282,20 @@ class TestCuesAndShape(_Base):
                         rec("user", *[result(str(i), fail_text) for i in range(len(cmds))])])
         self.assertEqual(row["masked_failures"], 2)
 
+    def test_only_verifiers_piped_to_head_or_tail_are_masked(self) -> None:
+        fail_text = "Traceback (most recent call last):\nFAILED (errors=1)"
+        cmds = ["python3 scratch.py | tail -5", "git log --oneline | head", "node build.js | head -20",
+                "sh py.sh diagnose.py audit --path x | tail", "sh py.sh plan_engine.py verify slug | tail -4",
+                "sh py.sh diagnose.py regress-audit HEAD main | head", "pytest -q | tail -3"]
+        row = self.row([rec("assistant", *[bash(str(i), c) for i, c in enumerate(cmds)]),
+                        rec("user", *[result(str(i), fail_text) for i in range(len(cmds))])])
+        self.assertEqual(row["masked_failures"], 4)
+
+    def test_subagent_type_and_model_come_from_the_agent_call(self) -> None:
+        row = self.row([rec("assistant", use("1", "Agent", prompt="p", subagent_type="Explore", model="haiku"),
+                            use("2", "Task", prompt="q"))])
+        self.assertEqual([(s["type"], s["model"]) for s in row["subagents"]], [("Explore", "haiku"), ("general-purpose", "inherit")])
+
     def test_hook_denials_are_listed_with_the_full_command_and_not_counted_as_failures(self) -> None:
         cmd = "cat > .TODO/p.md <<'EOF'\nbody\nEOF\n" + "python3 -m unittest discover | tail -3 " + "x" * 120
         note = "PreToolUse:Bash hook error: [sh py.sh hook.py]: Rule 12: do not end a verify command with | tail"

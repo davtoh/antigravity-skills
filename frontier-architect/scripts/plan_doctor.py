@@ -4,7 +4,8 @@
 Fix categories: ``header-sync`` (plan header and in-progress ledger follow the derived state),
 ``classify`` (artifact-named plans get ``kind`` in the ledger and are closed), ``stale-ledger``
 (ledger without plan file is closed) and ``checkbox`` (unchecked boxes of completed plans are
-checked). Every applied run stores original file contents in ``.frontier/doctor_backup/<id>/``.
+checked) and ``unreachable-sha`` (milestone SHAs rewritten away by a reset or rebase are re-resolved by
+commit subject; the old SHA stays as ``previous_commit_sha``). Every applied run stores original file contents in ``.frontier/doctor_backup/<id>/``.
 """
 
 import argparse
@@ -14,10 +15,11 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from plan_commit_resolve import resolve_sha, unreachable_milestones
 from plan_drift import plan_advisories
 from plan_status import HEADER_LINE, collect_rows, _load_ledgers
 
-FIXES = ("header-sync", "classify", "stale-ledger", "checkbox")
+FIXES = ("header-sync", "classify", "stale-ledger", "checkbox", "unreachable-sha")
 HEADER_TEXT = {"completed": "COMPLETED", "in_progress": "IN PROGRESS", "not_started": "NOT STARTED"}
 UNCHECKED = re.compile(r"^(\s*[-*]\s*)\[ \]", re.MULTILINE)
 Action = dict[str, Any]
@@ -85,8 +87,31 @@ def _fix_checkbox(root: Path, row: Action) -> list[Action]:
     return [{"fix": "checkbox", "slug": row["slug"], "target": plan_p, "new": new, "desc": f"check {n} unchecked box(es)"}]
 
 
+def _fix_unreachable(root: Path, row: Action) -> list[Action]:
+    """Re-resolve milestone SHAs that left HEAD's history by commit subject; keep the old one as ``previous_commit_sha``.
+
+    A milestone with no subject or trailer match (a squash) keeps its SHA and stays flagged: no guessing.
+    """
+    sp = _ledger_path(root, row["slug"])
+    if not any(d.startswith("unreachable_sha:") for d in row["drift"]) or not sp.is_file():
+        return []
+    ps = json.loads(sp.read_text(encoding="utf-8"))
+    by_idx = {int(m.get("index", 0)): m for m in ps.get("milestones", [])}
+    moved: list[str] = []
+    for idx, old in unreachable_milestones(root, ps):
+        new = resolve_sha(root, str(ps.get("slug") or row["slug"]), idx)
+        if new in ("unresolved", old):
+            continue
+        by_idx[idx]["commit_sha"], by_idx[idx]["previous_commit_sha"] = new, old
+        moved.append(f"M{idx} {old} -> {new}")
+    if not moved:
+        return []
+    return [{"fix": "unreachable-sha", "slug": row["slug"], "target": sp, "new": json.dumps(ps, indent=2), "desc": "; ".join(moved)}]
+
+
 FIXERS: dict[str, Callable[[Path, Action], list[Action]]] = {
     "header-sync": _fix_header, "classify": _fix_classify, "stale-ledger": _fix_stale, "checkbox": _fix_checkbox,
+    "unreachable-sha": _fix_unreachable,
 }
 
 
@@ -153,12 +178,26 @@ def _advisories(root: Path) -> list[str]:
     return out
 
 
+def check_drift(root: Path, fix: str) -> int:
+    """The ``ci --checks`` step: exit 1 when ``fix`` would change something, naming each plan and the repair."""
+    acts = plan_actions(root, FIXES if fix == "all" else (fix,))
+    if not acts:
+        print(f"[plan-doctor] no {fix} drift.")
+        return 0
+    for a in acts:
+        print(f"  [{a['fix']}] {a['slug']}: {a['desc']}")
+    print(f"[plan-doctor] {len(acts)} {fix} drift(s). Fix: plan_engine.py plan-doctor --fix {fix} (undo: --undo latest)")
+    return 1
+
+
 def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
     """CLI handler for ``plan_engine.py plan-doctor``."""
     if args.undo:
         restored = undo_run(root, args.undo)
         print(f"[plan-doctor] Restored {len(restored)} file(s): {', '.join(restored)}" if restored else f"[plan-doctor] No undoable run found for '{args.undo}'.")
         return 0 if restored else 1
+    if getattr(args, "check", None):
+        return check_drift(root, args.check)
     fixes = FIXES if args.fix in (None, "all") else (args.fix,)
     if args.fix is None:
         acts = plan_actions(root, fixes)
@@ -177,7 +216,7 @@ def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
         print("\nAdvisories (warn-only, no auto-fix):\n  " + "\n  ".join(advisories))
     print(f"\n{len(acts)} proposed change(s)." if not args.fix else f"\nApplied {len(acts)} change(s)." + (f" Undo: plan-doctor --undo {run_id}" if run_id else ""))
     if acts and not args.fix:
-        print("Re-run with `--fix <header-sync|classify|stale-ledger|checkbox|all>` to apply.")
+        print("Re-run with `--fix <header-sync|classify|stale-ledger|checkbox|unreachable-sha|all>` to apply.")
     return 0
 
 
@@ -186,4 +225,6 @@ def register_plan_doctor_parser(sub: Any, root_parent: argparse.ArgumentParser) 
     p = sub.add_parser("plan-doctor", parents=[root_parent], help="Dry-run report of plan drift; --fix applies with undo records")
     p.add_argument("--fix", nargs="?", const="all", choices=(*FIXES, "all"), default=None, help="Apply this fix category (default 'all' when flag given bare; omit for dry run)")
     p.add_argument("--undo", metavar="RUN_ID", default=None, help="Restore a previous run ('latest' for newest)")
+    p.add_argument("--check", nargs="?", const="header-sync", choices=(*FIXES, "all"), default=None,
+                   help="Dry run that exits 1 when this category drifts (default 'header-sync'; used by `ci --checks`)")
     p.add_argument("--json", action="store_true", help="Output JSON")

@@ -1,0 +1,147 @@
+{
+  "retrospectives": {
+    "obs_hud_trust_and_agent_capture_master_roadmap#1": {
+      "child_slug": "step_1_observation_identity_and_linked_store",
+      "hypotheses_tested": 4,
+      "learn_candidates": [
+        "When merging records from several stores, replace data only on proven ancestry; ask a person otherwise"
+      ],
+      "milestone_index": 1,
+      "refuted_by": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 198,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "tests written first reproduced the data loss; run against a copy of the real store confirmed old catalogs stay intact",
+        "Tests written first; the gate was checked against the real sidecar store",
+        "Independent review with real old code and random runs found losses the author's tests missed"
+      ],
+      "went_wrong": [
+        "plan match order contradicted its own scenario table on fingerprints with two uids; one piped audit was blocked by the Rule 12 hook | Better: check a plan's rules against its scenario table when writing it",
+        "Two designs that inferred who edited (fingerprint list, then revisions with fallbacks) failed review before the rule became proof or ask; full CI needed several runs | Better: Ask the user once the data cannot decide, and run ci --checks before the full run"
+      ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Merge long tasks less than 5 ms apart before reporting a freeze, and measure captures only in a visible tab"
+      ],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 28,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Pixel comparison with a no-styles control made the pass trustworthy"
+      ],
+      "went_wrong": [
+        "First trace parser picked the wrong task, and background tabs caused Edge stalls, so the matrix ran several times | Better: Open measured tabs in front and check the trace against long tasks on the first small run"
+      ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#3": {
+      "child_slug": "step_3_readable_captures_without_freeze",
+      "hypotheses_tested": 7,
+      "learn_candidates": [
+        "Capture fixtures need non-default text colors, and data: stylesheet links do load inside an SVG image",
+        "Capture tests that count text lines need spare room below the text, or wrapped lines are clipped and the test passes; Chrome accepts only cmap format 4 in a hand-built font",
+        "Live checks: confirm the sidecar is on 9911 and loaded from this repo, and keep tier 4 references outside the store, because removing a HUD pill deletes the file at once"
+      ],
+      "milestone_index": 3,
+      "refuted_by": [],
+      "retries": 3,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 126,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "No CLI to list an observation's screenshots with metadata; observations show --json did not list the newest shots"
+      ],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Random pages compared byte for byte with the write-everything fallback found a defect the hand-picked cases missed",
+        "Disabling each feature showed which tests really guard it",
+        "Closest-tab error worked live on the first real case; tier 1 full page matched tier 4 on fonts and line breaks; no Page unresponsive"
+      ],
+      "went_wrong": [
+        "First version turned text black: a fixed color on the root reached children through -webkit-text-fill-color; the SPIKE fixture had black text so it could not show this | Better: Use non-black text and linked sheets in capture fixtures from the start",
+        "Font tests first passed without the feature: wrapped lines fell outside the picked box; the hand-built font needed a second try | Better: Run the feature-off check as soon as new capture tests pass",
+        "Verifier hit its 180s default timeout; HUD was not running at first; removing pills deleted OBS-027 shots 1-8 including the tier 4 references; the picked shot was the button, not a text span, so OBS-028 stays unproven | Better: Check the HUD is loaded (sidecar listening plus a fresh shot in the store) before asking for HUD shots; copy reference shots out of the store before a live check"
+      ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Two click-again warnings on the same control must share one armed state, or another button pressed in between desynchronizes them"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 61,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "diagnose.py audit with repeated --path audits only the last path; pass a folder instead"
+      ],
+      "tool_reliability_scores": {
+        "diagnose.audit": 3
+      },
+      "went_well": [
+        "Layout approved up front with a preview, so no rework; keeping action names (att-cap, att-full, attach-trace) left handlers and old drivers working"
+      ],
+      "went_wrong": [
+        "The first D5 cut armed the shot warning and the big-page warning separately, so a Shot picked click between Full page clicks put them out of step; the reviewer caught it, along with uploads not counted and Log and start linked linking a restored parked card | Better: When two click-again warnings can fire on one control, arm them with one token and test mixed sequences"
+      ]
+    },
+    "obs_hud_trust_and_agent_capture_master_roadmap#5": {
+      "child_slug": "step_5_agent_requested_captures",
+      "hypotheses_tested": 4,
+      "learn_candidates": [
+        "A file-backed store shared by bridge workers needs a lock file, not a threading lock, or two workers can both claim",
+        "A CLI that polls a server must reject replies without a known status, or an empty 200 reads as a final outcome",
+        "A timer started at HUD install must no-op when the host window has no setTimeout, or every Node VM driver breaks",
+        "In a live approval check, reload before queueing the request that must prompt, or a tab holding session approval claims it first"
+      ],
+      "milestone_index": 5,
+      "refuted_by": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 190,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_engine verify default timeout (180 s) is below the observation suite runtime (~220 s)",
+        "plan_engine verify default timeout (180 s) is below the observation suite runtime (~225 s); pass --timeout 420"
+      ],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Explore map plus a separate reviewer caught a cross-process double-claim before advance",
+        "Stub-server override playing the HUD made captured and denied paths deterministic without threads; a separate reviewer found the non-record 200 reply that exited 3 instead of 1",
+        "existing headless-Chrome harness and an in-page fake fetch made the D2/D3 rows cheap to test; the review gate caught a cross-tab eviction race",
+        "Every live scenario passed on the first real attempt: allow once, ask again, session approval without prompt, reload asks again, deny, wrong page shows only Deny, expiry, shot cap"
+      ],
+      "went_wrong": [
+        "plan_engine verify hit its 180 s default timeout twice on the 415-test observation suite | Better: pass --timeout 600 to verify for the full test_observation_* suite",
+        "The first verify run was started before the review fixes and had to be stopped and rerun; the M1 retrospective was never exported, so Checks failed on a stale master ledger | Better: run plan_ledger_export --write right after each retrospective",
+        "the new poll timer broke 15 Node-VM tests that fake a window without setTimeout; first verify run had to be discarded after review fixes | Better: run the whole observation suite once right after a bundle-level change, before writing new tests",
+        "The first reload/deny run raced: the pre-reload tab still held session approval and claimed the request before the reload, which then killed the capture | Better: When a tab dies mid-capture, a claimed request waits out the full 120 s plus 30 s grace; a claim heartbeat or a shorter claim timeout would let the CLI report sooner"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_trust_and_agent_capture_master_roadmap"
+}

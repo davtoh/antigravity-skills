@@ -222,6 +222,13 @@ H.attachFrames = function () {
     if (d) { H.addRoot(d); if (H.onRoot) H.onRoot(d); }
   }
 };
+// OBS-026: the pill says what a click does now (opens or closes the dialog).
+H.syncToggle = function (p) {
+  var t = p && p.querySelector('[data-a=toggle]');
+  if (!t) return;
+  t.textContent = H.panelOpen ? 'Close Observation' : 'Log Observation';
+  t.title = H.panelOpen ? H.TOGGLE_CLOSE_TITLE : H.TOGGLE_OPEN_TITLE;
+};
 H.buildPanel = function () {
   var p = doc.createElement('div');
   p.id = '__frontier_hud__';
@@ -234,7 +241,8 @@ H.buildPanel = function () {
     if (pickBtn) pickBtn.className = (H.isPicking && H.isPicking()) ? 'fh-btn active' : 'fh-btn';
     if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Stop (' + H.timeline.length + ')') : 'Record'; }
     if (titleEl) titleEl.textContent = H.editingId ? ('Editing ' + H.editingId) : 'Debug Observation';
-    if (logBtn) logBtn.textContent = H.editingId ? 'Save' : 'Log';
+    if (logBtn) { logBtn.textContent = H.editingId ? 'Save' : 'Log'; logBtn.title = H.editingId ? 'Save your changes to ' + H.editingId : H.LOG_TITLE; }
+    H.syncToggle(p);
     if (cancelBtn) cancelBtn.hidden = !H.editingId;
     if (H.updateMsgCount) H.updateMsgCount(p);
     if (chips) {
@@ -256,7 +264,7 @@ H.buildPanel = function () {
     var target = e.target, btn = target && target.closest ? target.closest('[data-a]') : target, a = btn && btn.getAttribute ? btn.getAttribute('data-a') : null;
     if (!a) return;
     var msg = p.querySelector('[data-a=msg]'), card = p.querySelector('[data-a=card]'), kindEl = p.querySelector('[data-a=kind]');
-    if (a === 'toggle') { H.anchorPill(p, function () { H.panelOpen = !H.panelOpen; if (card) card.hidden = !H.panelOpen; }); if (H.panelOpen && msg && msg.focus) msg.focus(); }
+    if (a === 'toggle') { H.anchorPill(p, function () { H.panelOpen = !H.panelOpen; if (card) card.hidden = !H.panelOpen; H.syncToggle(p); }); if (H.panelOpen && msg && msg.focus) msg.focus(); }
     else if (a === 'pick') { if (H.isPicking && H.isPicking()) { H.exitPick(); H.updateUi('Pick cancelled'); } else H.pick(); }
     else if (a === 'rec') { if (H.isRecording && H.isRecording()) H.stop(); else H.record(); }
     else if (a === 'cancel-edit') H.cancelEdit();
@@ -270,7 +278,7 @@ H.buildPanel = function () {
       H.updateUi('Removed trace ' + rid + ' (applied on Save)');
     }
     else if (a === 'clear-trace') H.clearTraceAction(btn.getAttribute('data-rid'));
-    else if (a === 'drawer' || a === 'drawer-quick') { if (H.toggleDrawer) H.toggleDrawer(); }
+    else if (a === 'drawer-quick') { if (H.toggleDrawer) H.toggleDrawer(); }
     else if (a === 'log') {
       /* A successful save blanks the composer itself; blanking again here would wipe a card restored by hud_parking.js. */
       H.logObservation(kindEl ? kindEl.value : 'note', msg ? msg.value : '').then(null, function () { /* keep text for retry */ });

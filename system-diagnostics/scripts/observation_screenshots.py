@@ -120,6 +120,9 @@ def attach(workspace: Path, id_or_fp: str, payload: dict[str, Any]) -> dict[str,
     obs_id = str(entry.get("id") or "")
     if not _ID_RE.match(obs_id):
         raise ValueError(f"unsafe observation id {obs_id!r}")
+    if payload.get("no_evict") is True and len(entry.get("screenshots") or []) >= MAX_SCREENSHOTS:
+        # Agent captures (OBS-017) refuse instead of dropping the oldest shot; checked before any tier 3 download.
+        raise UploadError(409, "shot_cap", f"{obs_id} already has {MAX_SCREENSHOTS} shots; no_evict refuses to drop one")
     meta = _meta(payload)
     data, ext = _image_bytes(payload)
     if payload.get("fetch_url") is not None:

@@ -17,7 +17,7 @@ import observation_cli_remote as rem
 
 
 def ns(**kw):
-    base = dict(url=None, allow_remote=False, timeout=1.0, token=None, status=None, kind=None, json=False)
+    base = dict(url=None, allow_remote=False, timeout=1.0, token=None, status=None, kind=None, json=False, resolve=None)
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -44,13 +44,14 @@ class ObservationCliRemoteTests(unittest.TestCase):
             self.assertIn("--url is required", out)
 
     def test_pull_json_and_errors(self):
-        counts = {"new": 2, "updated": 1, "unchanged": 0, "truncated": False}
+        counts = {"new": 2, "updated": 1, "unchanged": 0, "conflicts": [], "resolved": [], "dropped_links": [{"id": "OBS-009", "link": "OBS-002"}], "truncated": False}
         with mock.patch.object(rem.pull, "check_url", return_value=None), \
              mock.patch.object(rem.pull, "pull", return_value=counts):
             rc, out = run(rem.HANDLERS["pull"], ns(url="u", json=True))
             self.assertEqual((rc, json.loads(out)["pulled"]), (0, 3))
             rc, out = run(rem.HANDLERS["pull"], ns(url="u"))
             self.assertIn("pulled 3 (new 2", out)
+            self.assertIn("OBS-009 -> OBS-002", out)
         with mock.patch.object(rem.pull, "check_url", return_value=None), \
              mock.patch.object(rem.pull, "pull", side_effect=rem.pull.PullError("boom")):
             rc, out = run(rem.HANDLERS["pull"], ns(url="u"))

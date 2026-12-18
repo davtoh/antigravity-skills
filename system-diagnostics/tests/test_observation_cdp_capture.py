@@ -182,5 +182,46 @@ class HudHiddenAroundCapture(unittest.TestCase):
         self.assertIn("--debug-port needs a browser started with a debug port", CC.NO_PORT_MESSAGE)
 
 
+class _TabsCdp:
+    def __init__(self, urls):
+        self.infos = [{"type": "page", "targetId": f"T{i}", "url": u} for i, u in enumerate(urls)]
+        self.infos.append({"type": "service_worker", "targetId": "SW", "url": "https://h/app/courses/_1_1/outline"})
+
+    async def send(self, method, params=None, session_id=None, timeout=None):
+        return {"targetInfos": self.infos}
+
+
+class ClosestTabNamed(unittest.TestCase):
+    OPEN = ["https://h/app/stream", "https://h/app/courses/_1_1/grades?x=1", "https://other/docs"]
+
+    def _pick(self, urls, entry, url=None):
+        return asyncio.run(CC._pick_tab(_TabsCdp(urls), entry, url))
+
+    def test_exact_path_match_still_wins(self):
+        self.assertEqual(self._pick(self.OPEN, {"page_path": "/app/stream/"}), "T0")
+
+    def test_no_match_names_the_closest_tab_and_does_not_capture_it(self):
+        with self.assertRaises(CC.CaptureError) as ctx:
+            self._pick(self.OPEN, {"page_path": "/app/courses/_1_1/outline"})
+        msg = str(ctx.exception)
+        self.assertIn("no open tab matches page /app/courses/_1_1/outline", msg)
+        self.assertIn("closest open tab is https://h/app/courses/_1_1/grades?x=1 (not captured)", msg)
+        self.assertIn("pass --url 'https://h/app/courses/_1_1/grades?x=1'", msg)
+
+    def test_explicit_url_miss_names_the_closest_tab_by_its_path(self):
+        with self.assertRaisesRegex(CC.CaptureError, r"closest open tab is https://h/app/stream "):
+            self._pick(self.OPEN, {}, url="https://elsewhere/app/stream/new")
+
+    def test_no_shared_segment_means_no_hint(self):
+        with self.assertRaises(CC.CaptureError) as ctx:
+            self._pick(self.OPEN, {"page_path": "/admin/settings"})
+        self.assertNotIn("closest", str(ctx.exception))
+
+    def test_unknown_page_and_no_tabs_keep_the_plain_message(self):
+        with self.assertRaisesRegex(CC.CaptureError, r"page \(unknown\); open it"):
+            self._pick([], {})
+        self.assertIsNone(CC.closest_tab_url([], "/app"))
+
+
 if __name__ == "__main__":
     unittest.main()

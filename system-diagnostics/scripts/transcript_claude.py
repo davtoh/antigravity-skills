@@ -11,6 +11,8 @@ model, tokens, agent_id, call_id, text_snippet}`` plus derived, content-free fie
 need raw text: ``fail`` (cmd_fail|audit_catch|edit_fail|read_fail|tool_fail|None), ``usage_error``,
 ``fail_note`` (<= 90 chars), ``markers`` (names such as ``commit_hint``) and, for user text only,
 ``cue_text`` (<= 600 chars, in memory for cue matching; checks never emit more than 110 chars of it).
+Agent/Task calls also carry ``subagent`` (``{type, model}``). ``masked_failure`` marks a verifier
+(tests, ``audit``, ``ci``, ``verify``, ``regress-audit``) piped into head/tail whose output shows a failure.
 """
 
 import json
@@ -34,14 +36,20 @@ _CDP_RUN_RE = re.compile(r"(?:diagnose|cdp_inspect)\.py")
 _PIPE_TRIM_RE = re.compile(r"\|\s*(?:head|tail)\b")
 _SEGMENT_SPLIT_RE = re.compile(r"\n|;|&&|\|\|")
 _TYPED_DEBUGGER_RE = re.compile(r"<command-name>\s*/app-debugger\s*</command-name>|^\s*/app-debugger(?:\s|$)", re.I)
-_READER_RE = re.compile(r"\s*(?:git\s+grep|grep|egrep|rg|sed|awk|cat|ls|echo|printf|find|wc|sort)\b")
+_VERIFIER_RE = re.compile(
+    r"\b(?:unittest|pytest|py\.test|jest|vitest|mocha|tox|nox|mypy|ruff|tsc"
+    r"|(?:npm|yarn|pnpm)\s+(?:run\s+)?test|(?:go|cargo|dotnet)\s+test)\b"
+    r"|\s(?:audit|ci|verify|regress-audit)(?=\s|$)")
 
 
-def _pipes_runner_into_trim(cmd: str) -> bool:
-    """True when a segment trims a *runner* (not a log reader such as ``grep FAIL log | head``) with head/tail."""
+def _pipes_verifier_into_trim(cmd: str) -> bool:
+    """True when a segment trims a *verifier* (tests, ``audit``, ``ci``, ``verify``, ``regress-audit``) with head/tail.
+
+    A plain read or script (``grep FAIL log | head``, ``python3 x.py | tail``) is not a verifier: its exit code is not a verdict.
+    """
     for seg in _SEGMENT_SPLIT_RE.split(cmd.split("<<", 1)[0]):  # heredoc bodies are data, not commands
         match = _PIPE_TRIM_RE.search(seg)
-        if match and not _READER_RE.match(seg[: match.start()].split("|")[0]):
+        if match and _VERIFIER_RE.search(seg[: match.start()].split("|")[0]):
             return True
     return False
 _FAIL_TEXT_RE = re.compile(r"Traceback \(most recent call last\)|^FAILED\b|\bFAILED \(|^(?:ERROR|FAIL):", re.M)
@@ -94,6 +102,12 @@ def _tool_args(inp: Any) -> dict[str, str]:
     return {"path": path, "command": command, "target": target}
 
 
+def _subagent_info(inp: Any) -> dict[str, str]:
+    """``{type, model}`` of an Agent/Task call; Claude runs ``general-purpose`` when ``subagent_type`` is omitted."""
+    inp = inp if isinstance(inp, dict) else {}
+    return {"type": str(inp.get("subagent_type") or "general-purpose"), "model": str(inp.get("model") or "inherit")}
+
+
 def _result_text(content: Any) -> str:
     if isinstance(content, list):
         return " ".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
@@ -126,7 +140,7 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("cdp_live_fail")
     if "changelog add" in cmd and not re.search(r"(?:--help|\s-h\b|\bgit\s+grep\b)", cmd) and ("[changelog add] Added entry" in text or not fail):
         marks.append("changelog_add")
-    if tool == "run_command" and not fail and _pipes_runner_into_trim(cmd) and _FAIL_TEXT_RE.search(text):
+    if tool == "run_command" and not fail and _pipes_verifier_into_trim(cmd) and _FAIL_TEXT_RE.search(text):
         marks.append("masked_failure")
     if tool == "run_command" and "plan_engine.py" in cmd and "<<" not in cmd and "Suggested Commit" in text:
         marks.append("commit_hint_tool")  # advance/retrospective printed the hint (credited; echo tracked separately)
@@ -182,6 +196,8 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         name = str(block.get("name") or "")
         step.update(tool=CANONICAL_TOOLS.get(name, name), args=_tool_args(block.get("input")), call_id=str(block.get("id") or ""))
         calls[step["call_id"]] = (step["tool"], step["args"]["command"], step["tool"] == "invoke_subagent" and _is_bg_launch(block.get("input")))
+        if step["tool"] == "invoke_subagent":
+            step["subagent"] = _subagent_info(block.get("input"))
         return step
     if btype == "tool_result":
         step = _base(rec, "tool_result", "tool_result", agent)

@@ -112,7 +112,7 @@ function handleDrawerAction(d, act, id, btn) {
   } else if (act === 'attach-trace') {
     if (H.isRecording && H.isRecording() && H.stop) H.stop();
     var pts = H.allPendingTraces ? H.allPendingTraces() : (H.finished ? [H.finished] : []);
-    if (!pts.length) { setStatus(d, 'Record a trace first, then click Attach Trace'); return; }
+    if (!pts.length) { setStatus(d, 'Record a trace in the dialog first, then choose Attach > Trace'); return; }
     H.addTraces(id, pts).then(function (bad) {
       if (bad) { setStatus(d, failText(bad, 'Attach trace') + ' (recording kept; retry)'); return; }
       setStatus(d, (pts.length > 1 ? 'Attached ' + pts.length + ' traces to ' : 'Attached trace to ') + id);

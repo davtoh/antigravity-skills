@@ -218,6 +218,9 @@ class TestPlanEngineCLI(unittest.TestCase):
     """Unit tests for plan_engine.py CLI commands and subparser orchestration."""
 
     def setUp(self):
+        session = patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": ""})
+        session.start()  # else a retrospective is graded on the transcript of whoever runs the tests
+        self.addCleanup(session.stop)
         self.td = tempfile.TemporaryDirectory()
         self.root = Path(self.td.name)
         self.plan_path = self.root / ".TODO" / "sample_plan.md"

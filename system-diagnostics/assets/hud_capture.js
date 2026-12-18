@@ -75,21 +75,25 @@ function capPaint(svg, w, h, scale) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
   });
 }
-function capSvg(clone, w, h) {
+// fonts: @font-face CSS; back: markup painted behind the clone (both from hud_capture_look.js).
+function capSvg(clone, w, h, fonts, back) {
   // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
   var xml = new win.XMLSerializer().serializeToString(clone);
   if (!xml) throw new Error('serialize_empty'); // seen at 50k nodes: would paint a blank page as tier 1
-  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '">' + (fonts ? '<style>' + capXmlEscape(fonts) + '</style>' : '') + back +
+    '<foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
 }
 function capSubtree(root, rect, full, opts, allowCors, acc) {
-  var w = Math.ceil(rect.width), h = Math.ceil(rect.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg;
+  var w = Math.ceil(rect.width), h = Math.ceil(rect.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg, fonts, back = '';
   function step(name, pct) { if (opts.onStep) opts.onStep(name, pct, allowCors ? 2 : 1); }
   step('clone');
   return capPainted().then(function () {
+    if (!full) back = capBackdrop(root, rect, w, h, acc);
     clone = root.cloneNode(true); pairs = capPairs(root, clone);
     step('inline', 0);
     return capInlineAll(pairs, function (pct) { step('inline', pct); });
-  }).then(function () { return capSwap(pairs, dpr, allowCors, acc); }).then(function () {
+  }).then(function () { return Promise.all([capFonts(acc), capSwap(pairs, dpr, allowCors, acc)]); }).then(function (got) {
+    fonts = got[0];
     step('serialize');
     return capPainted();
   }).then(function () {
@@ -97,7 +101,7 @@ function capSubtree(root, rect, full, opts, allowCors, acc) {
     capCleanClone(clone);
     return capYield();
   }).then(function () {
-    svg = capSvg(clone, w, h);
+    svg = capSvg(clone, w, h, fonts, back);
     step('paint');
     return capPainted();
   }).then(function () { return capPaint(svg, w, h, capScale(w, h, dpr, opts.maxPixels || CAP_MAX_PIXELS)); });
@@ -208,6 +212,7 @@ function capUpload(id, res) {
       url = H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot';
   if (res.png) body.png = res.png;
   if (res.capture_failed) body.capture_failed = res.capture_failed;
+  if (res.no_evict) body.no_evict = true; /* agent captures (hud_requests.js): the store answers 409 shot_cap instead of dropping the oldest */
   function send(b) {
     return H.req(url, 'POST', b).then(function (r) {
       if (res.png && r.http === 201 && r.n != null) (H.capThumbs[id] = H.capThumbs[id] || {})[r.n] = res.png;
@@ -216,7 +221,7 @@ function capUpload(id, res) {
   }
   if (res.png || !res.fetch_url) return send(body);
   // Tier 3: ask the sidecar to download the image; if it refuses, store the placeholder and say why.
-  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures }).then(function (r) {
+  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures, no_evict: res.no_evict || undefined }).then(function (r) {
     if (r.http === 201) { res.tier = 3; return r; }
     body.failures = res.failures.concat('tier3: ' + (r.error || r.http) + (r.message ? ' ' + String(r.message).slice(0, 80) : '')).slice(-10);
     return send(body);
@@ -263,9 +268,9 @@ H.captureObservation = function (item, full, onStep) {
 };
 // Drawer button handler: say(text, refresh) reports progress and the outcome.
 H.captureAction = function (item, full, say) {
-  if (!item || !item.id) { say('Observation not found in the list: reload History and retry'); return; }
+  if (!item || !item.id) { say('Observation not found in the list: reload Observations and retry'); return; }
   if (!full && !capPicked(item).length) { say(CAP_PICK_FIRST); return; }
-  var warn = full ? H.bigPageWarning(item.id) : '';
+  var warn = H.captureWarning(item.id, full, (item.screenshots || []).length + H.uploadingShots(item.id), full ? 1 : capPicked(item).length);
   if (warn) { say(warn); return; }
   say('Capturing...');
   H.captureObservation(item, full, function (step, pct, pass) { say(H.stepText(step, pct, pass, full)); }).then(function (res) {

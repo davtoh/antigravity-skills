@@ -17,13 +17,17 @@ from typing import Any
 try:
     import defect_catalog
     import observation_fields
+    import observation_identity
     import observation_queries
+    import observation_revisions
 except ImportError:  # pragma: no cover - package-style import
     import importlib
 
     defect_catalog = importlib.import_module(".defect_catalog", __package__)
     observation_fields = importlib.import_module(".observation_fields", __package__)
+    observation_identity = importlib.import_module(".observation_identity", __package__)
     observation_queries = importlib.import_module(".observation_queries", __package__)
+    observation_revisions = importlib.import_module(".observation_revisions", __package__)
 
 SCHEMA_VERSION = "1.0"
 ACTIVE_STATUSES = ("open", "triaged", "in_progress")
@@ -167,8 +171,8 @@ def save_catalog(workspace: Path, catalog: dict[str, Any]) -> None:
 
 
 def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
-    return {
-        "id": entry_id, "fingerprint": fp, "kind": rec["kind"], "status": "open",
+    return observation_revisions.begin({
+        "id": entry_id, "uid": observation_identity.new_uid(), "fingerprint": fp, "kind": rec["kind"], "status": "open",
         "first_seen": rec["ts"], "last_seen": rec["ts"], "updated_at": rec["ts"], "occurrence_count": 1,
         "page_path": rec.get("page_path", ""), "selector": rec.get("selector", ""),
         "rect": rec.get("rect"), "attrs": rec.get("attrs", {}),
@@ -179,7 +183,7 @@ def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
         "proposed_guard": "", "resolution": "", "linked_plan": "", "linked_commit": "",
         **{k: str(rec.get(k) or "") for k in observation_fields.PROVENANCE_FIELDS},
         "source_url": rec.get("source_url", ""), "history": [],
-    }
+    })
 
 
 def _target(rec: dict[str, Any]) -> str:
@@ -200,7 +204,7 @@ def add_observation(workspace: Path, raw: dict[str, Any]) -> tuple[dict[str, Any
     entry = next((e for e in entries if e.get("fingerprint") == fp), None)
     dedup = entry is not None
     if entry is None:
-        entry = _new_entry(rec, fp, _next_id(entries))
+        entry = _new_entry(rec, fp, _allocate_id(catalog))
         entries.append(entry)
     else:
         entry["occurrence_count"] = entry.get("occurrence_count", 1) + 1
@@ -252,7 +256,7 @@ def update_status(workspace: Path, id_or_fp: str, new_status: str, note: str = "
 
 
 _id_num = observation_queries.id_num
-_next_id = observation_queries.next_id
+_allocate_id = observation_queries.allocate_id
 
 
 def list_observations(
@@ -276,7 +280,7 @@ def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -
     entry = _find(catalog, id_or_fp)
     if entry is None:
         raise KeyError(id_or_fp)
-    old_status = entry["status"]
+    old_status, before = entry["status"], observation_revisions.snapshot(entry)
     if "status" in clean and clean["status"] != old_status:
         new_status = clean["status"]
         if new_status not in TRANSITIONS:
@@ -285,6 +289,7 @@ def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -
             raise ValueError(f"illegal transition {old_status} -> {new_status}")
         entry["status"] = new_status
     observation_fields.apply_patch_fields(entry, clean, KINDS, MAX_MESSAGE, MAX_TIMELINE)
+    observation_revisions.note_edit(entry, before)
     entry["fingerprint"] = make_fingerprint(entry["kind"], entry.get("page_path", ""), _target(entry), entry["message"])
     now = _now()
     if entry["status"] == "confirmed" and old_status != "confirmed" and not clean.get("confirmed_at"):
@@ -301,6 +306,7 @@ def delete_observation(workspace: Path, id_or_fp: str) -> dict[str, Any]:
     entry = _find(catalog, id_or_fp)
     if entry is None:
         raise KeyError(id_or_fp)
+    observation_queries.note_highest_id(catalog)
     catalog["observations"] = [e for e in catalog["observations"] if e is not entry]
     save_catalog(workspace, catalog)
     return entry
@@ -316,6 +322,8 @@ def _import_candidate(raw: dict[str, Any]) -> dict[str, Any]:
     rec = sanitize_record(raw)
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
     cand = _new_entry(rec, fp, str(raw.get("id") or "").strip().upper())
+    cand["uid"] = observation_identity.clean_uid(raw.get("uid"))
+    observation_revisions.record(cand, observation_revisions.revisions(raw), observation_revisions.standing(raw))
     observation_fields.apply_import_metadata(cand, raw, ACTIVE_STATUSES + CLOSED_STATUSES, _parse_missed_by)
     return cand
 
@@ -325,7 +333,8 @@ def import_observations(workspace: Path, payload: Any) -> dict[str, Any]:
     candidates = [_import_candidate(item) for item in observation_fields.validate_import_payload(payload)]
     catalog = load_catalog(workspace)
     entries = catalog["observations"]
-    imported, updated, skipped = observation_fields.apply_import_candidates(entries, candidates, _next_id, _now())
-    if imported or updated:
+    counts, changed = observation_fields.apply_import_candidates(
+        entries, candidates, lambda: _allocate_id(catalog), _now())
+    if changed:
         save_catalog(workspace, catalog)
-    return {"schema": 1, "imported": imported, "updated": updated, "skipped": skipped, "total": len(entries)}
+    return {"schema": 1, **counts, "total": len(entries)}

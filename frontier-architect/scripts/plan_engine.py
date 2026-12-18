@@ -29,12 +29,14 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_backlog import add_backlog_args, init_backlog
 from plan_checks import print_tier_notes, run_checks
 from plan_cli_helpers import (
-    add_retrospective_parser, assess_plan_scope, find_unresolved_observations,
+    add_retrospective_parser, assess_plan_scope,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_commit_hint import advance_commit_context
+from plan_commit_resolve import reused_sha
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
 from plan_milestone_verify import print_ready_commands, resolve_command
+from plan_observations import find_unresolved_observations
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
 from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
@@ -197,6 +199,24 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
 
 
 
+def _advance_sha(root: Path, args: argparse.Namespace, ps: dict, target_idx: int) -> tuple[str, list[str], bool] | None:
+    """SHA to record (explicit, ``pending:<base>`` on a dirty tree, else HEAD).
+
+    None when a clean tree would record HEAD again although HEAD is the previous milestone's commit.
+    An explicit ``--commit`` is a deliberate choice (a verification-only milestone) and is never refused.
+    """
+    code_changes, is_git = _get_working_tree_code_changes(root)
+    base_sha = get_git_sha(root)
+    if args.commit:
+        return args.commit, code_changes, is_git
+    sha = (f"pending:{base_sha}" if base_sha else "pending") if is_git and code_changes else base_sha
+    if (prev := reused_sha(ps, target_idx, sha)) is not None:
+        print(f"[plan_engine] Refused: milestone {target_idx} has no commit of its own; HEAD {sha} is already recorded for milestone {prev}. "
+              f"Commit this milestone's work first. For a verification-only milestone pass --commit {sha} to record it anyway.")
+        return None
+    return sha, code_changes, is_git
+
+
 def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     """In-place patch markdown checklist, record commit SHA, and advance milestone."""
     plan_p = resolve_plan_path(root, args.plan)
@@ -207,15 +227,12 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
 
     checks = run_checks(root)  # before any state changes: the record checks compare the plan with its exported ledger
+    original = plan_p.read_bytes()
     patched = patch_milestone_checkboxes(plan_p, target_idx)
-    code_changes, is_git = _get_working_tree_code_changes(root)
-    base_sha = get_git_sha(root)
-    if args.commit:
-        sha = args.commit
-    elif is_git and code_changes:
-        sha = f"pending:{base_sha}" if base_sha else "pending"
-    else:
-        sha = base_sha
+    if not (picked := _advance_sha(root, args, ps, target_idx)):
+        plan_p.write_bytes(original)
+        return 1
+    sha, code_changes, is_git = picked
     now_iso = datetime.now(timezone.utc).isoformat()
     fdir = get_frontier_dir(root)
     ps = record_milestone_advance(fdir, ps, target_idx, sha, now_iso, note=getattr(args, "note", None))
@@ -239,7 +256,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
     print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=has_code_diff)
-    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, unresolved_obs=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
+    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
 

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import cdp_inspect  # noqa: E402
 import observation_assets  # noqa: E402
+from _cdp_page import stop_servers  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "hud"
 CDP = str(ROOT / "scripts" / "cdp_inspect.py")
@@ -84,8 +85,7 @@ class HudSpikeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
+        stop_servers(cls.server)
 
     def run_fixture(self, name):
         return self._run(name, EVAL % TARGETS[name])

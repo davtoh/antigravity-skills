@@ -58,6 +58,20 @@ class TestPushStatus(RepoCase):
         res = self.status([run_of(sha, "success", "2026-01-02"), run_of(sha, "failure", "2026-01-01")])
         self.assertEqual((res["last_result"], res["unchecked"], res["url"]), ("FAILED", 0, "https://ci/2026-01-01"))
 
+    def test_a_failed_last_run_is_a_warning_that_names_the_run(self) -> None:
+        sha = self.commits(1)
+        red = {**run_of(sha, "failure"), "workflowName": "Skills CI", "databaseId": 4242}
+        text = "\n".join(ps.render(self.status([red])))
+        self.assertIn("WARNING: the last GitHub run 4242 (Skills CI) on feat FAILED: https://ci/2026-01-01", text)
+        self.assertIn("gh run view 4242 --log-failed", text)
+        self.assertIn(["gh", "run", "list", "--branch", "feat"], [c[:5] for c in self.calls])
+
+    def test_a_green_last_run_or_no_gh_gives_no_warning(self) -> None:
+        sha = self.commits(1)
+        self.assertNotIn("WARNING", "\n".join(ps.render(self.status([run_of(sha)]))))
+        for kw in ({"error": FileNotFoundError("gh")}, {"code": 1, "stderr": "error connecting to api.github.com"}):
+            self.assertNotIn("WARNING", "\n".join(ps.render(self.status(**kw))))
+
     def test_cancelled_and_running_runs_do_not_count_as_checked(self) -> None:
         old = self.commits(1)
         new = self.commits(1, "a")

@@ -98,14 +98,21 @@ def warn_unverified(result: dict[str, Any], slug: str, index: int) -> None:
 
 
 def _script(root: Path, name: str) -> str:
-    """Path of a script in this folder as typed from ``root``: relative when inside it, quoted when it has spaces."""
-    path = Path(__file__).resolve().parent / name
+    """Path of a script, named from this folder, as typed from ``root``: relative when inside it, quoted when it has spaces."""
+    path = (Path(__file__).resolve().parent / name).resolve()
     text = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
     return f'"{text}"' if " " in text else text
 
 
 def launcher(root: Path) -> str:
     return f"sh {_script(root, 'py.sh')}"
+
+
+def diagnose_command(root: Path) -> str:
+    """How to run `diagnose.py` from ``root``: the sibling skill's script, or its bare name when that skill is not installed."""
+    script = "../../system-diagnostics/scripts/diagnose.py"
+    found = (Path(__file__).resolve().parent / script).is_file()
+    return f"{launcher(root)} {_script(root, script)}" if found else "diagnose.py"
 
 
 def print_ready_commands(root: Path, slug: str, index: int) -> None:

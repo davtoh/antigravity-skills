@@ -72,8 +72,10 @@ class TestMerge(unittest.TestCase):
     def test_needs_fetch(self):
         cat = empty()
         M.merge_remote(cat, remote(), URL)
-        same = {"fingerprint": "OBS-NOTE-aaaaaa", "last_seen": "2026-11-02T00:00:00+00:00"}
+        same = remote()
         self.assertFalse(M.needs_fetch(cat, same))
+        # a row without its wording proves nothing: the fingerprint ignores numbers and later elements
+        self.assertTrue(M.needs_fetch(cat, {k: same[k] for k in ("id", "fingerprint", "last_seen")}))
         self.assertTrue(M.needs_fetch(cat, {**same, "last_seen": "2026-11-03T00:00:00+00:00"}))
         self.assertTrue(M.needs_fetch(cat, {"fingerprint": "OBS-NOTE-bbbbbb", "last_seen": "x"}))
 

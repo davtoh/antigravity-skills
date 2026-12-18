@@ -24,15 +24,15 @@ function capPainted() {
 // The HUD is taken out of the clone here, so it can stay visible and show progress.
 function capPairs(root, clone) {
   var pairs = [], drop = [];
-  function walk(src, dst, inMedia) {
-    var sk = src.children, dk = dst.children, media = CAP_MEDIA.test(src.tagName), i;
-    pairs.push({ src: src, dst: dst, media: media && !inMedia });
+  function walk(src, dst, inMedia, up) {
+    var sk = src.children, dk = dst.children, media = CAP_MEDIA.test(src.tagName), pair = { src: src, dst: dst, media: media && !inMedia, up: up }, i;
+    pairs.push(pair); // parents first: capInline compares with the parent's styles
     for (i = 0; i < sk.length; i++) {
       if (!dk[i]) continue;
-      if (sk[i] === H.panelEl) drop.push(dk[i]); else walk(sk[i], dk[i], inMedia || media);
+      if (sk[i] === H.panelEl) drop.push(dk[i]); else walk(sk[i], dk[i], inMedia || media, pair);
     }
   }
-  walk(root, clone, false);
+  walk(root, clone, false, null);
   drop.forEach(function (d) { d.parentNode.removeChild(d); });
   capLiveState(pairs);
   return pairs;
@@ -46,22 +46,20 @@ function capBarSize(src, cs) {
   if (bh > 0.5) t += 'height:' + (parseFloat(cs.height) + bh) + 'px;';
   return t;
 }
-function capInline(src, dst) {
-  var cs = win.getComputedStyle(src), t = '', i;
-  for (i = 0; i < cs.length; i++) t += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
-  if (t) t += capBarSize(src, cs); // later declarations win
-  if (t) dst.setAttribute('style', t); // empty when the page removed the element meanwhile: keep its own style attribute
-}
 // Inline styles in slices of CAP_SLICE_MS; say(pct) after each slice.
 function capInlineAll(pairs, say) {
-  var i = 0;
+  var i = 0, defaults = capDefaults();
   function slice() {
     var end = Date.now() + CAP_SLICE_MS;
-    while (i < pairs.length && Date.now() < end) { capInline(pairs[i].src, pairs[i].dst); i++; }
+    while (i < pairs.length && Date.now() < end) {
+      capInline(pairs[i], defaults);
+      capFilterSheet(pairs[i].src, pairs[i].dst);
+      i++;
+    }
     say(Math.floor(100 * i / pairs.length));
     return i < pairs.length ? capYield().then(slice) : null;
   }
-  return capYield().then(slice);
+  return capYield().then(slice).then(defaults.close, function (e) { defaults.close(); throw e; });
 }
 H.stepText = function (step, pct, pass, full) {
   var text = { clone: full ? 'Cloning the page' : 'Cloning the element', inline: 'Inlining styles ' + pct + '%', upload: 'Uploading' }[step] || 'Painting';
@@ -75,4 +73,25 @@ H.bigPageWarning = function (key) {
   if (n < H.BIG_PAGE || again) return '';
   capArmed = key;
   return 'Large page: ' + String(n).replace(/\B(?=(\d{3})+$)/g, ',') + ' nodes, about ' + Math.round(n * CAP_MS_PER_NODE / 1000) + ' s. Choose Full page again to capture';
+};
+/* D5: the store keeps SHOT_CAP shots and deletes the oldest for each one over. From SHOT_ADVISE shots the HUD suggests a linked observation,
+   and a capture that would delete a shot needs a second click. Both warnings arm together, so one more click passes both. */
+H.SHOT_CAP = 5; H.SHOT_ADVISE = 4;
+var shotArmed = null;
+H.captureWarning = function (key, full, have, adding) {
+  var over = have + adding - H.SHOT_CAP, again = shotArmed === key + full, big = full ? H.bigPageWarning(key) : '', cap = '';
+  if (!full) capArmed = null; /* a Shot picked click in between must not leave the big-page warning armed out of step */
+  shotArmed = null;
+  if (over > 0 && !again) {
+    shotArmed = key + full;
+    cap = 'Only ' + H.SHOT_CAP + ' shots are kept: this capture deletes the oldest' + (over > 1 ? ' ' + over : '') + '. Choose again to capture anyway, or start a linked observation';
+  }
+  return [cap, big].filter(Boolean).join('. ');
+};
+// Shots of `id` still on their way to the store (H.upShots is filled by hud_attach.js); they count toward the cap.
+H.uploadingShots = function (id) {
+  return ((H.upShots && H.upShots[id]) || []).filter(function (u) { return u.state === 'uploading'; }).length;
+};
+H.shotAdvice = function (n) {
+  return n >= H.SHOT_ADVISE ? n + ' of ' + H.SHOT_CAP + ' shots: for something else, start a linked observation' : '';
 };

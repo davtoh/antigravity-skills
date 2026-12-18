@@ -38,10 +38,18 @@ def id_num(entry: dict[str, Any]) -> int:
     return int(m.group(1)) if m else 0
 
 
-def next_id(entries: list[dict[str, Any]]) -> str:
-    """Return the next sequential `OBS-NNN` identifier for a catalog."""
-    nums = [int(m.group(1)) for e in entries if (m := _OBS_NUM_RE.fullmatch(e.get("id", "")))]
-    return f"OBS-{(max(nums) if nums else 0) + 1:03d}"
+def note_highest_id(catalog: dict[str, Any]) -> int:
+    """Raise `highest_id` to the newest ID present; call before removing an entry so its ID is never reused."""
+    seen = catalog.get("highest_id")
+    highest = max([seen if isinstance(seen, int) else 0, *map(id_num, catalog["observations"])])
+    catalog["highest_id"] = highest
+    return highest
+
+
+def allocate_id(catalog: dict[str, Any]) -> str:
+    """Return a never-used `OBS-NNN` and record it in the catalog."""
+    catalog["highest_id"] = note_highest_id(catalog) + 1
+    return f"OBS-{catalog['highest_id']:03d}"
 
 
 def find_entry(catalog: dict[str, Any], id_or_fp: str) -> dict[str, Any] | None:

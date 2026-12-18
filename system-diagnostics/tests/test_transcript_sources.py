@@ -84,8 +84,8 @@ class TestSources(unittest.TestCase):
         self.assertEqual(src.default_claude_dir(), self.claude)
         os.environ["AGY_BRAIN_DIR"] = str(self.brain)
         self.assertEqual(src.default_brain_dir(), self.brain)
-        self.assertEqual(src.project_slug("/Users/a.b/work/repo"), "-Users-a-b-work-repo")
-        self.assertEqual(src.project_slug("C:\\Users\\a"), "C--Users-a")
+        self.assertEqual(src.project_slug("/Users/user/work/my.repo"), "-Users-user-work-my-repo")
+        self.assertEqual(src.project_slug("C:\\Users\\user"), "C--Users-user")
 
     def test_list_sessions_newest_first(self) -> None:
         old = self._claude("old00000")

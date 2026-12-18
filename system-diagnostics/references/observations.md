@@ -13,9 +13,50 @@ Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skil
 3. **Read**: `observations list` (active only by default; `--kind`, `--status all`, `--json`), `observations show --id <ID> [--full]`. Remote or containerized app: `observations pull --url http://127.0.0.1:<port>` first (loopback only unless `--allow-remote`).
 4. **Triage**: `observations triage --id <ID> --root-cause "..." [--missed-by tests,surface,scan,audit,ui,probes,trace,other] [--guard "..."] [--plan <slug>]`. Status moves `open -> triaged -> in_progress`.
 5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
-6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in `.diagnostics/observation_catalog.json`.
+6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in the observation store (this repository's, or the linked one: see [Link a store](#link-a-store)).
 7. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
 8. **Conformance** (app implementers): `observations verify-connector --url http://127.0.0.1:<port>` reports `PASS`/`FAIL`/`SKIP` per check and stores nothing.
+
+## When pull cannot tell which side is newer
+
+`observations pull` replaces local wording only when the history proves the source is newer. Otherwise it shows both sides. In a terminal it asks:
+
+| Answer | Result |
+| :--- | :--- |
+| `ours` | The local wording stays and counts as newer than both. Asked again only after the source's wording changes. |
+| `theirs` | The source's wording is taken; the replaced message and elements stay in the observation's `history` (`replaced`, see `show --full`). |
+| `both` | The local one stays and the source's wording becomes a new observation, linked to it. |
+| `skip` | Nothing changes; asked again on the next pull. |
+
+Nothing is saved until every question is answered, so Ctrl+C writes nothing. Without a terminal, with `--json`, and in `brief --pull` or `audit-brief --pull`, pull never asks: it keeps the local wording and lists the pair (the brief cuts a long list; run `observations pull` for all of it). Decide later with the version it printed:
+
+```bash
+diagnose.py observations pull --url http://127.0.0.1:<port> --resolve OBS-004=theirs@1a2b3c4d
+```
+
+The command is refused, and nothing is written, when either side changed after it was shown. **Agents:** show both sides to the user and use `--resolve` only with the answer they gave; never choose for them.
+
+To combine two texts, answer `ours` and edit the observation.
+
+## Link a store
+
+When the observations a plan cites are kept in another folder (for example a sidecar next to the app), tell `plan_engine.py advance` where. It uses the first of these that is set:
+
+1. the environment variable `FRONTIER_OBS_STORE`;
+2. the one-line file `.diagnostics/observation_store` in the repository that holds the plan;
+3. the repository itself.
+
+The value is the folder that **contains** `.diagnostics/`, absolute, relative to the repository, or starting with `~`:
+
+```bash
+mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_store
+```
+
+In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
+
+- The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
+- The banner's commands already carry `--path <store>`. Only `advance` reads the link; pass `--path` yourself to every other `observations` command.
+- If the linked store is missing or unreadable, `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues. It does not fall back to the local store, where the same number may be a different observation.
 
 ## Screenshots (capture cascade)
 
@@ -23,7 +64,7 @@ The HUD "Capture" action (picked element or full page) stores up to 5 images per
 
 | Tier | Where | Works when | Limit |
 | :--- | :--- | :--- | :--- |
-| 1 | In page, direct | Same-origin content | Closed shadow roots and cross-document iframes unsupported; `<video>` is one frame |
+| 1 | In page, direct | Same-origin content | Closed shadow roots and cross-document iframes unsupported; `<video>` is one frame. Web fonts the page loaded are embedded and a picked element gets its ancestors' background; a font, or a background image behind the element, that cannot be captured is named in `failures[]` |
 | 2 | In page, CORS retry | Cross-origin image whose host sends `Access-Control-Allow-Origin` | none extra |
 | 3 | Sidecar fetch (`fetch_url`) | Cross-origin image, **public** URL, no login | The HUD tries it automatically for a cross-origin `<img>` it cannot read (tier 2 failed), before the tier 5 placeholder; if the sidecar refuses, the placeholder records `tier3: <code>` in `failures`. Public `http`/`https` only; no cookies; PNG/JPEG/GIF/WebP up to 5 MiB; 8 s; 3 redirects |
 | 4 | CDP clip: `observations capture --id <ID> [--url <page>] [--debug-port N] [--full]` | Authenticated or DRM-free media the browser can render; needs the browser debug port | Needs `chrome://inspect/#remote-debugging` (auto-discovered via `DevToolsActivePort`), or a browser started with its remote-debugging-port option set to N, passed as `--debug-port N`; the `edge://inspect` toggle alone gives no fixed port, so `--debug-port` will not work with it. Needs an open tab of the observation's page; may show "Allow remote debugging?". The HUD is hidden (`display:none`) during the clip and restored afterwards. If the stored selector matches nothing the command says so; re-run with `--full` for the whole page |
@@ -34,6 +75,18 @@ Tier 3 security (a web page chooses the URL, so the sidecar treats it as hostile
 Privacy: screenshots contain whatever the captured element showed (names, grades, personal data). They stay on the machine under `.diagnostics/`; `observations pull` has no screenshot handling and copies no image files.
 
 Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.
+
+## Agent captures (`request-capture`)
+
+The agent can ask the person at the browser for a shot instead of asking them to click Capture: `observations request-capture --id <ID> --url <app or sidecar> [--selector S | --full] [--note N]` (flags and exit codes: [`cli-reference.md`](./cli-reference.md)). With neither flag it captures the observation's picked elements, like Shot picked.
+
+1. The request waits on the store (`/capture-requests`, see the connector contract). Every visible HUD tab checks for one every 2 s; a tab in the background does not check, so a request nobody sees expires after 120 s.
+2. A tab on the observation's page, where at least one target is shown, puts a banner at the top of the page: what will be captured, for which observation, the agent's note, and **Allow once**, **Allow for this session** or **Deny**. On another page, or when no target is shown, the banner names the page to open and offers only Deny; the HUD never navigates.
+3. Allow claims the request (the first tab to answer wins; the others drop their banner), captures with the same code as Shot picked, uploads, and tells the agent `captured` with the shot number and tier. Deny tells it `denied`. The CLI waits for that outcome.
+
+Limits, enforced by the store: one request at a time, 5 created a minute, and none on an observation that already has 5 shots. An agent capture never deletes a stored shot: just before uploading the HUD reads the count again and keeps only what fits under 5 (the outcome says how many were skipped), and each upload carries `no_evict`, so if another tab or the CLI adds a shot meanwhile the store refuses the upload (`409 shot_cap`) instead of dropping the oldest. The outcome is `captured` when at least one shot was stored (its message says what was refused) and `failed` when none was. A claimed request gets 30 s more to finish uploading.
+
+Privacy: nothing is captured without a click in that tab. **Allow for this session** lasts until the page reloads and then asks again; it is never stored. The banner shows the selectors or "the full page" before you allow it, so check what is on screen first: a full-page shot contains everything visible, the HUD included. The checks never show up in a recorded trace (they use the fetch the recorder saved, not its wrapper), but until the first Record they go through the page's `fetch`, so an app that intercepts fetch sees a request every 2 s.
 
 ## Audit Hand-off
 

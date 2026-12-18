@@ -26,8 +26,13 @@ class ObservationQueriesTests(unittest.TestCase):
         self.assertEqual(q.summarize_entries(cat, ST), {"total": 3, "open": 2, "confirmed": 0, "resolved": 1})
         self.assertEqual(q.id_num({"id": "OBS-042"}), 42)
         self.assertEqual(q.id_num({"id": "weird"}), 0)
-        self.assertEqual(q.next_id([]), "OBS-001")
-        self.assertEqual(q.next_id([e(1), e(7), {"id": "x"}]), "OBS-008")
+
+    def test_allocate_id_never_goes_back(self):
+        self.assertEqual(q.allocate_id({"observations": []}), "OBS-001")
+        cat = {"observations": [e(1), e(7), {"id": "x"}], "highest_id": "junk"}
+        self.assertEqual([q.allocate_id(cat), q.allocate_id(cat)], ["OBS-008", "OBS-009"])
+        cat["observations"] = []
+        self.assertEqual(q.allocate_id(cat), "OBS-010")
 
     def test_find_entry_case_insensitive(self):
         cat = {"observations": [e(1), e(2)]}

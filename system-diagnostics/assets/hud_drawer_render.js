@@ -20,9 +20,8 @@ H.drawerUi = {
   updateCounts: function (n) {
     if (!H.panelEl) return;
     var txt = typeof n === 'number' ? '(' + n + ')' : '';
-    var c1 = H.panelEl.querySelector('[data-a=count]'), c2 = H.panelEl.querySelector('[data-a=qcount]');
-    if (c1) c1.textContent = txt;
-    if (c2) c2.textContent = txt;
+    var c = H.panelEl.querySelector('[data-a=qcount]');
+    if (c) c.textContent = txt;
   },
   obsNum: function (id) {
     var m = String(id || '').match(/(\d+)$/);
@@ -220,6 +219,8 @@ H.drawerUi = {
     h += H.drawerUi.renderResolution(it);
     h += H.drawerUi.renderElements(it, open);
     h += H.drawerUi.renderShots(it, open);
+    var advice = open && !closed && H.shotAdvice ? H.shotAdvice((it.screenshots || []).length) : '';
+    if (advice) h += '<div class="fh-muted" data-da="shot-advice">' + H.htmlEsc(advice) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">New linked observation</button></div>';
     h += H.upShotsBox(it.id);
     h += H.drawerUi.renderTrace(it, open);
     h += H.drawerUi.renderRelated(it, open, state.items);

@@ -99,7 +99,7 @@ function fakeFetch(url, opts) {
   if (method === 'POST' && url.endsWith('/observations/import')) {
     const incoming = (body && body.observations) || [];
     store.push({ id: 'OBS-003', kind: incoming[0].kind || 'note', status: 'open', page_path: '/', message: incoming[0].message || '', selector: '', elements: [], related_ids: [] });
-    return Promise.resolve({ status: 200, json: () => Promise.resolve({ schema: 1, imported: 1, updated: 0, skipped: 1, total: store.length }) });
+    return Promise.resolve({ status: 200, json: () => Promise.resolve({ schema: 1, imported: 1, updated: 0, skipped: 1, dropped_links: [{ id: 'OBS-003', link: 'OBS-002' }], total: store.length }) });
   }
   if (method === 'GET' && url.includes('/observations?')) {
     return Promise.resolve({ status: 200, json: () => Promise.resolve({ count: store.length, observations: store.slice() }) });

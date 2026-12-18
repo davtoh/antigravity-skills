@@ -50,6 +50,13 @@ def _pull_first(ws: Path, url: str) -> dict[str, Any]:
         return {"ok": False, "reason": str(exc)}
 
 
+def _pull_note(counts: dict[str, Any]) -> list[str]:
+    """The counts, then both sides of each wording that a person has to decide."""
+    import observation_choice
+    shown = {k: v for k, v in counts.items() if k not in ("conflicts", "resolved")}
+    return [f"pull: {shown}", *observation_choice.undecided_lines(counts.get("conflicts") or [])]
+
+
 def build(ws: Path, run_probes: bool = False, pull_url: str | None = None, max_lines: int = 120) -> dict[str, Any]:
     """Collect all sections in order; caps each section, then the total (never dropping a header)."""
     ctx: dict[str, Any] = {"run_probes": run_probes}
@@ -59,8 +66,8 @@ def build(ws: Path, run_probes: bool = False, pull_url: str | None = None, max_l
         res = _collect(key, collector, ws, ctx)
         lines = res["lines"]
         if key == "observations" and pulled is not None:
-            note = f"pull: {pulled['counts']}" if pulled["ok"] else f"pull failed: {pulled['reason']}"
-            lines = [note] + lines
+            note = _pull_note(pulled["counts"]) if pulled["ok"] else [f"pull failed: {pulled['reason']}"]
+            lines = note + lines
         shown = lines[:cap]
         if len(lines) > cap:
             shown[-1] = f"... +{len(lines) - cap + 1} more (use the dedicated command)"

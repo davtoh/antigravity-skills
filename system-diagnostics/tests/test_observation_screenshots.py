@@ -97,6 +97,16 @@ class TestScreenshotRoute(_ShotCase):
         self.assertFalse((self.ws / paths[0]).exists())
         self.assertTrue((self.ws / paths[-1]).exists())
 
+    def test_no_evict_refuses_at_the_cap_and_keeps_every_shot(self):
+        for _ in range(SS.MAX_SCREENSHOTS - 1):
+            self.post({"png": b64(PNG), "tier": 1})
+        self.assertEqual(self.post({"png": b64(PNG), "tier": 1, "no_evict": True})[0], 201)  # the fifth still fits
+        st, body = self.post({"png": b64(PNG), "tier": 1, "no_evict": True})[:2]
+        self.assertEqual((st, body["error"]), (409, "shot_cap"))
+        shots = S.get_observation(self.ws, self.obs["id"])["screenshots"]
+        self.assertEqual([s["n"] for s in shots], [1, 2, 3, 4, 5])
+        self.assertTrue(all((self.ws / s["path"]).exists() for s in shots))
+
     def test_v1_readers_unaffected_and_export_carries_summary(self):
         self.post({"png": b64(PNG), "tier": 1})
         st, _, body = R.handle("GET", "/observations", "", {}, "127.0.0.1", b"", self.ws, ENV)

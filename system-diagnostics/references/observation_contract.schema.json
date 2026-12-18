@@ -3,6 +3,8 @@
   "$id": "observation_contract.schema.json",
   "title": "Debug Observation Wire Contract v1",
   "$defs": {
+    "uid": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$", "description": "Permanent identity, server-created and read-only for clients; absent on observations created before uids."},
+    "revisions": {"type": "array", "maxItems": 100, "items": {"type": "string", "pattern": "^[cr][0-9a-f]{16}$"}, "description": "Wording history, oldest first; server-created and read-only for clients."},
     "kind": {"enum": ["element", "error", "network", "note", "idea"]},
     "element_ref": {
       "type": "object",
@@ -63,7 +65,8 @@
         "fetch_url": {"type": "string", "description": "Tier 3, instead of png: public http(s) image URL the sidecar downloads (stored with tier 3)."},
         "tier": {"type": "integer", "minimum": 1, "maximum": 5},
         "size": {"type": "object"}, "dpr": {"type": "number"}, "failures": {"type": "array", "items": {"type": "string"}},
-        "tag": {"type": "string"}, "rect": {"type": "object"}, "capture_failed": {"type": "string"}
+        "tag": {"type": "string"}, "rect": {"type": "object"}, "capture_failed": {"type": "string"},
+        "no_evict": {"type": "boolean", "description": "true: answer 409 shot_cap at 5 shots instead of dropping the oldest (agent captures, OBS-017)."}
       }
     },
     "timeline_event": {
@@ -86,14 +89,15 @@
         "count": {"type": "integer"},
         "truncated": {"type": "boolean"},
         "observations": {"type": "array", "items": {"type": "object",
-          "required": ["id", "fingerprint", "status", "kind", "occurrence_count", "last_seen"]}}
+          "required": ["id", "fingerprint", "status", "kind", "occurrence_count", "last_seen"],
+          "properties": {"uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}, "revisions": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "same_wording": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "wording_key": {"type": ["string", "null"], "pattern": "^c[0-9a-f]{16}$"}}}}
       }
     },
     "error": {
       "type": "object",
       "required": ["error", "message"],
       "properties": {
-        "error": {"enum": ["invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type", "unauthorized"]},
+        "error": {"enum": ["invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type", "unauthorized", "request_pending", "rate_limited", "shot_cap", "request_closed"]},
         "message": {"type": "string"}
       }
     }

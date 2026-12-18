@@ -10,7 +10,7 @@ This document serves as persistent operational memory across conversations for A
 
 - **`frontier-architect/`**: SOTA system architecture, SPIKE protocols (tracked via `plan_engine.py spike init|verdict|promote|status|list`, ledger in `.frontier/spikes/`), cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
-  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `expose`, `commit-hint`, `package-skill`).
+  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `expose`, `commit-hint`, `leak-scan`, `package-skill`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.
   - `scripts/skill_packager.py`: Standalone `/skill-creator`-compliant bundler (`diagnose.py package-skill`) that temp-stages skills, materializes SSOT shims into full scripts, and strips `tests/` & `evals/`.
   - `scripts/static_auditor.py` & `scripts/shadow_prober.py`: Virtualenv typecheckers (`ruff`/`mypy`), platform import smells, callable smoke checks, and polyglot AST/lexer scanner.
@@ -58,6 +58,7 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
 10. **Python launcher:** in repos with `.venv`, prefer `.venv\Scripts\python.exe` (Windows) / `.venv/bin/python` (POSIX); run skill CLI scripts via `sh "<skill_dir>/scripts/py.sh"` (POSIX) or `& "<skill_dir>/scripts/py.cmd"` (Windows PowerShell), never an unverified bare `python` or `python3`.
 11. **Backlogs & commit hints:** register any `.TODO/*.md` backlog with `plan_engine.py init <path> --backlog --verify "<cmd>"` before working it (never hand-write `[x]` status blocks); when code changed and no `advance` ran, still echo a structured `Suggested Commit` (§5) and never commit without consent.
 12. **No piped verifiers:** never end a test/audit/verify command with `| head`/`| tail` (the pipe's exit code hides failures); redirect to a file and read it, or use `set -o pipefail`.
+13. **No client data:** client, product, host, route and user-path names never enter files, test fixtures or commit messages; use neutral placeholders (`<host app>`, `/app/page`, `example.test`) and run `diagnose.py leak-scan --staged` (or `--pending`) before committing. The terms to block live only in env `FRONTIER_PRIVATE_TERMS` or the git-ignored `.diagnostics/private_terms.txt`; `ci --checks`, `commit-hint` and `advance` refuse on a hit.
 
 ---
 

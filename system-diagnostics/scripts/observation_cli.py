@@ -12,13 +12,15 @@ try:
     import observation_correlate as correlate
     import observation_cli_remote as remote
     import observation_cli_capture as capture
+    import observation_cli_request as request_capture
 except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
     from . import observation_correlate as correlate
     from . import observation_cli_remote as remote
     from . import observation_cli_capture as capture
+    from . import observation_cli_request as request_capture
 
-ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS
+ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
 
 
@@ -34,9 +36,9 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--status", default=None, help="list: active|all|<status>; triage: triaged|in_progress")
     p.add_argument("--kind", default=None, choices=list(store.KINDS))
     p.add_argument("--limit", type=int, default=20)
-    p.add_argument("--full", action="store_true", help="show: include full history; capture: whole page instead of the stored selector")
+    p.add_argument("--full", action="store_true", help="show: include full history; capture/request-capture: whole page instead of the stored selector")
     p.add_argument("--page", default="", help="add: page path")
-    p.add_argument("--selector", default="", help="add: CSS selector")
+    p.add_argument("--selector", default="", help="add: CSS selector; request-capture: element to shoot instead of the picked ones")
     p.add_argument("--message", default=None, help="add: what was observed")
     p.add_argument("--recording-id", dest="recording_id", default=None)
     p.add_argument("--source", choices=("human", "agent"), default="human", help="add: origin of observation (human|agent)")
@@ -50,7 +52,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--guard", default=None, help="triage: proposed guard (test/probe/rule)")
     p.add_argument("--resolution", default=None)
     p.add_argument("--commit", default=None)
-    p.add_argument("--note", default=None, help="confirm: optional confirmation note")
+    p.add_argument("--note", default=None, help="confirm: optional confirmation note; request-capture: note shown to the user in the HUD")
     p.add_argument("--reason", default=None, help="dismiss: reason")
     remote.add_flags(p)
     capture.add_flags(p)
@@ -268,5 +270,6 @@ def cmd_observations(args: Any) -> int:
     handlers = {
         "list": _list, "show": _show, "add": _add, "triage": _triage,
         "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS, **capture.HANDLERS,
+        **request_capture.HANDLERS,
     }
     return handlers[getattr(args, "action", None) or "list"](ws, args)

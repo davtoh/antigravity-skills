@@ -73,6 +73,7 @@ H.cancelEdit = function () {
   parkBaseCancel();
   if (parked.length) unpark(parked.length - 1, 'Edit cancelled. ');
 };
+H.parkedCount = function () { return parked.length; };
 var parkBaseLog = H.logObservation;
 H.logObservation = function (kind, message) {
   var editId = H.editingId;

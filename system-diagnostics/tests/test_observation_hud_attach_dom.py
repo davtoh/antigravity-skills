@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Chrome-gated OBS-008 check in a real DOM: the dialog's Attach menu sits after Pick, a menu click closes it, and a
-Full page capture in a new observation shows a pending chip without posting. Open then Save by real clicks restores the parked card (OBS-011). Runs the real bundle; skips without Chrome."""
+"""Chrome-gated check in a real DOM: the dialog row is flat with no History (D6), the pill says Close Observation while open (OBS-026),
+a Full page capture in a new observation shows a pending chip without posting, and 5 stored shots show advice and hold a 6th (D5). Open then Save by real clicks restores the parked card (OBS-011). Runs the real bundle; skips without Chrome."""
 import asyncio
 import shutil
 import subprocess
@@ -19,21 +19,23 @@ from test_observation_hud_capture import _chrome_available, _serve, wait_debug_p
 
 PROBE = """(async () => { const H = window.__FRONTIER_HUD__, p = H.panelEl, posts = [];
   H.rawFetch = (url, opts) => { posts.push((opts.method || 'GET') + ' ' + url); return Promise.resolve({ status: 200, json: () => Promise.resolve({ observations: [] }) }); };
-  const menu = p.querySelector('details[data-attach-menu="a"]'), prev = menu && menu.previousElementSibling;
-  menu.open = true; const list = menu.querySelector('.fh-menu-list'), card = p.querySelector('[data-a=card]'); card.hidden = false;
-  const up = list.getBoundingClientRect().bottom <= menu.querySelector('summary').getBoundingClientRect().top + 1;
-  menu.querySelector('[data-a=att-full]').click();
+  const toggle = p.querySelector('[data-a=toggle]'), labels = [toggle.textContent];
+  toggle.click(); labels.push(toggle.textContent, toggle.title);
+  const row = [...p.querySelector('[data-a=pick]').parentElement.children].map(b => b.getAttribute('data-a'));
+  p.querySelector('[data-a=att-full]').click();
   for (let i = 0; i < 100 && !H.pendingShots.length; i++) await new Promise(r => setTimeout(r, 50));
   const first = { pending: H.pendingShots.length, chips: p.querySelectorAll('[data-a=pending-shots] [data-a=pending-shot]').length, status: p.querySelector('[data-a=status]').textContent,
-    screenshotPosts: posts.filter(s => /screenshot/.test(s)).length };
+    screenshotPosts: posts.filter(s => /screenshot/.test(s)).length, advice: p.querySelector('[data-a=shot-advice]').hidden };
   const msg = p.querySelector('[data-a=msg]'), wait = () => new Promise(r => setTimeout(r, 100)); msg.value = 'unsaved card';
   H.openInComposer({ id: 'OBS-001', kind: 'note', message: 'stored', elements: [{ selector: '#a' }, { selector: '#b' }], screenshots: [1, 2, 3, 4, 5].map(n => ({ n, tier: 1, path: 'p' })) });
-  const row = p.querySelector('[data-a=saved-shots]'), seven = [p.querySelectorAll('[data-a=chips] [data-a=remove-pick]').length, row.querySelectorAll('[data-da=remove-shot]').length];
-  row.querySelector('[data-da=remove-shot]').click(); await wait();
+  const adv = p.querySelector('[data-a=shot-advice]'), full = { advice: adv.hidden ? '' : adv.textContent, link: !!adv.querySelector('[data-a=shot-link]') };
+  p.querySelector('[data-a=att-full]').click(); await wait();
+  full.warn = p.querySelector('[data-a=status]').textContent; full.posts = posts.filter(s => /screenshot/.test(s)).length;
+  const saved = p.querySelector('[data-a=saved-shots]'), seven = [p.querySelectorAll('[data-a=chips] [data-a=remove-pick]').length, saved.querySelectorAll('[data-da=remove-shot]').length];
+  saved.querySelector('[data-da=remove-shot]').click(); await wait();
   p.querySelector('[data-a=log]').click(); await wait();
   const parked = { seven, deletes: posts.filter(s => /^DELETE/.test(s)).length, msg: msg.value, pending: H.pendingShots.length, editing: H.editingId };
-  return { parked, menus: p.querySelectorAll('details.fh-menu').length, afterPick: prev && prev.getAttribute('data-a'), openUp: up,
-    closedAfterClick: !menu.open, ...first }; })()"""
+  return { parked, labels, row, full, menus: p.querySelectorAll('[data-a=card] details.fh-menu').length, history: !!p.querySelector('[data-a=drawer]'), ...first }; })()"""
 
 
 @unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")
@@ -72,17 +74,27 @@ class HudAttachDom(unittest.TestCase):
         await ev(observation_assets.hud_bundle())
         return (await ev(PROBE))["result"].get("value")
 
-    def test_dialog_has_one_attach_menu_right_after_pick_that_opens_upward(self):
-        self.assertEqual((self.out["menus"], self.out["afterPick"], self.out["openUp"]), (1, "pick", True), self.out)
+    def test_dialog_row_is_flat_and_history_is_gone(self):
+        self.assertEqual(self.out["row"], ["pick", "rec", "att-cap", "att-full"], self.out)
+        self.assertEqual((self.out["menus"], self.out["history"]), (0, False), self.out)
 
-    def test_menu_item_click_closes_the_menu_and_queues_a_pending_shot(self):
-        self.assertTrue(self.out["closedAfterClick"], self.out)
-        self.assertEqual((self.out["pending"], self.out["chips"], self.out["screenshotPosts"]), (1, 1, 0), self.out)
+    def test_toggle_says_close_while_the_dialog_is_open(self):
+        self.assertEqual(self.out["labels"][:2], ["Log Observation", "Close Observation"], self.out)
+        self.assertIn("draft stays", self.out["labels"][2])
+
+    def test_full_page_click_queues_a_pending_shot_without_advice(self):
+        self.assertEqual((self.out["pending"], self.out["chips"], self.out["screenshotPosts"], self.out["advice"]), (1, 1, 0, True), self.out)
         self.assertIn("uploads when you Log", self.out["status"])
+
+    def test_five_shots_show_advice_and_a_sixth_needs_a_second_click(self):
+        full = self.out["full"]
+        self.assertTrue(full["advice"].startswith("5 of 5 shots"), full)
+        self.assertTrue(full["link"], full)
+        self.assertTrue(full["warn"].startswith("Only 5 shots are kept"), full)
+        self.assertEqual(full["posts"], 0, full)
 
     def test_open_lists_stored_shots_and_the_save_button_restores_the_parked_card(self):
         self.assertEqual(self.out["parked"], {"seven": [2, 5], "deletes": 1, "msg": "unsaved card", "pending": 1, "editing": None}, self.out)
-
 
 if __name__ == "__main__":
     unittest.main()
