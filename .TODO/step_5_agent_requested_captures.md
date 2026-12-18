@@ -78,6 +78,6 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **Live check on the host app**: allow once, allow for session, deny, wrong page, expiry; then resolve OBS-017 with `diagnose.py observations resolve` if all pass.
+- [x] **Live check on the host app**: allow once, allow for session, deny, wrong page, expiry; then resolve OBS-017 with `diagnose.py observations resolve` if all pass.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`

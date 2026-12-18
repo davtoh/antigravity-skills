@@ -61,11 +61,11 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Depends on Milestone 3: it uses the same capture code.
 
-- [ ] **system-diagnostics/scripts/observation_requests.py** (new) and **observation_routes.py**: request queue with create, poll, claim and complete; 2-minute expiry and the D4 limits enforced by the server; token required like every other store route.
-- [ ] **system-diagnostics/scripts/observation_cli_remote.py**: `observations request-capture --id <ID> [--selector S | --full] [--note N]` waits for the result and reports captured, denied, expired or refused.
-- [ ] **system-diagnostics/assets/hud_requests.js** (new): polls while the HUD is loaded, shows what will be captured and why, offers the D2 choices, follows D3; poll traffic stays out of recorded traces.
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and **observations.md**: additive routes, limits and privacy.
-- [ ] **Live check on the host app (user present)**: allow once, allow for session, deny, wrong page, expiry; then resolve what passed with `diagnose.py observations resolve`.
+- [x] **system-diagnostics/scripts/observation_requests.py** (new) and **observation_routes.py**: request queue with create, poll, claim and complete; 2-minute expiry and the D4 limits enforced by the server; token required like every other store route.
+- [x] **system-diagnostics/scripts/observation_cli_remote.py**: `observations request-capture --id <ID> [--selector S | --full] [--note N]` waits for the result and reports captured, denied, expired or refused.
+- [x] **system-diagnostics/assets/hud_requests.js** (new): polls while the HUD is loaded, shows what will be captured and why, offers the D2 choices, follows D3; poll traffic stays out of recorded traces.
+- [x] **system-diagnostics/references/observation-connector-contract.md** and **observations.md**: additive routes, limits and privacy.
+- [x] **Live check on the host app (user present)**: allow once, allow for session, deny, wrong page, expiry; then resolve what passed with `diagnose.py observations resolve`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

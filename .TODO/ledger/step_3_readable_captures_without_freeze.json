@@ -35,7 +35,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 23,
+      "steps": 25,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -57,7 +57,7 @@
       "retries": 2,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 61,
+      "steps": 71,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "No CLI to list an observation's screenshots with metadata; observations show --json did not list the newest shots"

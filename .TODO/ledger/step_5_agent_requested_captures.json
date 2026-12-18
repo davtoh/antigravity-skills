@@ -37,7 +37,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 34,
+      "steps": 35,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -72,6 +72,28 @@
       ],
       "went_wrong": [
         "the new poll timer broke 15 Node-VM tests that fake a window without setTimeout; first verify run had to be discarded after review fixes | Better: run the whole observation suite once right after a bundle-level change, before writing new tests"
+      ]
+    },
+    "step_5_agent_requested_captures#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "In a live approval check, reload before queueing the request that must prompt, or a tab holding session approval claims it first"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 38,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py observations request-capture": 5
+      },
+      "went_well": [
+        "Every live scenario passed on the first real attempt: allow once, ask again, session approval without prompt, reload asks again, deny, wrong page shows only Deny, expiry, shot cap"
+      ],
+      "went_wrong": [
+        "The first reload/deny run raced: the pre-reload tab still held session approval and claimed the request before the reload, which then killed the capture | Better: When a tab dies mid-capture, a claimed request waits out the full 120 s plus 30 s grace; a claim heartbeat or a shorter claim timeout would let the CLI report sooner"
       ]
     }
   },
