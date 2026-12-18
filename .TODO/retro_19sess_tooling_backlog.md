@@ -34,10 +34,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 ## Milestone 4: Honest audit counts and plan drift (D4)
 
-- [ ] **system-diagnostics/scripts/transcript_claude.py**: read the Claude subagent type (`subagent_type`) instead of `None`, and mark `masked_failure` only when the piped command is a verifier (tests, `audit`, `ci`, `verify`, `regress-audit`), not a plain read.
-- [ ] **frontier-architect/scripts/plan_doctor.py** run: `--fix header-sync` on the 5 plans flagged `header_completed_ledger_in_progress`.
-- [ ] **system-diagnostics/scripts/mini_ci_checks.py**: new header/ledger drift becomes a `ci --checks` finding.
-- [ ] **system-diagnostics/tests/** and **frontier-architect/tests/**: cover each rule.
+- [x] **system-diagnostics/scripts/transcript_claude.py**: read the Claude subagent type (`subagent_type`) instead of `None`, and mark `masked_failure` only when the piped command is a verifier (tests, `audit`, `ci`, `verify`, `regress-audit`), not a plain read.
+- [x] **frontier-architect/scripts/plan_doctor.py** run: `--fix header-sync` on the 5 plans flagged `header_completed_ledger_in_progress`.
+- [x] **system-diagnostics/scripts/mini_ci_checks.py**: new header/ledger drift becomes a `ci --checks` finding.
+- [x] **system-diagnostics/tests/** and **frontier-architect/tests/**: cover each rule.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

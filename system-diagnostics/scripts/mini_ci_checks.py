@@ -2,7 +2,8 @@
 """The Checks tier of `diagnose.py ci`: every CI step that is not a test suite, in about 10 seconds.
 
 `ci --checks` runs only this tier. `ci --fast` runs it first, then the suites. `build_fast_plan` adds
-`leak-scan --all-files` and the `regress-audit --no-tests` step that GitHub runs on pull requests, reading
+`leak-scan --all-files`, the local plan header/ledger drift check (`plan-doctor --check header-sync`) and the
+`regress-audit --no-tests` step that GitHub runs on pull requests, reading
 uncommitted files too.
 """
 
@@ -18,6 +19,7 @@ from mini_ci_detect import build_ci_steps
 _SUITE_MODULES = frozenset({"unittest", "pytest"})
 _SUITE_COMMANDS = frozenset({"pytest", "npm", "yarn", "pnpm", "go", "cargo", "flutter", "dart", "make", "tox", "nox"})
 _DIAGNOSE = "system-diagnostics/scripts/diagnose.py"
+_PLAN_ENGINE = "frontier-architect/scripts/plan_engine.py"
 
 
 def is_suite_step(step: list[str]) -> bool:
@@ -48,6 +50,14 @@ def leak_step(root: Path, python_bin: str) -> list[list[str]]:
     return [[python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--all-files"]]
 
 
+def plan_drift_step(root: Path, python_bin: str) -> list[list[str]]:
+    """`plan-doctor --check header-sync`: a plan header that disagrees with its ledger. The ledgers live only on the
+    local machine (`.frontier/plans/`, git-ignored), so on GitHub this step is skipped."""
+    if not (root / _PLAN_ENGINE).is_file() or not (root / ".frontier" / "plans").is_dir():
+        return []
+    return [[python_bin, _PLAN_ENGINE, "plan-doctor", "--root", ".", "--check", "header-sync"]]
+
+
 def build_fast_plan(root: Path, python_bin: str, config: Mapping[str, Any], args: Any) -> tuple[list[list[str]], list[list[str]]]:
     """`(checks, suites)` for a host run. `--tests` runs only its targets; a configured `steps` list is never extended."""
     steps = build_ci_steps(root, python_bin, config=config, tests=args.tests, skip_lint=args.skip_lint)
@@ -56,7 +66,7 @@ def build_fast_plan(root: Path, python_bin: str, config: Mapping[str, Any], args
     checks = [s for s in steps if not is_suite_step(s)]
     suites = [] if getattr(args, "checks", False) else [s for s in steps if is_suite_step(s)]
     if not config.get("steps"):
-        checks += leak_step(root, python_bin) + regress_step(root, python_bin, getattr(args, "base", None))
+        checks += leak_step(root, python_bin) + plan_drift_step(root, python_bin) + regress_step(root, python_bin, getattr(args, "base", None))
     return checks, suites
 
 

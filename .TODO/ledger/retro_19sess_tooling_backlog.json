@@ -71,6 +71,31 @@
       "went_wrong": [
         "first edits to plan_status/plan_reconcile used an inline python3 file-write script, against the Write/Edit rule | Better: dry-run new fixers on the real repo before advancing, not after"
       ]
+    },
+    "retro_19sess_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "plan-doctor drift lives in git-ignored .frontier/plans, so any ci step that reads it must skip when the directory is absent (GitHub)"
+      ],
+      "milestone_index": 4,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 48,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "ci_checks": 5,
+        "diagnose_audit": 5,
+        "plan_doctor": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "masked_failure gating, subagent type and the drift check each landed with a test on the first run; ci --checks now runs plan-doctor --check header-sync"
+      ],
+      "went_wrong": [
+        "the plan named 5 drifted plans, there were 6; one throwaway assertion written then removed before running"
+      ]
     }
   },
   "schema": 2,

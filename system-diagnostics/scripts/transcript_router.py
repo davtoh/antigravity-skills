@@ -48,7 +48,8 @@ def _tally(steps: list[dict[str, Any]]) -> dict[str, Any]:
             tools[s["tool"]] += 1
             reads[s["args"]["path"]] += s["tool"] == "view_file"
             if s["tool"] == "invoke_subagent":
-                subs.append({"type": None, "model": "inherit", "step": s["idx"]})
+                info = s.get("subagent") or {"type": "general-purpose", "model": "inherit"}
+                subs.append({**info, "step": s["idx"]})
     return {"tools": tools, "reads": reads, "subs": subs, "tokens": tokens, "models": models}
 
 

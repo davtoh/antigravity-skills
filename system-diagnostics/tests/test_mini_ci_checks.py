@@ -136,6 +136,31 @@ class TestRegressStep(RepoCase):
         self.assertEqual(self._step(), ([], ""))
 
 
+class TestPlanDriftStep(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def test_runs_only_where_plan_engine_and_local_ledgers_exist(self) -> None:
+        self.assertEqual(tiers.plan_drift_step(self.root, "py"), [])
+        write(self.root, "frontier-architect/scripts/plan_engine.py", "")
+        self.assertEqual(tiers.plan_drift_step(self.root, "py"), [])  # GitHub: no git-ignored ledgers
+        (self.root / ".frontier" / "plans").mkdir(parents=True)
+        step = tiers.plan_drift_step(self.root, "py")
+        self.assertEqual(len(step), 1)
+        self.assertEqual(step[0][1:3], ["frontier-architect/scripts/plan_engine.py", "plan-doctor"])
+        self.assertEqual(step[0][-2:], ["--check", "header-sync"])
+
+    def test_is_part_of_the_checks_tier(self) -> None:
+        write(self.root, "frontier-architect/scripts/plan_engine.py", "")
+        (self.root / ".frontier" / "plans").mkdir(parents=True)
+        with mock.patch.object(tiers, "build_ci_steps", return_value=[]):
+            checks, suites = tiers.build_fast_plan(self.root, "py", {}, parse("--checks"))
+        self.assertIn("plan-doctor", [c[2] for c in checks if len(c) > 2])
+        self.assertEqual(suites, [])
+
+
 @unittest.skipUnless(WORKFLOW.is_file(), "workflow not shipped with this copy")
 class TestWorkflowParity(unittest.TestCase):
     def _plan(self, *argv: str) -> tuple[list[list[str]], list[list[str]]]:

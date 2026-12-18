@@ -57,6 +57,20 @@ class TestPlanDoctor(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
         self.assertFalse((self.root / ".frontier" / "doctor_backup").exists())
 
+    def test_check_exits_1_on_header_drift_and_changes_nothing(self) -> None:
+        self.plan("c", "# C\n**Status:** COMPLETED\n\n## Milestone 1: X\n- [x] t\n")
+        self.ledger("c", "in_progress")
+        before = self.snapshot()
+        self.assertEqual(self.run_cli("--check"), 1)
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(self.run_cli("--fix", "header-sync"), 0)
+        self.assertEqual(self.run_cli("--check", "header-sync"), 0)
+
+    def test_check_ignores_other_categories(self) -> None:
+        self.ledger("gone", "in_progress")  # stale-ledger drift only
+        self.assertEqual(self.run_cli("--check"), 0)
+        self.assertEqual(self.run_cli("--check", "stale-ledger"), 1)
+
     def test_dry_run_proposes_all_categories(self) -> None:
         self.drifted_workspace()
         cats = {a["fix"] for a in pd.plan_actions(self.root, pd.FIXES)}
