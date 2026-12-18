@@ -43,7 +43,9 @@ class HudTier3Fallback(unittest.TestCase):
         cls.proc.terminate()
         cls.proc.wait(timeout=15)
         cls.main.shutdown()
+        cls.main.server_close()
         cls.cross.shutdown()
+        cls.cross.server_close()
         shutil.rmtree(cls.profile, ignore_errors=True)
 
     def _capture(self, selector, xo, tier3_ok):
@@ -51,21 +53,22 @@ class HudTier3Fallback(unittest.TestCase):
 
     async def _capture_async(self, selector, xo, tier3_ok):
         tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json"))
-        cdp = CDPSession(await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]))
-        ev = lambda e: cdp.send("Runtime.evaluate", {"expression": e, "returnByValue": True, "awaitPromise": True})  # noqa: E731
-        await cdp.send("Page.enable")
-        await cdp.send("Page.navigate", {"url": f"http://127.0.0.1:{self.main.server_address[1]}/fixture.html?xp={self.cross.server_address[1]}&xo={xo}"})
-        for _ in range(80):
-            await asyncio.sleep(0.25)
-            if (await ev("window.fixtureReady&&fixtureReady()"))["result"].get("value"):
-                break
-        await ev("window.__FRONTIER_DEBUG__=true;window.__FRONTIER_OBS_ENDPOINT__='/x/observation'")
-        await ev(observation_assets.hud_bundle())
-        await ev(STUB)
-        await ev(f"window.__tier3ok = {'true' if tier3_ok else 'false'}")
-        res = await ev(f"window.__FRONTIER_HUD__.captureObservation({{id: 'OBS-001', selector: '{selector}'}}, false)")
-        posts = await ev("window.__posts")
-        return res["result"].get("value"), posts["result"].get("value")
+        async with await connect_ws(next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]) as ws:
+            cdp = CDPSession(ws)
+            ev = lambda e: cdp.send("Runtime.evaluate", {"expression": e, "returnByValue": True, "awaitPromise": True})  # noqa: E731
+            await cdp.send("Page.enable")
+            await cdp.send("Page.navigate", {"url": f"http://127.0.0.1:{self.main.server_address[1]}/fixture.html?xp={self.cross.server_address[1]}&xo={xo}"})
+            for _ in range(80):
+                await asyncio.sleep(0.25)
+                if (await ev("window.fixtureReady&&fixtureReady()"))["result"].get("value"):
+                    break
+            await ev("window.__FRONTIER_DEBUG__=true;window.__FRONTIER_OBS_ENDPOINT__='/x/observation'")
+            await ev(observation_assets.hud_bundle())
+            await ev(STUB)
+            await ev(f"window.__tier3ok = {'true' if tier3_ok else 'false'}")
+            res = await ev(f"window.__FRONTIER_HUD__.captureObservation({{id: 'OBS-001', selector: '{selector}'}}, false)")
+            posts = await ev("window.__posts")
+            return res["result"].get("value"), posts["result"].get("value")
 
     def test_unreadable_cross_origin_image_goes_to_tier3_without_a_placeholder(self):
         res, posts = self._capture("#xo", "/nocors.png", True)

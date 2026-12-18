@@ -153,7 +153,10 @@ class StdlibWSClient:
                 pass
             finally:
                 self.writer.close()
-                await self.writer.wait_closed()
+                try:
+                    await asyncio.wait_for(self.writer.wait_closed(), timeout=2.0)
+                except Exception:
+                    pass
 
     async def __aenter__(self) -> "StdlibWSClient":
         return self
@@ -189,7 +192,7 @@ class CDPSession:
                 break
         return list(self.events)
 
-    async def send(self, method: str, params: dict | None = None, session_id: str | None = None, timeout: float = 15.0) -> dict:
+    async def send(self, method: str, params: dict | None = None, session_id: str | None = None, timeout: float = 30.0) -> dict:
         self.msg_id += 1
         call_id = self.msg_id
         payload = {"id": call_id, "method": method, "params": params or {}}
