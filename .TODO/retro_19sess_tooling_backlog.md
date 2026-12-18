@@ -17,9 +17,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Scrub the tracked files
 
-- [ ] **all tracked files flagged by `leak-scan --all-files`** (about 30 lines today across tests, references, `.TODO/` plans, `CHANGELOG.md`, `HARDENING_PLAYBOOK.md`, `.TODO/ledger/_global.json`): replace client hosts, routes, product names and user paths with neutral placeholders, and keep the tests passing.
-- [ ] **.TODO/learning_proposal_retro_19sess_pr3_1218.md** and earlier learning proposals: same scrub.
-- [ ] **leak-scan report**: write the list of commits on `main..feature/tools-and-planning-3` whose messages match to `.diagnostics/leak_commits.txt` (local only), for the user's `format-patch` amend pass. Do not rewrite history.
+- [x] **all tracked files flagged by `leak-scan --all-files`** (about 30 lines today across tests, references, `.TODO/` plans, `CHANGELOG.md`, `HARDENING_PLAYBOOK.md`, `.TODO/ledger/_global.json`): replace client hosts, routes, product names and user paths with neutral placeholders, and keep the tests passing.
+- [x] **.TODO/learning_proposal_retro_19sess_pr3_1218.md** and earlier learning proposals: same scrub.
+- [x] **leak-scan report**: write the list of commits on `main..feature/tools-and-planning-3` whose messages match to `.diagnostics/leak_commits.txt` (local only), for the user's `format-patch` amend pass. Do not rewrite history.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

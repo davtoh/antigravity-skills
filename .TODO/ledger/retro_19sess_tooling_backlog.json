@@ -21,6 +21,30 @@
       "went_wrong": [
         "A path-name hit first echoed the private term through the file path; caught by the no-echo test and fixed by masking every reported location. | Better: Write the no-echo assertion into every output-producing test helper from the start."
       ]
+    },
+    "retro_19sess_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 109,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_engine verify default 180s timeout is shorter than ci --fast (~5 min); milestone verifiers running ci --fast need --timeout 600"
+      ],
+      "tool_reliability_scores": {
+        "ci": 4,
+        "leak-scan": 5,
+        "plan_engine verify": 3
+      },
+      "went_well": [
+        "leak-scan with a drafted private terms list found the 31 hits the plan estimated; all scrubbed with tests green"
+      ],
+      "went_wrong": [
+        "edited the _global.json export instead of its .frontier spike source (stale check); verify's 180s default timed out ci --fast; M1 left eval 34 unmapped | Better: edit ledger sources then re-export; give verify a timeout matching ci --fast"
+      ]
     }
   },
   "schema": 2,

@@ -128,6 +128,9 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("diagnose.py audit-brief",), (r"diagnose\.py\s+audit-brief", r"observations_by_kind", r"plan_portfolio"), "audit-brief baseline sections"),
     (("audit-brief.schema.json",), (r"--json", r"audit-brief\.schema\.json", r"--run-probes", r"--pull", r"--skip-audit"), "audit-brief flags & schema"),
     (("unavailable(reason)",), (r"UNAVAILABLE\(reason\)", r"\[UNVERIFIED\]", r"never reported as passes"), "audit-brief UNAVAILABLE semantics"),
+    (("leak-scan with --staged",), (r"leak-scan", r"--staged", r"--range", r"--messages"), "leak-scan scopes"),
+    (("commit:<sha> with a rule id",), (r"file:line", r"commit:<sha>", r"G<n>", r"never the private term"), "leak-scan hit format"),
+    (("frontier_private_terms and",), (r"FRONTIER_PRIVATE_TERMS", r"private_terms\.txt", r"!term"), "leak-scan private list"),
 ]
 
 
