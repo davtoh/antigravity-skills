@@ -36,7 +36,7 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `observations` / `brief` / `audit-brief` | HUD observation connector (incl. `observations capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
 | `ci` | Project-agnostic mini-CI (`--checks`, `--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
 | `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
-| `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks`, `commit-hint` and `advance` refuse on a hit |
+| `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks`, `commit-hint` and `advance` refuse on a hit; `--range A..B --rewrite-kit .diagnostics/<dir> [--branches b1,b2]` writes a guided history-scrub kit (drafts for `git filter-repo`, `run.sh` that rewrites a clone only) and `--check-kit <dir>` verifies the result; recipe and the GitHub old-SHA caveat in [`references/leak-scrub-recipe.md`](./references/leak-scrub-recipe.md) |
 
 ---
 

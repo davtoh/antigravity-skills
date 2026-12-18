@@ -25,9 +25,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Guided scrub (`leak-scan --rewrite-kit`)
 
-- [ ] **system-diagnostics/scripts/leak_rewrite.py** (new): for `--range A..B --rewrite-kit <dir under .diagnostics/>`, write (a) every unique leaking line with its first commit, (b) a draft `replacements.txt` for `git filter-repo --replace-text` and `--replace-message`, with one commented line per hit to fill in, (c) a draft `mailmap` for identity hits, and (d) `run.sh` that clones the branches into a temp dir, runs `git filter-repo`, and writes `format-patch` series per branch and one bundle. Never rewrites the user's own repo.
-- [ ] **system-diagnostics/scripts/leak_rewrite.py** `--check-kit <dir>`: on the rewritten clone, check commit counts per branch, that the last branch's tree equals the old one when the scrub is already committed, a per-commit `leak-scan` with zero hits, and that the patches applied with `git am` give the same trees.
-- [ ] **system-diagnostics/references/** and `SKILL.md`: a short recipe; say that GitHub keeps old SHAs reachable after a force-push until support purges them.
-- [ ] **tests**: a temp repo with three stacked branches; skip when `git filter-repo` is absent.
+- [x] **system-diagnostics/scripts/leak_rewrite.py** (new): for `--range A..B --rewrite-kit <dir under .diagnostics/>`, write (a) every unique leaking line with its first commit, (b) a draft `replacements.txt` for `git filter-repo --replace-text` and `--replace-message`, with one commented line per hit to fill in, (c) a draft `mailmap` for identity hits, and (d) `run.sh` that clones the branches into a temp dir, runs `git filter-repo`, and writes `format-patch` series per branch and one bundle. Never rewrites the user's own repo.
+- [x] **system-diagnostics/scripts/leak_rewrite.py** `--check-kit <dir>`: on the rewritten clone, check commit counts per branch, that the last branch's tree equals the old one when the scrub is already committed, a per-commit `leak-scan` with zero hits, and that the patches applied with `git am` give the same trees.
+- [x] **system-diagnostics/references/** and `SKILL.md`: a short recipe; say that GitHub keeps old SHAs reachable after a force-push until support purges them.
+- [x] **tests**: a temp repo with three stacked branches; skip when `git filter-repo` is absent.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_leak_*.py"`
