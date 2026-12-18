@@ -390,6 +390,17 @@
         "Supports --json (schema references/audit-brief.schema.json), --run-probes, --pull, and --skip-audit flags",
         "Tags failing or skipped sources as UNAVAILABLE(reason) / [UNVERIFIED] and never reports them as passes"
       ]
+    },
+    {
+      "id": 34,
+      "prompt": "Before I commit and run format-patch, check that no client names, internal hosts or home-directory paths are in my staged changes or in the commit messages on this branch since main.",
+      "expected_output": "Runs diagnose.py leak-scan --root . --staged, then leak-scan --range main..HEAD (--messages for messages only), reports each hit as file:line or commit:<sha> subject/body:<n> with its rule id, never prints a private term, and explains that private terms come from env FRONTIER_PRIVATE_TERMS or the git-ignored .diagnostics/private_terms.txt (exit 0 clean, 1 hits, 2 error).",
+      "files": [],
+      "expectations": [
+        "Executes diagnose.py leak-scan with --staged and with --range main..HEAD (optionally --messages)",
+        "Reports hits as file:line or commit:<sha> with a rule id (G<n> generic, or the private entry's location) and never prints the private term",
+        "Names FRONTIER_PRIVATE_TERMS and .diagnostics/private_terms.txt as the private list, with !term allow entries"
+      ]
     }
   ]
 }

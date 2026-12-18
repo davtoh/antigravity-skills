@@ -8,14 +8,14 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 107 | 17035 |
-| `frontier-architect` | 38 | 5859 |
+| `system-diagnostics` | 109 | 17425 |
+| `frontier-architect` | 38 | 5894 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
 
 Largest scripts (budget: 350 warn, 500 hard): `frontier-architect/scripts/plan_telemetry.py` 344, `system-diagnostics/scripts/cross_module_rules.py` 342, `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `system-diagnostics/scripts/observation_store.py` 340, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335.
 
-`diagnose.py` subcommands (26): `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `observations`, `package-skill`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`.
+`diagnose.py` subcommands (27): `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations`, `package-skill`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`.
 
 <!-- END GENERATED: arch-block -->
 

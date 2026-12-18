@@ -2,10 +2,14 @@
 """``Suggested Commit`` text for ``plan_engine advance`` (split out of plan_cli_helpers for budget)."""
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 from plan_milestone_verify import last_result, verification_text, warn_unverified
+
+_LEAK_SCAN = Path("system-diagnostics") / "scripts" / "leak_scan.py"
 
 _STATUS_TAIL = re.compile(
     r"\s*(?:—|--)\s*\*?(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Completed|Pending|In Progress)\*?\s*$",
@@ -49,7 +53,29 @@ def advance_commit_context(root: Path, slug: str, index: int, why: str | None, w
     result = last_result(root, slug, index)
     if warn:
         warn_unverified(result, slug, index)
-    return milestone_commit_context(result, why)
+    return {**milestone_commit_context(result, why), "root": root}
+
+
+def leak_refusal(block: str, ctx: dict[str, Any] | None) -> str:
+    """``REFUSED ...`` text in place of a commit block whose message or pending changes hold client data, else ''.
+
+    Runs the repo's own ``system-diagnostics/scripts/leak_scan.py`` (``--pending`` plus the message on stdin), like the
+    Checks tier does; a repo without it, or a block that is not a commit, is not scanned.
+    """
+    root = (ctx or {}).get("root")
+    script = Path(root or ".") / _LEAK_SCAN
+    if not root or not block.startswith("git commit") or not script.is_file():
+        return ""
+    message = "\n".join(line for line in block.splitlines()[1:] if line != "EOF")
+    try:
+        res = subprocess.run([sys.executable, _LEAK_SCAN.as_posix(), "--root", ".", "--pending", "--message-file", "-"],
+                             cwd=root, input=message, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"REFUSED (leak-scan did not finish: {exc}). Run `diagnose.py leak-scan --pending` before committing."
+    if res.returncode == 0:
+        return ""
+    detail = (res.stdout + res.stderr).strip()
+    return f"REFUSED (no commit message printed; client data must not reach a commit):\n{detail}\nFix them, then run `diagnose.py commit-hint`."
 
 
 def render_heredoc(subject: str, why: str, trailers: list[str]) -> str:

@@ -2,7 +2,8 @@
 """``diagnose.py commit-hint``: deterministic ``Suggested Commit`` for edits made outside ``plan_engine advance``.
 
 Reads ``git status`` (never commits, never stages) and prints the AGENTS.md section 5 block with an inferred
-``type(scope)``. Use it as the last step after retrospective follow-ups or any unregistered work.
+``type(scope)``. Use it as the last step after retrospective follow-ups or any unregistered work. Exits 3 with the
+``leak-scan`` hits, and no message, when the pending changes or the drafted message hold client data.
 """
 
 import argparse
@@ -14,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import leak_scan
 from commit_hint_gate import gate_notes, regress_result
 from push_status import push_status, render
 
@@ -153,6 +155,25 @@ def _git_status(root: Path) -> list[tuple[str, str]] | None:
     return parse_porcelain_z(res.stdout) if res.returncode == 0 else None
 
 
+def leak_refusal(root: Path, message: str, as_json: bool) -> int:
+    """Exit code 3 (and the hits) when the pending changes or the drafted message hold client data, else 0.
+
+    No suggested message is printed then: a hint that carries a leak gets pasted as is.
+    """
+    hits, error = leak_scan.gate(root, message)
+    if not hits and not error:
+        return 0
+    if as_json:
+        print(json.dumps({"refused": "leak-scan", "error": error, "leak_hits": [h.as_dict() for h in hits]}, indent=2))
+        return 3
+    reason = f"leak-scan could not run ({error})" if error else f"leak-scan found {len(hits)} hit(s) in the pending changes or the drafted message"
+    print(f"[commit-hint] REFUSED: {reason}; no commit message printed.")
+    for hit in hits:
+        print(f"  {hit.render()}")
+    print("  Replace them with neutral placeholders (<host app>, /app/page, example.test), then re-run commit-hint.")
+    return 3
+
+
 def register_parser(sub: Any) -> None:
     p = sub.add_parser("commit-hint", help="Print a structured Suggested Commit for the current dirty tree (never commits)")
     p.add_argument("--root", "--path", default=".", help="Repository root (default: .)")
@@ -179,7 +200,9 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
         return 2
     message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
-    hint = message if getattr(args, "message_only", False) else build_hint(message)
+    if refused := leak_refusal(root, message, args.json):
+        return refused
+    hint =message if getattr(args, "message_only", False) else build_hint(message)
     tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
     github = push_status(root)
     if args.json:

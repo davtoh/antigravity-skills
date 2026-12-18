@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""``leak-scan`` git modes (all files, staged, pending, range, messages), the ``ci --checks`` step and the commit-hint refusal.
+
+Every fixture is a made-up word; the private term must never appear in any output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from _regress_fixtures import RepoCase, commit, git, needs_git, write
+import commit_hint
+import leak_guard
+import leak_scan
+import mini_ci_checks
+
+TERM = "zorblax"
+ENV = {leak_guard.ENV_VAR: TERM}
+REPO = Path(__file__).resolve().parents[2]
+
+
+def parse(*argv: str) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    leak_scan.register_parser(parser.add_subparsers())
+    return parser.parse_args(["leak-scan", *argv])
+
+
+class AddedLines(RepoCase):
+    def test_line_numbers_follow_each_hunk_and_plus_lines_in_content(self) -> None:
+        diff = ("diff --git a/x.md b/x.md\n--- a/x.md\n+++ b/x.md\n@@ -1,0 +2,2 @@\n+one\n++++ two\n"
+                "@@ -9 +10 @@\n-old\n+ten\ndiff --git a/gone.md b/gone.md\n--- a/gone.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n")
+        self.assertEqual(list(leak_scan.added_lines(diff)), [("x.md:2", "one"), ("x.md:3", "+++ two"), ("x.md:10", "ten")])
+
+
+@needs_git
+class Modes(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, "README.md", "intro\n")
+        self.base = commit(self.root, "base")
+
+    def _scan(self, *argv: str, stdin: str = "") -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, ENV), redirect_stdout(out), redirect_stderr(err), \
+                mock.patch("sys.stdin", io.StringIO(stdin)):
+            code = leak_scan.cmd_leak_scan(parse("--root", str(self.root), *argv))
+        text = out.getvalue() + err.getvalue()
+        self.assertNotIn(TERM, text)
+        return code, text
+
+    def test_all_files_scans_tracked_text_and_paths_only(self) -> None:
+        write(self.root, f"docs/{TERM}.md", "fine\n")
+        write(self.root, "docs/a.md", f"one\nthe {TERM} page\n")
+        commit(self.root)
+        write(self.root, "untracked.md", f"{TERM}\n")
+        code, out = self._scan("--all-files")
+        self.assertEqual(code, 1)
+        self.assertIn("docs/a.md:2  rule FRONTIER_PRIVATE_TERMS#1", out)
+        self.assertIn("(path)", out)
+        self.assertNotIn("untracked.md", out)
+
+    def test_staged_reports_only_added_index_lines(self) -> None:
+        write(self.root, "README.md", f"intro\nnew {TERM}\n")
+        self.assertEqual(self._scan("--staged")[0], 0)
+        git(self.root, "add", "README.md")
+        code, out = self._scan("--staged")
+        self.assertEqual(code, 1)
+        self.assertIn("README.md:2", out)
+
+    def test_pending_covers_unstaged_and_untracked_files(self) -> None:
+        write(self.root, "new.md", f"{TERM}\n")
+        code, out = self._scan("--pending", "--json")
+        self.assertEqual(code, 1)
+        self.assertEqual([h["where"] for h in json.loads(out)["hits"]], ["new.md:1"])
+
+    def test_range_checks_diff_and_commit_messages(self) -> None:
+        write(self.root, "a.md", f"{TERM}\n")
+        sha = commit(self.root, f"feat: add the {TERM} page\n\nbody line\nmore {TERM}")
+        code, out = self._scan("--range", f"{self.base}..HEAD")
+        self.assertEqual(code, 1)
+        for where in ("a.md:1", f"commit:{sha[:12]} subject", f"commit:{sha[:12]} body:4"):
+            self.assertIn(where, out)
+        code, out = self._scan("--range", f"{self.base}..HEAD", "--messages")
+        self.assertNotIn("a.md:1", out)
+        self.assertIn("subject", out)
+
+    def test_drafted_message_from_stdin(self) -> None:
+        code, out = self._scan("--staged", "--message-file", "-", stdin=f"fix: {TERM}\n")
+        self.assertEqual(code, 1)
+        self.assertIn("commit message:1", out)
+
+    def test_usage_and_git_errors_exit_2(self) -> None:
+        self.assertEqual(self._scan("--messages")[0], 2)
+        self.assertEqual(self._scan("--range", "nope..HEAD")[0], 2)
+
+    def test_clean_run_says_which_rules_applied(self) -> None:
+        code, out = self._scan()
+        self.assertEqual(code, 0)
+        self.assertIn("clean", out)
+
+
+@needs_git
+class CommitHintRefusal(RepoCase):
+    def _run(self, as_json: bool = False) -> tuple[int, str]:
+        ns = argparse.Namespace(root=str(self.root), plan=None, title="add page", verify="x", json=as_json, no_regress=True)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, ENV), redirect_stdout(out), redirect_stderr(io.StringIO()), \
+                mock.patch.object(commit_hint, "push_status", return_value={}), mock.patch.object(commit_hint, "render", return_value=[]):
+            code = commit_hint.cmd_commit_hint(ns)
+        self.assertNotIn(TERM, out.getvalue())
+        return code, out.getvalue()
+
+    def test_leak_in_pending_changes_refuses_and_prints_no_message(self) -> None:
+        write(self.root, "page.md", f"the {TERM} page\n")
+        code, out = self._run()
+        self.assertEqual(code, 3)
+        self.assertIn("REFUSED", out)
+        self.assertNotIn("git commit", out)
+        code, out = self._run(as_json=True)
+        self.assertEqual((code, json.loads(out)["refused"]), (3, "leak-scan"))
+
+    def test_leak_in_drafted_title_refuses(self) -> None:
+        write(self.root, "page.md", "neutral\n")
+        ns = argparse.Namespace(root=str(self.root), plan=None, title=f"add {TERM}", verify="x", json=False, no_regress=True)
+        with mock.patch.dict(os.environ, ENV), redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(commit_hint.cmd_commit_hint(ns), 3)
+        self.assertIn("commit message:1", out.getvalue())
+
+    def test_clean_changes_still_print_the_hint(self) -> None:
+        write(self.root, "page.md", "neutral\n")
+        code, out = self._run()
+        self.assertEqual(code, 0)
+        self.assertIn("git commit -F -", out)
+
+
+class CiChecksStep(RepoCase):
+    def test_checks_tier_runs_leak_scan_on_tracked_files(self) -> None:
+        args = argparse.Namespace(tests=None, skip_lint=False, checks=True, base=None)
+        with mock.patch.object(mini_ci_checks.regress_refs, "resolve_refs", return_value={}):
+            checks, _ = mini_ci_checks.build_fast_plan(REPO, "py", {}, args)
+        self.assertIn(["py", "system-diagnostics/scripts/diagnose.py", "leak-scan", "--root", ".", "--all-files"], checks)
+        self.assertEqual(mini_ci_checks.leak_step(self.root, "py"), [])
