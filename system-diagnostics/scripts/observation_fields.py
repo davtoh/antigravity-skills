@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 import observation_identity
+import observation_perf
 import observation_revisions
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace,
@@ -27,8 +28,15 @@ PROVENANCE_FIELDS = (
 META_FIELDS = TRIAGE_FIELDS + PROVENANCE_FIELDS
 MUTABLE_IMPORT_FIELDS = (
     "kind", "message", "page_path", "selector", "rect", "attrs", "elements",
-    "related_ids", "recording_id", "window", "timeline", "traces", "status", "missed_by",
+    "related_ids", "recording_id", "window", "timeline", "traces", "status", "missed_by", "perf_snapshot",
 ) + META_FIELDS
+
+
+def hydrate_record_extras(rec: dict[str, Any], max_timeline: int) -> None:
+    """Hydrate `traces[]` and validate optional `perf_snapshot` on incoming records."""
+    hydrate_traces(rec, max_timeline)
+    if "perf_snapshot" in rec:
+        rec["perf_snapshot"] = observation_perf.normalize_perf_snapshot(rec["perf_snapshot"])
 
 
 def has_prior_resolution(entry: dict[str, Any]) -> bool:
@@ -233,6 +241,8 @@ def apply_patch_fields(
         entry["timeline"] = list(clean["timeline"])[-max_timeline:]
     _sync_traces_from_legacy(entry, clean, prev_rid, max_timeline)
     apply_trace_ops(entry, clean, max_timeline)
+    if "perf_snapshot" in clean:
+        entry["perf_snapshot"] = observation_perf.normalize_perf_snapshot(clean["perf_snapshot"])
     for field in PROVENANCE_FIELDS:
         if field in clean:
             entry[field] = str(clean[field] or "")
@@ -282,12 +292,11 @@ def merge_imported_entry(existing: dict[str, Any], candidate: dict[str, Any], no
         return False
     old_status = str(existing.get("status") or "open")
     for field in MUTABLE_IMPORT_FIELDS:
-        existing[field] = candidate[field]
+        if field in candidate:
+            existing[field] = candidate[field]
     existing["fingerprint"] = candidate["fingerprint"]
     existing["last_seen"] = now
-    existing["occurrence_count"] = max(
-        int(existing.get("occurrence_count") or 1), int(candidate.get("occurrence_count") or 1)
-    )
+    existing["occurrence_count"] = max(int(existing.get("occurrence_count") or 1), int(candidate.get("occurrence_count") or 1))
     existing.setdefault("history", []).append({"ts": now, "from": old_status, "to": existing["status"], "note": "imported"})
     return True
 

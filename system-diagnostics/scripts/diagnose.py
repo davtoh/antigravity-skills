@@ -40,6 +40,7 @@ import expose_cli
 import commit_hint
 import regress_audit
 import leak_scan
+import perf_profiler
 import diagnose_cli
 import diagnose_probe
 from diagnose_probe import _print_probe_run_result  # noqa: F401
@@ -250,7 +251,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, audit_brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit, leak_scan,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, audit_brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit, leak_scan, perf_profiler,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -286,6 +287,7 @@ def _build_dispatch() -> dict:
         "runs": runs_cli.cmd_runs,
         "regress-audit": regress_audit.main,
         "leak-scan": leak_scan.cmd_leak_scan,
+        "perf": perf_profiler.cmd_perf,
     }
 
 

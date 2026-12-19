@@ -25,7 +25,7 @@ class TestObservationDocs(unittest.TestCase):
 
     def test_documented_flags_exist_in_cli(self):
         helps = []
-        for sub in (["observations", "--help"], ["brief", "--help"]):
+        for sub in (["observations", "--help"], ["brief", "--help"], ["perf", "--help"]):
             out = subprocess.run([sys.executable, str(DIAGNOSE), *sub], capture_output=True, text=True, timeout=60)
             helps.append(out.stdout)
         help_text = "\n".join(helps)

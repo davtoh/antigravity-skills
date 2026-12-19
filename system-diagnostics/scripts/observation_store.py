@@ -99,7 +99,7 @@ def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
     if has_el or rec["elements"]:
         observation_fields.sync_primary_element(rec)
     rec["related_ids"] = observation_fields.normalize_related_ids(rec.get("related_ids"))
-    observation_fields.hydrate_traces(rec, MAX_TIMELINE)
+    observation_fields.hydrate_record_extras(rec, MAX_TIMELINE)
     rec.setdefault("schema", 1)
     rec.setdefault("ts", _now())
     return rec
@@ -182,7 +182,7 @@ def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
         "traces": rec.get("traces", []), "timeline": rec["timeline"], "correlated_traces": [], "root_cause": "", "missed_by": [],
         "proposed_guard": "", "resolution": "", "linked_plan": "", "linked_commit": "",
         **{k: str(rec.get(k) or "") for k in observation_fields.PROVENANCE_FIELDS},
-        "source_url": rec.get("source_url", ""), "history": [],
+        "source_url": rec.get("source_url", ""), "history": [], **({"perf_snapshot": rec["perf_snapshot"]} if rec.get("perf_snapshot") else {}),
     })
 
 

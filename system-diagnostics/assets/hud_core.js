@@ -122,6 +122,7 @@ H.buildRecord = function (kind, message) {
     rec.selector = picks[0].selector; rec.rect = picks[0].rect; rec.attrs = picks[0].attrs;
   }
   if (H.applyTracesToRecord) H.applyTracesToRecord(rec);
+  if (H.applyPerfToRecord) H.applyPerfToRecord(rec);
   return H.scrub(rec);
 };
 H.req = function (url, method, body) {

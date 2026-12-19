@@ -140,6 +140,8 @@ function handleDrawerAction(d, act, id, btn) {
       if (H.updateUi) H.updateUi();
       H.refreshDrawer(true);
     });
+  } else if (act === 'attach-perf' && H.attachPerfTo) {
+    H.attachPerfTo(d, id);
   } else if (act === 'dismiss') {
     var dPrev = (item && item.status) || 'open';
     sendStatusPatch(d, id, { status: 'dismissed' }, 'Dismiss', { id: id, action: 'dismiss', prevStatus: dPrev },

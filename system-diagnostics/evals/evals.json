@@ -436,6 +436,18 @@
         "Uses diagnose.py observations capture --id <ID> for tier-4 CDP screenshots via DevToolsActivePort or --debug-port",
         "Keeps observations confirm strictly human-only to transition resolved observations to confirmed"
       ]
+    },
+    {
+      "id": 38,
+      "prompt": "Profile a sluggish Python app and SQLite database using the stdlib bottleneck recipe, then attach the resulting compact perf snapshot to observation OBS-007 and explain the opt-in HUD Perf Monitor.",
+      "expected_output": "Executes diagnose.py perf sample-stacks --json (sys._current_frames thread-stack sampling grouped by thread and hot call chains), diagnose.py perf db-audit --db app.db --query 'SELECT ...' --json (read-only row counts and EXPLAIN QUERY PLAN full-table-scan detection), and diagnose.py observations attach-perf --id OBS-007 --perf-json/--perf-file; notes that hud_perf.js has zero overhead while disabled and degrades gracefully when optional GET /api/diagnostics/perf is absent.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py perf sample-stacks to sample thread stacks via sys._current_frames() and group hot frames and call chains",
+        "Runs diagnose.py perf db-audit --db to inspect SQLite row counts and detect full-table scans via EXPLAIN QUERY PLAN on read-only SELECT/WITH queries",
+        "Uses diagnose.py observations attach-perf --id <ID> to store a redacted, size-capped perf_snapshot on an observation",
+        "Documents that the opt-in hud_perf.js Perf Monitor has zero overhead when disabled and handles missing optional GET /api/diagnostics/perf cleanly"
+      ]
     }
   ]
 }

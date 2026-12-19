@@ -11,7 +11,7 @@
       "skill_learn_candidates": [
         "Check existing module-specific line ratchets in test_*.py alongside the 350L audit budget before editing HUD assets."
       ],
-      "steps": 52,
+      "steps": 114,
       "token_efficiency_grade": "C",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -26,6 +26,34 @@
       ],
       "went_wrong": [
         "Initial Node VM driver passed setTimeout (keeping poller timer alive), used node -e argv[2] mismatch, and hud_drawer_render.js briefly hit the 300L ratchet at 302L; workspace root initially defaulted to config/ instead of skills/. | Better: Put new HUD Node VM drivers in tests/fixtures/hud/ matching ux_session4_driver.js (without setTimeout) and run plan_engine.py with --root skills when CWD is parent config/."
+      ]
+    },
+    "debug_hud_perf_inspector_and_reopen_lifecycle_plan#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When adding an optional field to observation_fields.MUTABLE_IMPORT_FIELDS, guard candidate membership in merge_imported_entry so legacy/partial imports without the field never raise KeyError."
+      ],
+      "milestone_index": 2,
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: repeated file reads (>=3x): observation_store.py (4x), observation_fields.py (4x)"
+      ],
+      "steps": 147,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Subagent research immediately surfaced all line-budget ratchets (hud_drawer_render.js 300L, diagnose.py 320L, observation_store.py 349L) and doc/contract tests; full 1331-test suite caught KeyError: perf_snapshot in merge_imported_entry and advance Mini-CI caught 5 medium regress-audit items which were all cleared."
+      ],
+      "went_wrong": [
+        "Added perf_snapshot to MUTABLE_IMPORT_FIELDS without guarding missing key in merge_imported_entry (12 import test errors on first full run); initial verify hit default 180s timeout; 3 pull/identity tests needed cwd=system-diagnostics/tests for _obs_stub. | Better: Whenever adding an optional field to MUTABLE_IMPORT_FIELDS, immediately check merge_imported_entry uses field in candidate; pass --timeout 900 when running the full system-diagnostics suite with Chrome E2E tests."
       ]
     }
   },

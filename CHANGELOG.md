@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-19] feat: Add HUD Perf Monitor and stdlib diagnose.py perf profiler
+- **Type**: feat
+- **Summary**: Added opt-in hud_perf.js Perf Monitor with zero-overhead teardown, stdlib perf_profiler.py and diagnose.py perf CLI (sample-stacks, db-audit), observations attach-perf and perf_snapshot validation with safe optional merge on import, docs, eval #38, and unit tests.
+- **Files** (20):
+  - `.TODO/debug_hud_perf_inspector_and_reopen_lifecycle_plan.md`
+  - `.TODO/ledger/debug_hud_perf_inspector_and_reopen_lifecycle_plan.json`
+  - `ARCHITECTURE.md`
+  - `system-diagnostics/assets/hud_core.js`
+  - `system-diagnostics/assets/hud_drawer_actions.js`
+  - `system-diagnostics/assets/hud_drawer_render.js`
+  - `system-diagnostics/assets/hud_perf.js`
+  - `system-diagnostics/evals/evals.json`
+  - ... (+12 more)
+- **Verification**: python -m unittest discover -s system-diagnostics/tests -p test_*.py (1331 ok, 3 skipped)
+
 ## [2026-12-19] docs: Sync Milestone 2 docs, cross-references, expose safety wording, and ARCHITECTURE.md
 - **Type**: docs
 - **Files** (8):

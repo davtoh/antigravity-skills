@@ -44,6 +44,10 @@ Capture requests (additive, OBS-017): an agent asks for a shot with `diagnose.py
 
 The HUD sends `X-Debug-Recording-Id: rec-<6hex>` on every same-origin fetch/XHR while recording. An app that wants exact correlation stamps that value into its exception traces.
 
+The HUD also sends `X-Diagnostics-Client: hud` on every store request (`GET`/`POST`/`PATCH`/`DELETE`), distinguishing interactive HUD traffic from CLI or automated callers (for example, so hosts can apply appropriate CSRF checks on mutating browser requests).
+
+Optional extension (`GET /api/diagnostics/perf`): a host app may expose a read-only `GET /api/diagnostics/perf` endpoint returning a compact JSON object of server-side metrics (for example queue depths, active worker counts, or recent SQLite/handler p95 timings). The HUD **Perf Monitor** calls it only when the user clicks **Server** while Perf Monitor is enabled, and degrades cleanly (`server: null`) when the host returns `404` or is unreachable.
+
 ## Identity
 
 `OBS-NNN` is a label inside one store: two machines both have an OBS-002. `uid` is the permanent identity that travels with an observation (additive, v1 readers can ignore it). The server creates it, and `POST` and `PATCH` ignore a client-sent one. It is an opaque string of 8 to 64 characters from `A-Z a-z 0-9 _ -`; a malformed one counts as missing. Observations created before uids have none and adopt one when they match a record that does.

@@ -27,15 +27,15 @@
 ---
 
 ## Milestone 2: Cross-App DevTools HUD Performance Inspector & `diagnose.py perf` Bottleneck Recipe (`OBS-166`)
-- [ ] **system-diagnostics/assets/hud_perf.js**: Create opt-in HUD **Perf Monitor** toggle collecting browser `rAF` FPS, Long Tasks (`PerformanceObserver('longtask')`), `fetch`/XHR p95 latency, WebSocket message rate, and optional host `GET /api/diagnostics/perf` JSON (Wire Contract v1 optional extension), with one-click attach (`perf_snapshot`) onto any observation.
-- [ ] **system-diagnostics/assets/hud_core.js**: Register and mount optional `hud_perf.js` cleanly with zero overhead while disabled.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js**: Display attached `perf_snapshot` summary chips on observation cards and an attach button when the Perf Monitor is active.
-- [ ] **system-diagnostics/scripts/perf_profiler.py**: Implement reusable stdlib empirical bottleneck profiler: (a) `sample-stacks` (`sys._current_frames()` thread-stack sampling grouped by thread + hot call chain), (b) `db-audit --db <path>` (SQLite table row counts + `EXPLAIN QUERY PLAN` full-table-scan detector), and (c) compact JSON report formatter.
-- [ ] **system-diagnostics/scripts/diagnose.py**: Wire `diagnose.py perf` subcommand (`sample-stacks`, `db-audit`).
-- [ ] **system-diagnostics/scripts/observation_cli.py**: Add `observations attach-perf --id <OBS-ID>` to attach a compact `perf_snapshot` JSON summary directly to any local observation.
-- [ ] **system-diagnostics/references/observations.md**: Document `observations attach-perf`, `hud_perf.js`, and the `diagnose.py perf` empirical bottleneck recipe.
-- [ ] **system-diagnostics/references/observation-connector-contract.md**: Document `X-Diagnostics-Client: hud` and optional `GET /api/diagnostics/perf` extension.
-- [ ] **system-diagnostics/tests/test_perf_profiler_and_hud_perf.py**: Add unit tests for stack-sampler aggregation, SQLite `EXPLAIN QUERY PLAN` scan detector, and `attach-perf`.
+- [x] **system-diagnostics/assets/hud_perf.js**: Create opt-in HUD **Perf Monitor** toggle collecting browser `rAF` FPS, Long Tasks (`PerformanceObserver('longtask')`), `fetch`/XHR p95 latency, WebSocket message rate, and optional host `GET /api/diagnostics/perf` JSON (Wire Contract v1 optional extension), with one-click attach (`perf_snapshot`) onto any observation.
+- [x] **system-diagnostics/assets/hud_core.js**: Register and mount optional `hud_perf.js` cleanly with zero overhead while disabled.
+- [x] **system-diagnostics/assets/hud_drawer_render.js**: Display attached `perf_snapshot` summary chips on observation cards and an attach button when the Perf Monitor is active.
+- [x] **system-diagnostics/scripts/perf_profiler.py**: Implement reusable stdlib empirical bottleneck profiler: (a) `sample-stacks` (`sys._current_frames()` thread-stack sampling grouped by thread + hot call chain), (b) `db-audit --db <path>` (SQLite table row counts + `EXPLAIN QUERY PLAN` full-table-scan detector), and (c) compact JSON report formatter.
+- [x] **system-diagnostics/scripts/diagnose.py**: Wire `diagnose.py perf` subcommand (`sample-stacks`, `db-audit`).
+- [x] **system-diagnostics/scripts/observation_cli.py**: Add `observations attach-perf --id <OBS-ID>` to attach a compact `perf_snapshot` JSON summary directly to any local observation.
+- [x] **system-diagnostics/references/observations.md**: Document `observations attach-perf`, `hud_perf.js`, and the `diagnose.py perf` empirical bottleneck recipe.
+- [x] **system-diagnostics/references/observation-connector-contract.md**: Document `X-Diagnostics-Client: hud` and optional `GET /api/diagnostics/perf` extension.
+- [x] **system-diagnostics/tests/test_perf_profiler_and_hud_perf.py**: Add unit tests for stack-sampler aggregation, SQLite `EXPLAIN QUERY PLAN` scan detector, and `attach-perf`.
 
 ---
 

@@ -107,6 +107,23 @@ Under Claude Code, `ask_question` is `AskUserQuestion` and `Model: 'flash'` rese
 - Opening an observation in the HUD dialog parks whatever was unsaved there; Save or Cancel brings it back. It survives a reload, except queued screenshots (the status line says how many were lost).
 - HUD contract v1: `MAX_MESSAGE=4000` characters per observation message and a `traces[]` array of timelines (`PATCH` `add_trace`, deduped by `recording_id`); see `observation-connector-contract.md`.
 
+## Performance Inspector (`hud_perf.js`, `attach-perf`, `diagnose.py perf`)
+
+1. **In-browser Perf Monitor (`hud_perf.js`)**: click **Perf** in the HUD bar (opt-in; zero `rAF`, observer, timer, or network wrapper overhead while off). While enabled it collects `rAF` FPS (`fps`, `fps_avg`, `fps_min`), Long Tasks (`PerformanceObserver('longtask')`), same-origin `fetch`/XHR p95 latency (excluding `/api/diagnostics/`), WebSocket message rate, and optional host `GET /api/diagnostics/perf` JSON via the **Server** button. Cards display attached `perf_snapshot` summary chips and show **Attach Perf** while the monitor is active; creating a new observation while active also attaches `perf_snapshot`.
+2. **CLI attach (`observations attach-perf`)**: attach a compact `perf_snapshot` JSON summary directly to any local observation:
+
+   ```bash
+   python "<skill_dir>/scripts/diagnose.py" observations attach-perf --id OBS-001 --perf-json '{"fps":42,"long_tasks":3,"fetch_p95_ms":180}'
+   python "<skill_dir>/scripts/diagnose.py" observations attach-perf --id OBS-001 --perf-file perf.json
+   ```
+
+   Payloads are redacted (`value`, `password`, `authorization`, `cookie` stripped) and capped at 8 KiB.
+3. **Stdlib empirical bottleneck recipe (`diagnose.py perf`)**:
+   - Thread-stack sampling (`sys._current_frames()`, grouped by thread + hot call chains):
+     `python "<skill_dir>/scripts/diagnose.py" perf sample-stacks --samples 20 --interval-ms 25 --max-frames 8 --top 10 --json`
+   - SQLite read-only table row counts and `EXPLAIN QUERY PLAN` full-table-scan detector (single `SELECT`/`WITH` queries only):
+     `python "<skill_dir>/scripts/diagnose.py" perf db-audit --db app.db --query "SELECT * FROM events WHERE user_id = 1" --json`
+
 ## Privacy
 
 Observations stay in `.diagnostics/` (gitignored) and never leave the machine. The server drops `value`, `password`, `authorization` and `cookie` fields and stores no request or response bodies. `pull` refuses non-loopback URLs unless `--allow-remote`, and then warns. Never enable the flag outside local development, and do not paste raw observation data into external services.

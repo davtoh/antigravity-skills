@@ -249,6 +249,7 @@ H.drawerUi = {
     if (advice) h += '<div class="fh-muted" data-da="shot-advice">' + H.htmlEsc(advice) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">New linked observation</button></div>';
     h += H.upShotsBox(it.id);
     h += H.drawerUi.renderTrace(it, open);
+    if (H.perfChipHtml) h += H.perfChipHtml(it);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
       h += '<select class="fh-select" data-da="kind">';
@@ -263,6 +264,7 @@ H.drawerUi = {
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '" title="Edit ' + idEsc + ' in the Debug Observation dialog">Open</button>';
       h += H.cardAttachMenu(it.id);
       h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '" title="Attach what you recorded with Record in the dialog">Attach Trace</button>';
+      if (H.perfAttachBtnHtml) h += H.perfAttachBtnHtml(idEsc);
       h += closed
         ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '" title="Put it back in the open list">Reopen</button>'
         : '<button type="button" class="fh-btn" data-da="dismiss" data-id="' + idEsc + '" title="Close without a fix: it stays stored and can be reopened">Dismiss</button>';
