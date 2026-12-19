@@ -174,6 +174,20 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("Warning: --tri omitted", out)
             self.assertIn("Warning: --steps/--retries unresolved", out)
 
+    def test_resolve_cid_telemetry_preserves_explicit_counts_and_infers_retries(self):
+        import argparse
+        import plan_telemetry
+
+        fake_row = {"cid": "full-cid-1234", "steps": 42, "total_failures": 7}
+        with patch("plan_digest.audit_single_cid", return_value=fake_row), \
+             patch("plan_sessions.current_session", return_value=("agy", "full-cid-1234")):
+            # Explicit --cid with explicit --steps/--retries preserves both
+            ns = argparse.Namespace(cid="full-cid", brain_dir=None)
+            self.assertEqual(plan_telemetry._resolve_cid_telemetry(ns, 10, 2), (10, 2, "full-cid-1234"))
+            # Explicit --steps alone infers missing --retries from running session
+            ns2 = argparse.Namespace(cid=None, brain_dir=None)
+            self.assertEqual(plan_telemetry._resolve_cid_telemetry(ns2, 10, None), (10, 7, "full-cid-1234"))
+
     def test_tactical_master_gate_counts_all_paths_per_line(self):
         import io
         from contextlib import redirect_stdout

@@ -178,5 +178,22 @@ class TestLinkedObservationStore(_ObsGateCase):
         self.assertEqual(Path(words[2]).name, "diagnose.py")
 
 
+class TestStoreLinkComments(unittest.TestCase):
+    def test_first_non_empty_non_comment_line_wins(self):
+        import plan_observations
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "ext_store"
+            target.mkdir()
+            link = root / ".diagnostics" / "observation_store"
+            link.parent.mkdir(parents=True)
+            link.write_text("\n# comment line\n   \n  ext_store  \n# ignored tail\n", encoding="utf-8-sig")
+            with mock.patch.dict(os.environ, {"FRONTIER_OBS_STORE": ""}):
+                store, source = plan_observations.resolve_store(root)
+            self.assertEqual(store, target.resolve())
+            self.assertEqual(source, ".diagnostics/observation_store")
+
+
 if __name__ == "__main__":
     unittest.main()

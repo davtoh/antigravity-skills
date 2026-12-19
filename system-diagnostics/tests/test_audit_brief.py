@@ -66,6 +66,14 @@ class AuditBriefTests(unittest.TestCase):
         with mock.patch.object(audit_brief, "audit_summary", side_effect=RuntimeError("boom")):
             self.assertEqual(self.by_key(audit_brief.build(self.ws))["audit"]["reason"], "boom")
 
+    def test_audit_summary_propagates_defects_and_typecheck_failures(self):
+        rep = {"status": "DEFECTS_FOUND", "issues": [], "typecheck_logs": ["[ruff] found 2 error(s)"]}
+        with mock.patch.object(audit_brief, "_json_cmd", return_value=rep):
+            sec = audit_brief.audit_summary(self.ws)
+        self.assertEqual(sec["status"], "unavailable")
+        self.assertIn("DEFECTS_FOUND", sec["reason"])
+        self.assertIn("typecheck failure", sec["reason"])
+
     def test_compact_under_cap_and_handles_empty_workspace(self):
         text = brief_compact.build(self.ws)
         self.assertLessEqual(len(text.encode()), brief_compact.MAX_BYTES)

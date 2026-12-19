@@ -165,13 +165,9 @@ def _build_retrospective_entry(
 def _resolve_cid_telemetry(
     args: argparse.Namespace, steps: int | None, retries: int | None
 ) -> tuple[int | None, int | None, str | None]:
-    """Populate steps/retries from --cid, else from the running session, and canonicalize short CIDs.
-
-    An explicit --cid replaces the given counts; the running session only fills the missing ones.
-    """
+    """Populate missing steps/retries from --cid or the running session, preserving explicit values."""
     cid = getattr(args, "cid", None)
-    inferred = not cid and steps is None
-    if inferred:
+    if not cid and (steps is None or retries is None):
         from plan_sessions import current_session
         cid = current_session()[1]
     if not cid:
@@ -179,8 +175,10 @@ def _resolve_cid_telemetry(
     from plan_digest import audit_single_cid
     if row := audit_single_cid(cid, getattr(args, "brain_dir", None)):
         cid = str(row.get("cid") or cid)
-        steps = row["steps"]
-        retries = retries if inferred and retries is not None else row["total_failures"]
+        if steps is None:
+            steps = row["steps"]
+        if retries is None:
+            retries = row["total_failures"]
     return steps, retries, cid
 
 
@@ -303,42 +301,5 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_lookup(root: Path, args: argparse.Namespace) -> int:
-    """Surface past decisions, milestones, commits, and retrospectives."""
-    q = args.query.lower().strip()
-    fdir = get_frontier_dir(root)
-    ws = load_json(fdir / "state.json", {})
-    results: list[dict[str, Any]] = []
-
-    for item in ws.get("plan_history", []):
-        if q in item.get("slug", "").lower() or q in item.get("title", "").lower():
-            results.append({"type": "plan", "item": item})
-
-    for pdir in (fdir / "plans").glob("*"):
-        st = load_json(pdir / "state.json", {})
-        if not st:
-            continue
-        for m in st.get("milestones", []):
-            if q in m.get("title", "").lower() or q in m.get("commit_sha", "").lower():
-                results.append({"type": "milestone", "plan": st.get("slug"), "milestone": m})
-        for r in load_json(pdir / "retrospectives.json", []):
-            learns = " ".join(r.get("learn_candidates", [])).lower()
-            escs = " ".join(r.get("root_causes_escalated", [])).lower()
-            if q in learns or q in escs:
-                results.append({"type": "retrospective", "plan": st.get("slug"), "retro": r})
-
-    if not results:
-        print(f"[plan_engine] No historical decisions or plans matched query '{args.query}'.")
-        return 0
-
-    print(f"[plan_engine] Lookup results for '{args.query}' ({len(results)} matches):")
-    for r in results:
-        if r["type"] == "plan":
-            print(f"  [PLAN] {r['item'].get('title')} ({r['item'].get('slug')}) - {r['item'].get('status')}")
-        elif r["type"] == "milestone":
-            m = r["milestone"]
-            print(f"  [MILESTONE] Plan: {r['plan']} -> M{m.get('index')}: {m.get('title')} (sha: {m.get('commit_sha')})")
-        elif r["type"] == "retrospective":
-            print(f"  [RETRO] Plan: {r['plan']} M{r['retro'].get('milestone_index')}: Learn={r['retro'].get('learn_candidates')}")
-    return 0
+from plan_lookup import cmd_lookup  # noqa: E402,F401
 

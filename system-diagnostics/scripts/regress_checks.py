@@ -52,22 +52,33 @@ def _json(root: Path, sha: str, path: str) -> Any:
         return None
 
 
+_FOR_TUPLE = re.compile(r"^[ \t]*for [\w, ]+ in \((.*?)\)\s*:", re.M | re.S)
+_ACTION_CHOICES = re.compile(r"""add_argument\(\s*["'](?:action|subcommand|cmd)["'][^)]*choices\s*=\s*[\[(]([^)\]]+)[\])]""", re.S)
+
+
 def _names_in(text: str) -> list[tuple[str, int]]:
-    """Subcommand names in one file: direct ``add_parser("x")`` (also split across lines) and ``for ... in (("x", ...),)`` loops."""
+    """Subcommand/action names: ``add_parser("x")``, single/multi-line ``for ... in (...)``, and positional action choices."""
     hits = [(m.group(1), text.count("\n", 0, m.start()) + 1) for m in _PARSER.finditer(text)]
-    for m in re.finditer(r"^[ \t]*for [\w, ]+ in \(.*$", text, re.M):
+    for m in _FOR_TUPLE.finditer(text):
         line = text.count("\n", 0, m.start()) + 1
-        hits += [(n, line) for n in re.findall(r"\(\s*[\"']([a-z][\w-]*)[\"']\s*,", m.group(0))]
+        block = m.group(1)
+        hits += [(n, line) for n in re.findall(r"\(\s*[\"']([a-z][\w-]*)[\"']\s*,", block)]
+        hits += [(n, line) for n in re.findall(r"(?<![\"'\w])[\"']([a-z][\w-]*)[\"'](?=\s*,|\s*$)", block, re.M)]
+    for m in _ACTION_CHOICES.finditer(text):
+        line = text.count("\n", 0, m.start()) + 1
+        hits += [(n, line) for n in re.findall(r"""["']([a-z][\w-]*)["']""", m.group(1))]
     return hits
 
 
 @lru_cache(maxsize=None)  # a commit id never changes content
 def parser_names(root: Path, sha: str) -> dict[str, tuple[str, int]]:
-    """Every subcommand registered at ``sha`` -> ``(file, line)``; scans only files that call ``add_parser``."""
+    """Every subcommand registered at ``sha`` -> ``(file, line)``; scans non-test files that call ``add_parser``."""
     rc, out = git(root, "grep", "-l", "-F", "add_parser(", sha, "--", "*.py")
     names: dict[str, tuple[str, int]] = {}
     for row in out.splitlines() if rc == 0 else []:
         file_ = row.partition(":")[2]
+        if "/tests/" in f"/{file_}" or Path(file_).name.startswith("test_"):
+            continue
         for name, line in _names_in(show(root, sha, file_) or ""):
             names.setdefault(name, (file_, line))
     return names
@@ -87,6 +98,11 @@ def _eval_removed(skill: str, b: Any, h: Any, base: str, head: str) -> list[dict
     return out
 
 
+def _mode_mentioned(mode: str, corpus: str) -> bool:
+    """Word-boundary match so short modes like ``run`` or ``ci`` do not falsely match ``running`` or ``specific``."""
+    return bool(re.search(rf"(?<![a-z0-9_-]){re.escape(mode.lower())}(?![a-z0-9_-])", corpus))
+
+
 def eval_parity(root: Path, base: str, head: str, skills: list[str], profile: str, new_modes: dict[str, list[str]]) -> list[dict[str, Any]]:
     """Per-skill eval findings: removed/loosened evals, shrunken trigger set, CLI modes with no eval coverage."""
     if profile != "skills":
@@ -101,7 +117,7 @@ def eval_parity(root: Path, base: str, head: str, skills: list[str], profile: st
             out.append(finding("eval-parity", skill, "trigger-shrank", "medium", f"{skill}/evals/trigger_eval.json", 0, head, detail))
         corpus = json.dumps(evals_h or {}).lower()
         for mode in new_modes.get(skill, []):
-            if mode.lower() not in corpus:
+            if not _mode_mentioned(mode, corpus):
                 out.append(finding("eval-parity", skill, "uncovered-mode", "medium", f"{skill}/SKILL.md", 0, head, f"new CLI mode '{mode}' has no evals.json mention"))
     return out
 

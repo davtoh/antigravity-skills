@@ -111,6 +111,14 @@ class TestPlanDoctor(unittest.TestCase):
         self.assertEqual(before, restored)
         self.assertEqual(self.run_cli("--undo", "latest"), 1)  # nothing left to undo
 
+    def test_undo_skips_corrupt_manifest(self) -> None:
+        self.drifted_workspace()
+        self.run_cli("--fix", "all")
+        bad = self.root / ".frontier" / "doctor_backup" / "99999999-corrupt"
+        bad.mkdir(parents=True)
+        (bad / "manifest.json").write_text("{not valid json", encoding="utf-8")
+        self.assertEqual(self.run_cli("--undo", "latest"), 0)
+
     def test_clean_workspace_no_backup(self) -> None:
         self.plan("ok", "# OK\n\n## Milestone 1: X\n- [ ] t\n")
         self.assertEqual(self.run_cli("--fix", "all"), 0)

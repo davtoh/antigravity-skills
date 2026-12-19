@@ -9,6 +9,7 @@ uncommitted files too.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any, Mapping
@@ -20,6 +21,7 @@ _SUITE_MODULES = frozenset({"unittest", "pytest"})
 _SUITE_COMMANDS = frozenset({"pytest", "npm", "yarn", "pnpm", "go", "cargo", "flutter", "dart", "make", "tox", "nox"})
 _DIAGNOSE = "system-diagnostics/scripts/diagnose.py"
 _PLAN_ENGINE = "frontier-architect/scripts/plan_engine.py"
+REGRESS_CHILD_ENV = "DIAGNOSE_REGRESS_CHILD"
 
 
 def is_suite_step(step: list[str]) -> bool:
@@ -34,7 +36,7 @@ def is_suite_step(step: list[str]) -> bool:
 
 def regress_step(root: Path, python_bin: str, base: str | None = None) -> list[list[str]]:
     """The pull-request `regress-audit`, when this repo ships it and a base exists; says so when it cannot run."""
-    if not (root / _DIAGNOSE).is_file():
+    if os.environ.get(REGRESS_CHILD_ENV) == "1" or not (root / _DIAGNOSE).is_file():
         return []
     resolved = regress_refs.resolve_refs(root, None, base)
     if "error" in resolved and not base:

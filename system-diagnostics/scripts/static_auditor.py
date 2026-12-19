@@ -242,8 +242,8 @@ def _smells_stage(target: Path) -> list[dict[str, Any]]:
     return audit_platform_smells(target)
 
 
-def cmd_audit(target: Path, py_bin: str, args: Any) -> int:
-    """Entrypoint for `diagnose.py audit` subcommand."""
+def run_audit_report(target: Path, py_bin: str, args: Any) -> tuple[int, dict[str, Any], int | None]:
+    """Run static audit checks for one target and return `(exit_code, report_dict, line_count)`."""
     only = getattr(args, "only", None) if isinstance(getattr(args, "only", None), str) else None
     do_all = not (getattr(args, "callable_smoke", False) or getattr(args, "smells", False) or getattr(args, "typecheck", False) or only)
     tc_on = do_all or getattr(args, "typecheck", False) or only in ("ruff", "mypy")
@@ -272,6 +272,12 @@ def cmd_audit(target: Path, py_bin: str, args: Any) -> int:
             results["issues"].extend(found)
             results["status"] = "DEFECTS_FOUND"
             overall_code = max(overall_code, 1) if fail_on else overall_code
+    return overall_code, results, line_cnt
+
+
+def cmd_audit(target: Path, py_bin: str, args: Any) -> int:
+    """Entrypoint for `diagnose.py audit` subcommand."""
+    overall_code, results, line_cnt = run_audit_report(target, py_bin, args)
     if getattr(args, "json", False):
         print(json.dumps(results, indent=2))
         return overall_code

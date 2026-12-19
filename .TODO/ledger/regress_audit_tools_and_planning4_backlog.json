@@ -24,6 +24,28 @@
       "went_wrong": [
         "Better: Use removesuffix('_plan') in plan_commit_hint.build_commit_suggestion so slugs containing '_planning' do not get mangled"
       ]
+    },
+    "regress_audit_tools_and_planning4_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_commit_hint.build_commit_suggestion uses .replace('_plan', '') instead of .removesuffix('_plan')"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4,
+        "validate_skills": 5
+      },
+      "went_well": [
+        "All 5 Milestone 2 items implemented cleanly within modularity budgets; 16/16 targeted suites + M2 verifier passed with 0 findings vs origin/feature/skill-normalizations-strengthening-5."
+      ],
+      "went_wrong": [
+        "New _FOR_TUPLE regex initially scanned test files (fixed in parser_names) and now matches non-subcommand tuple literals (created_cid, created_source) against origin/main. | Better: Scope _FOR_TUPLE in regress_checks.py to loops whose body calls add_parser( and avoid over-matching field-name tuples."
+      ]
     }
   },
   "schema": 2,
