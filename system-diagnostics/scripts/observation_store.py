@@ -281,21 +281,30 @@ def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -
     if entry is None:
         raise KeyError(id_or_fp)
     old_status, before = entry["status"], observation_revisions.snapshot(entry)
+    before_msg = str(entry.get("message") or "")
+    undone = False
     if "status" in clean and clean["status"] != old_status:
         new_status = clean["status"]
         if new_status not in TRANSITIONS:
             raise ValueError(f"unknown status {new_status!r}")
         if new_status not in TRANSITIONS[old_status]:
-            raise ValueError(f"illegal transition {old_status} -> {new_status}")
+            if observation_fields.can_undo_transition(entry, old_status, new_status, clean):
+                undone = True
+            else:
+                raise ValueError(f"illegal transition {old_status} -> {new_status}")
         entry["status"] = new_status
+    elif "undo_reopen" in clean:
+        observation_fields.can_undo_transition(entry, old_status, old_status, clean)
     observation_fields.apply_patch_fields(entry, clean, KINDS, MAX_MESSAGE, MAX_TIMELINE)
+    now = _now()
+    observation_fields.apply_followup_patch(entry, clean, old_status, before_msg, MAX_MESSAGE, now)
     observation_revisions.note_edit(entry, before)
     entry["fingerprint"] = make_fingerprint(entry["kind"], entry.get("page_path", ""), _target(entry), entry["message"])
-    now = _now()
     if entry["status"] == "confirmed" and old_status != "confirmed" and not clean.get("confirmed_at"):
         entry["confirmed_at"] = now
     entry["updated_at"] = now
-    entry.setdefault("history", []).append({"ts": now, "from": old_status, "to": entry["status"], "note": "edited"})
+    note = "undo_reopen" if undone else ("followup" if ("followup" in clean or "add_followup" in clean) else "edited")
+    entry.setdefault("history", []).append({"ts": now, "from": old_status, "to": entry["status"], "note": note})
     save_catalog(workspace, catalog)
     return entry
 

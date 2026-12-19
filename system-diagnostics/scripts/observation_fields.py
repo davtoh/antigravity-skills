@@ -16,6 +16,7 @@ from observation_traces import (  # noqa: F401
 
 MAX_ELEMENTS = 20
 MAX_RELATED = 30
+MAX_FOLLOWUPS = 50
 MAX_IMPORT_ITEMS = 200
 OBS_ID_RE = re.compile(r"^OBS-\d+$")
 TRIAGE_FIELDS = ("root_cause", "linked_plan", "resolution", "linked_commit", "proposed_guard")
@@ -28,6 +29,59 @@ MUTABLE_IMPORT_FIELDS = (
     "kind", "message", "page_path", "selector", "rect", "attrs", "elements",
     "related_ids", "recording_id", "window", "timeline", "traces", "status", "missed_by",
 ) + META_FIELDS
+
+
+def has_prior_resolution(entry: dict[str, Any]) -> bool:
+    """Return True when *entry* carries resolution provenance or resolved/confirmed history."""
+    if any(entry.get(k) for k in ("resolution", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task", "base_commit", "confirmed_at")):
+        return True
+    return any(isinstance(h, dict) and h.get("to") in ("resolved", "confirmed") for h in (entry.get("history") or []))
+
+
+def can_undo_transition(entry: dict[str, Any], old_status: str, new_status: str, clean: dict[str, Any]) -> bool:
+    """Validate optional `undo_reopen` flag and return True if an explicit Undo transition is allowed."""
+    if "undo_reopen" not in clean:
+        return False
+    flag = clean["undo_reopen"]
+    if not isinstance(flag, bool):
+        raise ValueError("undo_reopen must be a boolean")
+    if not flag or not has_prior_resolution(entry):
+        return False
+    return (old_status == "open" and new_status in ("resolved", "confirmed")) or (
+        old_status == "confirmed" and new_status == "resolved"
+    )
+
+
+def apply_followup_patch(
+    entry: dict[str, Any], clean: dict[str, Any], old_status: str, before_msg: str, max_message: int, now: str
+) -> None:
+    """Preserve immutable `original_message` on reopen/follow-up and append structured `followups[]`."""
+    reopened = old_status in ("resolved", "confirmed") and entry["status"] == "open"
+    raw_fu = clean["followup"] if "followup" in clean else clean.get("add_followup")
+    if raw_fu is not None:
+        if isinstance(raw_fu, str):
+            note, author = raw_fu.strip(), ""
+        elif isinstance(raw_fu, dict):
+            if not isinstance(raw_fu.get("note"), str):
+                raise ValueError("followup.note must be a string")
+            note = raw_fu["note"].strip()
+            author = str(raw_fu.get("author") or "").strip()[:80]
+        else:
+            raise ValueError("followup must be a string or object with a 'note' field")
+        if not note:
+            raise ValueError("followup note cannot be empty")
+        if not entry.get("original_message"):
+            entry["original_message"] = before_msg
+        fups = [f for f in (entry.get("followups") or []) if isinstance(f, dict)]
+        fups.append({"ts": now, "note": note[:max_message], "author": author, "status_from": old_status, "status_to": entry["status"]})
+        entry["followups"] = fups[-MAX_FOLLOWUPS:]
+    elif reopened:
+        if not entry.get("original_message"):
+            entry["original_message"] = before_msg
+        entry.setdefault("followups", [])
+    elif "message" in clean and entry["message"] != before_msg and (has_prior_resolution(entry) or entry.get("followups")):
+        if not entry.get("original_message"):
+            entry["original_message"] = before_msg
 
 
 def merge_dedup_record(entry: dict[str, Any], rec: dict[str, Any]) -> None:

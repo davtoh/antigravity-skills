@@ -1,4 +1,17 @@
 /* Frontier debug HUD: drawer button actions (hoisted into the shared bundle scope; uses drawerState, findItem, setStatus, ok, failText, resetView and showRelPreview from hud_drawer.js). ES5. */
+function undoBtn(title) {
+  return ' <button type="button" class="fh-btn" style="padding:1px 6px;margin-left:6px" data-da="undo" title="' + H.htmlEsc(title) + '">Undo</button>';
+}
+function sendStatusPatch(d, id, payload, label, undoInfo, okText, okHtml) {
+  return H.patchObservation(id, payload).then(function (res) {
+    if (!ok(res)) { setStatus(d, failText(res, label)); return; }
+    if (undoInfo) drawerState.lastUndo = undoInfo;
+    setStatus(d, okText, okHtml);
+    H.refreshDrawer(true);
+  }, function (err) {
+    setStatus(d, failText({ http: 0, message: (err && err.message) || 'network' }, label));
+  });
+}
 function handleDrawerAction(d, act, id, btn) {
   if (act === 'close') { H.toggleDrawer(false); return; }
   if (act === 'refresh') { H.refreshDrawer(); return; }
@@ -16,11 +29,19 @@ function handleDrawerAction(d, act, id, btn) {
     return;
   }
   if (act === 'undo' && drawerState.lastUndo) {
-    var u = drawerState.lastUndo;
+    var u = drawerState.lastUndo, uPayload = { status: u.prevStatus || 'open' };
     drawerState.lastUndo = null;
-    H.patchObservation(u.id, { status: u.prevStatus || 'open' }).then(function () {
-      setStatus(d, 'Reopened ' + u.id);
+    if ((u.action === 'reopen' && (u.prevStatus === 'resolved' || u.prevStatus === 'confirmed')) ||
+        (u.action === 'confirm' && u.prevStatus === 'resolved')) {
+      uPayload.undo_reopen = true;
+    }
+    H.patchObservation(u.id, uPayload).then(function (res) {
+      if (!ok(res)) { drawerState.lastUndo = u; setStatus(d, failText(res, 'Undo')); return; }
+      setStatus(d, (uPayload.status === 'open' ? 'Reopened ' : 'Restored ' + uPayload.status + ' on ') + u.id);
       H.refreshDrawer(true);
+    }, function (err) {
+      drawerState.lastUndo = u;
+      setStatus(d, failText({ http: 0, message: (err && err.message) || 'network' }, 'Undo'));
     });
     return;
   }
@@ -120,23 +141,27 @@ function handleDrawerAction(d, act, id, btn) {
       H.refreshDrawer(true);
     });
   } else if (act === 'dismiss') {
-    drawerState.lastUndo = { id: id, prevStatus: (item && item.status) || 'open' };
-    H.patchObservation(id, { status: 'dismissed' }).then(function () {
-      setStatus(d, '', 'Dismissed ' + H.htmlEsc(id) + ' <button type="button" class="fh-btn" style="padding:1px 6px;margin-left:6px" data-da="undo" title="Reopen it">Undo</button>');
-      H.refreshDrawer(true);
-    });
+    var dPrev = (item && item.status) || 'open';
+    sendStatusPatch(d, id, { status: 'dismissed' }, 'Dismiss', { id: id, action: 'dismiss', prevStatus: dPrev },
+      '', 'Dismissed ' + H.htmlEsc(id) + undoBtn('Reopen it'));
   } else if (act === 'confirm') {
-    drawerState.lastUndo = null;
-    H.patchObservation(id, { status: 'confirmed' }).then(function () {
-      setStatus(d, 'Confirmed ' + id);
-      H.refreshDrawer(true);
-    });
+    var cPrev = (item && item.status) || 'resolved';
+    sendStatusPatch(d, id, { status: 'confirmed' }, 'Confirm', { id: id, action: 'confirm', prevStatus: cPrev },
+      '', 'Confirmed ' + H.htmlEsc(id) + undoBtn('Restore resolved status'));
   } else if (act === 'reopen') {
-    drawerState.lastUndo = null;
-    H.patchObservation(id, { status: 'open' }).then(function () {
-      setStatus(d, 'Reopened ' + id);
-      H.refreshDrawer(true);
-    });
+    var rPrev = (item && item.status) || 'resolved';
+    sendStatusPatch(d, id, { status: 'open' }, 'Reopen', { id: id, action: 'reopen', prevStatus: rPrev },
+      '', 'Reopened ' + H.htmlEsc(id) + undoBtn('Restore ' + rPrev + ' status'));
+  } else if (act === 'reopen-followup' && card) {
+    var fnEl = card.querySelector('[data-da=followup-note]'), fnTxt = String((fnEl && fnEl.value) || '').replace(/^\s+|\s+$/g, '');
+    if (!fnTxt) { setStatus(d, 'Enter a follow-up note first'); return; }
+    var rfPrev = (item && item.status) || 'resolved';
+    sendStatusPatch(d, id, { status: 'open', followup: fnTxt }, 'Reopen', { id: id, action: 'reopen', prevStatus: rfPrev },
+      '', 'Reopened ' + H.htmlEsc(id) + ' with follow-up' + undoBtn('Restore ' + rfPrev + ' status'));
+  } else if (act === 'add-followup' && card) {
+    var afEl = card.querySelector('[data-da=followup-note]'), afTxt = String((afEl && afEl.value) || '').replace(/^\s+|\s+$/g, '');
+    if (!afTxt) { setStatus(d, 'Enter a follow-up note first'); return; }
+    sendStatusPatch(d, id, { followup: afTxt }, 'Follow-up', null, 'Added follow-up to ' + id);
   } else if (act === 'delete' || act === 'delete-cancel') {
     drawerState.confirmDeleteId = act === 'delete' ? id : null;
     H.drawerUi.renderList(d, drawerState);

@@ -1,0 +1,34 @@
+{
+  "retrospectives": {
+    "debug_hud_perf_inspector_and_reopen_lifecycle_plan#1": {
+      "hypotheses_tested": 5,
+      "learn_candidates": [
+        "hud_drawer_render.js has a 300-line ratchet in test_observation_hud.py; failText formats http 0 as (?); plan_engine.py uses --root skills inside config/."
+      ],
+      "milestone_index": 1,
+      "retries": 4,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Check existing module-specific line ratchets in test_*.py alongside the 350L audit budget before editing HUD assets."
+      ],
+      "steps": 52,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Full 1323-test suite and quick Checks passed cleanly; extracted follow-up/undo helpers to observation_fields.py keeping observation_store.py under 350L; real --without-pip venv test proved py.cmd CWD resolution."
+      ],
+      "went_wrong": [
+        "Initial Node VM driver passed setTimeout (keeping poller timer alive), used node -e argv[2] mismatch, and hud_drawer_render.js briefly hit the 300L ratchet at 302L; workspace root initially defaulted to config/ instead of skills/. | Better: Put new HUD Node VM drivers in tests/fixtures/hud/ matching ux_session4_driver.js (without setTimeout) and run plan_engine.py with --root skills when CWD is parent config/."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "debug_hud_perf_inspector_and_reopen_lifecycle_plan"
+}

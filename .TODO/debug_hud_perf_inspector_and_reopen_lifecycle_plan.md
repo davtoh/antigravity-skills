@@ -15,14 +15,14 @@
 ---
 
 ## Milestone 1: HUD Reopen/Undo Lifecycle, Error Surfacing, Custom CSRF Header & `.venv` Resolution (`OBS-111`, `OBS-163`)
-- [ ] **system-diagnostics/assets/hud_core.js**: Attach `X-Diagnostics-Client: hud` header on all HUD requests (`H.req`) so host apps decoupling loopback `/api/diagnostics/*` from app RBAC can reject third-party cross-site browser requests cleanly.
-- [ ] **system-diagnostics/assets/hud_drawer_actions.js**: Check `ok(res)` on `confirm`, `reopen`, and `dismiss` (display actual HTTP error status instead of false `"Confirmed"` success); populate `drawerState.lastUndo` and show an **Undo** banner after `reopen` and `confirm`.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js**: Add immutable-original-description / structured Follow-Up note affordance when reopening a previously resolved observation, and keep resolution/commit provenance visible during active follow-ups.
-- [ ] **system-diagnostics/scripts/observation_store.py**: Support explicit Undo transition (`open -> resolved`/`confirmed` when prior resolution exists and `undo_reopen=True`) and preserve `original_message` alongside appended `followups[]` without losing initial context.
-- [ ] **system-diagnostics/scripts/observation_routes.py**: Accept `undo_reopen` and structured follow-up append fields on `PATCH /api/diagnostics/observations/{id}` while maintaining Wire Contract v1 validation.
-- [ ] **system-diagnostics/scripts/py.cmd**: Prefer active workspace `.venv\Scripts\python.exe` when present in `CWD` before falling back to system `py`/`python`, eliminating `audit-brief --run-probes` false probe failures.
-- [ ] **system-diagnostics/scripts/py.sh**: Mirror workspace `.venv/bin/python` preference on POSIX before falling back to system `python3`.
-- [ ] **system-diagnostics/tests/test_hud_reopen_undo_and_errors.py**: Add unit tests for Undo transitions, `original_message`/`followups[]` preservation, `X-Diagnostics-Client: hud` header, HUD error surfacing, and `.venv` resolution.
+- [x] **system-diagnostics/assets/hud_core.js**: Attach `X-Diagnostics-Client: hud` header on all HUD requests (`H.req`) so host apps decoupling loopback `/api/diagnostics/*` from app RBAC can reject third-party cross-site browser requests cleanly.
+- [x] **system-diagnostics/assets/hud_drawer_actions.js**: Check `ok(res)` on `confirm`, `reopen`, and `dismiss` (display actual HTTP error status instead of false `"Confirmed"` success); populate `drawerState.lastUndo` and show an **Undo** banner after `reopen` and `confirm`.
+- [x] **system-diagnostics/assets/hud_drawer_render.js**: Add immutable-original-description / structured Follow-Up note affordance when reopening a previously resolved observation, and keep resolution/commit provenance visible during active follow-ups.
+- [x] **system-diagnostics/scripts/observation_store.py**: Support explicit Undo transition (`open -> resolved`/`confirmed` when prior resolution exists and `undo_reopen=True`) and preserve `original_message` alongside appended `followups[]` without losing initial context.
+- [x] **system-diagnostics/scripts/observation_routes.py**: Accept `undo_reopen` and structured follow-up append fields on `PATCH /api/diagnostics/observations/{id}` while maintaining Wire Contract v1 validation.
+- [x] **system-diagnostics/scripts/py.cmd**: Prefer active workspace `.venv\Scripts\python.exe` when present in `CWD` before falling back to system `py`/`python`, eliminating `audit-brief --run-probes` false probe failures.
+- [x] **system-diagnostics/scripts/py.sh**: Mirror workspace `.venv/bin/python` preference on POSIX before falling back to system `python3`.
+- [x] **system-diagnostics/tests/test_hud_reopen_undo_and_errors.py**: Add unit tests for Undo transitions, `original_message`/`followups[]` preservation, `X-Diagnostics-Client: hud` header, HUD error surfacing, and `.venv` resolution.
 
 ---
 
