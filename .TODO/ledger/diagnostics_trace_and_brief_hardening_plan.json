@@ -1,0 +1,31 @@
+{
+  "retrospectives": {
+    "diagnostics_trace_and_brief_hardening_plan#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Avoid negative lookahead after greedy whitespace (\\\\s*) in JS guard regexes; capture RHS explicitly and strip() to prevent backtracking false positives."
+      ],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Running newly promoted system-diagnostics guards against the real target product repo as a non-mocked smoke check validates both zero false positives and real-world signal."
+      ],
+      "steps": 93,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Subagent research isolated Session 3 bug classes cleanly; all 4 promoted static guards caught 2 real latent JS_IMG_ONERROR_HIDE hits in intelligent_tracker with 0 false positives across 602 system-diagnostics tests."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "diagnostics_trace_and_brief_hardening_plan"
+}

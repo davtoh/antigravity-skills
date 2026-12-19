@@ -27,7 +27,7 @@ Both recipes share §2 and §3; follow only the matching vendor section in §4.
 
 6. **Unpushed work and CI state:** in Part 1 report `git rev-list --count @{u}..HEAD` per touched repo (commits ahead of the remote; say `no upstream` when there is none) and the last CI result (`gh run list --limit 1`, else the last recorded `diagnose.py ci` exit); mark either `UNVERIFIED` when it cannot be read. Local commits that were never pushed are not delivered work.
 
-7. **Regress-audit nudge:** if `git diff --name-only $(git merge-base HEAD main)..HEAD -- skills/` is non-empty, print exactly one line `Next: /frontier-architect regress-audit` (see [`regress-audit-recipe.md`](./regress-audit-recipe.md)); print nothing otherwise. Applies in Part 1 of both vendors.
+7. **Regress-audit nudge:** if `git diff --name-only $(git merge-base HEAD main)..HEAD` touches any monorepo `skills/` path or standalone root-level skill directory (`*/SKILL.md`, `*/scripts/`, `*/references/`), print exactly one line `Next: /frontier-architect regress-audit` (see [`regress-audit-recipe.md`](./regress-audit-recipe.md)); print nothing otherwise. Applies in Part 1 of both vendors.
 
 ## 3. The five parts (same in both recipes)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """``diagnose.py expose``: inspect/install user-PATH shims for the diagnostics CLIs.
 
-Never touches repo files or shell rc files. Shims go to a user bin dir (default ``~/.local/bin``);
+Never touches repo files; shell rc files are untouched unless ``--add-path`` is explicitly passed. Shims go to a user bin dir (default ``~/.local/bin``);
 each carries a marker so only shims we wrote are ever overwritten or removed.
 
 4-Gate Exposure Allowlist Policy (curated ``SHIMS`` only — never auto-expose all subcommands):

@@ -1,6 +1,57 @@
 {
   "retro_history": [
     {
+      "date": "2026-12-01",
+      "fails_avg": 5.0,
+      "findings": [
+        "plan_drift",
+        "cli_ergonomics_gap",
+        "plan_mode_write_hook"
+      ],
+      "notes": "Baseline v3 retro",
+      "scope": "retro_dec01_v3",
+      "steps_avg": 179.0
+    },
+    {
+      "date": "2026-12-02",
+      "fails_avg": null,
+      "findings": [
+        "transcript_audit_cids_split",
+        "commit_hint_echo",
+        "learn_queue_pollution",
+        "plan_drift"
+      ],
+      "notes": "Decisions 1-5 shipped in 510d5bd",
+      "scope": "retro_9s_1130_1202",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-02",
+      "fails_avg": null,
+      "findings": [
+        "windows_crlf_ci",
+        "platform_smells",
+        "plan_drift"
+      ],
+      "notes": "Cross-OS CRLF & CI fixes shipped in e6bfa57",
+      "scope": "retro_auto_davtoh_1202",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-02",
+      "fails_avg": 1.1,
+      "findings": [
+        "subagent_overlap_reads",
+        "parallel_same_file_edit",
+        "cli_ergonomics_gap",
+        "plan_drift",
+        "milestone_step_bloat"
+      ],
+      "notes": "9-session retro + Tier 2 LSP/MCP SPIKE discard + 4-gate expose policy",
+      "scope": "retro_dec02_v4",
+      "steps_avg": 117.8
+    },
+    {
       "date": "2026-12-03",
       "fails_avg": 0.57,
       "findings": [
@@ -24,6 +75,19 @@
       "notes": "advance prints paste-verbatim hint last; digest queue follows plan-status",
       "scope": "retro_5sess_pr11_1203",
       "steps_avg": 42.0
+    },
+    {
+      "date": "2026-12-03",
+      "fails_avg": 1.24,
+      "findings": [
+        "cli_ergonomics_gap",
+        "subagent_overlap_reads",
+        "plan_drift",
+        "milestone_step_bloat"
+      ],
+      "notes": "18-session retro (d763e172 baseline + 17 sessions): CLI aliases, Axiom 4 & pre-plan gate updates, header-sync drift fixes, Session 4 AGENTS.md lessons",
+      "scope": "retro_18sess_session4_1203",
+      "steps_avg": 93.1
     },
     {
       "date": "2026-12-04",
@@ -62,6 +126,92 @@
       "notes": "regress-audit plan registered; fp #6/#7 UNVERIFIED",
       "scope": "regress_audit_origin_9sess",
       "steps_avg": null
+    },
+    {
+      "date": "2026-12-05",
+      "fails_avg": 2.5,
+      "findings": [
+        "plan_drift",
+        "cli_ergonomics_gap",
+        "milestone_step_bloat"
+      ],
+      "notes": "5-session Session 5 Step 1 retro (afe184ce baseline + 4 sessions): suppress duplicate changelog commit hint with --plan, quiet test runner & retro telemetry rules, remove orphan tooling plan, plan-doctor drift repair, promote DVR fallback cache lesson",
+      "scope": "retro_5sess_session5_step1_1205",
+      "steps_avg": 151.0
+    },
+    {
+      "date": "2026-12-06",
+      "fails_avg": 1.2,
+      "findings": [
+        "plan_drift",
+        "cli_ergonomics_gap",
+        "milestone_step_bloat",
+        "subagent_overlap_reads",
+        "missing_commit_hint",
+        "retro_telemetry_gap",
+        "runtime_trace_blindspot"
+      ],
+      "notes": "11-session Session 5 + PR11 retro: CLI ergonomics (--evidence, runs --path, plan-doctor --fix), missing-commit-hint flag, timeout->trace_catalog persistence, digest runtime trace/run merge, self-adaptive retro recipes with coverage & recipe-evolution gate, app-debugger closeout scan/commit-hint, DEFECT-001 fix + camera probe timeout trace + 22 dashboard defects cleanup plan",
+      "scope": "retro_11sess_session5_1206",
+      "steps_avg": 114.5
+    },
+    {
+      "date": "2026-12-06",
+      "fails_avg": 2.2,
+      "findings": [
+        "cli_ergonomics_gap",
+        "plan_drift",
+        "missing_commit_hint"
+      ],
+      "notes": "Post-0d796f9 8-sess retro (47a90869/08ad66d4 anchors + 6 exec/audit): --worked alias, diagnose.py defects alias + repo-relative .diagnostics/ catalog output, regress-audit backlog commit-hint rule, plan-doctor header-sync on skills & intelligent_tracker; 0 active scan defects verified",
+      "scope": "retro_8sess_post_0d796f9_1206",
+      "steps_avg": 77.4
+    },
+    {
+      "date": "2026-12-07",
+      "fails_avg": null,
+      "findings": [
+        "plan_drift",
+        "milestone_step_bloat",
+        "cdp_live_handshake_failure",
+        "read_fail_path_guess",
+        "debug_retro_false_positive",
+        "runtime_trace_blindspot"
+      ],
+      "notes": "",
+      "scope": "retro_camera_debug_1207",
+      "steps_avg": null
+    },
+    {
+      "date": "2026-12-08",
+      "fails_avg": 1.82,
+      "findings": [
+        "plan_drift",
+        "cli_ergonomics_gap",
+        "milestone_step_bloat",
+        "missing_commit_hint",
+        "subagent_overlap_reads",
+        "read_fail_path_guess",
+        "runtime_trace_blindspot"
+      ],
+      "notes": "11-sess regress-audit + Session 6 retro: CLI ergonomics bundle, zero-retro digest guard, M1 stop gate, OBS-151/153/154/160 closure, trace context fallback, dismiss-defect active filter, persistent retro_issues ledger",
+      "scope": "retro_11sess_regress_audit_1208",
+      "steps_avg": 128.9
+    },
+    {
+      "date": "2026-12-08",
+      "fails_avg": 0.88,
+      "findings": [
+        "plan_drift",
+        "cli_ergonomics_gap",
+        "milestone_step_bloat",
+        "missing_commit_hint",
+        "read_fail_path_guess",
+        "subagent_overlap_reads"
+      ],
+      "notes": "Session 6 Steps 3 & 4 8-sess retro (cd4641ee baseline): fixed plan_parser H3 section-boundary bug + zero-task guard, repaired Step 4 & Master Roadmap to 27/27, added --lesson & plan-status <slug> aliases, suppressed pre-plan commit-hint FP",
+      "scope": "retro_8sess_session6_steps3_4_1208",
+      "steps_avg": 102.5
     },
     {
       "date": "2026-12-11",
@@ -358,6 +508,53 @@
       "occurrences": 1,
       "status": "closed",
       "tag": "cli-help-relookup"
+    },
+    "cli_ergonomics_gap": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Added traces numeric/--limit, --did-well, --verify-cmd, changelog --summary fallback",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "trace_cli.py",
+            "plan_cli_helpers.py",
+            "plan_backlog.py",
+            "changelog_manager.py"
+          ],
+          "scope": "retro_11sess_regress_audit_1208"
+        },
+        {
+          "action": "Added --lesson/--lessons alias to retrospective and optional positional plan filter to plan-status",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "plan_cli_helpers.py",
+            "plan_status.py"
+          ],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "scope": "retro_11sess_regress_audit_1208",
+          "total": 11,
+          "value": 5
+        },
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "monitoring",
+      "tag": "cli_ergonomics_gap"
     },
     "client-data-leak": {
       "clean_streak": 1,
@@ -1057,6 +1254,87 @@
       "status": "open",
       "tag": "masked-pipe-false-positive"
     },
+    "milestone_step_bloat": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Added 1-MILESTONE TURN GATE on child init + >200-step multi-milestone collapse flag",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "plan_cli_helpers.py",
+            "plan_engine.py",
+            "transcript_checks.py"
+          ],
+          "scope": "retro_11sess_regress_audit_1208"
+        }
+      ],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "scope": "retro_11sess_regress_audit_1208",
+          "total": 11,
+          "value": 4
+        },
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "monitoring",
+      "tag": "milestone_step_bloat"
+    },
+    "missing_commit_hint": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Strengthened print_retrospective_summary commit reminder + zero-retro check_retro_integrity guard",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "plan_cli_helpers.py",
+            "plan_digest.py"
+          ],
+          "scope": "retro_11sess_regress_audit_1208"
+        },
+        {
+          "action": "Suppressed commit-hint flag false positive on plan/artifact-only pre-plan sessions",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "transcript_auditor.py",
+            "transcript_checks.py"
+          ],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "scope": "retro_11sess_regress_audit_1208",
+          "total": 11,
+          "value": 5
+        },
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "monitoring",
+      "tag": "missing_commit_hint"
+    },
     "parallel-same-file-edits": {
       "clean_streak": 0,
       "close_threshold": 2,
@@ -1251,6 +1529,51 @@
       "status": "monitoring",
       "tag": "plan-header-ledger-drift"
     },
+    "plan_drift": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Ran plan-doctor --fix on skills (2 header-sync fixes) + active-only dismiss-defect filter",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "defect_catalog.py",
+            "diagnose_cli.py"
+          ],
+          "scope": "retro_11sess_regress_audit_1208"
+        },
+        {
+          "action": "Made plan_parser _is_section_boundary heading-level-aware + zero-task/zero-patch guards; repaired Step 4 & Master Roadmap",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "plan_parser.py",
+            "plan_cli_helpers.py"
+          ],
+          "scope": ""
+        }
+      ],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_11sess_regress_audit_1208",
+          "value": 1
+        },
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "monitoring",
+      "tag": "plan_drift"
+    },
     "platform-only-test-failure": {
       "clean_streak": 1,
       "close_threshold": 2,
@@ -1280,6 +1603,30 @@
       "occurrences": 2,
       "status": "open",
       "tag": "platform-only-test-failure"
+    },
+    "read_fail_path_guess": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_11sess_regress_audit_1208",
+          "value": 1
+        },
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "open",
+      "tag": "read_fail_path_guess"
     },
     "retro-no-went-wrong": {
       "clean_streak": 2,
@@ -1360,6 +1707,39 @@
       "status": "closed",
       "tag": "retro-steps-missing"
     },
+    "runtime_trace_blindspot": {
+      "clean_streak": 1,
+      "close_threshold": 2,
+      "correctives": [
+        {
+          "action": "Added trace_recorder context pathname/lineno fallback + resolved OBS-151/153/154/160",
+          "commit": "",
+          "date": "2026-12-08",
+          "files": [
+            "trace_recorder.py"
+          ],
+          "scope": "retro_11sess_regress_audit_1208"
+        }
+      ],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "scope": "retro_11sess_regress_audit_1208",
+          "value": 8
+        },
+        {
+          "date": "2026-12-08",
+          "note": "clean",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 0
+        }
+      ],
+      "occurrences": 1,
+      "status": "monitoring",
+      "tag": "runtime_trace_blindspot"
+    },
     "scanner-false-positive": {
       "clean_streak": 2,
       "close_threshold": 2,
@@ -1439,6 +1819,30 @@
       "occurrences": 1,
       "status": "open",
       "tag": "single-session-bloat"
+    },
+    "subagent_overlap_reads": {
+      "clean_streak": 0,
+      "close_threshold": 2,
+      "correctives": [],
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "metric_history": [
+        {
+          "date": "2026-12-08",
+          "scope": "retro_11sess_regress_audit_1208",
+          "total": 11,
+          "value": 17
+        },
+        {
+          "date": "2026-12-08",
+          "note": "observed",
+          "scope": "retro_8sess_session6_steps3_4_1208",
+          "value": 1
+        }
+      ],
+      "occurrences": 2,
+      "status": "open",
+      "tag": "subagent_overlap_reads"
     },
     "thrash-flag-false-positive": {
       "clean_streak": 0,

@@ -1,0 +1,54 @@
+{
+  "retrospectives": {
+    "observation_confirmation_provenance_and_plan_gate_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Check existing transition-matrix test paths (test_transitions) whenever extending TRANSITIONS so new states have reachability paths"
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 60,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 5,
+        "token_efficiency": 5,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Zero-retry vertical slice: all 5 production files passed audit (<350L) and 98 observation tests + test_brief passed on first run"
+      ]
+    },
+    "observation_confirmation_provenance_and_plan_gate_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When modifying HUD JS assets, respect the 300-line per-asset ceiling enforced by test_bundle_order_and_size in addition to the 350L diagnose.py audit budget."
+      ],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Keep print_advance_summary helper logic delegated to small sub-helpers so adding new advance gates stays within the 40-line function budget."
+      ],
+      "steps": 113,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Clean vertical slice: HUD confirmation/provenance UI, plan_engine advance warning gate, docs, and tests passed full monorepo regression on first test run."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "observation_confirmation_provenance_and_plan_gate_plan"
+}

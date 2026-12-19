@@ -29,6 +29,36 @@
       "went_wrong": [
         "Initial diagnose.py audit flagged class_budget_overrun on test_static_auditor.py (21>12) and test_audit_brief.py (13>12); workspace root config/ also had a duplicate .frontier ledger entry for this plan. | Better: Check class method counts during pre-flight audit on test files too, and pass --root matching the git repo root (skills/) when running plan_engine from a parent workspace."
       ]
+    },
+    "sweep_findings_remediation_plan#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When running plan_engine.py in a workspace parent dir, pass --root skills so target-path warnings and ledger lookups resolve cleanly."
+      ],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: repeated file reads (>=3x): cli-reference.md (3x)"
+      ],
+      "steps": 96,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_script_line_budget.py scans all sibling dirs with scripts/ instead of only tracked monorepo skills, causing false failures when standalone local skills are installed alongside."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "All 9 Milestone 2 doc/reference/ARCHITECTURE.md edits landed cleanly; arch_block, skill_evals, token_baseline, observation_docs, adapter_gating, regression_guards, and expose tests all passed; quick checks passed and ledger/header-sync drifts fixed with undo backup."
+      ],
+      "went_wrong": [
+        "Full ci --fast exited 1 solely on pre-existing test_script_line_budget.py flagging 4 scripts in non-monorepo local skills (git-history-purger, skill-creator, skill-manager); also plan_ledger_export --write created 12 untracked .TODO/ledger/*.json files from prior plans. | Better: Check test_script_line_budget.py scope when running inside ~/.gemini/config/skills alongside extra local skills, and keep untracked ledger exports clearly surfaced before commit."
+      ]
     }
   },
   "schema": 2,

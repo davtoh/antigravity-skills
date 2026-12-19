@@ -27,7 +27,7 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `tests` | Auto-detected virtualenv test runner, `--timeout` guard (default 180 s, exit `124` on hang) |
 | `all` | 3-tier audit (surface/tests, Docker, browser UI) reported as `VERIFIED`/`UNVERIFIED`/`SKIPPED` (Axiom 9) |
 | `probe` | `list`, `run`, `new <name> --domain`, `save <src> <name>`; built-in `camera_hardware` |
-| `audit` | Venv ruff/mypy/pyright, `--smells`, `--callable-smoke`, token-budget guard (top 5 per category), `--max-lines`, `--max-fn-lines`, `--only`, `--json`, `--strict` |
+| `audit` | Venv ruff/mypy, `--smells`, `--callable-smoke`, token-budget guard (top 5 per category), `--max-lines`, `--max-fn-lines`, `--only`, `--json`, `--strict` |
 | `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect` | Polyglot defect catalog (`.diagnostics/defect_catalog.json`) with Dual-Key IDs; Track A red test (`--branch`) or Track B brief (`--elevate`) |
 | `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
 | `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |

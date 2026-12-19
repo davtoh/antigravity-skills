@@ -36,17 +36,17 @@ Verifier: `python system-diagnostics/scripts/diagnose.py tests system-diagnostic
 
 ---
 
-## Milestone 2: Doc, Cross-Reference & Architecture Sync *(Active)*
+## Milestone 2: Doc, Cross-Reference & Architecture Sync
 
-- [ ] **frontier-architect/references/cli-cheatsheet.md**: Fix broken anchor `./claude-adapter.md#python-interpreter-py` -> `./claude-adapter.md#python-interpreter-and-script-paths` (L5).
-- [ ] **frontier-architect/references/retrospective-recipe.md**: Update Step 2.7 regress-audit nudge (L30) so it matches both monorepo `skills/` paths and standalone root-level skill directories (`*/SKILL.md`, `*/scripts/`, `*/references/`).
-- [ ] **frontier-architect/references/audit-recipe.md**: Clean up Step 1 (L11) double parenthetical around `audit-brief`, add `[--skip-audit]`, and scope `diagnose.py brief --run-probes` clearly as the manual fallback.
-- [ ] **system-diagnostics/SKILL.md**: Remove unwired `pyright` from the `audit` row (L30) while keeping `SKILL.md` within `test_token_baseline.py` byte/line caps.
-- [ ] **system-diagnostics/references/cli-reference.md**: Split `brief --compact` onto its own synopsis line (L228), fix `--no-typecheck` default wording (L92), remove unwired `pyright`/`dart analyze` (L325), align `expose` shell-rc wording (L334) to clarify `"never edits repo files or shell rc files by default (only --add-path updates PATH/shell profile)"`, and replace the stale 36-script tree (L250-L286) with a concise layer summary pointing to `ARCHITECTURE.md`'s generated `arch-block` (preserving existing section headings for `test_observation_docs.py`).
-- [ ] **system-diagnostics/scripts/expose_cli.py**: Clarify module docstring (L4) to note shell rc files are untouched unless `--add-path` is explicitly passed.
-- [ ] **system-diagnostics/evals/evals.json**: Align eval #32 wording with the clarified `expose` default-safety contract if needed, keeping `system-diagnostics/tests/test_skill_evals.py` L127 in sync.
-- [ ] **ARCHITECTURE.md**: Refresh stale hand-written counts/sizes in Sections 1 (L28-L31), 3 (L53, L56-L63), 6 (L104), 8 (L138), and 9 (L141) to remove contradictions with the generated `arch-block`, then verify with `arch_block.py --check`.
-- [ ] **CHANGELOG.md**: Record milestone completion via `'python "system-diagnostics/scripts/diagnose.py" changelog add'`.
+- [x] **frontier-architect/references/cli-cheatsheet.md**: Fix broken anchor `./claude-adapter.md#python-interpreter-py` -> `./claude-adapter.md#python-interpreter-and-script-paths` (L5).
+- [x] **frontier-architect/references/retrospective-recipe.md**: Update Step 2.7 regress-audit nudge (L30) so it matches both monorepo `skills/` paths and standalone root-level skill directories (`*/SKILL.md`, `*/scripts/`, `*/references/`).
+- [x] **frontier-architect/references/audit-recipe.md**: Clean up Step 1 (L11) double parenthetical around `audit-brief`, add `[--skip-audit]`, and scope `diagnose.py brief --run-probes` clearly as the manual fallback.
+- [x] **system-diagnostics/SKILL.md**: Remove unwired `pyright` from the `audit` row (L30) while keeping `SKILL.md` within `test_token_baseline.py` byte/line caps.
+- [x] **system-diagnostics/references/cli-reference.md**: Split `brief --compact` onto its own synopsis line (L228), fix `--no-typecheck` default wording (L92), remove unwired `pyright`/`dart analyze` (L325), align `expose` shell-rc wording (L334) to clarify `"never edits repo files or shell rc files by default (only --add-path updates PATH/shell profile)"`, and replace the stale 36-script tree (L250-L286) with a concise layer summary pointing to `ARCHITECTURE.md`'s generated `arch-block` (preserving existing section headings for `test_observation_docs.py`).
+- [x] **system-diagnostics/scripts/expose_cli.py**: Clarify module docstring (L4) to note shell rc files are untouched unless `--add-path` is explicitly passed.
+- [x] **system-diagnostics/evals/evals.json**: Align eval #32 wording with the clarified `expose` default-safety contract if needed, keeping `system-diagnostics/tests/test_skill_evals.py` L127 in sync.
+- [x] **ARCHITECTURE.md**: Refresh stale hand-written counts/sizes in Sections 1 (L28-L31), 3 (L53, L56-L63), 6 (L104), 8 (L138), and 9 (L141) to remove contradictions with the generated `arch-block`, then verify with `arch_block.py --check`.
+- [x] **CHANGELOG.md**: Record milestone completion via `'python "system-diagnostics/scripts/diagnose.py" changelog add'`.
 
 Verifier: `python system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

@@ -1,0 +1,31 @@
+{
+  "retrospectives": {
+    "pr11_regress_audit_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Check SKILL.md 12,000-byte router cap and test_skill_evals.py explicit rule mappings whenever editing SKILL.md or evals.json."
+      ],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Pair new evals in system-diagnostics/evals/evals.json with explicit _RULES in test_skill_evals.py and a SKILL.md row."
+      ],
+      "steps": 127,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Landed all 13 PR #11 regress-audit backlog items with unit tests and full CI pass (all 5 stages green)."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "pr11_regress_audit_backlog"
+}

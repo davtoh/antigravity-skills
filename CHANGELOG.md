@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026-12-19] docs: Sync Milestone 2 docs, cross-references, expose safety wording, and ARCHITECTURE.md
+- **Type**: docs
+- **Files** (8):
+  - `ARCHITECTURE.md`
+  - `frontier-architect/references/audit-recipe.md`
+  - `frontier-architect/references/cli-cheatsheet.md`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `system-diagnostics/SKILL.md`
+  - `system-diagnostics/evals/evals.json`
+  - `system-diagnostics/references/cli-reference.md`
+  - `system-diagnostics/scripts/expose_cli.py`
+
 ## [2026-12-19] refactor: Regress-Audit Backlog M3: Test Class Splits, Eval Parity & Doc Sync
 - **Type**: refactor
 - **Summary**: Split 6 over-budget TestCase classes to <=12 methods, added 5 evals covering ci/runs/leak-scan/observations/plan-doctor/reconcile/linked observation store with explicit skill eval rules, and synced AGENTS.md, ARCHITECTURE.md, SKILL.md, cli-reference.md, leak-scrub-recipe.md, observations.md, cli-cheatsheet.md, and regress-audit-recipe.md.

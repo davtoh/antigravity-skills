@@ -1,0 +1,32 @@
+{
+  "retrospectives": {
+    "regress_audit_strengthening4_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When adding evals to frontier-architect/evals/evals.json, add matching explicit rules to _RULES in frontier-architect/tests/test_skill_evals.py."
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Pass --timeout 600 to plan_engine.py verify when running full Mini-CI (diagnose.py ci --root . --fast) on Windows.",
+        "Transcript audit: repeated file reads (>=3x): test_defect_catalog.py (3x), test_skill_evals.py (3x)"
+      ],
+      "steps": 83,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Resolved all 6 regress-audit findings cleanly; audit caught class_budget_overrun and test_skill_evals caught unmapped eval rules before sign-off."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_strengthening4_backlog"
+}

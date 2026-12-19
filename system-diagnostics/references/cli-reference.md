@@ -88,8 +88,8 @@ python skills/system-diagnostics/scripts/diagnose.py probe {list,run,new,save} [
 python skills/system-diagnostics/scripts/diagnose.py audit [OPTIONS]
 ```
 - `--path <PATHS...>`: Target root directory/directories or files to audit (default: current directory).
-- `--typecheck`: Runs virtualenv-detected static type checkers (`ruff`, `mypy`).
-- `--no-typecheck`: Skips typecheckers (default).
+- `--typecheck`: Runs virtualenv-detected static type checkers (`ruff`, `mypy`) (runs by default when no stage flag is passed).
+- `--no-typecheck`: Skips typecheckers.
 - `--smells`: Scans for dynamic platform import ladders (`try...except ImportError`) and recommends static guards.
 - `--callable-smoke`: Runs AST and signature checks, testing class instantiability to catch initialization `TypeErrors`.
 - `--only {smells,ruff,mypy}`: Runs a single audit stage only.
@@ -225,7 +225,8 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit [<branch>] [<base>] [--ro
 ### Subcommands: `observations` & `brief`
 ```bash
 python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture] [OBS_IDS...] [OPTIONS]
-python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--compact] [--json]
+python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
+python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
 - Positional `obs_ids`: Optional `OBS-NNN` IDs for batch actions (repeatable `--id OBS-NNN` also supported).
 - `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`.
@@ -240,52 +241,16 @@ python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--ma
 
 ## 2. Architecture & Bundled Scripts
 
-```text
-skills/system-diagnostics/
-├── SKILL.md                          # Concise operational manual and 46-row scenario matrix
-├── references/
-│   └── cli-reference.md              # Exhaustive subcommand flags and architecture reference
-├── probes/
-│   └── camera_hardware.py            # Built-in camera hardware & acquisition probe
-├── scripts/
-│   ├── diagnose.py                   # Unified CLI entrypoint
-│   ├── diagnose_cli.py               # Core parser builders & 3-tier runner
-│   ├── arch_mapper.py                # Compact architecture, modularity & coupling mapper
-│   ├── ast_guard_rules.py            # AST guard rules for silent shape-guarded skips
-│   ├── audit_layout.js               # Injected DOM bounding box & overflow auditor
-│   ├── audit_layout_extra.js         # SVG data-URI, flex overflow & canvas luminance checks
-│   ├── cdp_inspect.py                # CDP layout, DOMRect, and runtime inspector
-│   ├── cdp_runtime.py                # Console, exception, network & DevToolsActivePort helpers
-│   ├── cdp_transport.py              # Zero-dependency RFC 6455 WebSocket client
-│   ├── cdp_viewport.py               # Viewport parsing & multi-viewport audit helpers
-│   ├── changelog_archive.py          # Semester sharding & sanitization helpers
-│   ├── changelog_manager.py          # Unified CHANGELOG.md & commit-hint engine
-│   ├── connector_scaffolder.py       # Framework trace middleware scaffolder
-│   ├── cross_module_rules.py         # Cross-module lock, event & clock-domain AST rules
-│   ├── css_inspector.py              # CSS layout, overflow, and specificity checks
-│   ├── debug_retro.py                # Post-debug retrospective & followup_cids bridge
-│   ├── defect_catalog.py             # SSOT catalog manager, git safety & JIT router
-│   ├── docker_audit.py               # Docker stats, top, and MD5 sync auditor
-│   ├── probe_runner.py               # Pluggable extension runner & probe registry
-│   ├── pr_description.py             # Deterministic PR description generator
-│   ├── runtime_runner.py             # Zero-code runtime trace bootstrapper
-│   ├── scaffold_templates.py         # Tactical Red/Green tests & architectural briefs
-│   ├── shadow_prober.py              # Polyglot AST/lexer rules, sandbox & scan runner
-│   ├── skill_packager.py             # Standalone .skill bundler materializing SSOT shims
-│   ├── static_auditor.py             # Modular static defect, smell & callable auditor
-│   ├── surface_contracts.py          # Surface CLI & response-key contract matcher
-│   ├── surface_layout_checks.py      # Undefined layout class & App.navigate target checks
-│   ├── surface_scanners.py           # AST surface parser for HTML/JS/Python/CSS
-│   ├── surface_verifier.py           # Cross-contract verifier (fetch vs routes, window.*, IDs)
-│   ├── trace_cli.py                  # CLI handler for runtime trace inspection & resolution
-│   ├── trace_middleware.py           # WSGI/ASGI trace middleware helpers
-│   ├── trace_recorder.py             # Universal runtime crash/trace catalog engine
-│   ├── transcript_auditor.py         # Brain transcript.jsonl telemetry & rubric auditor
-│   ├── retro_commit_check.py         # Commit-message and plan-record checks for audited sessions
-│   ├── transcript_checks.py          # Wakeup race, parallel-edit & subagent-overlap detectors
-│   └── bootstrap/sitecustomize.py    # Subprocess runtime trace hook
-└── tests/                            # 1,300+ unit & integration tests across 135 test modules
-```
+`skills/system-diagnostics/` is organized into focused layers:
+- **Entry & CLI:** `diagnose.py`, `diagnose_cli.py`, `trace_cli.py`, `runtime_runner.py`, `expose_cli.py`.
+- **Browser / CDP & CSS:** `cdp_*.py`, `audit_layout*.js`, `css_inspector.py`.
+- **Docker & Probes:** `docker_audit.py`, `probe_runner.py`, `probe_history.py`, `probes/camera_hardware.py`.
+- **Surface, AST & Architecture:** `surface_*.py`, `arch_mapper.py`, `arch_block.py`, `cross_module_rules.py`, `ast_guard_rules.py`, `signature_drift_rules.py`, `router_di_rules.py`.
+- **Static Audit, Defects & CI:** `static_auditor.py`, `audit_*.py`, `shadow_prober.py`, `defect_catalog.py`, `scaffold_templates.py`, `function_length.py`, `mini_ci*.py`, `regress_*.py`, `leak_*.py`.
+- **Observations, Brief & HUD:** `observation_*.py`, `brief*.py`, `connector_*.py`, `assets/hud_*.js`.
+- **Traces, Changelog, Transcripts & Packaging:** `trace_*.py`, `bootstrap/sitecustomize.py`, `changelog_*.py`, `pr_description.py`, `transcript_*.py`, `retro_commit_check.py`, `debug_retro.py`, `skill_packager.py`.
+
+For live script counts, largest files, and subcommand lists, see the generated `arch-block` in [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 
 ## 3. `plan_engine.py` Command Notes (moved from the frontier-architect cheatsheet)
 
@@ -322,7 +287,7 @@ skills/system-diagnostics/
    - Discovers (`probe list`), runs (`probe run`), scaffolds (`probe new <name> --domain <domain>`), and promotes verified scratch scripts (`probe save <src> <name>`) across global and workspace `.diagnostics/probes/` registries.
    - Built-in `camera_hardware` probe validates DirectShow, Media Foundation, and V4L2 device indices, pixel frame decoding, and Windows PnP device locks.
 7. **Static Quality, Defect & Code Smell Audit (`diagnose.py audit`)**:
-   - Runs virtualenv static typecheckers (`ruff`, `mypy`, `pyright`, `dart analyze`), flags dynamic platform import ladders (`try...except ImportError` on `win32api`/`fcntl`) via `--smells` recommending static platform guards, runs callable smoke tests (`--callable-smoke`) to catch constructor `TypeErrors`, enforces a **Strict Token-Budget Guard** truncating output to the top 5 issues per category, and supports `--max-lines`, `--max-fn-lines`, `--json`, and `--strict`.
+   - Runs virtualenv static typecheckers (`ruff`, `mypy`), flags dynamic platform import ladders (`try...except ImportError` on `win32api`/`fcntl`) via `--smells` recommending static platform guards, runs callable smoke tests (`--callable-smoke`) to catch constructor `TypeErrors`, enforces a **Strict Token-Budget Guard** truncating output to the top 5 issues per category, and supports `--max-lines`, `--max-fn-lines`, `--json`, and `--strict`.
 8. **Polyglot Defect Scanner & JIT Scaffolder (`diagnose.py scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`)**:
    - Scans Python, JS/TS, CSS, and Dart across one or more files/directories (`--path <paths...>`) with deterministic Dual-Key IDs (`DEFECT-XXX` + `DEF-<RULE>-<6HEX>`) that survive file moves and line shifts.
    - Persists findings in the Single Source of Truth (SSOT) catalog (`.diagnostics/defect_catalog.json` and `DEFECT_CATALOG.md`), supporting `--deep`/`--all` (extended rules: CSS `!important`, unbounded containers, blocking loops), `--prune` (purging `resolved`/`dismissed` or vanished items), and `--strict`.
@@ -331,7 +296,7 @@ skills/system-diagnostics/
    - `changelog {add,migrate,show,status,pr-description}`: Bounded `CHANGELOG.md` ($\le 150$ lines) with path/URI sanitization, auto-migration of legacy `MIGRATION_LOG.md`, `.changelogs/` sharding, `show --recent 3`, `pr-description` PR summary generation, and default Single-Generation Echo commit snippets (`--no-commit-hint` to opt out).
    - `transcript-audit`: Audits Antigravity `<appDataDir>/brain` and Claude Code `~/.claude/projects/` logs (`--vendor auto|gemini|claude`, `--list`, `--plan`, `--latest <N>`, `--cids <IDs...>`, `--brain-dir` / `AGY_BRAIN_DIR`, `--workspace`, `--json`) reporting steps, failures (`user_rejected` tool calls excluded from failures/grade caps and surfaced as `- NOTE`), `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule-while-subagent` flags, parallel same-file edits, subagent duplicate reads, rubric grade caps (`suggested_grade_cap` matching the `plan_digest` rubric: `>= 2` failures $\to$ `B`, `> 3` failures $\to$ `C`), and `has_debug_retro` tracking to flag unescalated thrashing when failures accumulate.
    - `commit-hint`: Read-only `Suggested Commit` block (short message first; inferred `type(scope)`, `--title`/`--why`/`--verify`/`--plan`) for a dirty tree when no `plan_engine advance` ran; never stages, commits or pushes. Stderr lists each `regress-audit` finding as open or recorded, then the commits GitHub CI has not checked and its last result (`push_status.py`; `UNVERIFIED` without `gh` or network).
-   - `expose [--install]`: allowlist PATH shims in `~/.local/bin` (`EXPOSE_BIN_DIR`); marker-tagged, never edits repo files or shell rc files; overwrites/removes only its own.
+   - `expose [--install]`: allowlist PATH shims in `~/.local/bin` (`EXPOSE_BIN_DIR`); marker-tagged, never edits repo files or shell rc files by default (only `--add-path` updates PATH/shell profile); overwrites/removes only its own.
    - `debug-retro`: Records post-debug retrospectives (`DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, `--- Turn-End Echo ---`) with `--plan`, `--learn`, and `--skill-learn` flags.
            - `diagnose.py arch-map` (`--path <paths...>`, `--json`, `--full`, `--include-tests`, `--out`), `diagnose.py traces` (`--scaffold fastapi|flask|generic`, `--clear`, `resolve` to inspect `.diagnostics/` runtime crash and trace catalogs), `diagnose.py run <command>` (zero-code runner with automatic runtime tracing bootstrapped), and `diagnose.py package-skill <skill_or_all> --out dist/` (temp-stages skills, materializes thin SSOT shims into standalone scripts, strips `tests/` and `evals/`, and runs `package_skill.py` validation).
 10. **Project-Agnostic Local Mini-CI Runner (`diagnose.py ci`)**:

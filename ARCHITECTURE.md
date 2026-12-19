@@ -25,10 +25,10 @@ Largest scripts (budget: 350 warn, 500 hard): `system-diagnostics/scripts/cross_
 
 | Skill | Role | Real engine code | Depends on |
 | :--- | :--- | :--- | :--- |
-| `system-diagnostics` | **SSOT** diagnostic front door (`diagnose.py`) | 33 Python + 2 JS scripts, ~7.4k lines [V] | none |
-| `frontier-architect` | Architecture, plan-first execution, plan ledger (`plan_engine.py`) | `plan_*` family (10 files) | thin shims to system-diagnostics (`cdp_inspect.py`, `docker_audit.py`) |
-| `app-debugger` | Symptom-to-root-cause debugging | `run_diagnose.py` (resolver only) | system-diagnostics via subprocess |
-| `refactor-monolith` | Zero-drift monolith decomposition | 13 engine scripts | thin shims (`css_inspector.py`, `surface_scanners.py`) to system-diagnostics |
+| `system-diagnostics` | **SSOT** diagnostic front door (`diagnose.py`) | 113 Python scripts, 18.2k lines (plus JS/HUD assets; see `arch-block`) [V] | none |
+| `frontier-architect` | Architecture, plan-first execution, plan ledger (`plan_engine.py`) | 39 Python scripts, 6.2k lines (see `arch-block`) [V] | thin shims to system-diagnostics (`cdp_inspect.py`, `docker_audit.py`) |
+| `app-debugger` | Symptom-to-root-cause debugging | `run_diagnose.py` (111 lines, resolver only) [V] | system-diagnostics via subprocess |
+| `refactor-monolith` | Zero-drift monolith decomposition | 19 Python scripts, 3.6k lines (see `arch-block`) [V] | thin shims (`css_inspector.py`, `surface_scanners.py`) to system-diagnostics |
 
 - **SSOT rule:** fix shared diagnostic bugs only in `system-diagnostics/scripts/` and its tests; never fork code into a shim. Shims are ~50 lines and load the SSOT module via `importlib`. [S]
 - **Budgets:** files 150-300 lines target, 350 warn, 500 hard; functions <= 40 lines; classes <= 10-12 methods (`AGENTS.md`).
@@ -50,17 +50,17 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 ## 3. system-diagnostics (the SSOT engine)
 
-`SKILL.md` 15.5 KB (over the 12 KB router target) [V]; commands live in `references/cli-reference.md`; the observation workflow lives in `references/observations.md` (pointer line only in `SKILL.md`).
+`SKILL.md` 13.3 KB (over the 12 KB router target) [V]; commands live in `references/cli-reference.md`; the observation workflow lives in `references/observations.md` (pointer line only in `SKILL.md`).
 
-**Layers** [S] (lines in parentheses):
-- **CLI front doors:** `diagnose.py` (309; dispatch dict at lines 283-300), `diagnose_cli.py` (178), `trace_cli.py` (93), `runtime_runner.py` (49).
-- **Browser / CDP:** `cdp_inspect.py` (335), `cdp_transport.py` (217), `cdp_runtime.py` (128), `cdp_viewport.py` (87), `audit_layout.js` (313), `audit_layout_extra.js` (102), `css_inspector.py` (161).
-- **Docker:** `docker_audit.py` (113).
-- **Surface / AST scanners:** `surface_scanners.py` (**359**), `surface_verifier.py` (342), `surface_contracts.py` (329), `surface_layout_checks.py` (81), `arch_mapper.py` (327), `cross_module_rules.py` (323), `ast_guard_rules.py` (65), `signature_drift_rules.py` (117).
-- **Defects, audit, probes:** `shadow_prober.py` (349), `defect_catalog.py` (346), `scaffold_templates.py` (198, *defect* templates, not connector templates), `static_auditor.py` (297), `function_length.py` (the one function-length counter, shared with `regress_checks.py`), `probe_runner.py` (293) + `probes/camera_hardware.py`.
-- **Observation connector (M1-M5):** `observation_store.py` (257; `.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` (182) + `observation_cli_remote.py` (64), `observation_correlate.py` (93), `observation_routes.py` (252; wire contract v1), `observation_token.py` (65; opt-in store token, `FRONTIER_OBS_REQUIRE_TOKEN=1`), `observation_pull.py` (202), `observation_merge.py` (126), `observation_identity.py` (99; `uid`, cross-store matching, link remapping), `observation_revisions.py` (137; wording history, proves which side of a pull is newer), `observation_choice.py` (118; ours, theirs or both when nothing proves it), `observation_verify.py` (134; `verify-connector`), `observation_assets.py` (48; `HUD_FILES` is the load order) + `assets/hud_*.js` (the HUD; `hud_styles.js` = panel CSS/markup, `hud_drawer_actions.js` = drawer buttons, `hud_links.js` = linking observations from the drawer and the dialog), `connector_templates_obs.py` (97), `connector_bridge_common.py` (40), `brief.py` (97) + `brief_sections.py` (146), `probe_history.py` (59; `.diagnostics/probe_last_run.json`). Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
-- **Runtime traces and connectors:** `trace_recorder.py` (282; `.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py` (63), `connector_scaffolder.py` (150; writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py` (24).
-- **Changelog, transcripts, PR text:** `changelog_manager.py` (278), `changelog_archive.py` (144), `pr_description.py` (153), `transcript_auditor.py` (345), `transcript_checks.py` (134), `debug_retro.py` (169), `skill_packager.py` (166).
+**Layers** (live counts and largest scripts are in the generated `arch-block` above):
+- **CLI front doors:** `diagnose.py`, `diagnose_cli.py`, `trace_cli.py`, `runtime_runner.py`, `expose_cli.py`.
+- **Browser / CDP:** `cdp_inspect.py`, `cdp_transport.py`, `cdp_runtime.py`, `cdp_viewport.py`, `audit_layout.js`, `audit_layout_extra.js`, `css_inspector.py`.
+- **Docker:** `docker_audit.py`.
+- **Surface / AST scanners:** `surface_scanners.py`, `surface_verifier.py`, `surface_contracts.py`, `surface_layout_checks.py`, `arch_mapper.py`, `arch_block.py`, `cross_module_rules.py`, `ast_guard_rules.py`, `signature_drift_rules.py`, `router_di_rules.py`.
+- **Defects, audit, probes, CI & leak guard:** `shadow_prober.py`, `defect_catalog.py`, `scaffold_templates.py` (*defect* templates, not connector templates), `static_auditor.py`, `audit_stages.py`, `audit_brief.py`, `function_length.py` (the one function-length counter, shared with `regress_checks.py`), `probe_runner.py`, `probes/camera_hardware.py`, `mini_ci*.py`, `regress_*.py`, `leak_*.py`.
+- **Observation connector (M1-M5+):** `observation_store.py` (`.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` + `observation_cli_remote.py`, `observation_correlate.py`, `observation_routes.py` (wire contract v1), `observation_token.py` (`FRONTIER_OBS_REQUIRE_TOKEN=1`), `observation_pull.py`, `observation_merge.py`, `observation_identity.py` (`uid`, cross-store matching, link remapping), `observation_revisions.py` (wording history), `observation_choice.py`, `observation_verify.py` (`verify-connector`), `observation_assets.py` (`HUD_FILES` load order) + `assets/hud_*.js`, `connector_templates_obs.py`, `connector_bridge_common.py`, `brief.py` + `brief_sections.py`, `probe_history.py`. Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
+- **Runtime traces and connectors:** `trace_recorder.py` (`.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py`, `connector_scaffolder.py` (writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py`.
+- **Changelog, transcripts, PR text:** `changelog_manager.py`, `changelog_archive.py`, `pr_description.py`, `transcript_auditor.py`, `transcript_checks.py`, `retro_commit_check.py`, `debug_retro.py`, `skill_packager.py`.
 
 **`diagnose.py` subcommands (27)** [V]: `all`, `arch-map`, `audit`, `audit-brief`, `brief [--run-probes] [--pull URL]`, `changelog {add,migrate,show,status,pr-description}`, `ci [--checks|--fast|--linux|--init] [--base REF]`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations {list,show,add,triage,resolve,confirm,dismiss,pull,verify-connector,capture,request-capture}` (aliases `obs`, `observe`), `package-skill`, `probe {list,run,new,save}`, `regress-audit`, `resolve-defect`, `run`, `runs {list,status,tail}`, `scaffold-defect`, `scan` (alias `defects`), `surface`, `tests`, `traces` (actions `list|resolve`; flags `--scaffold {fastapi,flask,generic} --dest [--with-observations]`), `transcript-audit`, `ui`.
 
@@ -135,10 +135,10 @@ Plans: `.TODO/ledger_export_and_migration_survival_plan.md`, slimmed in `.TODO/s
 - `README.md`: Antigravity-only branding, `python skills/...` commands, test commands only for two skills.
 - `AGENTS.md`: verification block lists the app-debugger suite as of M6B.
 - `frontier-architect/tests/README.md`: scenario and assertion counts were refreshed to 30 / 134; the "115+" test count and some listed test files are still stale. It also lists test files that do not exist and a `skills/skill-creator` path that is not in this tree.
-- Playbook targets not yet met: `refactor-monolith` SKILL.md 16.3 KB, `system-diagnostics` 15.5 KB, descriptions over ~700 chars for `refactor-monolith` and `app-debugger`.
+- Playbook targets not yet met [V]: `system-diagnostics/SKILL.md` 13.3 KB and `app-debugger/SKILL.md` 12.7 KB (both slightly over the 12 KB router target; `refactor-monolith/SKILL.md` is now 11.9 KB and `frontier-architect/SKILL.md` is 12.0 KB).
 
 ## 9. Open risks for agents
-1. Files at or over the soft budget: `surface_scanners.py` 359, `plan_digest.py` 351, `shadow_prober.py` 349, `plan_state.py` 348, `defect_catalog.py` 346, `transcript_auditor.py` 345. Do not append to these; split first.
+1. Files approaching the 350-line soft budget: see the `Largest scripts` line in the generated `arch-block` at the top of this file (currently all under 350 lines). Do not push files over 350 lines; split first.
 2. All four suites are green, so a full-suite verifier is valid again. Keep it that way: any new test that compares temp paths must resolve them.
 3. `connector_scaffolder.py` has no direct tests, yet it is the base for planned work.
 

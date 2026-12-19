@@ -2,7 +2,7 @@
 
 One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-diagnostics/references/cli-reference.md) §3.
 
-- **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script>` (`py.cmd` on PS): `$VIRTUAL_ENV`, then `py -3`/`python`/`python3` (3.10+); preserves exit codes. `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"`, `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"` ([`claude-adapter.md`](./claude-adapter.md#python-interpreter-py)). Quote paths; `git -C "<config_dir>/skills"` for skill state.
+- **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script>` (`py.cmd` on PS): `$VIRTUAL_ENV`, then `py -3`/`python`/`python3` (3.10+); preserves exit codes. `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"`, `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"` ([`claude-adapter.md`](./claude-adapter.md#python-interpreter-and-script-paths)). Quote paths; `git -C "<config_dir>/skills"` for skill state.
 
 ## 1. Plan engine (`PE`; all take `--root .`)
 
