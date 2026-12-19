@@ -64,9 +64,9 @@ def _locked(ws: Path):
     A lock older than LOCK_WAIT_S is taken over: a write holds it for milliseconds, so it was left by a crash.
     """
     lock = _path(ws).with_suffix(".lock")
-    with _LOCK:
-        deadline = time.monotonic() + LOCK_WAIT_S
-        while True:
+    deadline = time.monotonic() + LOCK_WAIT_S
+    while True:
+        with _LOCK:
             try:
                 os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
                 break
@@ -74,10 +74,11 @@ def _locked(ws: Path):
                 if time.monotonic() > deadline or _lock_age(lock) > LOCK_WAIT_S:
                     lock.unlink(missing_ok=True)
                     continue
-                time.sleep(0.005)
-        try:
-            yield
-        finally:
+        time.sleep(0.005)
+    try:
+        yield
+    finally:
+        with _LOCK:
             lock.unlink(missing_ok=True)
 
 
@@ -261,7 +262,8 @@ def _result(outcome: str, raw: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(n, int) or isinstance(n, bool) or n < 1:
         raise ValueError("captured needs shot {n, tier} with n a positive integer")
     tier = shot.get("tier")
-    return {"n": n, "tier": tier if isinstance(tier, int) else None, "message": _text(raw, "message")}
+    clean_tier = tier if isinstance(tier, int) and not isinstance(tier, bool) and 1 <= tier <= 5 else None
+    return {"n": n, "tier": clean_tier, "message": _text(raw, "message")}
 
 
 def complete(ws: Path, rid: str, raw: Any) -> Result:

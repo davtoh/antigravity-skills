@@ -7,12 +7,17 @@ Never edits skills, never commits, never touches the user's working tree (worktr
 
 import argparse
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
+import mini_ci_checks
+import mini_ci_detect
 import regress_checks as checks
 import regress_origin as origin
 import regress_profile as profile_mod
@@ -32,6 +37,49 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--json", action="store_true", help="Output the full JSON document")
 
 
+def _is_ci_fast_command(command: list[str] | None) -> bool:
+    """True when `command` invokes `diagnose.py ci ... --fast`."""
+    if not command or "ci" not in command or "--fast" not in command:
+        return False
+    return any(Path(part.replace("\\", "/")).name == "diagnose.py" for part in command)
+
+
+def _run_tree_tests(tree: Path, command: list[str] | None, log_path: Path, timeout: int) -> dict[str, Any]:
+    """Run suites directly when command is `diagnose.py ci --fast`, avoiding recursive `ci --checks` aborts."""
+    child_env = {**os.environ, mini_ci_checks.REGRESS_CHILD_ENV: "1"}
+    if not _is_ci_fast_command(command):
+        return wt.run_tests(tree, command, log_path, timeout, env=child_env)
+    steps = mini_ci_detect.build_ci_steps(tree, sys.executable)
+    suites = [s for s in steps if mini_ci_checks.is_suite_step(s)]
+    if not suites:
+        return wt.run_tests(tree, command, log_path, timeout, env=child_env)
+    return _run_suites(tree, suites, log_path, timeout, child_env)
+
+
+def _run_suites(cwd: Path, suites: list[list[str]], log_path: Path, timeout: int, env: dict[str, str]) -> dict[str, Any]:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + timeout
+    code, status = 0, "pass"
+    try:
+        with log_path.open("wb") as fh:
+            for step in suites:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(step, timeout)
+                fh.write(f"=== {' '.join(step)} ===\n".encode("utf-8"))
+                fh.flush()
+                rc = subprocess.run(step, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, timeout=remaining, env=env).returncode
+                code = rc if code == 0 and rc != 0 else code
+        status = "pass" if code == 0 else "fail"
+    except subprocess.TimeoutExpired:
+        status, code = "timeout", -1
+    except OSError as exc:
+        log_path.write_text(f"cannot run suite: {exc}\n", encoding="utf-8")
+        status, code = "fail", 127
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    return {"status": status, "exit": code, "counts": wt.parse_counts(text), "log": str(log_path)}
+
+
 def _run_both(root: Path, resolved: dict[str, Any], command: list[str] | None, timeout: int) -> dict[str, Any]:
     """Run the test command on base and head worktrees; return runs + delta, always cleaning up."""
     runs: dict[str, dict[str, Any]] = {}
@@ -41,7 +89,7 @@ def _run_both(root: Path, resolved: dict[str, Any], command: list[str] | None, t
         for label, sha in (("base", resolved["base_sha"]), ("head", resolved["head_sha"])):
             with wt.worktree(root, sha, scratch, label) as tree:
                 tests[label] = wt.collect_tests(tree)
-                runs[label] = wt.run_tests(tree, command, scratch / f"{label}.log", timeout)
+                runs[label] = _run_tree_tests(tree, command, scratch / f"{label}.log", timeout)
                 runs[label]["log"] = None if runs[label]["log"] is None else f"{label}.log (removed with scratch)"
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

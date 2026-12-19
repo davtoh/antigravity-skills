@@ -59,11 +59,35 @@ def plan_portfolio(ws: Path) -> dict[str, Any]:
     return {"key": "plan_portfolio", "status": "ok", "lines": lines, "data": {"total": rep.get("total"), "counts": counts, "drifted": rep.get("drifted", 0)}}
 
 
+def _typecheck_failures(rep: dict[str, Any]) -> list[str]:
+    raw_logs = rep.get("typecheck_logs", [])
+    if not isinstance(raw_logs, list):
+        return []
+    markers = ("fail", "error", "found ", "timed out", "timeout")
+    return [str(entry).strip() for entry in raw_logs if str(entry).strip() and any(m in str(entry).lower() for m in markers)]
+
+
 def audit_summary(ws: Path) -> dict[str, Any]:
     rep = _json_cmd([sys.executable, str(_HERE / "diagnose.py"), "audit", "--json", "--path", str(ws)], ws, "audit", AUDIT_TIMEOUT)
-    findings = rep.get("findings", rep.get("issues", [])) if isinstance(rep, dict) else []
+    if not isinstance(rep, dict):
+        return _unavailable("audit", "audit output was not a JSON object")
+    findings = rep.get("findings", rep.get("issues", []))
     n = len(findings) if isinstance(findings, list) else 0
-    return {"key": "audit", "status": "ok", "lines": [f"{n} static audit finding(s)"], "data": {"findings": n}}
+    audit_status = str(rep.get("status") or "PASS")
+    tc_failures = _typecheck_failures(rep)
+    if audit_status == "DEFECTS_FOUND" or tc_failures:
+        parts = [f"{n} static audit finding(s)"]
+        if tc_failures:
+            parts.append(f"{len(tc_failures)} typecheck failure(s)")
+        reason = f"{audit_status}: " + ", ".join(parts)
+        return {
+            "key": "audit",
+            "status": "unavailable",
+            "reason": reason,
+            "lines": [f"UNAVAILABLE({reason})"],
+            "data": {"findings": n, "audit_status": audit_status, "typecheck_failures": len(tc_failures)},
+        }
+    return {"key": "audit", "status": "ok", "lines": [f"{n} static audit finding(s)"], "data": {"findings": n, "audit_status": audit_status}}
 
 
 def _guard(key: str, fn: Any, *a: Any) -> dict[str, Any]:

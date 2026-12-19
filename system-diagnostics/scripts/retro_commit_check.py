@@ -4,9 +4,10 @@
 Rules: ``plan-missing`` (``Plan:`` names a file the commit does not hold), ``todo-deleted`` (a ``.TODO`` file removed
 with no tracked destination), ``file-list-body`` (bullets that repeat what git stores), ``milestone-unfinished``
 (``Plan-Milestone`` for a milestone still open), ``ledger-redundant`` (an export that adds nothing to its plan),
-``file-list-subject`` (changed file names used as the subject) and ``verification-unrecorded`` (a ``Verification:``
-command the session never ran). A commit outside the grace window still belongs to the session that advanced its
-``Plan-Milestone``. Every rule reads the commit's own tree, so a later fix does not hide the finding. Only commits reachable from HEAD count.
+``file-list-subject`` (changed file names used as the subject), ``verification-failed`` (a ``Verification: FAILED ...``
+trailer), and ``verification-unrecorded`` (a ``Verification:`` command the session never ran). A commit outside the
+grace window still belongs to the session that advanced its ``Plan-Milestone``. Every rule reads the commit's own tree,
+so a later fix does not hide the finding. Only commits reachable from HEAD count.
 """
 
 import importlib.util
@@ -30,6 +31,7 @@ _ADVANCE = re.compile(r"plan_engine\.py\s+advance\s+([\w-]+)\s+--milestone[ =](\
 _SUBJECT_TAG = re.compile(r"^[\w-]+(?:\([^)]*\))?!?:\s*(?:\[[^\]]*\]\s*)?")
 _MORE = re.compile(r"\band \d+ more\b")
 _NOT_RUN = re.compile(r"^(?:not run|none|n/a|skipped)\b", re.I)
+_FAILED_VERIFY = re.compile(r"^FAILED\b", re.I)
 _LEDGER = re.compile(r"^\.TODO/ledger/(?!_)[^/]+\.json$")
 
 
@@ -84,11 +86,16 @@ def _check_subject(subject: str, changes: list[tuple[str, str]]) -> list[tuple[s
 
 
 def _check_verification(body: str, ran: str | None) -> list[tuple[str, str]]:
-    """``Verification:`` must show a command the session ran; ``None`` means no session log to compare with."""
+    """``Verification:`` must not report a failure and must show a command the session ran."""
     line = _VERIFY.search(body)
-    if ran is None or not line:
+    if not line:
         return []
-    claim = re.sub(r"\s*\([^()]*\)\s*$", "", line.group(1)).strip()
+    raw = line.group(1).strip()
+    if _FAILED_VERIFY.match(raw):
+        return [("verification-failed", f"Verification: {raw[:80]} records a failed check")]
+    if ran is None:
+        return []
+    claim = re.sub(r"\s*\([^()]*\)\s*$", "", raw).strip()
     cmds = [" ".join(c.split()) for c in claim.split(";") if c.strip()]
     if not cmds or _NOT_RUN.match(claim) or any(c in ran for c in cmds):
         return []

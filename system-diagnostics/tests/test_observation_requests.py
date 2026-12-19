@@ -142,6 +142,8 @@ class TestLifecycle(_ReqCase):
         for n in (0, True, "1"):
             body = {"outcome": "captured", "shot": {"n": n}}
             self.assertEqual(self.call("POST", f"/capture-requests/{rid}/complete", body)[0], 400, n)
+        for bad_tier in (True, False, 0, 6, "3"):
+            self.assertIsNone(Q._result("captured", {"shot": {"n": 1, "tier": bad_tier}})["tier"], bad_tier)
 
     def test_deny_then_closed(self):
         rid = self.create()[1]["request_id"]

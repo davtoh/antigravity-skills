@@ -32,18 +32,19 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
 | `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
 | `commit-hint`, `expose`, `debug-retro` | Read-only `Suggested Commit` block; PATH shims; post-debug retrospective |
+| `runs` | Tracked background/long runs (`list`, `status <id>`, `tail <id> --lines N`) from `.diagnostics/runs/<id>/state.json` |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
 | `observations` / `brief` / `audit-brief` | HUD observation connector (incl. `observations capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
 | `ci` | Project-agnostic mini-CI (`--checks`, `--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
 | `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
-| `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks`, `commit-hint` and `advance` refuse on a hit |
+| `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks`, `commit-hint` and `advance` refuse on a hit; `--range A..B --rewrite-kit .diagnostics/<dir> [--branches b1,b2]` writes a guided history-scrub kit (drafts for `git filter-repo`, `run.sh` that rewrites a clone only) and `--check-kit <dir>` verifies the result; recipe and the GitHub old-SHA caveat in [`references/leak-scrub-recipe.md`](./references/leak-scrub-recipe.md) |
 
 ---
 
 ## Pre-Run Verification & Scenario Combinations Matrix
 
 ```bash
-# Run the comprehensive diagnostic test suite (460+ unit & integration tests)
+# Run the comprehensive diagnostic test suite (1,300+ unit & integration tests)
 python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 ```
 
@@ -96,6 +97,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --json --full --include-tests --out` | `diagnose.py arch-map --path . --json` |
 | **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --uncommitted --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
 | **One-Call Audit Baseline (`audit-brief`)** | Repo / optional `--pull URL` | Composes `brief`, `observations_by_kind`, `audit`, `plan_portfolio`; `--json`, `--run-probes`, `--skip-audit`; `UNAVAILABLE(reason)` = `[UNVERIFIED]` | `diagnose.py audit-brief --json` |
+| **Inspect Tracked Long Runs (`runs`)** | Interrupted / quiet run | `list`, `status <id>`, `tail <id> --lines N` (`.diagnostics/runs/<id>/`) | `diagnose.py runs list` |
 
 ---
 

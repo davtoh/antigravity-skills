@@ -159,6 +159,8 @@ class TestCommitText(EngineCase):
         self.pe("verify", "demo")
         out = self.advance()
         self.assertIn(f"\nVerification: FAILED (exit 3): {M1}\n", out)
+        self.assertIn("REFUSED", out)
+        self.assertNotIn("git commit -F -", out)
         self.assertNotIn("(exit 0)", out)
 
 

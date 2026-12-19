@@ -54,6 +54,12 @@ class TestSuggestedCommit(unittest.TestCase):
         self.assertEqual(trailers, ["Verification: not run",
                                     "Plan-Milestone: formalized_spike_lifecycle_plan#1"])
 
+    def test_suggestion_preserves_planning_substring(self) -> None:
+        ps = {"slug": "regress_audit_tools_and_planning4_backlog", "plan_path": ".TODO/p.md", "total_milestones": 3,
+              "milestones": [{"index": 2, "title": "Fix discovery"}]}
+        self.assertEqual(plan_commit_hint.build_commit_suggestion(ps, 2),
+                         'git commit -m "feat(regress-audit-tools-and-planning4-backlog): [M2/3] fix discovery"')
+
     def test_heredoc_is_one_unindented_paste_unit_without_placeholders_or_coauthor(self) -> None:
         ps = {"slug": "s", "plan_path": ".TODO/s.md", "total_milestones": 2}
         ps["milestones"] = [{"index": 2, "title": "Do it", "tasks": [{"text": "**a/b.py**: add `x`"}]}]

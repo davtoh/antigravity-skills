@@ -37,7 +37,7 @@ def clean_subject(title: str, fallback: str) -> str:
 def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
     """Build a conventional git commit suggestion for the completed milestone."""
     title = next((m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx), f"milestone {target_idx}")
-    scope = ps.get("slug", "feature").replace("_plan", "").replace("_", "-")
+    scope = ps.get("slug", "feature").removesuffix("_plan").replace("_", "-")
     subject = clean_subject(title, f"complete milestone {target_idx}")
     total = ps.get("total_milestones") or "?"
     return f'git commit -m "feat({scope}): [M{target_idx}/{total}] {subject}"'
@@ -54,6 +54,19 @@ def advance_commit_context(root: Path, slug: str, index: int, why: str | None, w
     if warn:
         warn_unverified(result, slug, index)
     return {**milestone_commit_context(result, why), "root": root}
+
+
+def verify_refusal(block: str, ps: dict[str, Any], target_idx: int, ctx: dict[str, Any] | None) -> str:
+    """``REFUSED ...`` text when the milestone's last recorded ``verify`` failed, else ''."""
+    verify = str((ctx or {}).get("verify") or "")
+    if not block.startswith("git commit") or not verify.startswith("FAILED"):
+        return ""
+    slug = ps.get("slug", "plan")
+    return (
+        f"REFUSED (no commit command printed; last verify FAILED — fix and re-run "
+        f"`plan_engine.py verify {slug} --milestone {target_idx}`, then `advance` again):\n"
+        f"Verification: {verify}\n"
+    )
 
 
 def leak_refusal(block: str, ctx: dict[str, Any] | None) -> str:
@@ -75,6 +88,11 @@ def leak_refusal(block: str, ctx: dict[str, Any] | None) -> str:
     if res.returncode == 0:
         return ""
     detail = (res.stdout + res.stderr).strip()
+    if res.returncode != 1 or "Traceback (most recent call last):" in res.stderr:
+        return (
+            f"REFUSED (leak-scan tool error, exit {res.returncode}; scanner failed to run):\n"
+            f"{detail}\nFix the scanner error, then run `diagnose.py commit-hint`."
+        )
     return f"REFUSED (no commit message printed; client data must not reach a commit):\n{detail}\nFix them, then run `diagnose.py commit-hint`."
 
 

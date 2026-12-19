@@ -147,22 +147,32 @@ def apply_actions(root: Path, fixes: tuple[str, ...]) -> tuple[str | None, list[
     return run_id, applied
 
 
+def _read_manifest(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def undo_run(root: Path, run_id: str) -> list[str]:
     """Restore files saved by a previous apply run; ``latest`` picks the newest not-yet-undone run."""
     base = _backup_dir(root)
-    runs = sorted(p for p in base.glob("*/manifest.json") if not json.loads(p.read_text(encoding="utf-8")).get("undone")) if base.is_dir() else []
     if run_id == "latest":
+        runs = [p for p in sorted(base.glob("*/manifest.json")) if (d := _read_manifest(p)) and not d.get("undone")] if base.is_dir() else []
         mf = runs[-1] if runs else None
     else:
-        mf = base / run_id / "manifest.json"
-        mf = mf if mf.is_file() else None
-    if not mf:
+        cand = base / run_id / "manifest.json"
+        mf = cand if cand.is_file() else None
+    data = _read_manifest(mf) if mf else None
+    if not mf or not data or data.get("undone") or not isinstance(data.get("files"), dict):
         return []
-    data = json.loads(mf.read_text(encoding="utf-8"))
     restored = []
     for rel, name in data["files"].items():
-        (root / rel).write_bytes((mf.parent / name).read_bytes())
-        restored.append(rel)
+        bak = mf.parent / name
+        if bak.is_file():
+            (root / rel).write_bytes(bak.read_bytes())
+            restored.append(rel)
     data["undone"] = True
     mf.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return restored

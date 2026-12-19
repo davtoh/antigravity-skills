@@ -1,0 +1,85 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning4_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 99,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_commit_hint.build_commit_suggestion uses .replace('_plan', '') instead of .removesuffix('_plan')"
+      ],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "diagnose_ci": 5,
+        "diagnose_scan": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Root causes matched the backlog cleanly; leak_kit_runner.py extracted as a real lintable stdlib module; all 56 verifier tests, 44 direct tests, 54 legacy tests, and static audit passed and DEF-MIXED-a81d62 resolved"
+      ],
+      "went_wrong": [
+        "Better: Use removesuffix('_plan') in plan_commit_hint.build_commit_suggestion so slugs containing '_planning' do not get mangled"
+      ]
+    },
+    "regress_audit_tools_and_planning4_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 176,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_commit_hint.build_commit_suggestion uses .replace('_plan', '') instead of .removesuffix('_plan')"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4,
+        "validate_skills": 5
+      },
+      "went_well": [
+        "All 5 Milestone 2 items implemented cleanly within modularity budgets; 16/16 targeted suites + M2 verifier passed with 0 findings vs origin/feature/skill-normalizations-strengthening-5."
+      ],
+      "went_wrong": [
+        "New _FOR_TUPLE regex initially scanned test files (fixed in parser_names) and now matches non-subcommand tuple literals (created_cid, created_source) against origin/main. | Better: Scope _FOR_TUPLE in regress_checks.py to loops whose body calls add_parser( and avoid over-matching field-name tuples."
+      ]
+    },
+    "regress_audit_tools_and_planning4_backlog#3": {
+      "hypotheses_tested": 4,
+      "learn_candidates": [
+        "After editing cli-reference.md or cli-cheatsheet.md, immediately run test_observation_docs.py and test_token_baseline.py before full CI."
+      ],
+      "milestone_index": 3,
+      "retries": 5,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Keep cli-cheatsheet.md terse (in load_set:continue) and document detail in non-hot references like connector-integration.md; AST-guard for-loop parser discovery so display loops do not trigger uncovered-mode findings."
+      ],
+      "steps": 223,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "test_observation_docs.py scrapes cli-reference.md from observations & brief to ## 2., making subsection insertion order fragile."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Split 6 over-budget TestCase classes to <=12 methods, added 5 evals with explicit rules, synced 8 docs with 0 regress-audit findings vs pre-stack base, caught and fixed a real regress_checks AST bug and a stale M2 test, and shrank continue load_set by 471 bytes."
+      ],
+      "went_wrong": [
+        "Ran full ci --fast multiple times before catching section-order coupling in test_observation_docs, stale test_plan_engine M2 assertion, and token_baseline continue load_set growth; also hit a 600s verify timeout because system-diagnostics takes ~626s locally. | Better: Run test_observation_docs, test_token_baseline, and both test_skill_evals immediately after doc/eval edits before kicking off the 13-min full ci --fast run, and use --timeout 1200 on full runs."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning4_backlog"
+}

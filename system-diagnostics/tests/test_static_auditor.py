@@ -205,6 +205,26 @@ class TestStaticAuditor(unittest.TestCase):
             code = diagnose.cmd_audit(args)
             self.assertEqual(code, 0)
 
+    def test_diagnose_audit_multipath_json_emits_single_document(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        import diagnose
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            f1 = tmp / "a.py"
+            f2 = tmp / "b.py"
+            f1.write_text("x = 1\n", encoding="utf-8")
+            f2.write_text("y = 2\n", encoding="utf-8")
+            args = MagicMock(path=[str(f1), str(f2)], callable_smoke=False, smells=True, typecheck=False, json=True, strict=True, max_lines=None, max_fn_lines=None)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = diagnose.cmd_audit(args)
+            self.assertEqual(code, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["status"], "PASS")
+            self.assertEqual(len(payload["targets"]), 2)
+
     def test_audit_modularity_budgets_flags_long_function_and_custom_max_lines(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)

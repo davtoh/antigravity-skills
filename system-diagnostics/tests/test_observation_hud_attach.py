@@ -16,16 +16,21 @@ import observation_assets  # noqa: E402
 DRIVER = ROOT / "tests" / "fixtures" / "hud" / "attach_menu_driver.js"
 
 
-@unittest.skipUnless(shutil.which("node"), "node not available")
-class TestAttachMenu(unittest.TestCase):
+class _AttachMenuBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if cls is _AttachMenuBase:
+            return
         with tempfile.TemporaryDirectory() as td:
             bundle = Path(td).resolve() / "bundle.js"
             bundle.write_text(observation_assets.hud_bundle(), encoding="utf-8")
             proc = subprocess.run(["node", str(DRIVER), str(bundle)], capture_output=True, text=True, encoding="utf-8", timeout=30)
         assert proc.returncode == 0, proc.stderr
         cls.out = json.loads(proc.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not available")
+class TestAttachMenu(_AttachMenuBase):
 
     def test_expanded_card_has_one_attach_menu_and_no_loose_capture_buttons(self):
         card = self.out["card"]
@@ -81,6 +86,9 @@ class TestAttachMenu(unittest.TestCase):
         self.assertEqual(self.out["parkedLink"]["related"], [])
         self.assertIn("use Link New on OBS-009", self.out["parkedLink"]["says"])
 
+
+@unittest.skipUnless(shutil.which("node"), "node not available")
+class TestAttachMenuQueueAndShots(_AttachMenuBase):
     def test_dialog_advice_and_sixth_shot_confirmation(self):
         self.assertEqual(self.out["dialogAdvice"], {"hidden": False, "link": 1, "label": True})
         self.assertEqual(self.out["sixth"], {"first": self.out["sixth"]["first"], "pending": 5, "after": 6})

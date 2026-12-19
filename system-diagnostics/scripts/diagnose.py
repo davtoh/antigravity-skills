@@ -198,6 +198,15 @@ def cmd_audit(args: argparse.Namespace) -> int:
     targets = [Path(p).resolve() for p in raw_paths] if raw_paths else [Path.cwd()]
     py_bin = find_virtualenv_python(targets[0])
     overall_code = 0
+    if getattr(args, "json", False) and len(targets) > 1:
+        reports = []
+        for target_path in targets:
+            rc, rep, _line_cnt = static_auditor.run_audit_report(target_path, py_bin, args)
+            reports.append(rep)
+            overall_code = max(overall_code, rc)
+        status = "DEFECTS_FOUND" if any(r.get("status") == "DEFECTS_FOUND" for r in reports) else "PASS"
+        print(json.dumps({"status": status, "targets": reports}, indent=2))
+        return overall_code
     for target_path in targets:
         rc = static_auditor.cmd_audit(target_path, py_bin, args)
         overall_code = max(overall_code, rc)

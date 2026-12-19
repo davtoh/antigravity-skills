@@ -8,12 +8,12 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 109 | 17492 |
-| `frontier-architect` | 38 | 6015 |
+| `system-diagnostics` | 113 | 18239 |
+| `frontier-architect` | 39 | 6197 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
 
-Largest scripts (budget: 350 warn, 500 hard): `frontier-architect/scripts/plan_telemetry.py` 344, `system-diagnostics/scripts/cross_module_rules.py` 342, `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `system-diagnostics/scripts/observation_store.py` 340, `frontier-architect/scripts/plan_engine.py` 336, `refactor-monolith/scripts/language_analyzers.py` 335.
+Largest scripts (budget: 350 warn, 500 hard): `system-diagnostics/scripts/cross_module_rules.py` 342, `refactor-monolith/scripts/auxiliary_tool_bridge.py` 341, `system-diagnostics/scripts/observation_store.py` 340, `frontier-architect/scripts/plan_engine.py` 336, `refactor-monolith/scripts/language_analyzers.py` 335, `system-diagnostics/scripts/arch_mapper.py` 335.
 
 `diagnose.py` subcommands (27): `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations`, `package-skill`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`.
 
@@ -62,7 +62,7 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 - **Runtime traces and connectors:** `trace_recorder.py` (282; `.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py` (63), `connector_scaffolder.py` (150; writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py` (24).
 - **Changelog, transcripts, PR text:** `changelog_manager.py` (278), `changelog_archive.py` (144), `pr_description.py` (153), `transcript_auditor.py` (345), `transcript_checks.py` (134), `debug_retro.py` (169), `skill_packager.py` (166).
 
-**`diagnose.py` subcommands** [S]: `ui`, `container`, `surface`, `tests`, `all`, `probe {list,run,new,save}`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog {add,migrate,show,status,pr-description}`, `traces` (actions `list|resolve`; flags `--scaffold {fastapi,flask,generic} --dest [--with-observations]`), `observations {list,show,add,triage,resolve,dismiss,pull,verify-connector}`, `brief [--run-probes] [--pull URL]`, `run`, `package-skill`, `arch-map`, `transcript-audit`, `debug-retro`.
+**`diagnose.py` subcommands (27)** [V]: `all`, `arch-map`, `audit`, `audit-brief`, `brief [--run-probes] [--pull URL]`, `changelog {add,migrate,show,status,pr-description}`, `ci [--checks|--fast|--linux|--init] [--base REF]`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations {list,show,add,triage,resolve,confirm,dismiss,pull,verify-connector,capture,request-capture}` (aliases `obs`, `observe`), `package-skill`, `probe {list,run,new,save}`, `regress-audit`, `resolve-defect`, `run`, `runs {list,status,tail}`, `scaffold-defect`, `scan` (alias `defects`), `surface`, `tests`, `traces` (actions `list|resolve`; flags `--scaffold {fastapi,flask,generic} --dest [--with-observations]`), `transcript-audit`, `ui`.
 
 **New on this branch vs `main`** [S]: `changelog pr-description` (`pr_description.py`), multi-viewport audit (`cdp_viewport.py`), extra layout checks (`audit_layout_extra.js`), `SILENT_SHAPE_SKIP` rule (`ast_guard_rules.py`), probe status hardening (`INFRA_UNAVAILABLE`, empty-CDP-sweep downgrade), `App.navigate` target checks, TDD-failure handling in transcript audit. The branch does **not** touch `trace_*`, `connector_scaffolder.py` or `trace_cli.py`, despite its name.
 
@@ -70,9 +70,9 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 ## 4. The other three skills
 
-- **frontier-architect** [V]: router `SKILL.md` 11.7 KB (description 623 chars), 15 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). 38 Python scripts (5857 lines; all <350L): `plan_telemetry.py` (316), `plan_scaffold.py` (311), `plan_engine.py` (310), `plan_ledger_export.py` (308), `plan_state.py` (302), `plan_digest.py` (298), `plan_verify.py` (276), `spike_engine.py` (247), `retro_history.py` (237), `plan_cli_helpers.py` (263), `plan_parser.py` (221), `plan_doctor.py` (189), `plan_observations.py` (114; `advance` observation gate, reads the store linked by `FRONTIER_OBS_STORE` or `.diagnostics/observation_store`), plus helpers/shims. Evals: `evals.json` (35 evals) + 12 case/fixture folders + `trigger_eval.json` (33 cases).
+- **frontier-architect** [V]: router `SKILL.md` 11.7 KB (description 623 chars), 15 references (`claude-adapter.md`, `phase-protocols.md`, `plan-contracts.md`, `reasoning-harness.md`, `spike-protocol.md`, ...). 39 Python scripts (6056 lines; all <350L): `plan_telemetry.py`, `plan_scaffold.py`, `plan_engine.py`, `plan_ledger_export.py`, `plan_state.py`, `plan_digest.py`, `plan_verify.py`, `spike_engine.py`, `retro_history.py`, `plan_cli_helpers.py`, `plan_parser.py`, `plan_doctor.py`, `plan_observations.py` (`advance` observation gate, reads the store linked by `FRONTIER_OBS_STORE` or `.diagnostics/observation_store`), plus helpers/shims. Evals: `evals.json` (37 evals) + 12 case/fixture folders + `trigger_eval.json` (33 cases).
 - **app-debugger** [V]: `SKILL.md` 12.4 KB (description 699 chars), 3 references, 1 Python script `scripts/run_diagnose.py` (111, a resolver, not a shim). Evals: `evals.json` (15) + 2 case folders + `trigger_eval.json` (18 cases).
-- **refactor-monolith** [V]: `SKILL.md` 11.7 KB (description 672 chars), 5 references. 19 Python scripts (3546 lines; all <350L): `auxiliary_tool_bridge.py` (341), `language_analyzers.py` (335), `contract_diff_engine.py` (318), `code_health_audit.py` (300), `campaign_manager.py` (295), `contract_cli.py` (289), plus helpers/shims. State lives in `.refactor/`. Evals: `evals.json` (10) + 2 case folders + `trigger_eval.json` (24 cases).
+- **refactor-monolith** [V]: `SKILL.md` 11.7 KB (description 672 chars), 5 references. 19 Python scripts (3556 lines; all <350L): `auxiliary_tool_bridge.py` (341), `language_analyzers.py` (335), `contract_diff_engine.py` (318), `code_health_audit.py` (300), `campaign_manager.py` (295), `contract_cli.py` (289), plus helpers/shims. State lives in `.refactor/`. Evals: `evals.json` (10) + 2 case folders + `trigger_eval.json` (24 cases).
 
 ## 5. Claude-readiness matrix
 
@@ -90,14 +90,14 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 **This branch introduced no Claude regression** that I found: its new files are platform-neutral and the test failures below are the same as before the branch. [V for tests]
 
-## 6. Tests, evals and status (re-measured 2026-12-10) [V]
+## 6. Tests, evals and status (re-measured 2026-12-18) [V]
 
-| Suite | Tests | Result | Notes |
+| Suite | Test methods | Result | Notes |
 | :--- | :--- | :--- | :--- |
-| `frontier-architect/tests` | 263 | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals |
-| `system-diagnostics/tests` | 754 | **OK** | 4 previously failing tests fixed: they built paths from an unresolved macOS temp dir |
-| `refactor-monolith/tests` | 182 | **OK** | `test_discover_virtualenv` fixed the same way |
-| `app-debugger/tests` | 47 | **OK** | `test_resolve_python_*venv` fixed the same way |
+| `frontier-architect/tests` | 375 (35 files) | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals, ledger export/restore |
+| `system-diagnostics/tests` | 1310 (135 files) | **OK** | includes leak-scan/rewrite, regress-audit, observations, HUD, mini-CI, transcript audit |
+| `refactor-monolith/tests` | 187 (16 files) | **OK** | `test_discover_virtualenv` fixed via resolved temp dirs |
+| `app-debugger/tests` | 47 (5 files) | **OK** | `test_resolve_python_*venv` fixed via resolved temp dirs |
 
 **Rule learned:** in tests, always `Path(tempfile...).resolve()` and compare paths with `.resolve()` on both sides. macOS `/var` is a symlink to `/private/var`; `unittest` and the engines return real paths. Resolving is a no-op on Windows, so the same tests pass on Gemini/Antigravity and Claude.
 

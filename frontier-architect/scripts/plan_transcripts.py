@@ -7,12 +7,16 @@ Antigravity ids behave exactly as before; Claude session ids (full or 8+ char pr
 ``transcript_router`` (decision D2: explicit ``TRANSCRIPT_VENDOR`` > where the id is found > gemini).
 """
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+import json
+import re
 import sys
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 _LOG_REL = Path(".system_generated") / "logs" / "transcript.jsonl"
+_ABS_PATH_RE = re.compile(r"(?:^|[\s\"'])(?:/[a-z0-9_.-]+/|[a-z]:/)")
 
 
 def _load_auditor(brain_dir: str | None = None) -> tuple[Any, Path] | None:
@@ -81,3 +85,81 @@ def _transcript_rows(cids: list[str] | None, brain_dir: str | None) -> list[dict
     if not loaded:
         return None
     return [vendor_audit(loaded[0], loaded[1], c) for c in _dedupe_cids(cids, loaded[1])]
+
+
+def norm_transcript_text(text: str) -> str:
+    """Lowercase text with escaped backslashes normalized to forward slashes."""
+    return text.replace("\\\\", "/").replace("\\", "/").lower()
+
+
+def text_has_abs_paths(text_low: str) -> bool:
+    """True when normalized transcript text contains POSIX or Windows absolute paths."""
+    return bool(_ABS_PATH_RE.search(text_low))
+
+
+def session_ledger_cid(root: Path | None, slug: str, milestone: Any) -> str | None:
+    """Return the unique session_id in ``.frontier/sessions.jsonl`` for ``(slug, milestone)``."""
+    if not root or not slug:
+        return None
+    path = root / ".frontier" / "sessions.jsonl"
+    if not path.is_file():
+        return None
+    hits: set[str] = set()
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("plan") == slug and row.get("milestone") == milestone:
+            if sid := str(row.get("session_id") or "").strip():
+                hits.add(sid)
+    return next(iter(hits)) if len(hits) == 1 else None
+
+
+def pick_timestamp_cid(
+    dt: datetime, idx_rows: list[dict[str, Any]], slug: str = "", root: Path | None = None,
+) -> str | None:
+    """Pick closest session within 600s, prioritizing slug match, then workspace root, then pathless."""
+    root_low = root.resolve().as_posix().lower() if root else ""
+    slug_low = (slug or "").lower()
+    tiers: dict[int, list[tuple[float, str]]] = {0: [], 1: [], 2: []}
+    for r in idx_rows:
+        if not (r.get("first") and r.get("last")):
+            continue
+        delta = 0.0 if r["first"] <= dt <= r["last"] else min(abs((dt - r["first"]).total_seconds()), abs((dt - r["last"]).total_seconds()))
+        if delta > 600.0:
+            continue
+        text_low = r.get("text_low") or norm_transcript_text(r.get("cmds") or "")
+        if slug_low and slug_low in text_low:
+            tiers[0].append((delta, r["cid"]))
+        elif root_low and root_low in text_low:
+            tiers[1].append((delta, r["cid"]))
+        elif not root_low or not r.get("has_abs_paths"):
+            tiers[2].append((delta, r["cid"]))
+    for tier in (0, 1, 2):
+        if tiers[tier]:
+            return min(tiers[tier])[1]
+    return None
+
+
+def find_foreign_cids(root: Path, slug: str, cids: list[str], brain_dir: str | None = None) -> set[str]:
+    """Return lowercase CIDs whose transcript logs contain abs paths matching neither ``root`` nor ``slug``."""
+    if not cids or not (loaded := _load_auditor(brain_dir)):
+        return set()
+    _ta, brain = loaded
+    root_low = root.resolve().as_posix().lower()
+    slug_low = (slug or "").lower()
+    foreign: set[str] = set()
+    for cid in cids:
+        full = _resolve_one_cid(brain, cid)
+        log = brain / full / _LOG_REL
+        if not log.is_file():
+            continue
+        try:
+            blob = norm_transcript_text(log.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if text_has_abs_paths(blob) and (not root_low or root_low not in blob) and (not slug_low or slug_low not in blob):
+            foreign.add(cid.lower())
+            foreign.add(full.lower())
+    return foreign

@@ -9,6 +9,7 @@ uncommitted files too.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any, Mapping
@@ -20,6 +21,7 @@ _SUITE_MODULES = frozenset({"unittest", "pytest"})
 _SUITE_COMMANDS = frozenset({"pytest", "npm", "yarn", "pnpm", "go", "cargo", "flutter", "dart", "make", "tox", "nox"})
 _DIAGNOSE = "system-diagnostics/scripts/diagnose.py"
 _PLAN_ENGINE = "frontier-architect/scripts/plan_engine.py"
+REGRESS_CHILD_ENV = "DIAGNOSE_REGRESS_CHILD"
 
 
 def is_suite_step(step: list[str]) -> bool:
@@ -34,7 +36,7 @@ def is_suite_step(step: list[str]) -> bool:
 
 def regress_step(root: Path, python_bin: str, base: str | None = None) -> list[list[str]]:
     """The pull-request `regress-audit`, when this repo ships it and a base exists; says so when it cannot run."""
-    if not (root / _DIAGNOSE).is_file():
+    if os.environ.get(REGRESS_CHILD_ENV) == "1" or not (root / _DIAGNOSE).is_file():
         return []
     resolved = regress_refs.resolve_refs(root, None, base)
     if "error" in resolved and not base:
@@ -43,11 +45,23 @@ def regress_step(root: Path, python_bin: str, base: str | None = None) -> list[l
     return [[python_bin, _DIAGNOSE, "regress-audit", "HEAD", *([base] if base else []), "--root", ".", "--no-tests", "--uncommitted"]]
 
 
+def _has_pending(root: Path) -> bool:
+    try:
+        res = subprocess.run(["git", "status", "--porcelain=v1"], cwd=str(root), capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", check=False, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return res.returncode == 0 and bool(res.stdout.strip())
+
+
 def leak_step(root: Path, python_bin: str) -> list[list[str]]:
-    """`leak-scan --all-files` over the tracked files; with no private list (GitHub) only the generic patterns apply."""
+    """`leak-scan --all-files` over tracked files, plus `--pending` when uncommitted changes exist."""
     if not (root / _DIAGNOSE).is_file():
         return []
-    return [[python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--all-files"]]
+    steps = [[python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--all-files"]]
+    if _has_pending(root):
+        steps.append([python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--pending"])
+    return steps
 
 
 def plan_drift_step(root: Path, python_bin: str) -> list[list[str]]:

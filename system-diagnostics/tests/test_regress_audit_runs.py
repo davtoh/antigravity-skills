@@ -116,5 +116,27 @@ class TestDelta(unittest.TestCase):
         self.assertTrue(d2["weakened"])
 
 
+    def test_same_file_shared_stem_rename_is_relocated(self) -> None:
+        old = "a.py::test_observation_hud_captures_tier3"
+        new = "a.py::test_observation_hud_captures_placeholder"
+        d = wt.compute_delta({old}, {new}, self.run_of("pass"), self.run_of("pass"))
+        self.assertFalse(d["weakened"])
+        self.assertEqual(d["tests_relocated"], [f"{old} -> {new}"])
+        # cross-file shared stem is not treated as a rename
+        d2 = wt.compute_delta({old}, {"b.py::test_observation_hud_captures_placeholder"}, self.run_of("pass"), self.run_of("pass"))
+        self.assertTrue(d2["weakened"])
+
+    def test_new_skipunless_tests_do_not_flag_more_skips(self) -> None:
+        base_run = {"status": "pass", "counts": {"passed": 10, "skipped": 1, "failed": 0}}
+        head_run = {"status": "pass", "counts": {"passed": 10, "skipped": 3, "failed": 0}}
+        d = wt.compute_delta({"a::t1"}, {"a::t1", "a::t_win", "a::t_linux"}, base_run, head_run)
+        self.assertFalse(d["more_skips"])
+        self.assertFalse(d["weakened"])
+        # existing test flipped from pass to skip still weakens
+        flipped = {"status": "pass", "counts": {"passed": 9, "skipped": 2, "failed": 0}}
+        d2 = wt.compute_delta({"a::t1"}, {"a::t1"}, base_run, flipped)
+        self.assertTrue(d2["more_skips"] and d2["weakened"])
+
+
 if __name__ == "__main__":
     unittest.main()

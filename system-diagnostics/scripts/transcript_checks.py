@@ -78,6 +78,34 @@ def is_cli_usage_error(content: str) -> bool:
     )
 
 
+def _is_audit_catch(code: int, low: str, content: str, last_cmd: str) -> bool:
+    """True when exit 1 represents a test, CI, regress-audit, or static-audit finding rather than a crash."""
+    if code != 1 or is_cli_usage_error(content):
+        return False
+    has_audit_cmd = bool(re.search(
+        r"(?:(?:run_)?diagnose\.py|\$[a-z_]\w*\b)[^\n]*\b(?:ci|regress-audit|audit|scan|probe\s+run|surface\s+--verify)\b"
+        r"|plan_engine\.py[^\n]*\bverify\b", last_cmd,
+    ))
+    has_audit_marker = (
+        "audit result: defects_found" in low
+        or "--- contract verification (mismatches:" in low
+        or "[mini-ci]" in low
+        or bool(re.search(r"\|\s*(?:critical|high|medium|low|info)\s*\|\s*ra-[a-z0-9-]+", low))
+        or "| - | none | - | - | - | no findings | - |" in low
+    )
+    is_test_runner = bool(re.search(r"\b(?:unittest|pytest)\b", last_cmd, re.I))
+    is_truncated = "truncated due to being too long" in content[:800].lower()
+    has_runner_crash = any(tok in low for tok in ("can't open file", "no such file or directory", "modulenotfounderror", "syntaxerror"))
+    is_tdd_fail = (
+        bool(re.search(r"failed\s*\((?:failures|errors)=", low))
+        or bool(re.search(r"fullyqualifiederrorid\s*:\s*(?:[\w-]+\s+)?(?:tests|unittest|pytest|probe)\s+failed", low))
+        or (is_test_runner and (is_truncated or bool(re.search(r"(?:^|\s)-f(?:\s|$)", last_cmd))) and not has_runner_crash)
+    )
+    if is_tdd_fail and not has_runner_crash and (not last_cmd or re.search(r"\b(?:unittest|pytest|diagnose\.py|plan_engine\.py)\b", last_cmd, re.I)):
+        return True
+    return not has_runner_crash and (has_audit_cmd or has_audit_marker) and ("traceback" not in low or has_audit_marker or is_tdd_fail)
+
+
 def classify_result(content: str, status: str, last_cmd: str = "") -> str | None:
     """Classify a tool-result step as cmd_fail / audit_catch / edit_fail / read_fail, else None."""
     head = content[:2500] if ("<SYSTEM_MESSAGE>" in content[:200] or "truncated" in content[:350]) else content[:600]
@@ -91,21 +119,7 @@ def classify_result(content: str, status: str, last_cmd: str = "") -> str | None
             return None
         if code == 1 and "Select-Object -First" in last_cmd and "Traceback" not in content:
             return None
-        low = content.lower()
-        has_audit_cmd = bool(re.search(r"(?:(?:run_)?diagnose\.py|\$[a-z_]\w*\b)[^\n]*\b(?:audit|scan|probe\s+run|surface\s+--verify)\b", last_cmd))
-        has_audit_marker = "audit result: defects_found" in low or "--- contract verification (mismatches:" in low
-        is_test_runner = bool(re.search(r"\b(?:unittest|pytest)\b", last_cmd, re.I))
-        is_truncated = "truncated due to being too long" in content[:800].lower()
-        has_runner_crash = any(tok in low for tok in ("can't open file", "no such file or directory", "modulenotfounderror", "syntaxerror"))
-        is_tdd_fail = (
-            bool(re.search(r"failed\s*\((?:failures|errors)=", low))
-            or bool(re.search(r"fullyqualifiederrorid\s*:\s*(?:[\w-]+\s+)?(?:tests|unittest|pytest|probe)\s+failed", low))
-            or (is_test_runner and (is_truncated or bool(re.search(r"(?:^|\s)-f(?:\s|$)", last_cmd))) and not has_runner_crash)
-        )
-        if code == 1 and not is_cli_usage_error(content) and is_tdd_fail and not has_runner_crash and re.search(r"\b(?:unittest|pytest|diagnose\.py)\b", last_cmd, re.I):
-            return "audit_catch"
-        has_non_audit_crash = "can't open file" in low or "no such file or directory" in low or is_tdd_fail
-        if code == 1 and not is_cli_usage_error(content) and "traceback" not in low and not has_non_audit_crash and (has_audit_cmd or has_audit_marker):
+        if _is_audit_catch(code, content.lower(), content, last_cmd):
             return "audit_catch"
         return "cmd_fail" if code != 0 else None
     if status == "ERROR":
@@ -198,9 +212,9 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     cli_errs = max(int(r.get("tooling_cli_fails") or 0), sum(1 for s in (r.get("failure_samples") or []) if "plan_engine.py" in s and "error:" in s))
     raw_cmd = (r.get("failures") or {}).get("cmd_fail")
     samples = r.get("failure_samples") or []
-    non_tdd_fails = sum(1 for s in samples if not re.search(r"unittest|AssertionError|FAILED\s*\(|plan_engine\.py", s))
+    non_tdd_fails = sum(1 for s in samples if not re.search(r"unittest|AssertionError|FAILED\s*\(|plan_engine\.py|diagnose\.py.*error:|\[mini-ci\]|\|\s*(?:info|medium|high|critical|-)\s*\|", s))
     cmd_fails = (int(raw_cmd) if raw_cmd is not None else int(r.get("total_failures") or 0)) - cli_errs
-    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("has_debug_retro") and not r.get("is_debug_session"):
+    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("plan_only_edits") and not r.get("has_debug_retro") and not r.get("is_debug_session"):
         notes.append(f"- FLAG {cid8}: {r['total_failures']} failures without /app-debugger or debug-retro (unescalated thrash)")
     if r.get("is_debug_session") and int(r.get("steps") or 0) >= 20 and not r.get("has_debug_retro"):
         notes.append(f"- FLAG {cid8}: /app-debugger session ({r['steps']} steps) missing diagnose.py debug-retro closeout")

@@ -3,8 +3,11 @@
 
 Modes (one per run): ``--all-files`` (default; every tracked file and its path), ``--staged`` (lines added in the
 index), ``--pending`` (lines added since ``HEAD`` plus untracked files: what the next commit would hold) and
-``--range a..b`` (lines added in the range plus each commit's subject and body; ``--messages`` keeps only the
-messages, to list the commits to amend before ``format-patch``). ``--message-file`` (``-`` = stdin) also scans a
+``--range a..b`` (lines each commit adds, reported as ``commit:<sha> file:line``, plus each commit's subject and
+body and its author and committer name and email, reported as ``commit:<sha> author`` or ``committer``;
+``--rewrite-kit DIR`` / ``--check-kit DIR`` build and verify a history scrub (``leak_rewrite.py``);
+``--pending`` also checks the identity the next commit would carry; ``--net`` scans the net diff instead, which misses a line a later commit removes; ``--messages`` keeps only
+the messages, to list the commits to amend before ``format-patch``). ``--message-file`` (``-`` = stdin) also scans a
 drafted commit message. Exit 0 clean, 1 hits, 2 usage, git or rule error. Private terms are never printed.
 """
 
@@ -19,6 +22,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import leak_guard
+import leak_identity
 from leak_guard import Hit, RuleSet
 
 _MAX_BYTES = 5 * 1024 * 1024
@@ -39,6 +43,18 @@ def _git(root: Path, *args: str) -> str:
     if res.returncode != 0:
         raise GitError(f"git {args[0]} failed: {res.stderr.strip().splitlines()[-1] if res.stderr.strip() else res.returncode}")
     return res.stdout
+
+
+def run_git(root: Path, *args: str) -> str:
+    """Stdout of ``git <args>`` in ``root``; raises ``GitError``."""
+    return _git(root, *args)
+
+
+def scan_net(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
+    """Hits in the net diff of the range (a line a later commit removes is missed)."""
+    if ".." not in rev_range:
+        raise GitError(f"--net requires a range A..B (or A...B), not a single revision: {rev_range}")
+    return leak_guard.scan_lines(added_lines(_git(root, *_DIFF, rev_range)), ruleset)
 
 
 def added_lines(diff: str) -> Iterator[tuple[str, str]]:
@@ -96,25 +112,55 @@ def scan_messages(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
     return hits
 
 
+def scan_commit_diffs(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
+    """Hits in the lines each commit of the range adds itself (``commit:<sha> file:line``), even when a later commit removes them."""
+    hits: list[Hit] = []
+    for sha in _git(root, "rev-list", "--reverse", "--no-merges", rev_range).split():
+        diff = _git(root, "show", "-U0", "--format=", "--no-color", "--no-ext-diff", "--text", sha)
+        hits += leak_guard.scan_lines(((f"commit:{sha[:12]} {where}", text) for where, text in added_lines(diff)), ruleset)
+    return hits
+
+
+def _scan_added_paths(root: Path, ruleset: RuleSet, *diff_args: str) -> list[Hit]:
+    """Hits in tracked paths that are added, renamed, or copied in the given diff."""
+    paths = [p for p in _git(root, "diff", "--name-only", "-z", "--diff-filter=ARC", *diff_args).split("\0")
+             if p and not p.startswith(".diagnostics/")]
+    return [hit for rel in paths for hit in leak_guard.scan_path_name(rel, ruleset)]
+
+
 def _pending(root: Path, ruleset: RuleSet) -> list[Hit]:
     try:
         _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-        diff = _git(root, *_DIFF, "HEAD")
+        diff_args = ("HEAD",)
     except GitError:
-        diff = _git(root, *_DIFF, "--cached")
-    return leak_guard.scan_lines(added_lines(diff), ruleset) + scan_files(root, _ls(root, "--others", "--exclude-standard"), ruleset)
+        diff_args = ("--cached",)
+    diff = _git(root, *_DIFF, *diff_args)
+    return (_scan_added_paths(root, ruleset, *diff_args)
+            + leak_guard.scan_lines(added_lines(diff), ruleset)
+            + scan_files(root, _ls(root, "--others", "--exclude-standard"), ruleset))
 
 
 def run_scan(root: Path, args: Any, ruleset: RuleSet, message: str | None = None) -> tuple[str, list[Hit]]:
     """``(mode label, hits)`` for the mode chosen in ``args``; raises ``GitError``."""
     if getattr(args, "range", None):
-        hits = [] if args.messages else leak_guard.scan_lines(added_lines(_git(root, *_DIFF, args.range)), ruleset)
-        mode = f"commit messages in {args.range}" if args.messages else f"range {args.range} (diff and messages)"
+        net = getattr(args, "net", False)
+        if args.messages:
+            hits = []
+        elif net:
+            hits = scan_net(root, args.range, ruleset)
+        else:
+            hits = scan_commit_diffs(root, args.range, ruleset)
+        kind = "net diff and messages" if net else "each commit's diff and messages"
+        mode = f"commit messages in {args.range}" if args.messages else f"range {args.range} ({kind})"
         hits += scan_messages(root, args.range, ruleset)
+        hits += leak_identity.scan_range_identities(root, args.range, ruleset)
     elif getattr(args, "staged", False):
-        mode, hits = "staged diff", leak_guard.scan_lines(added_lines(_git(root, *_DIFF, "--cached")), ruleset)
+        mode = "staged diff"
+        hits = (_scan_added_paths(root, ruleset, "--cached")
+                + leak_guard.scan_lines(added_lines(_git(root, *_DIFF, "--cached")), ruleset))
     elif getattr(args, "pending", False):
-        mode, hits = "pending changes", _pending(root, ruleset)
+        mode = "pending changes"
+        hits = _pending(root, ruleset) + leak_identity.scan_pending_identity(root, ruleset)
     else:
         mode, hits = "all tracked files", scan_files(root, _ls(root), ruleset)
     if message is not None:
@@ -149,12 +195,17 @@ def _report(mode: str, hits: list[Hit], ruleset: RuleSet, as_json: bool) -> None
         print(f"  {hit.render()}")
     print("  Replace each with a neutral placeholder (<host app>, /app/page, example.test). Private terms are never "
           "printed: the rule names the entry in FRONTIER_PRIVATE_TERMS or .diagnostics/private_terms.txt.")
+    if any(h.where in leak_identity.PENDING_WHERES for h in hits):
+        print(f"  The next commit would carry a private identity. Fix: {leak_identity.FIX}")
 
 
 def cmd_leak_scan(args: argparse.Namespace) -> int:
     if getattr(args, "messages", False) and not getattr(args, "range", None):
         print("[leak-scan] --messages needs --range <a>..<b>.", file=sys.stderr)
         return 2
+    if getattr(args, "rewrite_kit", None) or getattr(args, "check_kit", None):
+        import leak_rewrite  # lazy: only the scrub modes need it
+        return leak_rewrite.cmd_kit(args)
     root = Path(args.root).resolve()
     try:
         ruleset = leak_guard.load_rules(root)
@@ -174,6 +225,11 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     mode.add_argument("--pending", action="store_true", help="Lines added since HEAD plus untracked files")
     mode.add_argument("--range", default=None, metavar="A..B", help="Lines added in the range plus commit subjects and bodies")
     p.add_argument("--messages", action="store_true", help="With --range: scan only the commit messages")
+    p.add_argument("--net", action="store_true", help="With --range: scan the net diff of the range, not each commit's own added lines")
+    p.add_argument("--rewrite-kit", default=None, metavar="DIR", help="With --range: write a scrub kit (replacements, mailmap, run.sh) under .diagnostics/")
+    p.add_argument("--branches", default=None, metavar="B1,B2", help="With --rewrite-kit: stacked branches, oldest first (default: the range tip)")
+    p.add_argument("--check-kit", default=None, metavar="DIR", help="Check the clone a kit's run.sh rewrote")
+    p.add_argument("--clone", default=None, metavar="PATH", help="With --check-kit: the rewritten clone (default: the one run.sh recorded)")
     p.add_argument("--message-file", default=None, metavar="PATH", help="Also scan a drafted commit message (- = stdin)")
     p.add_argument("--json", action="store_true", help="Output JSON")
 

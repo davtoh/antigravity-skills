@@ -16,8 +16,7 @@ def run_of(sha: str, conclusion: str = "success", at: str = "2026-01-01", status
     return {"headSha": sha, "status": status, "conclusion": conclusion, "createdAt": at, "url": f"https://ci/{at}"}
 
 
-@needs_git
-class TestPushStatus(RepoCase):
+class _PushStatusBase(RepoCase):
     def setUp(self) -> None:
         super().setUp()
         self.calls: list[list[str]] = []
@@ -42,6 +41,9 @@ class TestPushStatus(RepoCase):
             commit(self.root, f"{name} {i}")
         return git(self.root, "rev-parse", "HEAD")
 
+
+@needs_git
+class TestPushStatus(_PushStatusBase):
     def test_counts_commits_since_the_checked_one_and_suggests_at_five(self) -> None:
         sha = self.commits(1)
         self.commits(4, "a")
@@ -84,6 +86,9 @@ class TestPushStatus(RepoCase):
         self.assertEqual((res["unchecked"], res["last_result"]), (2, "none"))
         self.assertIn("no finished run", ps.render(res)[0])
 
+
+@needs_git
+class TestPushStatusEdges(_PushStatusBase):
     def test_after_a_rebase_only_new_content_counts(self) -> None:
         checked = self.commits(3)
         git(self.root, "checkout", "-q", "main")

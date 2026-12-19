@@ -10,7 +10,7 @@ import sys
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
 
 
-from plan_commit_hint import build_commit_suggestion, leak_refusal, with_subject_first, with_trailers
+from plan_commit_hint import build_commit_suggestion, leak_refusal, verify_refusal, with_subject_first, with_trailers
 from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
@@ -227,7 +227,7 @@ def print_advance_summary(
     if patched == 0 and next((m.get("total_tasks", 0) for m in ps.get("milestones", []) if m.get("index") == target_idx), 0) == 0:
         print(f"[plan_engine] WARNING: Milestone {target_idx} patched 0 checkboxes (0 parsed tasks) — verify markdown headings/tasks.")
     block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
-    block = leak_refusal(block, commit_ctx) or block
+    block = verify_refusal(block, ps, target_idx, commit_ctx) or leak_refusal(block, commit_ctx) or block
     shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     print_observation_gate(obs_gate, ps["slug"], target_idx)

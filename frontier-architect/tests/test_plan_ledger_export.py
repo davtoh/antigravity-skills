@@ -26,7 +26,7 @@ RETRO = [{"milestone_index": 1, "timestamp": "2026-01-01T00:00:00+00:00", "cid":
           "learn_candidates": ["lesson", "pending:abc", "/Users/me/x"], "tool_gaps": [], "skill_learn_candidates": []}]
 
 
-class LedgerExportTests(unittest.TestCase):
+class _LedgerExportBase(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -36,6 +36,8 @@ class LedgerExportTests(unittest.TestCase):
         (pdir / "retrospectives.json").write_text(json.dumps(RETRO), encoding="utf-8")
         self.out = self.root / ".TODO" / "ledger" / "p.json"
 
+
+class LedgerExportTests(_LedgerExportBase):
     def test_export_strips_volatile_fields(self) -> None:
         self.assertTrue(le.export_plan(self.root, "p"))
         text = self.out.read_text(encoding="utf-8")
@@ -87,6 +89,8 @@ class LedgerExportTests(unittest.TestCase):
         got = le.build_plan_doc(self.root, "p")["retrospectives"]["p#1"]
         self.assertEqual((got["learn_candidates"], got["retries"]), (["a", "b"], 0))
 
+
+class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
     def test_deterministic_and_noop_when_unchanged(self) -> None:
         le.export_plan(self.root, "p")
         first = self.out.read_bytes()

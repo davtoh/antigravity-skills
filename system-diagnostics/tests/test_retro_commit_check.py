@@ -128,14 +128,33 @@ class TestRules(unittest.TestCase):
         sha = self.repo.commit(not_run, {"a.py": "2\n"})
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, not_run, "ran: git status")], [])
 
-    def test_real_commits_are_flagged_when_history_is_available(self) -> None:
-        expected = {"9ae2708": {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"},
-                    "8ef2d1d": {"file-list-body", "ledger-redundant", "milestone-unfinished"}}
-        for sha, rules in expected.items():
-            code, message = rc.git(REPO, "log", "-1", "--format=%B", sha)
-            if code != 0 or not PARSER.is_file():
-                self.skipTest(f"{sha} not in this checkout")
-            self.assertEqual({f["rule"] for f in rc.check_commit(REPO, sha, message)}, rules)
+    def test_file_list_subject_and_deleted_proposal_in_temp_repo(self) -> None:
+        self.repo.commit("chore: base", {".TODO/learning_proposal_ledger_overwrite.md": "# L\n"})
+        msg = (
+            "feat(TODO): [obs_hud_capture_hardening_backlog] update _global, obs_hud_capture_followups_backlog\n\n"
+            "- .TODO/learning_proposal_ledger_overwrite.md (D)\n"
+            "- .TODO/ledger/_global.json (M)\n"
+            "- .TODO/ledger/obs_hud_capture_hardening_backlog.json (??)\n"
+            "- .TODO/obs_hud_capture_followups_backlog.md (??)\n"
+            "- .TODO/obs_hud_capture_hardening_backlog.md (??)\n\n"
+            "Plan: .TODO/learning_proposal_ledger_overwrite.md\n"
+            "Milestone Status: see plan_engine.py status\n"
+            "Verification: python -m unittest (218 OK)\n"
+        )
+        rules = self._rules(msg, {
+            ".TODO/learning_proposal_ledger_overwrite.md": None,
+            ".TODO/ledger/_global.json": "{}\n",
+            ".TODO/ledger/obs_hud_capture_hardening_backlog.json": EMPTY_LEDGER,
+            ".TODO/obs_hud_capture_followups_backlog.md": "# Followups\n",
+            ".TODO/obs_hud_capture_hardening_backlog.md": OPEN_PLAN,
+        })
+        self.assertEqual(set(rules), {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"})
+
+    def test_failed_verification_trailer_is_flagged_with_or_without_log(self) -> None:
+        message = "feat: x\n\nVerification: FAILED (exit 1): sh py.sh diagnose.py ci --root . --fast"
+        sha = self.repo.commit(message, {"a.py": "3\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, None)], ["verification-failed"])
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, message)], ["verification-failed"])
 
 
 @unittest.skipUnless(shutil.which("git"), "git not installed")
