@@ -24,7 +24,10 @@ def _worse(grade: str, cap: str) -> bool:
     return _GRADE_ORDER.index(base) < _GRADE_ORDER.index(cap)
 
 
-def check_retro_integrity(entries: list[dict[str, Any]], completed_milestones: int = 0, scope: str = "") -> list[str]:
+def check_retro_integrity(
+    entries: list[dict[str, Any]], completed_milestones: int = 0, scope: str = "",
+    foreign_cids: set[str] | None = None,
+) -> list[str]:
     """Return human-readable integrity warnings for retrospective entries."""
     issues: list[str] = []
     if completed_milestones > 0 and len(entries) < completed_milestones:
@@ -41,6 +44,9 @@ def check_retro_integrity(entries: list[dict[str, Any]], completed_milestones: i
             issues.append(f"{tag}: empty tool_reliability_scores (unparsed --tri)")
         if not e.get("child_slug") and _worse(str(e.get("token_efficiency_grade", "A")), _grade_cap(steps, retries)):
             issues.append(f"{tag}: grade {e.get('token_efficiency_grade')} exceeds rubric cap {_grade_cap(steps, retries)}")
+        cid = str(e.get("cid") or "").strip()
+        if foreign_cids and cid.lower() in foreign_cids:
+            issues.append(f"{tag}: cid {cid[:8]} does not reference this workspace (cross-repo session mismatch)")
     return issues
 
 

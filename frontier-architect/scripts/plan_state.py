@@ -125,10 +125,11 @@ def _build_plan_state(
     prev_shas = {m.get("index"): m.get("commit_sha", "") for m in existing.get("milestones", [])}
     active_idx = _calc_active_milestone(parsed["milestones"])
     all_done = bool(parsed["milestones"]) and all(m["is_complete"] for m in parsed["milestones"])
+    keep_done = not parsed["milestones"] and existing.get("status") == "completed"
     ps: dict[str, Any] = {
         "slug": slug, "title": parsed["title"], "plan_path": rel_path,
         "active_milestone_index": active_idx, "total_milestones": len(parsed["milestones"]),
-        "status": "completed" if all_done else "in_progress", "updated_at": now_iso,
+        "status": "completed" if (all_done or keep_done) else "in_progress", "updated_at": now_iso,
         "milestones": [
             {
                 "index": m["index"], "title": m["title"], "total_tasks": len(m["tasks"]),
@@ -140,7 +141,7 @@ def _build_plan_state(
             for m in parsed["milestones"]
         ],
     }
-    for key in ("parent_plan", "child_plans", "last_advanced_milestone", "followup_cids"):
+    for key in ("parent_plan", "child_plans", "last_advanced_milestone", "followup_cids", "kind"):
         if existing.get(key) is not None:
             ps[key] = existing[key]
     return ps

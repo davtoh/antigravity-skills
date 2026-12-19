@@ -150,6 +150,12 @@ class TestRules(unittest.TestCase):
         })
         self.assertEqual(set(rules), {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"})
 
+    def test_failed_verification_trailer_is_flagged_with_or_without_log(self) -> None:
+        message = "feat: x\n\nVerification: FAILED (exit 1): sh py.sh diagnose.py ci --root . --fast"
+        sha = self.repo.commit(message, {"a.py": "3\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, None)], ["verification-failed"])
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, message)], ["verification-failed"])
+
 
 @unittest.skipUnless(shutil.which("git"), "git not installed")
 class TestSessionWiring(_Base):

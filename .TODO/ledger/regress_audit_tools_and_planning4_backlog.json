@@ -29,10 +29,10 @@
       "hypotheses_tested": 2,
       "learn_candidates": [],
       "milestone_index": 2,
-      "retries": 5,
+      "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 266,
+      "steps": 176,
       "token_efficiency_grade": "C",
       "tool_gaps": [
         "plan_commit_hint.build_commit_suggestion uses .replace('_plan', '') instead of .removesuffix('_plan')"
@@ -60,7 +60,7 @@
       "skill_learn_candidates": [
         "Keep cli-cheatsheet.md terse (in load_set:continue) and document detail in non-hot references like connector-integration.md; AST-guard for-loop parser discovery so display loops do not trigger uncovered-mode findings."
       ],
-      "steps": 219,
+      "steps": 223,
       "token_efficiency_grade": "C",
       "tool_gaps": [
         "test_observation_docs.py scrapes cli-reference.md from observations & brief to ## 2., making subsection insertion order fragile."
