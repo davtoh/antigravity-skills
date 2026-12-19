@@ -240,15 +240,9 @@ class TestPlanModeAndMarkers(_Base):
 
 class TestCuesAndShape(_Base):
     def test_english_and_spanish_corrections_and_redirects(self) -> None:
-        row = self.row([
-            rec("user", text("build it")),
-            rec("user", text("no, wrong approach")),
-            rec("user", text("en vez de eso, hazlo simple")),
-            rec("user", text("switch to the opus model")),
-            rec("user", text("cambia a otro modelo")),
-        ])
-        self.assertEqual(len(row["user_corrections"]), 2)
-        self.assertEqual(len(row["workflow_redirects"]), 2)
+        prompts = ("build it", "no, wrong approach", "en vez de eso, hazlo simple", "switch to the opus model", "cambia a otro modelo")
+        row = self.row([rec("user", text(p)) for p in prompts])
+        self.assertEqual((len(row["user_corrections"]), len(row["workflow_redirects"])), (2, 2))
         self.assertTrue(row["user_corrections"][0].startswith("step 1:"))
 
     def test_manual_regress_audit_prompt_pattern(self) -> None:
@@ -291,6 +285,8 @@ class TestCuesAndShape(_Base):
                         rec("user", *[result(str(i), fail_text) for i in range(len(cmds))])])
         self.assertEqual(row["masked_failures"], 4)
 
+
+class TestTranscriptSignals(_Base):
     def test_subagent_type_and_model_come_from_the_agent_call(self) -> None:
         row = self.row([rec("assistant", use("1", "Agent", prompt="p", subagent_type="Explore", model="haiku"),
                             use("2", "Task", prompt="q"))])

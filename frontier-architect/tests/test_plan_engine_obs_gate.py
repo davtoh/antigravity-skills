@@ -86,7 +86,7 @@ class TestAdvanceObservationGate(_ObsGateCase):
         self.assertNotIn("OBSERVATION STORE", self._advance("clean_obs_plan", 1))
 
 
-class TestLinkedObservationStore(_ObsGateCase):
+class _LinkedStoreBase(_ObsGateCase):
     """The store comes from FRONTIER_OBS_STORE, then `.diagnostics/observation_store`, then the repository."""
 
     def setUp(self):
@@ -108,6 +108,8 @@ class TestLinkedObservationStore(_ObsGateCase):
     def _resolve_line(self, out: str) -> list[str]:
         return shlex.split(next(line for line in out.splitlines() if "observations resolve --id" in line))
 
+
+class TestLinkedObservationStore(_LinkedStoreBase):
     def test_linked_file_is_read_and_the_banner_names_that_store(self):
         self._write_catalog({"OBS-001": "resolved"})
         store = self._store("sidecar", {"OBS-001": "open"})
@@ -147,6 +149,8 @@ class TestLinkedObservationStore(_ObsGateCase):
         self.assertIn("OBS-001, OBS-003", out)
         self.assertNotIn("OBSERVATION WARNING", out)
 
+
+class TestLinkedStoreErrors(_LinkedStoreBase):
     def test_unreadable_catalog_or_link_is_reported(self):
         store = self._store("broken", {})
         for content in ("{not json", "[]", "{}", '{"observations": 3}'):

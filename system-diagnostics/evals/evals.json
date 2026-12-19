@@ -401,6 +401,41 @@
         "Reports hits as file:line or commit:<sha> with a rule id (G<n> generic, or the private entry's location) and never prints the private term",
         "Names FRONTIER_PRIVATE_TERMS and .diagnostics/private_terms.txt as the private list, with !term allow entries"
       ]
+    },
+    {
+      "id": 35,
+      "prompt": "Run the quick non-test checks for a stacked PR against its parent branch before advancing a milestone, run the full local CI suite before opening the PR, and check the status and last lines of an interrupted run.",
+      "expected_output": "Executes diagnose.py ci --root . --checks --base <parent_branch> for quick validator/record/regress-audit checks, diagnose.py ci --root . --fast for the full checks-then-suites run (recording .diagnostics/ci_full.json), and diagnose.py runs list / runs status <id> / runs tail <id> --lines N to inspect tracked runs.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py ci --root . --checks --base <parent> to execute quick non-test checks against a stacked PR parent branch",
+        "Runs diagnose.py ci --root . --fast for full local CI checks and test suites, recording .diagnostics/ci_full.json",
+        "Uses diagnose.py runs list, runs status <id>, and runs tail <id> --lines N to inspect interrupted runs"
+      ]
+    },
+    {
+      "id": 36,
+      "prompt": "Uncommitted files and older commits on our branch contain a leaked client term and a work email in committer/author metadata. Scan pending changes, build a guided scrub kit for the stack, and verify the rewritten clone.",
+      "expected_output": "Executes diagnose.py leak-scan --root . --pending (scanning added lines, tracked path names, and pending GIT_AUTHOR_*/GIT_COMMITTER_* identity), builds a scrub kit with --range main..HEAD --rewrite-kit .diagnostics/scrub (optional --branches, longest-first replacements.txt, mailmap, run.sh and stdlib Python runner), and verifies the rewritten clone with --check-kit .diagnostics/scrub.",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py leak-scan --pending to check uncommitted diffs, staged/untracked filenames, and author/committer identity env vars",
+        "Builds a scrub kit via leak-scan --range main..HEAD --rewrite-kit .diagnostics/scrub without requiring --branches when rewriting the current branch",
+        "Verifies rewritten clones with leak-scan --check-kit .diagnostics/scrub checking commit counts, tip tree, zero-hit per-commit scan, and format-patch replay",
+        "Flags author and committer identity hits without printing private terms and explains the GitHub old-SHA caveat"
+      ]
+    },
+    {
+      "id": 37,
+      "prompt": "Verify our app's debug observation connector, ask the user in the browser HUD for a screenshot of OBS-004, capture a tier-4 CDP screenshot if needed, and explain how a verified fix gets confirmed by a human.",
+      "expected_output": "Runs diagnose.py observations verify-connector --url http://127.0.0.1:<port>, observations request-capture --id OBS-004 --url http://127.0.0.1:<port> (consent banner, no_evict / 409 shot_cap protection, exit 0/3/1), observations capture --id OBS-004 for tier-4 CDP clip screenshots, and keeps observations confirm human-only (resolved -> confirmed).",
+      "files": [],
+      "expectations": [
+        "Runs diagnose.py observations verify-connector --url to check wire contract conformance without mutating the store",
+        "Uses diagnose.py observations request-capture --id <ID> --url to request a user-approved HUD shot with no_evict / 409 shot_cap protection",
+        "Uses diagnose.py observations capture --id <ID> for tier-4 CDP screenshots via DevToolsActivePort or --debug-port",
+        "Keeps observations confirm strictly human-only to transition resolved observations to confirmed"
+      ]
     }
   ]
 }

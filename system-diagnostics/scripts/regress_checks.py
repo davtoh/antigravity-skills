@@ -52,18 +52,35 @@ def _json(root: Path, sha: str, path: str) -> Any:
         return None
 
 
-_FOR_TUPLE = re.compile(r"^[ \t]*for [\w, ]+ in \((.*?)\)\s*:", re.M | re.S)
 _ACTION_CHOICES = re.compile(r"""add_argument\(\s*["'](?:action|subcommand|cmd)["'][^)]*choices\s*=\s*[\[(]([^)\]]+)[\])]""", re.S)
+_MODE_NAME = re.compile(r"^[a-z][\w-]*$")
+
+
+def _loop_calls_add_parser(node: ast.For) -> bool:
+    return any(isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "add_parser" for sub in ast.walk(node))
+
+
+def _loop_parser_names(text: str) -> list[tuple[str, int]]:
+    """Extract literal first-element command names only from ``for`` loops whose body calls ``.add_parser()``."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    hits: list[tuple[str, int]] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.For) and isinstance(node.iter, (ast.Tuple, ast.List)) and _loop_calls_add_parser(node)):
+            continue
+        for elt in node.iter.elts:
+            first = elt.elts[0] if isinstance(elt, (ast.Tuple, ast.List)) and elt.elts else elt
+            if isinstance(first, ast.Constant) and isinstance(first.value, str) and _MODE_NAME.match(first.value):
+                hits.append((first.value, node.lineno))
+    return hits
 
 
 def _names_in(text: str) -> list[tuple[str, int]]:
-    """Subcommand/action names: ``add_parser("x")``, single/multi-line ``for ... in (...)``, and positional action choices."""
+    """Subcommand/action names: ``add_parser("x")``, ``for`` loops calling ``.add_parser()``, and positional action choices."""
     hits = [(m.group(1), text.count("\n", 0, m.start()) + 1) for m in _PARSER.finditer(text)]
-    for m in _FOR_TUPLE.finditer(text):
-        line = text.count("\n", 0, m.start()) + 1
-        block = m.group(1)
-        hits += [(n, line) for n in re.findall(r"\(\s*[\"']([a-z][\w-]*)[\"']\s*,", block)]
-        hits += [(n, line) for n in re.findall(r"(?<![\"'\w])[\"']([a-z][\w-]*)[\"'](?=\s*,|\s*$)", block, re.M)]
+    hits += _loop_parser_names(text)
     for m in _ACTION_CHOICES.finditer(text):
         line = text.count("\n", 0, m.start()) + 1
         hits += [(n, line) for n in re.findall(r"""["']([a-z][\w-]*)["']""", m.group(1))]

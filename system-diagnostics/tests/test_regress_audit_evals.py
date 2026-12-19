@@ -68,6 +68,15 @@ class TestEvalParity(RepoCase):
         found = {name for name, _line in rc._names_in(src)}
         self.assertTrue({"alpha-cmd", "beta-cmd", "gamma-act", "delta-act"}.issubset(found))
 
+    def test_non_parser_for_tuple_is_ignored(self) -> None:
+        src = (
+            'sub.add_parser("real-cmd")\n'
+            'for key in ("created_source", "created_cid"):\n'
+            '    print(key)\n'
+        )
+        found = {name for name, _line in rc._names_in(src)}
+        self.assertEqual(found, {"real-cmd"})
+
 
 if __name__ == "__main__":
     unittest.main()

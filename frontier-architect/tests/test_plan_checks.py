@@ -27,7 +27,7 @@ sys.exit({code})
 """
 
 
-class TestAdvanceTiers(unittest.TestCase):
+class _AdvanceTiersBase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -50,6 +50,8 @@ class TestAdvanceTiers(unittest.TestCase):
         self.assertIn(f"Advanced Milestone {milestone}", out.getvalue())
         return out.getvalue()
 
+
+class TestAdvanceTiers(_AdvanceTiersBase):
     def test_checks_run_on_every_advance_before_the_plan_changes(self) -> None:
         self.tools()
         self.assertIn("Checks passed", self.advance(1))
@@ -89,6 +91,8 @@ class TestAdvanceTiers(unittest.TestCase):
         self.assertIn("UNVERIFIED, not run: no base", out)
         self.assertNotIn("noise", out)
 
+
+class TestAdvanceTierFallbacks(_AdvanceTiersBase):
     def test_checks_that_hang_are_unverified(self) -> None:
         self.tools()
         self._write("system-diagnostics/scripts/diagnose.py", "import time\ntime.sleep(60)\n")

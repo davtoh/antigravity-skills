@@ -434,6 +434,30 @@
         "Logs the applied fix via plan_engine.py retro-history corrective --tag cli_ergonomics_gap --action \"...\" so the issue moves to monitoring and preserves corrective history",
         "Enforces closure discipline via clean_streak >= 2 (or plan_engine.py retro-history close once threshold is met) and marks recurrences as regressed"
       ]
+    },
+    {
+      "id": 35,
+      "prompt": "One completed plan still has an in_progress ledger and a rewritten milestone commit SHA is no longer reachable in git. Check for plan drift in CI, repair the unreachable SHA and stale ledger safely, and reconcile completed plans.",
+      "expected_output": "Runs plan_engine.py plan-doctor --check (exiting 1 on drift, used by ci --checks), runs plan-doctor --fix unreachable-sha (and keeps --undo <run_id|latest> available), and runs plan_engine.py reconcile [--apply] [--json] to detect and mark stale in_progress ledgers completed.",
+      "files": [],
+      "expectations": [
+        "Runs plan_engine.py plan-doctor --check to detect drift non-destructively with exit code 1",
+        "Repairs rewritten commit SHAs via plan_engine.py plan-doctor --fix unreachable-sha with --undo backup support",
+        "Runs plan_engine.py reconcile (dry run first, then --apply or --json) to close stale in_progress ledgers",
+        "Defaults plan-doctor to dry-run reporting so no ledger or markdown file is modified without --fix"
+      ]
+    },
+    {
+      "id": 36,
+      "prompt": "Our plan references OBS-001 and OBS-002, which live in a separate sidecar folder rather than this repository's .diagnostics/. How does plan_engine.py advance locate the observation store and handle a missing or unreadable store?",
+      "expected_output": "Resolves the observation store in order: FRONTIER_OBS_STORE env var, first non-empty non-comment line of .diagnostics/observation_store, then the repository itself; prints OBSERVATION STORE NOT READ (never falling back to the local store) when missing, UTF-16/unreadable, or missing all cited IDs; and emits --path <store> in resolve commands.",
+      "files": [],
+      "expectations": [
+        "Documents store resolution precedence: FRONTIER_OBS_STORE env var, .diagnostics/observation_store (ignoring blank/comment lines), then the repository",
+        "Prints OBSERVATION STORE NOT READ without falling back to the local store if the linked store is missing, unreadable, or lacks all cited IDs",
+        "Emits --path <store> in advance's observations resolve commands so agents target the linked store",
+        "Keeps .diagnostics/observation_store machine-local and never commits the link file"
+      ]
     }
   ]
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-19] refactor: Regress-Audit Backlog M3: Test Class Splits, Eval Parity & Doc Sync
+- **Type**: refactor
+- **Summary**: Split 6 over-budget TestCase classes to <=12 methods, added 5 evals covering ci/runs/leak-scan/observations/plan-doctor/reconcile/linked observation store with explicit skill eval rules, and synced AGENTS.md, ARCHITECTURE.md, SKILL.md, cli-reference.md, leak-scrub-recipe.md, observations.md, cli-cheatsheet.md, and regress-audit-recipe.md.
+- **Files** (18):
+  - `AGENTS.md`
+  - `ARCHITECTURE.md`
+  - `frontier-architect/evals/evals.json`
+  - `frontier-architect/references/cli-cheatsheet.md`
+  - `frontier-architect/references/regress-audit-recipe.md`
+  - `frontier-architect/tests/test_plan_checks.py`
+  - `frontier-architect/tests/test_plan_engine_obs_gate.py`
+  - `frontier-architect/tests/test_plan_ledger_export.py`
+  - ... (+10 more)
+- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+
 ## [2026-12-15] feat: Share results across machines and make retros check commits
 - **Type**: feat
 - **Summary**: Short honest commit hints, retros that record what went wrong, tracked proposal archive, slim merged ledger, and a commit check plus zsh variable guard.
