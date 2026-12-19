@@ -3,7 +3,8 @@
 
 * ``scan_range_identities``: each commit of a range, reported as ``commit:<sha> author`` or ``commit:<sha> committer``.
 * ``scan_pending_identity``: the identity the next commit would carry (``GIT_AUTHOR_*`` env, else ``git config
-  user.*``), reported as ``next commit author``; ``FIX`` is the command that repairs it in this repository.
+  user.*``, plus explicit ``GIT_COMMITTER_*`` env), reported as ``next commit author`` / ``next commit committer``;
+  ``FIX`` is the command that repairs it in this repository.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from leak_guard import Hit, RuleSet
 
 FIX = "git config user.email <personal address>  (run in this repo; also user.name if the name is the term)"
 PENDING_WHERE = "next commit author"
+PENDING_COMMITTER_WHERE = "next commit committer"
+PENDING_WHERES = (PENDING_WHERE, PENDING_COMMITTER_WHERE)
 
 
 def _git_out(root: Path, *args: str) -> str:
@@ -29,10 +32,13 @@ def _git_out(root: Path, *args: str) -> str:
 
 
 def scan_range_identities(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
-    """Hits in the author and committer name and email of every commit in ``rev_range`` (raises on a git error via empty log)."""
+    """Hits in the author and committer name and email of every commit in ``rev_range`` (empty on git error/timeout)."""
     fmt = "%H%x1f%an%x1f%ae%x1f%cn%x1f%ce"
-    out = subprocess.run(["git", "log", f"--format={fmt}", rev_range], cwd=root, capture_output=True, text=True,
-                         encoding="utf-8", errors="replace", check=False)
+    try:
+        out = subprocess.run(["git", "log", f"--format={fmt}", rev_range], cwd=root, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
     if out.returncode != 0:
         return []
     pairs: list[tuple[str, str]] = []
@@ -63,7 +69,15 @@ def pending_identity(root: Path, env: dict[str, str] | None = None) -> tuple[str
     return name, email
 
 
+def pending_committer_identity(env: dict[str, str] | None = None) -> tuple[str, str]:
+    """Explicit ``(GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL)`` overrides from env (empty when unset)."""
+    environ = os.environ if env is None else env
+    return environ.get("GIT_COMMITTER_NAME", ""), environ.get("GIT_COMMITTER_EMAIL", "")
+
+
 def scan_pending_identity(root: Path, ruleset: RuleSet, env: dict[str, str] | None = None) -> list[Hit]:
     """Hits when the identity of the next commit matches a private term (generic path rules are not applied to it)."""
     private = RuleSet(tuple(r for r in ruleset.rules if r.private), ruleset.allows, ruleset.private_count)
-    return _dedupe(leak_guard.scan_lines([(PENDING_WHERE, v) for v in pending_identity(root, env) if v], private))
+    pairs = [(PENDING_WHERE, v) for v in pending_identity(root, env) if v]
+    pairs += [(PENDING_COMMITTER_WHERE, v) for v in pending_committer_identity(env) if v]
+    return _dedupe(leak_guard.scan_lines(pairs, private))

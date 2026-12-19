@@ -55,6 +55,19 @@ class LedgerIoTests(unittest.TestCase):
             pass
         self.assertFalse(lock.exists())
 
+    def test_ledger_lock_uses_monotonic_clock_only(self) -> None:
+        import ast
+        import inspect
+        import plan_state_io
+        tree = ast.parse(inspect.getsource(plan_state_io.ledger_lock))
+        attrs = {
+            f"{node.value.id}.{node.attr}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        }
+        self.assertIn("time.monotonic", attrs)
+        self.assertNotIn("time.time", attrs)
+
     def test_patch_keeps_concurrent_disk_changes(self) -> None:
         sp = self.dir / "state.json"
         save_json(sp, {"status": "in_progress", "followup_cids": [], "milestones": [{"index": 1, "commit_sha": "pending:a"}]})

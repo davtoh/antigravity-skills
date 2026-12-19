@@ -9,6 +9,7 @@ The kit holds leaking text, so it must live under the git-ignored ``.diagnostics
 * ``mailmap``: a draft for identity hits (``# Proper Name <proper@example.test> Old Name <old@address>``).
 * ``run.sh``: clones the branches into a temp dir, runs ``git filter-repo`` there, writes one ``format-patch``
   series per branch and one bundle into the kit, and records the clone in ``clone_path.txt``.
+* ``run_kit.py``: stdlib Python fallback for ``run.sh`` (usable on Windows hosts without POSIX ``sh``/``awk``/``mktemp``).
 * ``manifest.json``: shas, commit counts and tree of the old branches (the baseline ``--check-kit`` compares to).
 
 ``--check-kit <dir>`` (``leak_kit_check.py``) then verifies the rewritten clone. GitHub keeps old SHAs reachable
@@ -64,13 +65,48 @@ def collect(root: Path, rev_range: str, ruleset: RuleSet) -> Findings:
     return found
 
 
+def _head_branch(root: Path, tip_spec: str) -> str:
+    try:
+        return run_git(root, "symbolic-ref", "--short", "HEAD").strip()
+    except GitError:
+        raise GitError(f"HEAD is detached for range tip {tip_spec or 'HEAD'!r}; pass --branches B1,B2") from None
+
+
+def _default_branch_names(root: Path, tip_spec: str, tip: str, branches: str | None) -> list[str]:
+    explicit = [b.strip() for b in (branches or "").split(",") if b.strip()]
+    if explicit:
+        return explicit
+    if not tip_spec or tip_spec == "HEAD":
+        return [_head_branch(root, tip_spec)]
+    try:
+        run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{tip_spec}")
+        return [tip_spec]
+    except GitError:
+        pass
+    current = _head_branch(root, tip_spec)
+    if run_git(root, "rev-parse", "--verify", f"refs/heads/{current}").strip() == tip:
+        return [current]
+    raise GitError(f"range tip {tip_spec!r} is not a local branch; pass --branches B1,B2 or checkout that branch")
+
+
+def _reject_merges(root: Path, rev_range: str) -> None:
+    merges = run_git(root, "rev-list", "--merges", rev_range).split()
+    if merges:
+        sample = ", ".join(s[:12] for s in merges[:3])
+        raise GitError(
+            f"range {rev_range} contains {len(merges)} merge commit(s) ({sample}); "
+            "flat format-patch scrub kits require a linear history (rebase or pass a merge-free sub-range)"
+        )
+
+
 def resolve_stack(root: Path, rev_range: str, branches: str | None) -> dict:
     """Manifest core: base, tip and, per stacked branch, ``name``/``base``/``tip``/``count``/``tree``. Raises ``GitError``."""
     base_spec, sep, tip_spec = rev_range.partition("..")
     if not sep or tip_spec.startswith(".") or not base_spec:
         raise GitError("--rewrite-kit needs a two-dot range A..B")
+    _reject_merges(root, rev_range)
     base, tip = (run_git(root, "rev-parse", "--verify", s or "HEAD").strip() for s in (base_spec, tip_spec))
-    names = [b for b in (branches or "").split(",") if b] or [tip_spec or run_git(root, "symbolic-ref", "--short", "HEAD").strip()]
+    names = _default_branch_names(root, tip_spec, tip, branches)
     out, prev = [], base
     for name in names:
         head = run_git(root, "rev-parse", "--verify", f"refs/heads/{name}").strip()
@@ -89,7 +125,8 @@ def resolve_stack(root: Path, rev_range: str, branches: str | None) -> dict:
 def _replacements(found: Findings) -> str:
     head = ("# Draft for: git filter-repo --replace-text <this file> --replace-message <this file>\n"
             "# Uncomment each line and replace FILL_IN with a neutral placeholder (<host app>, /app/page, example.test).\n")
-    return head + "".join(f"#{lit}==>FILL_IN\n" for lit in found.literals)
+    ordered = sorted(found.literals, key=lambda lit: (-len(lit), lit))
+    return head + "".join(f"#{lit}==>FILL_IN\n" for lit in ordered)
 
 
 def _mailmap(found: Findings) -> str:
@@ -128,15 +165,20 @@ echo "Next: diagnose.py leak-scan --check-kit \\"$KIT\\""
 """
 
 
+def _run_py() -> str:
+    return (Path(__file__).resolve().parent / "leak_kit_runner.py").read_text(encoding="utf-8")
+
+
 def write_kit(root: Path, kit: Path, rev_range: str, branches: str | None, ruleset: RuleSet) -> tuple[Findings, dict]:
     manifest = resolve_stack(root, rev_range, branches)
     manifest.update(range=rev_range, net_clean=not leak_scan.scan_net(root, rev_range, ruleset))
     found = collect(root, rev_range, ruleset)
     kit.mkdir(parents=True, exist_ok=True)
     for rel, text in (("leaks.txt", _leaks(found)), ("replacements.txt", _replacements(found)), ("mailmap", _mailmap(found)),
-                      ("run.sh", _run_sh(manifest)), ("manifest.json", json.dumps(manifest, indent=2) + "\n")):
+                      ("run.sh", _run_sh(manifest)), ("run_kit.py", _run_py()), ("manifest.json", json.dumps(manifest, indent=2) + "\n")):
         (kit / rel).write_text(text, encoding="utf-8", newline="\n")
     (kit / "run.sh").chmod(0o755)
+    (kit / "run_kit.py").chmod(0o755)
     return found, manifest
 
 
@@ -166,6 +208,6 @@ def cmd_kit(args: argparse.Namespace) -> int:
         return 2
     print(f"[leak-scan] kit written to {kit}: {len(found.lines)} leaking line(s), {len(found.literals)} distinct match(es), "
           f"{len(found.identities)} identit(y/ies), {len(manifest['branches'])} branch(es).")
-    print("  1. Edit replacements.txt and mailmap (uncomment, fill in).  2. sh run.sh  3. leak-scan --check-kit <dir>")
+    print("  1. Edit replacements.txt and mailmap (uncomment, fill in).  2. sh run.sh (or python run_kit.py)  3. leak-scan --check-kit <dir>")
     print("  The kit holds leaking text: never commit it. GitHub keeps old SHAs reachable after a force-push until support purges them.")
     return 0

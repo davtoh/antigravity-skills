@@ -52,6 +52,8 @@ def run_git(root: Path, *args: str) -> str:
 
 def scan_net(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
     """Hits in the net diff of the range (a line a later commit removes is missed)."""
+    if ".." not in rev_range:
+        raise GitError(f"--net requires a range A..B (or A...B), not a single revision: {rev_range}")
     return leak_guard.scan_lines(added_lines(_git(root, *_DIFF, rev_range)), ruleset)
 
 
@@ -119,13 +121,23 @@ def scan_commit_diffs(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]
     return hits
 
 
+def _scan_added_paths(root: Path, ruleset: RuleSet, *diff_args: str) -> list[Hit]:
+    """Hits in tracked paths that are added, renamed, or copied in the given diff."""
+    paths = [p for p in _git(root, "diff", "--name-only", "-z", "--diff-filter=ARC", *diff_args).split("\0")
+             if p and not p.startswith(".diagnostics/")]
+    return [hit for rel in paths for hit in leak_guard.scan_path_name(rel, ruleset)]
+
+
 def _pending(root: Path, ruleset: RuleSet) -> list[Hit]:
     try:
         _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-        diff = _git(root, *_DIFF, "HEAD")
+        diff_args = ("HEAD",)
     except GitError:
-        diff = _git(root, *_DIFF, "--cached")
-    return leak_guard.scan_lines(added_lines(diff), ruleset) + scan_files(root, _ls(root, "--others", "--exclude-standard"), ruleset)
+        diff_args = ("--cached",)
+    diff = _git(root, *_DIFF, *diff_args)
+    return (_scan_added_paths(root, ruleset, *diff_args)
+            + leak_guard.scan_lines(added_lines(diff), ruleset)
+            + scan_files(root, _ls(root, "--others", "--exclude-standard"), ruleset))
 
 
 def run_scan(root: Path, args: Any, ruleset: RuleSet, message: str | None = None) -> tuple[str, list[Hit]]:
@@ -143,7 +155,9 @@ def run_scan(root: Path, args: Any, ruleset: RuleSet, message: str | None = None
         hits += scan_messages(root, args.range, ruleset)
         hits += leak_identity.scan_range_identities(root, args.range, ruleset)
     elif getattr(args, "staged", False):
-        mode, hits = "staged diff", leak_guard.scan_lines(added_lines(_git(root, *_DIFF, "--cached")), ruleset)
+        mode = "staged diff"
+        hits = (_scan_added_paths(root, ruleset, "--cached")
+                + leak_guard.scan_lines(added_lines(_git(root, *_DIFF, "--cached")), ruleset))
     elif getattr(args, "pending", False):
         mode = "pending changes"
         hits = _pending(root, ruleset) + leak_identity.scan_pending_identity(root, ruleset)
@@ -181,7 +195,7 @@ def _report(mode: str, hits: list[Hit], ruleset: RuleSet, as_json: bool) -> None
         print(f"  {hit.render()}")
     print("  Replace each with a neutral placeholder (<host app>, /app/page, example.test). Private terms are never "
           "printed: the rule names the entry in FRONTIER_PRIVATE_TERMS or .diagnostics/private_terms.txt.")
-    if any(h.where == leak_identity.PENDING_WHERE for h in hits):
+    if any(h.where in leak_identity.PENDING_WHERES for h in hits):
         print(f"  The next commit would carry a private identity. Fix: {leak_identity.FIX}")
 
 

@@ -75,6 +75,11 @@ def leak_refusal(block: str, ctx: dict[str, Any] | None) -> str:
     if res.returncode == 0:
         return ""
     detail = (res.stdout + res.stderr).strip()
+    if res.returncode != 1 or "Traceback (most recent call last):" in res.stderr:
+        return (
+            f"REFUSED (leak-scan tool error, exit {res.returncode}; scanner failed to run):\n"
+            f"{detail}\nFix the scanner error, then run `diagnose.py commit-hint`."
+        )
     return f"REFUSED (no commit message printed; client data must not reach a commit):\n{detail}\nFix them, then run `diagnose.py commit-hint`."
 
 

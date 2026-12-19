@@ -171,8 +171,11 @@ def leak_refusal(root: Path, message: str, as_json: bool) -> int:
     print(f"[commit-hint] REFUSED: {reason}; no commit message printed.")
     for hit in hits:
         print(f"  {hit.render()}")
-    print("  Replace them with neutral placeholders (<host app>, /app/page, example.test), then re-run commit-hint.")
-    if any(h.where == leak_identity.PENDING_WHERE for h in hits):
+    if error:
+        print("  Fix the leak-scan error above, then re-run commit-hint.")
+    else:
+        print("  Replace them with neutral placeholders (<host app>, /app/page, example.test), then re-run commit-hint.")
+    if any(h.where in leak_identity.PENDING_WHERES for h in hits):
         print(f"  The next commit would carry a private identity. Fix: {leak_identity.FIX}")
     return 3
 

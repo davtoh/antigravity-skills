@@ -43,11 +43,23 @@ def regress_step(root: Path, python_bin: str, base: str | None = None) -> list[l
     return [[python_bin, _DIAGNOSE, "regress-audit", "HEAD", *([base] if base else []), "--root", ".", "--no-tests", "--uncommitted"]]
 
 
+def _has_pending(root: Path) -> bool:
+    try:
+        res = subprocess.run(["git", "status", "--porcelain=v1"], cwd=str(root), capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", check=False, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return res.returncode == 0 and bool(res.stdout.strip())
+
+
 def leak_step(root: Path, python_bin: str) -> list[list[str]]:
-    """`leak-scan --all-files` over the tracked files; with no private list (GitHub) only the generic patterns apply."""
+    """`leak-scan --all-files` over tracked files, plus `--pending` when uncommitted changes exist."""
     if not (root / _DIAGNOSE).is_file():
         return []
-    return [[python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--all-files"]]
+    steps = [[python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--all-files"]]
+    if _has_pending(root):
+        steps.append([python_bin, _DIAGNOSE, "leak-scan", "--root", ".", "--pending"])
+    return steps
 
 
 def plan_drift_step(root: Path, python_bin: str) -> list[list[str]]:

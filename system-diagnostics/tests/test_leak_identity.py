@@ -9,8 +9,14 @@ from __future__ import annotations
 import argparse
 import io
 import os
+import sys
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest import mock
+
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
 from _regress_fixtures import RepoCase, commit, git, needs_git, write
 import commit_hint
@@ -63,6 +69,11 @@ class RangeIdentities(RepoCase):
         env = {leak_guard.ENV_VAR: f"{TERM},!{BAD_EMAIL}"}
         self.assertEqual(_scan(self.root, "--range", f"{self.base}..HEAD", env=env)[0], 0)
 
+    def test_scan_range_identities_guards_oserror(self) -> None:
+        rules = leak_guard.load_rules(self.root, ENV)
+        with mock.patch.object(leak_identity.subprocess, "run", side_effect=OSError("missing git")):
+            self.assertEqual(leak_identity.scan_range_identities(self.root, f"{self.base}..HEAD", rules), [])
+
 
 @needs_git
 class PendingIdentity(RepoCase):
@@ -85,6 +96,14 @@ class PendingIdentity(RepoCase):
         git(self.root, "config", "user.email", BAD_EMAIL)
         env = {leak_guard.ENV_VAR: f"{TERM},!{BAD_EMAIL}"}
         self.assertEqual(_scan(self.root, "--pending", env=env)[0], 0)
+
+    def test_committer_env_with_a_term_is_refused(self) -> None:
+        with mock.patch.dict(os.environ, {**ENV, "GIT_COMMITTER_EMAIL": BAD_EMAIL}):
+            code, out = _scan(self.root, "--pending", env={**ENV, "GIT_COMMITTER_EMAIL": BAD_EMAIL})
+        self.assertEqual(code, 1)
+        self.assertIn("next commit committer  rule FRONTIER_PRIVATE_TERMS#1", out)
+        self.assertIn("git config user.email", out)
+        self.assertNotIn(TERM, out)
 
     def test_commit_hint_refuses_before_the_commit(self) -> None:
         git(self.root, "config", "user.email", BAD_EMAIL)

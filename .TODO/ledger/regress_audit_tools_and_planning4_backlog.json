@@ -1,0 +1,31 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning4_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 95,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_commit_hint.build_commit_suggestion uses .replace('_plan', '') instead of .removesuffix('_plan')"
+      ],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "diagnose_ci": 5,
+        "diagnose_scan": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Root causes matched the backlog cleanly; leak_kit_runner.py extracted as a real lintable stdlib module; all 56 verifier tests, 44 direct tests, 54 legacy tests, and static audit passed and DEF-MIXED-a81d62 resolved"
+      ],
+      "went_wrong": [
+        "Better: Use removesuffix('_plan') in plan_commit_hint.build_commit_suggestion so slugs containing '_planning' do not get mangled"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning4_backlog"
+}

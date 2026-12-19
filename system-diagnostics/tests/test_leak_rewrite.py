@@ -10,11 +10,17 @@ from __future__ import annotations
 import argparse
 import io
 import os
+import py_compile
 import shutil
 import subprocess
+import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock, skipUnless
+
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
 from _regress_fixtures import RepoCase, commit, git, needs_git, write
 import leak_guard
@@ -80,7 +86,26 @@ class Stack(RepoCase):
         self.assertIn(f"#{TERM}==>FILL_IN", (self.kit / "replacements.txt").read_text(encoding="utf-8"))
         self.assertIn(f"# Proper Name <proper@example.test> {TERM} Person <z@example.test>", (self.kit / "mailmap").read_text(encoding="utf-8"))
         self.assertTrue(os.access(self.kit / "run.sh", os.X_OK))
+        self.assertTrue((self.kit / "run_kit.py").is_file())
+        py_compile.compile(str(self.kit / "run_kit.py"), doraise=True)
         self.assertIn("never commit it", out)
+
+    def test_head_tip_without_branches_resolves_current_branch(self) -> None:
+        code, out = self._cmd("--range", "main..HEAD", "--rewrite-kit", str(self.kit))
+        self.assertEqual(code, 0, out)
+        manifest = leak_rewrite.leak_kit_check.load_manifest(self.kit)
+        self.assertEqual([b["name"] for b in manifest["branches"]], ["feat-c"])
+
+    def test_merge_commit_in_range_is_refused(self) -> None:
+        git(self.root, "checkout", "-q", "-b", "side", "main")
+        write(self.root, "side.md", "side\n")
+        commit(self.root, "side work")
+        git(self.root, "checkout", "-q", "feat-c")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+        code, out = self._cmd("--range", "main..HEAD", "--rewrite-kit", str(self.kit))
+        self.assertEqual(code, 2)
+        self.assertIn("merge commit", out)
+        self.assertFalse(self.kit.exists())
 
     def test_first_commit_of_each_leak_is_recorded(self) -> None:
         self._kit()
@@ -138,3 +163,8 @@ class Helpers(RepoCase):
 
     def test_patch_dir_flattens_slashes(self) -> None:
         self.assertEqual(leak_rewrite.leak_kit_check.patch_dir("feature/x y"), "feature__x__y")
+
+    def test_replacements_are_sorted_longest_first(self) -> None:
+        found = leak_rewrite.Findings(literals={"zor": ("r1", "a"), "zorblax": ("r2", "a"), "zorbla": ("r3", "a")})
+        lines = [ln for ln in leak_rewrite._replacements(found).splitlines() if ln.startswith("#") and "==>" in ln]
+        self.assertEqual(lines, ["#zorblax==>FILL_IN", "#zorbla==>FILL_IN", "#zor==>FILL_IN"])
