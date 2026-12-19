@@ -18,13 +18,21 @@ from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, prin
 def export_after_command(root: Path, args: argparse.Namespace) -> None:
     """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
     cmd = getattr(args, "subcommand", None)
-    if cmd not in ("init", "advance", "retrospective", "spike", "digest", "retro-history"):
+    if cmd not in ("init", "advance", "retrospective", "spike", "digest", "retro-history", "plan-doctor", "reconcile"):
         return
     if cmd == "spike" and getattr(args, "spike_action", None) not in ("init", "verdict", "promote"):
         return
     if cmd == "retro-history" and getattr(args, "retro_action", None) not in ("record", "corrective", "close"):
         return
+    if cmd == "plan-doctor" and not (getattr(args, "undo", None) or (getattr(args, "fix", None) and not getattr(args, "check", None))):
+        return
+    if cmd == "reconcile" and not getattr(args, "apply", False):
+        return
     try:
+        if cmd in ("plan-doctor", "reconcile"):
+            from plan_ledger_export import refresh_all
+            refresh_all(root)
+            return
         from plan_ledger_export import export_plan
         from plan_parser import slugify
         from plan_shared_results import export_global

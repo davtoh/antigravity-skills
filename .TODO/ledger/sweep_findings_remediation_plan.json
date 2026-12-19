@@ -1,0 +1,36 @@
+{
+  "retrospectives": {
+    "sweep_findings_remediation_plan#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When splitting a parent plan or continuing from a monorepo parent directory (config/), confirm whether .frontier/ exists in both parent and git repo root (skills/) before running verify/advance."
+      ],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "plan_engine next/status warns about missing target paths when run from parent directory config/ instead of skills/; detect duplicate .frontier/ entries if present."
+      ],
+      "steps": 15,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "ruff and mypy are not installed in C:\\Python315\\python.exe, so static_auditor skipped typecheck stages locally."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 5,
+        "overall": 4.5,
+        "token_efficiency": 5,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Root-caused all three CLI/ledger bugs in one read pass; 70 tests passed immediately and plan_engine verify passed 45/45."
+      ],
+      "went_wrong": [
+        "Initial diagnose.py audit flagged class_budget_overrun on test_static_auditor.py (21>12) and test_audit_brief.py (13>12); workspace root config/ also had a duplicate .frontier ledger entry for this plan. | Better: Check class method counts during pre-flight audit on test files too, and pass --root matching the git repo root (skills/) when running plan_engine from a parent workspace."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "sweep_findings_remediation_plan"
+}

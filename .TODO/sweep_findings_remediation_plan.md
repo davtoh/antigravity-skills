@@ -25,18 +25,18 @@ Not all 7 findings carry equal risk. They split into three buckets:
 
 ## Milestone 1: CLI & Ledger Runtime Fixes
 
-- [ ] **system-diagnostics/scripts/static_auditor.py**: Fix `--no-typecheck` no-op bug by defaulting `typecheck` to `None` (`set_defaults(typecheck=None)`), computing `do_all = not (callable_smoke or smells or typecheck is True or only)` and `tc_on = (do_all and typecheck is not False) or typecheck is True or only in ("ruff", "mypy")`, and updating `--no-typecheck` help text to remove false `(default)`.
-- [ ] **system-diagnostics/tests/test_static_auditor.py**: Add unit test verifying `diagnose.py audit --no-typecheck` skips `run_static_typecheckers` while default `diagnose.py audit` runs it.
-- [ ] **system-diagnostics/scripts/brief.py**: When `--compact` is combined with `--json`, emit structured JSON (`{"compact": text}`) instead of silently ignoring `--json`.
-- [ ] **system-diagnostics/tests/test_audit_brief.py**: Add unit test verifying `brief --compact --json` emits valid JSON containing the compact digest.
-- [ ] **frontier-architect/scripts/plan_cli_helpers.py**: Extend `export_after_command()` to also call `plan_ledger_export.refresh_all(root)` after `plan-doctor --fix`/`--undo` and `reconcile --apply` so `.TODO/ledger/` does not drift.
-- [ ] **frontier-architect/tests/test_plan_ledger_export.py**: Add unit test verifying `plan-doctor --fix` triggers portable ledger re-export.
+- [x] **system-diagnostics/scripts/static_auditor.py**: Fix `--no-typecheck` no-op bug by defaulting `typecheck` to `None` (`set_defaults(typecheck=None)`), computing `do_all = not (callable_smoke or smells or typecheck is True or only)` and `tc_on = (do_all and typecheck is not False) or typecheck is True or only in ("ruff", "mypy")`, and updating `--no-typecheck` help text to remove false `(default)`.
+- [x] **system-diagnostics/tests/test_static_auditor.py**: Add unit test verifying `diagnose.py audit --no-typecheck` skips `run_static_typecheckers` while default `diagnose.py audit` runs it.
+- [x] **system-diagnostics/scripts/brief.py**: When `--compact` is combined with `--json`, emit structured JSON (`{"compact": text}`) instead of silently ignoring `--json`.
+- [x] **system-diagnostics/tests/test_audit_brief.py**: Add unit test verifying `brief --compact --json` emits valid JSON containing the compact digest.
+- [x] **frontier-architect/scripts/plan_cli_helpers.py**: Extend `export_after_command()` to also call `plan_ledger_export.refresh_all(root)` after `plan-doctor --fix`/`--undo` and `reconcile --apply` so `.TODO/ledger/` does not drift.
+- [x] **frontier-architect/tests/test_plan_ledger_export.py**: Add unit test verifying `plan-doctor --fix` triggers portable ledger re-export.
 
 Verifier: `python system-diagnostics/scripts/diagnose.py tests system-diagnostics/tests/test_static_auditor.py system-diagnostics/tests/test_audit_brief.py frontier-architect/tests/test_plan_ledger_export.py`
 
 ---
 
-## Milestone 2: Doc, Cross-Reference & Architecture Sync *(Deferred to Next Turn / Milestone)*
+## Milestone 2: Doc, Cross-Reference & Architecture Sync *(Active)*
 
 - [ ] **frontier-architect/references/cli-cheatsheet.md**: Fix broken anchor `./claude-adapter.md#python-interpreter-py` -> `./claude-adapter.md#python-interpreter-and-script-paths` (L5).
 - [ ] **frontier-architect/references/retrospective-recipe.md**: Update Step 2.7 regress-audit nudge (L30) so it matches both monorepo `skills/` paths and standalone root-level skill directories (`*/SKILL.md`, `*/scripts/`, `*/references/`).

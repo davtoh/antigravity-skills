@@ -185,6 +185,10 @@ class TestStaticAuditor(unittest.TestCase):
             code = static_auditor.cmd_audit(tmp, "python", args)
             self.assertEqual(code, 1)
 
+
+class TestStaticAuditorCliAndBudgets(unittest.TestCase):
+    """Test multi-path CLI behavior, modularity budgets, and edge-case skips."""
+
     def test_diagnose_audit_accepts_multiple_paths(self) -> None:
         import diagnose
 
@@ -322,6 +326,19 @@ class TestStaticAuditor(unittest.TestCase):
                 for call in mock_run.call_args_list:
                     self.assertEqual(Path(call.kwargs["cwd"]), root)
                     self.assertEqual(call.kwargs["env"].get("PYTHONSAFEPATH"), "1")
+
+    def test_no_typecheck_skips_typecheckers_while_default_runs_them(self) -> None:
+        import argparse
+        parser = argparse.ArgumentParser()
+        static_auditor.register_parser(parser.add_subparsers(dest="cmd"))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            f = Path(tmpdir) / "clean.py"
+            f.write_text("x = 1\n", encoding="utf-8")
+            with patch.object(static_auditor, "run_static_typecheckers", return_value=(0, [])) as mock_tc:
+                static_auditor.run_audit_report(f, "python", parser.parse_args(["audit", "--no-typecheck"]))
+                mock_tc.assert_not_called()
+                static_auditor.run_audit_report(f, "python", parser.parse_args(["audit"]))
+                mock_tc.assert_called_once()
 
 
 if __name__ == "__main__":

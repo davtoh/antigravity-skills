@@ -146,6 +146,27 @@ class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
         self.assertEqual(rc, 0)
         self.assertFalse((self.root / ".TODO" / "ledger" / "b.json").exists())
 
+    def test_plan_doctor_fix_undo_and_reconcile_apply_refresh_ledger(self) -> None:
+        from types import SimpleNamespace
+        from unittest import mock
+        import plan_cli_helpers  # noqa: E402
+        import plan_engine  # noqa: E402
+        (self.root / ".TODO").mkdir(exist_ok=True)
+        (self.root / ".TODO" / "p.md").write_text("# P\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
+        with mock.patch.object(le, "refresh_all") as mock_refresh, contextlib.redirect_stdout(io.StringIO()):
+            plan_engine.main(["plan-doctor"], root=self.root)
+            plan_engine.main(["plan-doctor", "--check", "header-sync"], root=self.root)
+            plan_engine.main(["reconcile"], root=self.root)
+            mock_refresh.assert_not_called()
+            self.assertEqual(plan_engine.main(["plan-doctor", "--fix", "header-sync"], root=self.root), 0)
+            mock_refresh.assert_called_once_with(self.root)
+            mock_refresh.reset_mock()
+            plan_cli_helpers.export_after_command(self.root, SimpleNamespace(subcommand="plan-doctor", undo="latest", fix=None, check=None))
+            mock_refresh.assert_called_once_with(self.root)
+            mock_refresh.reset_mock()
+            self.assertEqual(plan_engine.main(["reconcile", "--apply"], root=self.root), 0)
+            mock_refresh.assert_called_once_with(self.root)
+
 
 if __name__ == "__main__":
     unittest.main()

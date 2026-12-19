@@ -74,6 +74,13 @@ class AuditBriefTests(unittest.TestCase):
         self.assertIn("DEFECTS_FOUND", sec["reason"])
         self.assertIn("typecheck failure", sec["reason"])
 
+
+class BriefCompactTests(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.ws = Path(self._td.name).resolve()
+
     def test_compact_under_cap_and_handles_empty_workspace(self):
         text = brief_compact.build(self.ws)
         self.assertLessEqual(len(text.encode()), brief_compact.MAX_BYTES)
@@ -86,6 +93,22 @@ class AuditBriefTests(unittest.TestCase):
         sub = argparse.ArgumentParser().add_subparsers()
         brief.register_parser(sub)
         self.assertTrue(sub.choices["brief"].parse_args(["--compact"]).compact)
+
+    def test_compact_with_json_emits_structured_json(self):
+        import argparse
+        import io
+        from contextlib import redirect_stdout
+        sub = argparse.ArgumentParser().add_subparsers()
+        brief.register_parser(sub)
+        args = sub.choices["brief"].parse_args(["--path", str(self.ws), "--compact", "--json"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = brief.cmd_brief(args)
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertIn("compact", payload)
+        self.assertIsInstance(payload["compact"], str)
+        self.assertIn("plan:", payload["compact"])
 
 
 if __name__ == "__main__":

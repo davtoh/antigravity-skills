@@ -245,8 +245,9 @@ def _smells_stage(target: Path) -> list[dict[str, Any]]:
 def run_audit_report(target: Path, py_bin: str, args: Any) -> tuple[int, dict[str, Any], int | None]:
     """Run static audit checks for one target and return `(exit_code, report_dict, line_count)`."""
     only = getattr(args, "only", None) if isinstance(getattr(args, "only", None), str) else None
-    do_all = not (getattr(args, "callable_smoke", False) or getattr(args, "smells", False) or getattr(args, "typecheck", False) or only)
-    tc_on = do_all or getattr(args, "typecheck", False) or only in ("ruff", "mypy")
+    typecheck = getattr(args, "typecheck", None)
+    do_all = not (getattr(args, "callable_smoke", False) or getattr(args, "smells", False) or typecheck is True or only)
+    tc_on = (do_all and typecheck is not False) or typecheck is True or only in ("ruff", "mypy")
     smells_on = do_all or getattr(args, "smells", False) or only == "smells"
     results: dict[str, Any] = {"target": str(target), "issues": [], "typecheck_logs": [], "status": "PASS"}
     line_cnt = len(target.read_text(encoding="utf-8", errors="replace").splitlines()) if target.is_file() else None
@@ -290,7 +291,8 @@ def register_parser(subparsers: Any) -> Any:
     p_aud = subparsers.add_parser("audit", help="Static quality, defect, typecheck and code smell audit")
     p_aud.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Root directory or file(s) to audit")
     p_aud.add_argument("--typecheck", action="store_true", help="Run virtualenv typecheckers (ruff/mypy)")
-    p_aud.add_argument("--no-typecheck", action="store_false", dest="typecheck", help="Skip typecheckers (default)")
+    p_aud.add_argument("--no-typecheck", action="store_false", dest="typecheck", help="Skip typecheckers")
+    p_aud.set_defaults(typecheck=None)
     p_aud.add_argument("--smells", action="store_true", help="Scan for platform import smells")
     p_aud.add_argument("--callable-smoke", action="store_true", help="Run callable signature and constructor smoke checks")
     p_aud.add_argument("--only", choices=("smells", "ruff", "mypy"), default=None, help="Run a single stage only")
