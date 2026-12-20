@@ -1,0 +1,30 @@
+{
+  "retrospectives": {
+    "standalone_pending_handoff_compiler_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [
+        "Add compile-pending eval entry to frontier-architect/evals/evals.json to clear RA-UNCOVERED-MODE-e3bcff"
+      ],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 78,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Dry-run on live repo caught missing plan-slug prefix on retro integrity warnings and Checks caught eval-parity and stale ARCHITECTURE.md before commit"
+      ],
+      "went_wrong": [
+        "Initial test asserted .TODO/ledger/<slug> dir instead of state.json; plan_pending_compiler.py started at 290L (>280L plan target) and test helper was 62L | Better: Check export_plan contract before asserting ledger export paths and keep test seed helpers <=40L from the start"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "standalone_pending_handoff_compiler_plan"
+}

@@ -80,3 +80,17 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
     target = scaffold_rel or f".frontier/plans/{slug}/LEARNING_SCAFFOLD.md"
     print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
     print("- **Commit Reminder (MANDATORY if files changed)**: Paste the `Suggested Commit` `git commit -m ...` block from `plan_engine.py advance` (or `diagnose.py commit-hint`) verbatim into your closing reply; never run `git commit` before `advance` or without user consent.")
+
+
+def register_compile_pending_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
+    """Register the ``compile-pending`` subcommand delegating to ``plan_pending_compiler``."""
+    p = sub.add_parser(
+        "compile-pending",
+        parents=[root_parent],
+        help="Compile gitignored local pending state into a portable Git-tracked .TODO/ backlog plan",
+    )
+    p.add_argument("--write", action="store_true", help="Write the compiled backlog markdown file under .TODO/")
+    p.add_argument("--init", action="store_true", help="Initialize and export the written backlog plan ledger (requires --write)")
+    p.add_argument("--slug", default=None, help="Output plan slug under .TODO/<slug>.md (default: pending_handoff_<YYYYMMDD>)")
+    p.add_argument("--exclude-defect", nargs="+", action="extend", default=[], help="DEFECT-* ID(s) to exclude from active checkboxes")
+    p.add_argument("--json", action="store_true", help="Output structured JSON summary")

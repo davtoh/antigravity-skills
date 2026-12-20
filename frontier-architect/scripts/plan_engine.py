@@ -40,6 +40,8 @@ from plan_observations import find_unresolved_observations
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
 from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
+from plan_cli_retro import register_compile_pending_parser
+from plan_pending_compiler import cmd_compile_pending
 from plan_status import cmd_plan_status, register_plan_status_parser
 from retro_history import cmd_retro_history, register_retro_history_parser
 from spike_engine import cmd_spike, register_spike_parser
@@ -294,7 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--milestone", type=int, default=None, help="Milestone to verify (default: the active one)")
     p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
     register_digest_parser(sub, plan_parent)
-    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser):
+    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser, register_compile_pending_parser):
         register(sub, root_parent)
     return parser
 
@@ -318,7 +320,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     handlers = {
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
         "retrospective": cmd_retrospective, "lookup": cmd_lookup, "verify": cmd_verify,
-        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor, "retro-history": cmd_retro_history, "spike": cmd_spike,
+        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor, "retro-history": cmd_retro_history, "spike": cmd_spike, "compile-pending": cmd_compile_pending,
     }
     handler = handlers.get(cmd)
     if not handler:
