@@ -879,7 +879,15 @@
     "commit-subject-lists-files": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Stripped changed filenames in plan_commit_hint.build_commit_suggestion when changed_files is passed or >=2 filename tokens appear (M2 a17ff04)",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-16",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -909,7 +917,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "regressed",
+      "status": "monitoring",
       "tag": "commit-subject-lists-files"
     },
     "commit-verification-failed": {
@@ -1183,6 +1191,13 @@
             "frontier-architect/scripts/plan_telemetry.py"
           ],
           "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        },
+        {
+          "action": "Tightened dedupe_near_identical with containment and code-phrase checks (preserving distinct IDs) and refreshed .frontier/LEARN_QUEUE.md",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
         }
       ],
       "first_seen": "2026-12-19",
@@ -1390,7 +1405,15 @@
     "lost-agent-proposals": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Added transcript_proposals.py, plan_proposals.py, and mandatory Unadopted Agent Proposals section in retrospective-recipe.md (M1 4f871a2)",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-20",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -1402,7 +1425,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "lost-agent-proposals"
     },
     "masked-failure-false-positive": {
@@ -1611,7 +1634,15 @@
     "parent-cwd-tooling-friction": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Hardened CWD detection in plan_state.py for parent-dir invocations (M2 a17ff04)",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-20",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -1623,7 +1654,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "parent-cwd-tooling-friction"
     },
     "piped-verifier": {
@@ -2134,7 +2165,15 @@
     "scanner-false-positive": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Extracted clock_domain_rules.py to exempt independent wall-clock epoch serialization alongside monotonic math and exempted template-builder exec() in tests/test_*.py (0 active defects on diagnose.py scan)",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-16",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -2164,7 +2203,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "regressed",
+      "status": "monitoring",
       "tag": "scanner-false-positive"
     },
     "shell-file-write-denied": {
@@ -2409,7 +2448,15 @@
     "venv-py-sh-mismatch": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Hardened py.sh virtualenv parity resolution (M2 a17ff04)",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
+        }
+      ],
       "first_seen": "2026-12-20",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -2421,7 +2468,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "venv-py-sh-mismatch"
     },
     "verify-timeout-orphan-run": {
@@ -2434,6 +2481,13 @@
           "date": "2026-12-19",
           "files": [],
           "scope": "retro_5sess_tp4_1219"
+        },
+        {
+          "action": "Replaced misleading 'about 10 s' Checks estimate in plan_checks.py with '10 s to 3 min' and resolved stale trace TRC-001",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": ""
         }
       ],
       "first_seen": "2026-12-19",

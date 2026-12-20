@@ -100,11 +100,12 @@ python "<skill_dir>/scripts/diagnose.py" observations install --path . --write
 | :--- | :--- | :--- |
 | Auto-detect & dry-run preview | `--path .` | `diagnose.py observations install --path .` |
 | Apply auto-detected bridge | `--write` | `diagnose.py observations install --path . --write` |
+| Self-contained vendored runtime | `--vendor --write` | `diagnose.py observations install --path . --vendor --write` |
 | Override framework & target dir | `--framework`, `--dest` | `diagnose.py observations install --path . --framework django --dest myproject --write` |
 | Machine-readable install plan | `--json` | `diagnose.py observations install --path . --json` |
 | Scaffold directly via `traces` | `--scaffold`, `--with-observations` | `diagnose.py traces --scaffold fastapi --dest services --with-observations` |
 
-`observations install` supports `--framework auto|django|fastapi|flask|generic`, warns if `.gitignore` is missing `.diagnostics/` (never modifies `.gitignore` silently), and refuses to overwrite an existing `diagnostic_bridge.py` without `--force`. Generated adapters enforce loopback-gated reads capped at `65537` bytes (64 KB + 1) by default and `8 * 1024 * 1024 + 1` bytes (8 MiB + 1) for `POST /observations/{id}/screenshot`.
+`observations install` supports `--framework auto|django|fastapi|flask|generic`, warns if `.gitignore` is missing `.diagnostics/` (never modifies `.gitignore` silently), and refuses to overwrite an existing `diagnostic_bridge.py` (or `_diagnostics_vendor/` with `--vendor`) without `--force`. Passing `--vendor` copies the stdlib-only `observation_*.py` runtime closure and `hud_*.js` assets into `<dest_pkg>/_diagnostics_vendor/{scripts,assets}/` with a provenance `README.md`; the bridge checks `SYSTEM_DIAGNOSTICS_DIR` and external skill installs first and falls back to `_diagnostics_vendor/` only when none is found. Generated adapters enforce loopback-gated reads capped at `65537` bytes (64 KB + 1) by default and `8 * 1024 * 1024 + 1` bytes (8 MiB + 1) for `POST /observations/{id}/screenshot`.
 
 **FastAPI** (`flask` calls `register_observation_routes(app)` the same way; `generic` exposes `handle_diagnostics_request(method, rel_path, query, headers, client_host, body)` for any router):
 
@@ -129,6 +130,9 @@ application = wrap_wsgi_application(application)
 from myproject.diagnostic_bridge import get_diagnostics_urlpatterns
 urlpatterns = [*get_diagnostics_urlpatterns(), *urlpatterns]
 ```
+
+- **CMS / Redirect middleware ordering**: When a host uses redirect middlewares (such as Wagtail `RedirectMiddleware`), place a safe diagnostics redirect guard ahead of them so `/api/diagnostics/*` requests are never rewritten or intercepted by CMS redirect rules.
+- **Logging configuration**: Avoid `LOGGING["disable_existing_loggers"] = True` in Django settings so one-time missing-engine warnings propagate instead of being silenced at startup.
 
 Then enable `FRONTIER_DEBUG_OBSERVATIONS=1`, add `.diagnostics/` to `.gitignore`, and run `diagnose.py observations verify-connector --url http://127.0.0.1:8000`.
 

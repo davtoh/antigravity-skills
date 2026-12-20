@@ -8,8 +8,10 @@ from typing import Any
 
 try:
     import connector_scaffolder as scaffolder
+    import observation_vendor as vendor_mod
 except ImportError:  # pragma: no cover - package-style import
     from . import connector_scaffolder as scaffolder
+    from . import observation_vendor as vendor_mod
 
 ACTIONS = ["install"]
 FRAMEWORKS = ("auto", "django", "fastapi", "flask", "generic")
@@ -35,6 +37,7 @@ def add_flags(p: Any) -> None:
     p.add_argument("--framework", choices=FRAMEWORKS, default="auto", help="install: target framework (default: auto)")
     p.add_argument("--dest", default=None, help="install: relative destination directory for diagnostic_bridge.py")
     p.add_argument("--write", action="store_true", help="install: write diagnostic_bridge.py (default: dry-run preview)")
+    p.add_argument("--vendor", action="store_true", help="install: vendor stdlib observation_*.py runtime and hud_*.js into <dest>/_diagnostics_vendor/")
     p.add_argument("--force", action="store_true", help="install: overwrite an existing diagnostic_bridge.py")
 
 
@@ -142,13 +145,17 @@ def _normalize_dest(raw_dest: str) -> str:
     return "/".join(parts)
 
 
-def build_install_plan(ws: Path, framework: str = "auto", dest: str | None = None, url: str | None = None) -> dict[str, Any]:
+def build_install_plan(
+    ws: Path, framework: str = "auto", dest: str | None = None, url: str | None = None, vendor: bool = False,
+) -> dict[str, Any]:
     """Build a non-destructive install plan for the observation connector."""
     detected = detect_framework(ws)
     resolved_fw = detected["framework"] if framework == "auto" else framework
     dest_dir = _normalize_dest(dest) if dest else (detected["suggested_dest"] if framework == "auto" else "services")
     target_rel = f"{dest_dir}/diagnostic_bridge.py"
     target_exists = (ws / dest_dir / "diagnostic_bridge.py").exists()
+    vendor_rel = f"{dest_dir}/{vendor_mod.VENDOR_DIR_NAME}"
+    vendor_exists = (ws / dest_dir / vendor_mod.VENDOR_DIR_NAME).exists()
     gitignore = check_gitignore(ws)
     warnings: list[str] = []
     if framework == "auto" and resolved_fw == "generic":
@@ -158,15 +165,24 @@ def build_install_plan(ws: Path, framework: str = "auto", dest: str | None = Non
         warnings.append(f"{why}; add `.diagnostics/` to .gitignore so local observations/screenshots stay untracked.")
     if target_exists:
         warnings.append(f"{target_rel} already exists; pass --force with --write to overwrite.")
+    if vendor and vendor_exists:
+        warnings.append(f"{vendor_rel}/ already exists; pass --force with --write to replace.")
     verify_url = (url or "http://127.0.0.1:8000").rstrip("/")
-    return {
+    plan: dict[str, Any] = {
         "workspace": str(ws), "framework": resolved_fw, "detected": detected,
         "dest": dest_dir, "target_file": target_rel, "target_exists": target_exists,
+        "vendor": vendor, "vendor_dir": vendor_rel if vendor else None, "vendor_exists": vendor_exists,
         "gitignore": gitignore,
         "setup_lines": scaffolder.format_setup_instructions(resolved_fw, dest=dest_dir, with_observations=True),
         "verify_command": f"diagnose.py observations verify-connector --url {verify_url}",
         "warnings": warnings, "mode": "dry-run", "written": False,
     }
+    if vendor:
+        plan["vendored_counts"] = {
+            "scripts": len(vendor_mod.collect_runtime_modules()),
+            "assets": len(vendor_mod.collect_hud_assets()),
+        }
+    return plan
 
 
 def _print_plan(plan: dict[str, Any]) -> None:
@@ -176,8 +192,12 @@ def _print_plan(plan: dict[str, Any]) -> None:
     if det["evidence"]:
         print(f"  Detected from: {', '.join(det['evidence'])}")
     print(f"  Target: {plan['target_file']}" + (" (already exists)" if plan["target_exists"] and not plan["written"] else ""))
+    if plan.get("vendor") and plan.get("vendor_dir"):
+        vc = plan.get("vendored_counts") or {}
+        print(f"  Vendor: {plan['vendor_dir']}/ ({vc.get('scripts', 0)} scripts, {vc.get('assets', 0)} assets, README.md)")
     if not plan["written"]:
-        print(f"  Apply:  diagnose.py observations install --framework {plan['framework']} --dest {plan['dest']} --write")
+        vflag = " --vendor" if plan.get("vendor") else ""
+        print(f"  Apply:  diagnose.py observations install --framework {plan['framework']} --dest {plan['dest']}{vflag} --write")
     print("")
     print("\n".join(plan["setup_lines"]))
     print("")
@@ -190,20 +210,28 @@ def _install(ws: Path, a: Any) -> int:
     if not ws.is_dir():
         print(f"[diagnose observations install] Error: workspace '{ws}' does not exist", flush=True)
         return 2
+    vendor = bool(getattr(a, "vendor", False))
     try:
-        plan = build_install_plan(ws, framework=getattr(a, "framework", "auto") or "auto", dest=getattr(a, "dest", None), url=getattr(a, "url", None))
+        plan = build_install_plan(
+            ws, framework=getattr(a, "framework", "auto") or "auto",
+            dest=getattr(a, "dest", None), url=getattr(a, "url", None), vendor=vendor,
+        )
     except ValueError as exc:
         print(f"[diagnose observations install] Error: {exc}", flush=True)
         return 2
     if getattr(a, "write", False):
-        if plan["target_exists"] and not getattr(a, "force", False):
-            plan["error"] = f"{plan['target_file']} already exists; refusing to overwrite without --force"
+        if (plan["target_exists"] or (vendor and plan["vendor_exists"])) and not getattr(a, "force", False):
+            which = plan["target_file"] if plan["target_exists"] else f"{plan['vendor_dir']}/"
+            plan["error"] = f"{which} already exists; refusing to overwrite without --force"
             if a.json:
                 print(json.dumps(plan, indent=2))
             else:
                 print(f"[diagnose observations install] Error: {plan['error']}", flush=True)
             return 1
         scaffolder.scaffold_connector(ws, framework=plan["framework"], dest_dir=plan["dest"], with_observations=True)
+        if vendor:
+            plan["vendored"] = vendor_mod.vendor_runtime(ws, dest_dir=plan["dest"], framework=plan["framework"])
+            plan["vendored_counts"] = {"scripts": len(plan["vendored"]["scripts"]), "assets": len(plan["vendored"]["assets"])}
         plan["mode"] = "write"
         plan["written"] = True
         plan["warnings"] = [w for w in plan["warnings"] if "already exists" not in w]

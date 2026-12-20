@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-20] feat: Retro tooling backlog: vendor install, scanner precision, and queue hygiene
+- **Type**: feat
+- **Summary**: Added --vendor connector install with external-first fallback, extracted clock_domain_rules.py, exempted template test exec(), refined LEARN_QUEUE dedup, updated plan_checks timing estimate, and resolved TRC-001.
+- **Files** (18):
+  - `.TODO/ledger/_global.json`
+  - `.TODO/ledger/retro_16sess_1220_tooling_backlog.json`
+  - `.TODO/retro_16sess_1220_tooling_backlog.md`
+  - `ARCHITECTURE.md`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `frontier-architect/scripts/plan_checks.py`
+  - `frontier-architect/scripts/plan_proposals.py`
+  - `frontier-architect/tests/test_plan_queue_dedup.py`
+  - ... (+10 more)
+- **Verification**: diagnose.py ci --root . --fast (exit 0)
+
 ## [2026-12-20] feat: Add Django connector adapter, 8 MiB screenshot cap, and observations install UX
 - **Type**: feat
 - **Summary**: Added first-class Django observation adapter (@csrf_exempt, loopback-gated reads, no trailing slash), route-aware 8 MiB (+1) screenshot body cap, guided diagnose.py observations install with framework auto-detection, and synced contract/workflow docs.

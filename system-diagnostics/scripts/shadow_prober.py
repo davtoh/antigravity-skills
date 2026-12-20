@@ -36,6 +36,21 @@ except ImportError:
 
 SKIP_ARITY_DECORATORS = frozenset({"property", "setter", "deleter", "overload", "abstractmethod"})
 TIMING_MODULE_RE = re.compile(r"(?:worker|scheduler|timing|capture|replay|heartbeat|watchdog)", re.IGNORECASE)
+_TEST_FILE_RE = re.compile(r"(?:^|/)tests/test_[^/]+\.py$")
+_TEMPLATE_HELPER_RE = re.compile(r"(?:_block|_template|^compile)$", re.IGNORECASE)
+
+
+def _is_test_template_exec(rel_path: str, node: ast.Call) -> bool:
+    """Exempt `exec()` of in-repo template builders inside `tests/test_*.py` unit tests."""
+    if not (isinstance(node.func, ast.Name) and node.func.id == "exec" and node.args):
+        return False
+    if not _TEST_FILE_RE.search(rel_path.replace("\\", "/")):
+        return False
+    arg0 = node.args[0]
+    if isinstance(arg0, ast.Call):
+        callee = arg0.func.attr if isinstance(arg0.func, ast.Attribute) else (arg0.func.id if isinstance(arg0.func, ast.Name) else "")
+        return bool(_TEMPLATE_HELPER_RE.search(callee))
+    return False
 
 def _find_source_files(target: Path, extensions: tuple[str, ...]) -> list[Path]:
     """Find source files matching extensions while filtering ignored directories."""
@@ -89,7 +104,7 @@ class PythonAstScanner(ast.NodeVisitor):
                             c_sigs[m.name] = msig
                 self.class_methods[stmt.name], self.class_async[stmt.name] = c_sigs, c_async
         self.visit(tree)
-        check_mixed_clock_domains(self.rel_path, self._time_calls, self._monotonic_calls, self._add, TIMING_MODULE_RE)
+        check_mixed_clock_domains(self.rel_path, self._time_calls, self._monotonic_calls, self._add, TIMING_MODULE_RE, tree=tree)
         return self.findings
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
@@ -163,8 +178,9 @@ class PythonAstScanner(ast.NodeVisitor):
         self._record_clock_call(node)
         call_name, sig, _ = self._resolve_target(node)
         if isinstance(node.func, ast.Name) and call_name in ("eval", "exec"):
-            self._add("UNSAFE_EVAL_EXEC", "VULNERABILITY", "HIGH", "architectural", node.lineno, call_name,
-                      f"Call to dynamic '{call_name}()' introduces code injection hazards.", "Use safe parsing (ast.literal_eval() / json.loads()) or structured dispatch per Rule 2.", f"{node.lineno}")
+            if not _is_test_template_exec(self.rel_path, node):
+                self._add("UNSAFE_EVAL_EXEC", "VULNERABILITY", "HIGH", "architectural", node.lineno, call_name,
+                          f"Call to dynamic '{call_name}()' introduces code injection hazards.", "Use safe parsing (ast.literal_eval() / json.loads()) or structured dispatch per Rule 2.", f"{node.lineno}")
         elif sig is not None and not (any(isinstance(a, ast.Starred) for a in node.args) or any(kw.arg is None for kw in node.keywords)):
             num_pos, kw_names = len(node.args), {kw.arg for kw in node.keywords if kw.arg}
             missing_pos = [p for p in sig["req_pos_names"][num_pos:] if p not in kw_names]

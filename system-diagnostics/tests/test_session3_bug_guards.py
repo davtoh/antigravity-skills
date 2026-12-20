@@ -207,6 +207,59 @@ class TestSession3GuardEdgeCases(unittest.TestCase):
             self.assertIn("JS_IMG_ONERROR_HIDE", rule_ids)
             self.assertIn("JS_VIDEO_SEEK_BEFORE_READY", rule_ids)
 
+    def test_mixed_clock_domain_exempts_epoch_serialization_but_flags_math(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "status_worker.py").write_text(
+                "import time\n"
+                "def snapshot(start):\n"
+                "    return {'ts': time.time(), 'uptime': time.monotonic() - start}\n"
+                "def heartbeat(start):\n"
+                "    event_ts = time.time()\n"
+                "    elapsed = time.monotonic() - start\n"
+                "    return dict(ts=event_ts, elapsed=elapsed)\n",
+                encoding="utf-8",
+            )
+            self.assertNotIn("MIXED_CLOCK_DOMAIN", {d.rule_id for d in scan_path(root)})
+
+            (root / "bad_worker.py").write_text(
+                "import time\n"
+                "def bad():\n"
+                "    start = time.monotonic()\n"
+                "    ts = time.time()\n"
+                "    return ts - start\n",
+                encoding="utf-8",
+            )
+            bad_hits = [d for d in scan_path(root) if d.rule_id == "MIXED_CLOCK_DOMAIN"]
+            self.assertEqual(len(bad_hits), 1)
+            self.assertEqual(bad_hits[0].file, "bad_worker.py")
+
+    def test_unsafe_eval_exec_exempts_template_tests_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests_dir = root / "tests"
+            tests_dir.mkdir()
+            (tests_dir / "test_connector_bridge_templates.py").write_text(
+                "def test_tpl(tpl):\n"
+                "    ns = {}\n"
+                "    exec(tpl.observation_block('generic'), ns)\n",
+                encoding="utf-8",
+            )
+            self.assertNotIn("UNSAFE_EVAL_EXEC", {d.rule_id for d in scan_path(root)})
+
+            (tests_dir / "test_bad.py").write_text(
+                "def test_dyn(user_input):\n"
+                "    exec(user_input)\n",
+                encoding="utf-8",
+            )
+            (root / "prod.py").write_text(
+                "def run(tpl):\n"
+                "    exec(tpl.observation_block('generic'), {})\n",
+                encoding="utf-8",
+            )
+            exec_files = {d.file for d in scan_path(root) if d.rule_id == "UNSAFE_EVAL_EXEC"}
+            self.assertEqual(exec_files, {"tests/test_bad.py", "prod.py"})
+
 
 if __name__ == "__main__":
     unittest.main()

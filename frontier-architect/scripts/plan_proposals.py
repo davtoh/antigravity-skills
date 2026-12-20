@@ -45,20 +45,67 @@ def _sig_tokens(raw: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9_]{3,}", raw.lower()) if t not in _STOP_WORDS}
 
 
-def dedupe_near_identical(items: list[str], threshold: float = 0.75) -> list[str]:
-    """Deduplicate exact-normalized and high-overlap bullets (Jaccard >= threshold), keeping first."""
+_DISTINCT_ID_RE = re.compile(r"\b(?:\d{8}-\d{6}-[0-9a-f]{4,}|(?:OBS|TRC|DEFECT)-\d+)\b", re.IGNORECASE)
+_CODE_ID_RE = re.compile(r"\b[a-z]+_[a-z0-9_]{2,}\b", re.IGNORECASE)
+
+
+def _distinct_ids(raw: str) -> frozenset[str]:
+    return frozenset(m.group(0).lower() for m in _DISTINCT_ID_RE.finditer(raw))
+
+
+def _norm_words(raw: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9_]+", raw.lower()) if w not in _STOP_WORDS]
+
+
+def _shares_code_phrase(words_a: list[str], words_b: list[str], width: int = 4) -> bool:
+    if len(words_a) < width or len(words_b) < width:
+        return False
+    shingles_a = {tuple(words_a[i:i + width]) for i in range(len(words_a) - width + 1)}
+    shingles_b = {tuple(words_b[i:i + width]) for i in range(len(words_b) - width + 1)}
+    return any(any(_CODE_ID_RE.search(w) for w in sh) for sh in (shingles_a & shingles_b))
+
+
+def _is_near_duplicate(
+    raw_a: str,
+    toks: set[str],
+    words: list[str],
+    ids: frozenset[str],
+    prev: tuple[set[str], list[str], frozenset[str]],
+    threshold: float,
+    containment: float,
+) -> bool:
+    p_toks, p_words, p_ids = prev
+    if ids and p_ids and ids != p_ids:
+        return False
+    if not p_toks:
+        return False
+    overlap = len(toks & p_toks)
+    if overlap == 0:
+        return False
+    if overlap / len(toks | p_toks) >= threshold:
+        return True
+    min_len = min(len(toks), len(p_toks))
+    if min_len >= 5 and (overlap / min_len) >= containment:
+        return True
+    return _shares_code_phrase(words, p_words)
+
+
+def dedupe_near_identical(items: list[str], threshold: float = 0.75, containment: float = 0.75) -> list[str]:
+    """Deduplicate exact-normalized and high-overlap bullets (Jaccard, containment, or shared code phrase), keeping first."""
     seen_norm: set[str] = set()
-    seen_toks: list[set[str]] = []
+    seen: list[tuple[set[str], list[str], frozenset[str]]] = []
     kept: list[str] = []
     for raw in items:
         norm = re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
         if not norm or norm in seen_norm:
             continue
         toks = _sig_tokens(raw)
-        if len(toks) >= 3 and any(len(toks & p) / len(toks | p) >= threshold for p in seen_toks if p):
+        words = _norm_words(raw)
+        ids = _distinct_ids(raw)
+        if len(toks) >= 3 and any(_is_near_duplicate(raw, toks, words, ids, p, threshold, containment) for p in seen):
             continue
         seen_norm.add(norm)
-        seen_toks.append(toks)
+        seen.append((toks, words, ids))
         kept.append(raw)
     return kept
 

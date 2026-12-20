@@ -29,11 +29,12 @@ def _engine_candidates():
     found += [r.parent / _SKILL for r in roots]
     found += [r / "skills" / _SKILL for r in roots]
     found.append(home / ".gemini" / "config" / "skills" / _SKILL)
+    found.append(here.parent / "_diagnostics_vendor")
     return [c / "scripts" if (c / "scripts").is_dir() else c for c in found]
 
 
 for _p in _engine_candidates():
-    if (_p / "trace_recorder.py").is_file():
+    if (_p / "trace_recorder.py").is_file() or (_p / "observation_routes.py").is_file():
         if str(_p) not in sys.path:
             sys.path.insert(0, str(_p))
         break

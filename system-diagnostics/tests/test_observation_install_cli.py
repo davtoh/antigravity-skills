@@ -144,6 +144,51 @@ class ObservationInstallCliTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("does not exist", p.stdout)
 
+    def test_vendor_dry_run_and_write_creates_self_contained_bundle(self):
+        self._make_django_repo(with_gitignore=True)
+        dry_code, dry_out, _ = self.run_cli("--vendor", "--json")
+        self.assertEqual(dry_code, 0)
+        dry_data = json.loads(dry_out)
+        self.assertTrue(dry_data["vendor"])
+        self.assertEqual(dry_data["vendor_dir"], "myproj/_diagnostics_vendor")
+        self.assertGreater(dry_data["vendored_counts"]["scripts"], 0)
+        self.assertGreater(dry_data["vendored_counts"]["assets"], 0)
+        self.assertFalse((self.ws / "myproj" / "_diagnostics_vendor").exists())
+
+        code, out, _ = self.run_cli("--vendor", "--write", "--json")
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertTrue(data["written"])
+        vendor_root = self.ws / "myproj" / "_diagnostics_vendor"
+        self.assertTrue((vendor_root / "scripts" / "observation_routes.py").is_file())
+        self.assertTrue((vendor_root / "scripts" / "observation_assets.py").is_file())
+        self.assertTrue((vendor_root / "assets" / "hud_core.js").is_file())
+        readme = (vendor_root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("system-diagnostics", readme)
+        self.assertIn("--vendor --write --force", readme)
+        bridge_src = (self.ws / "myproj" / "diagnostic_bridge.py").read_text(encoding="utf-8")
+        self.assertIn('here.parent / "_diagnostics_vendor"', bridge_src)
+        self.assertLess(bridge_src.index("SYSTEM_DIAGNOSTICS_DIR"), bridge_src.index("_diagnostics_vendor"))
+
+        # Verify the vendored runtime handles a health check cleanly with zero external skill path.
+        probe = (
+            "import sys, os; from pathlib import Path; "
+            f"sys.path.insert(0, {str(vendor_root / 'scripts')!r}); "
+            "os.environ['FRONTIER_DEBUG_OBSERVATIONS'] = '1'; "
+            "import observation_routes, observation_assets; "
+            f"st, hdr, body = observation_routes.handle('GET', '/health', '', {{}}, '127.0.0.1', b'', Path({str(self.ws)!r})); "
+            "assert st == 200 and hdr.get('X-Diagnostics-Contract') == '1', (st, hdr, body); "
+            "assert 'hud_core' not in '' and len(observation_assets.hud_bundle()) > 1000"
+        )
+        run_probe = subprocess.run([sys.executable, "-I", "-c", probe], capture_output=True, text=True)
+        self.assertEqual(run_probe.returncode, 0, msg=run_probe.stderr)
+
+        # Existing _diagnostics_vendor/ refuses overwrite without --force.
+        (self.ws / "myproj" / "diagnostic_bridge.py").unlink()
+        refuse_code, refuse_out, _ = self.run_cli("--vendor", "--write", "--json")
+        self.assertEqual(refuse_code, 1)
+        self.assertIn("--force", json.loads(refuse_out)["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

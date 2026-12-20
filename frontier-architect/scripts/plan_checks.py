@@ -37,7 +37,7 @@ def run_checks(root: Path) -> str:
     """Run the Checks tier and print its findings. Returns `passed`, `failed`, `unverified`, or '' when the repo has no such tier."""
     if not (root / _SCRIPTS / "diagnose.py").is_file():
         return ""
-    print("[plan_engine] Running the quick Checks (about 10 s)...", flush=True)
+    print("[plan_engine] Running Checks (typically 10 s to 3 min depending on repo size)...", flush=True)
     code, output = _run(root, "diagnose.py", "ci", "--root", ".", "--checks")
     if code == 0:
         print("[plan_engine] Checks passed.")
