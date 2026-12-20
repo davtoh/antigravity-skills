@@ -16,17 +16,22 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from defect_catalog import IGNORED_WORKSPACE_DIRS
+    from defect_catalog import DEFAULT_SCAN_EXCLUDE_GLOBS, IGNORED_WORKSPACE_DIRS, is_excluded_rel_path
 except ImportError:
     try:
-        from .defect_catalog import IGNORED_WORKSPACE_DIRS  # type: ignore[no-redef]
+        from .defect_catalog import DEFAULT_SCAN_EXCLUDE_GLOBS, IGNORED_WORKSPACE_DIRS, is_excluded_rel_path  # type: ignore[no-redef]
     except ImportError:
+        DEFAULT_SCAN_EXCLUDE_GLOBS: tuple[str, ...] = (".frontier/", ".diagnostics/", ".TODO/archive/", "evals/")  # type: ignore[no-redef]
         IGNORED_WORKSPACE_DIRS: frozenset[str] = frozenset({  # type: ignore[no-redef]
             ".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules",
             "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
             "dist", "build", "_build", "out", "target", ".idea", ".vscode",
-            "scratch", "coverage", "htmlcov", "migrations", ".refactor", ".diagnostics",
+            "scratch", "coverage", "htmlcov", "migrations", ".refactor", ".diagnostics", ".frontier", "evals",
         })
+        def is_excluded_rel_path(rel_path: str, extra_excludes: tuple[str, ...] = ()) -> bool:  # type: ignore[misc]
+            norm = rel_path.replace(chr(92), "/").removeprefix("./").lstrip("/")
+            padded = f"/{norm}/"
+            return any(f"/{r.strip('/')}/" in padded for r in (*DEFAULT_SCAN_EXCLUDE_GLOBS, *extra_excludes) if r.strip("/"))
 
 @dataclass
 class HtmlSurface:
@@ -301,7 +306,14 @@ def walk_source_files(root: Path, include_tests: bool = True) -> dict[str, list[
             files[bucket].append(root)
         return files
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_WORKSPACE_DIRS and not d.startswith(".") and (include_tests or d not in ("tests", "test", "__tests__")))
+        rel_base = Path(dirpath).relative_to(root).as_posix()
+        rel_prefix = "" if rel_base == "." else f"{rel_base}/"
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if d not in IGNORED_WORKSPACE_DIRS and not d.startswith(".")
+            and not is_excluded_rel_path(f"{rel_prefix}{d}/")
+            and (include_tests or d not in ("tests", "test", "__tests__"))
+        )
         for fn in sorted(filenames):
             if not fn.endswith((".min.js", ".min.css")) and (bucket := ext_map.get(fn.rsplit(".", 1)[-1].lower() if "." in fn else "")):
                 files[bucket].append(Path(dirpath) / fn)

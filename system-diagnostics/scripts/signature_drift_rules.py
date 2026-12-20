@@ -62,6 +62,22 @@ def _sig_from_fn(node: ast.FunctionDef | ast.AsyncFunctionDef, drop_first: bool 
     }
 
 
+def _has_celery_bind(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Return True when decorated with Celery `@shared_task(bind=True)` / `@app.task(bind=True)`."""
+    for dec in node.decorator_list:
+        if not isinstance(dec, ast.Call):
+            continue
+        func_name = (
+            dec.func.id if isinstance(dec.func, ast.Name)
+            else (dec.func.attr if isinstance(dec.func, ast.Attribute) else "")
+        )
+        if func_name not in ("shared_task", "task"):
+            continue
+        if any(kw.arg == "bind" and isinstance(kw.value, ast.Constant) and kw.value.value is True for kw in dec.keywords):
+            return True
+    return False
+
+
 def _collect_signatures(
     parsed_files: list[tuple[str, ast.AST]],
 ) -> tuple[dict[str, dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
@@ -73,7 +89,7 @@ def _collect_signatures(
         for node in getattr(tree, "body", []):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 fn_counts[node.name] = fn_counts.get(node.name, 0) + 1
-                fn_sigs[node.name] = _sig_from_fn(node, drop_first=False)
+                fn_sigs[node.name] = _sig_from_fn(node, drop_first=_has_celery_bind(node))
             elif isinstance(node, ast.ClassDef):
                 for stmt in node.body:
                     if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):

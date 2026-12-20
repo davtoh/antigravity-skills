@@ -10,6 +10,7 @@ import ast
 from dataclasses import asdict, dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,11 +19,17 @@ from typing import Any, Optional
 
 try:
     from cross_module_rules import check_mixed_clock_domains, scan_cross_module_defects
-    from defect_catalog import ACTIVE_STATUSES, IGNORED_WORKSPACE_DIRS as IGNORED_DIRS, cmd_scaffold_defect, cmd_status_transition, load_catalog, save_catalog  # noqa: F401
+    from defect_catalog import (  # noqa: F401
+        ACTIVE_STATUSES, DEFAULT_SCAN_EXCLUDE_GLOBS, IGNORED_WORKSPACE_DIRS as IGNORED_DIRS,
+        cmd_scaffold_defect, cmd_status_transition, git_changed_files, is_excluded_rel_path, load_catalog, save_catalog,
+    )
     from js_guard_rules import scan_js_runtime_guards
 except ImportError:
     from .cross_module_rules import check_mixed_clock_domains, scan_cross_module_defects  # type: ignore[no-redef]
-    from .defect_catalog import ACTIVE_STATUSES, IGNORED_WORKSPACE_DIRS as IGNORED_DIRS, cmd_scaffold_defect, cmd_status_transition, load_catalog, save_catalog  # type: ignore[no-redef]  # noqa: F401
+    from .defect_catalog import (  # type: ignore[no-redef] # noqa: F401
+        ACTIVE_STATUSES, DEFAULT_SCAN_EXCLUDE_GLOBS, IGNORED_WORKSPACE_DIRS as IGNORED_DIRS,
+        cmd_scaffold_defect, cmd_status_transition, git_changed_files, is_excluded_rel_path, load_catalog, save_catalog,
+    )
     from .js_guard_rules import scan_js_runtime_guards  # type: ignore[no-redef]
 
 try:
@@ -53,10 +60,21 @@ def _is_test_template_exec(rel_path: str, node: ast.Call) -> bool:
     return False
 
 def _find_source_files(target: Path, extensions: tuple[str, ...]) -> list[Path]:
-    """Find source files matching extensions while filtering ignored directories."""
+    """Find source files matching extensions, pruning ignored dirs and default exclude globs."""
     if target.is_file():
         return [target] if target.suffix in extensions else []
-    return [p for p in target.rglob("*") if p.is_file() and p.suffix in extensions and not any(part in IGNORED_DIRS for part in p.parts)] if target.is_dir() else []
+    if not target.is_dir():
+        return []
+    found: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(target):
+        rel_base = Path(dirpath).relative_to(target).as_posix()
+        rel_prefix = "" if rel_base == "." else f"{rel_base}/"
+        dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_DIRS and not is_excluded_rel_path(f"{rel_prefix}{d}/"))
+        for fn in sorted(filenames):
+            p = Path(dirpath) / fn
+            if p.suffix in extensions and not is_excluded_rel_path(f"{rel_prefix}{fn}"):
+                found.append(p)
+    return found
 
 def _extract_callable_sig(node: Any, is_method: bool = False) -> Optional[dict[str, Any]]:
     """Build parameter arity contract for a function or method, accounting for bound self/cls."""
@@ -226,10 +244,12 @@ def run_isolated_python_sandbox(file_path: Path, symbol: str, timeout_sec: float
     return None
 
 
-def scan_path(target: Path, deep: bool = False) -> list[DefectFinding]:
+def scan_path(target: Path, deep: bool = False, changed_only: bool = False) -> list[DefectFinding]:
     """Scan path across Python, JS/TS, CSS, and Dart for latent defects with dual-key IDs."""
     root = target if target.is_dir() else target.parent
-    files = _find_source_files(target, (".py", ".js", ".ts", ".jsx", ".tsx", ".css", ".scss", ".dart"))
+    exts = (".py", ".js", ".ts", ".jsx", ".tsx", ".css", ".scss", ".dart")
+    changed = git_changed_files(target, exts) if changed_only else None
+    files = changed if changed is not None else _find_source_files(target, exts)
     findings: list[DefectFinding] = []
     parsed_py: list[tuple[str, ast.AST]] = []
     for f in files:
@@ -293,17 +313,27 @@ def register_parsers(subparsers: Any) -> tuple[Any, Any]:
 def cmd_scan(args: Any) -> int:
     """CLI handler for `diagnose.py scan`."""
     targets, workspace = _resolve_scan_targets(getattr(args, "path", None))
-    _, json_path, md_path = scan_and_save(targets, workspace=workspace, deep=getattr(args, "deep", False), reconcile_scan=True, prune=getattr(args, "prune", False))
-    catalog = load_catalog(workspace)
-    active = [d for d in catalog.get("defects", []) if d.get("status", "quarantined") in ACTIVE_STATUSES]
-    summary = catalog.get("summary", {})
+    changed_only = bool(getattr(args, "changed_only", False))
+    deep = getattr(args, "deep", False)
+    if changed_only:
+        findings = [d for t in targets for d in scan_path(t, deep=deep, changed_only=True)]
+        for idx, d in enumerate(findings, start=1):
+            d.id = f"DEFECT-{idx:03d}"
+        active = [d.to_dict() for d in findings]
+        catalog = {"schema_version": "1.0", "workspace": workspace.as_posix(), "changed_only": True, "summary": {"active": len(active)}, "defects": active}
+        rel_json, rel_md, summary = "(skipped: --changed-only)", "(skipped: --changed-only)", {"resolved": 0, "dismissed": 0}
+    else:
+        _, json_path, md_path = scan_and_save(targets, workspace=workspace, deep=deep, reconcile_scan=True, prune=getattr(args, "prune", False))
+        catalog = load_catalog(workspace)
+        active = [d for d in catalog.get("defects", []) if d.get("status", "quarantined") in ACTIVE_STATUSES]
+        summary = catalog.get("summary", {})
+        rel_json = json_path.relative_to(workspace).as_posix() if json_path.is_relative_to(workspace) else json_path.name
+        rel_md = md_path.relative_to(workspace).as_posix() if md_path.is_relative_to(workspace) else md_path.name
     if getattr(args, "json", False):
         print(json.dumps(catalog, indent=2))
         return 1 if (getattr(args, "strict", False) and active) else 0
     tactical = sum(1 for d in active if d.get("track") == "tactical")
     arch = sum(1 for d in active if d.get("track") == "architectural")
-    rel_json = json_path.relative_to(workspace).as_posix() if json_path.is_relative_to(workspace) else json_path.name
-    rel_md = md_path.relative_to(workspace).as_posix() if md_path.is_relative_to(workspace) else md_path.name
     print(f"\n=== Polyglot Latent Defect & Smell Scan ({', '.join(t.name for t in targets)}) ===\nCatalog SSOT: {rel_json} (Report: {rel_md})\nActive Defects: {len(active)} (Tactical: {tactical}, Architectural: {arch} | Resolved: {summary.get('resolved', 0)}, Dismissed: {summary.get('dismissed', 0)})")
     for d in active[:5]:
         print(f"  [{d.get('id')}] [{d.get('severity')}] {d.get('rule_id')} -> {d.get('file')}:{d.get('line')} ({d.get('symbol')}) [{d.get('track')}]\n         Fix: {d.get('suggested_fix')}")

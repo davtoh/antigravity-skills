@@ -21,11 +21,11 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/scripts/plan_checks.py** and **frontier-architect/scripts/plan_engine.py**: raise `ci --checks` timeout to 300s and make `plan_engine.py verify` default/override timeouts configurable for slower local macOS runs.
-- [ ] **system-diagnostics/scripts/run_state.py** and **system-diagnostics/scripts/runs_cli.py**: auto-reap stale `running` run records whose PID is no longer alive when listing runs (`diagnose.py runs list`).
-- [ ] **system-diagnostics/scripts/signature_drift_rules.py**: detect `bind=True` on Celery `@shared_task` / `@app.task` decorators and set `drop_first=True` so bound task calls do not false-positive `CALLABLE_SIGNATURE_DRIFT`.
-- [ ] **system-diagnostics/scripts/surface_scanners.py** and **system-diagnostics/scripts/defect_catalog.py**: add default exclude globs (`.frontier/`, `.diagnostics/`, `.TODO/archive/`, `evals/`) and a `--changed-only` fast mode to `diagnose.py scan` so full-repo scans complete promptly.
-- [ ] **system-diagnostics/tests/test_session3_bug_guards.py**, **system-diagnostics/tests/test_run_state.py** (or existing runs test), and **frontier-architect/tests/test_plan_engine_fixes.py**: add neutral unit tests for timeout config, dead-PID orphan reaping, Celery `bind=True` non-FP, and `scan` default excludes / `--changed-only`; log `plan_engine.py retro-history corrective --root .` entries, verify `diagnose.py leak-scan --all-files` clean, and run `diagnose.py ci --root . --fast`.
+- [x] **frontier-architect/scripts/plan_checks.py** and **frontier-architect/scripts/plan_engine.py**: raise `ci --checks` timeout to 300s and make `plan_engine.py verify` default/override timeouts configurable for slower local macOS runs.
+- [x] **system-diagnostics/scripts/run_state.py** and **system-diagnostics/scripts/runs_cli.py**: auto-reap stale `running` run records whose PID is no longer alive when listing runs (`diagnose.py runs list`).
+- [x] **system-diagnostics/scripts/signature_drift_rules.py**: detect `bind=True` on Celery `@shared_task` / `@app.task` decorators and set `drop_first=True` so bound task calls do not false-positive `CALLABLE_SIGNATURE_DRIFT`.
+- [x] **system-diagnostics/scripts/surface_scanners.py** and **system-diagnostics/scripts/defect_catalog.py**: add default exclude globs (`.frontier/`, `.diagnostics/`, `.TODO/archive/`, `evals/`) and a `--changed-only` fast mode to `diagnose.py scan` so full-repo scans complete promptly.
+- [x] **system-diagnostics/tests/test_session3_bug_guards.py**, **system-diagnostics/tests/test_run_state.py** (or existing runs test), and **frontier-architect/tests/test_plan_engine_fixes.py**: add neutral unit tests for timeout config, dead-PID orphan reaping, Celery `bind=True` non-FP, and `scan` default excludes / `--changed-only`; log `plan_engine.py retro-history corrective --root .` entries, verify `diagnose.py leak-scan --all-files` clean, and run `diagnose.py ci --root . --fast`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

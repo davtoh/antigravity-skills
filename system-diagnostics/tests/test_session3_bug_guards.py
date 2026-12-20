@@ -260,6 +260,70 @@ class TestSession3GuardEdgeCases(unittest.TestCase):
             exec_files = {d.file for d in scan_path(root) if d.rule_id == "UNSAFE_EVAL_EXEC"}
             self.assertEqual(exec_files, {"tests/test_bad.py", "prod.py"})
 
+    def test_celery_bind_true_does_not_false_positive_signature_drift(self):
+        from signature_drift_rules import check_callable_signature_drift
+        src = (
+            "from celery import shared_task\n"
+            "@shared_task(bind=True, max_retries=3)\n"
+            "def sync_job(self, item_id, mode='fast'):\n"
+            "    return item_id, mode\n"
+            "@app.task(bind=True)\n"
+            "def app_job(self, payload):\n"
+            "    return payload\n"
+            "@shared_task\n"
+            "def plain_job(x):\n"
+            "    return x\n"
+            "def caller():\n"
+            "    try:\n"
+            "        sync_job(1)\n"
+            "        app_job({})\n"
+            "        plain_job(1, 2)\n"
+            "    except Exception:\n"
+            "        pass\n"
+        )
+        out = check_callable_signature_drift([("tasks.py", ast.parse(src))], {}, set(), lambda *_: {})
+        self.assertEqual([(f["rule_id"], f["symbol"]) for f in out], [("CALLABLE_SIGNATURE_DRIFT", "plain_job")])
+
+    def test_scan_default_excludes_skip_noise_dirs(self):
+        from surface_scanners import walk_source_files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in (
+                ".frontier/scratch/a.py", ".diagnostics/b.py",
+                ".TODO/archive/c.py", "evals/d.py", "app.py",
+            ):
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("def f(x=[]):\n    pass\n", encoding="utf-8")
+            self.assertEqual({d.file for d in scan_path(root)}, {"app.py"})
+            walked = [p.relative_to(root).as_posix() for p in walk_source_files(root)["py"]]
+            self.assertEqual(walked, ["app.py"])
+
+    def test_scan_changed_only_reports_dirty_files_without_clobbering_catalog(self):
+        import argparse, io, json, subprocess
+        from contextlib import redirect_stdout
+        from shadow_prober import cmd_scan, scan_and_save
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
+            (root / "clean_a.py").write_text("def a(x=[]):\n    pass\n", encoding="utf-8")
+            subprocess.run(["git", "add", "clean_a.py"], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)
+            scan_and_save(root)
+            (root / "new_b.py").write_text("def b(y=[]):\n    pass\n", encoding="utf-8")
+            buf = io.StringIO()
+            args = argparse.Namespace(path=[str(root)], deep=False, changed_only=True, json=True, strict=True, prune=False)
+            with redirect_stdout(buf):
+                rc = cmd_scan(args)
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertTrue(payload.get("changed_only"))
+            self.assertEqual({d["file"] for d in payload["defects"]}, {"new_b.py"})
+            cat = json.loads((root / ".diagnostics" / "defect_catalog.json").read_text(encoding="utf-8"))
+            self.assertEqual({d["file"] for d in cat["defects"]}, {"clean_a.py"})
+
 
 if __name__ == "__main__":
     unittest.main()

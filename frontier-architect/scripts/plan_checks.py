@@ -6,6 +6,7 @@ Applies only to a repository that ships `system-diagnostics/scripts/diagnose.py`
 Nothing here blocks `advance`: it prints what it found. The tier table is in AGENTS.md section 4.
 """
 
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import sys
 from plan_milestone_verify import launcher
 
 _SCRIPTS = Path("system-diagnostics") / "scripts"
-_TIMEOUT = 180
+_TIMEOUT = 300
 _FULL_RUN_PROBLEMS = {
     "missing": "no full run is recorded",
     "stale": "the last full run tested different code",
@@ -22,12 +23,25 @@ _FULL_RUN_PROBLEMS = {
 }
 
 
+def _checks_timeout() -> float:
+    """Resolve Checks timeout from PLAN_CHECKS_TIMEOUT env var when valid, else `_TIMEOUT`."""
+    raw = os.environ.get("PLAN_CHECKS_TIMEOUT", "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if val > 0:
+                return val
+        except ValueError:
+            pass
+    return float(_TIMEOUT)
+
+
 def _run(root: Path, script: str, *args: str) -> tuple[int | None, str]:
     """`(exit code, output)` of one of the repo's own scripts; the code is None when it could not finish."""
     command = [sys.executable, (_SCRIPTS / script).as_posix(), *args]
     try:
         res = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding="utf-8", errors="replace", timeout=_TIMEOUT)
+                             text=True, encoding="utf-8", errors="replace", timeout=_checks_timeout())
     except (OSError, subprocess.TimeoutExpired) as exc:
         return None, str(exc)
     return res.returncode, res.stdout
@@ -37,7 +51,7 @@ def run_checks(root: Path) -> str:
     """Run the Checks tier and print its findings. Returns `passed`, `failed`, `unverified`, or '' when the repo has no such tier."""
     if not (root / _SCRIPTS / "diagnose.py").is_file():
         return ""
-    print("[plan_engine] Running Checks (typically 10 s to 3 min depending on repo size)...", flush=True)
+    print("[plan_engine] Running Checks (typically 10 s to 5 min depending on repo size)...", flush=True)
     code, output = _run(root, "diagnose.py", "ci", "--root", ".", "--checks")
     if code == 0:
         print("[plan_engine] Checks passed.")

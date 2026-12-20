@@ -556,7 +556,17 @@
     "celery-bind-signature-fp": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Added _has_celery_bind() in signature_drift_rules.py to detect bind=True on Celery @shared_task/@app.task decorators and set drop_first=True.",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/signature_drift_rules.py"
+          ],
+          "scope": "retro_11sess_1220_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-20",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -568,7 +578,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "celery-bind-signature-fp"
     },
     "cli-help-relookup": {
@@ -2041,7 +2051,15 @@
     "proposal-extractor-noise": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Filtered boilerplate/tool-gap noise in plan_scaffold.py and transcript_proposals.py (M1 da6d78f).",
+          "commit": "da6d78f",
+          "date": "2026-12-20",
+          "files": [],
+          "scope": "retro_11sess_1220_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-20",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -2053,7 +2071,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "proposal-extractor-noise"
     },
     "read_fail_path_guess": {
@@ -2283,7 +2301,21 @@
     "scan-timeout-slowness": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Added default exclude globs (.frontier/, .diagnostics/, .TODO/archive/, evals/), pruned os.walk traversal, and --changed-only fast scan mode without clobbering defect_catalog.json.",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/defect_reconcile.py",
+            "system-diagnostics/scripts/defect_catalog.py",
+            "system-diagnostics/scripts/surface_scanners.py",
+            "system-diagnostics/scripts/shadow_prober.py",
+            "system-diagnostics/scripts/diagnose_cli.py"
+          ],
+          "scope": "retro_11sess_1220_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-20",
       "last_seen": "2026-12-20",
       "metric_history": [
@@ -2295,7 +2327,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "scan-timeout-slowness"
     },
     "scanner-false-positive": {
@@ -2666,6 +2698,19 @@
           "date": "2026-12-20",
           "files": [],
           "scope": ""
+        },
+        {
+          "action": "Raised plan_checks._TIMEOUT to 300s, added PLAN_CHECKS_TIMEOUT/PLAN_VERIFY_TIMEOUT/PLAN_VERIFY_FAST_TIMEOUT overrides, and added dead-PID/stale orphan reaping to run_state.list_runs.",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "frontier-architect/scripts/plan_checks.py",
+            "frontier-architect/scripts/plan_engine.py",
+            "frontier-architect/scripts/plan_verify.py",
+            "system-diagnostics/scripts/run_state.py",
+            "system-diagnostics/scripts/runs_cli.py"
+          ],
+          "scope": "retro_11sess_1220_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-19",

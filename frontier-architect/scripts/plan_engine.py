@@ -294,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver = sub.add_parser("verify", parents=[plan_parent], help="Run plan verification baseline")
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
     p_ver.add_argument("--milestone", type=int, default=None, help="Milestone to verify (default: the active one)")
-    p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
+    p_ver.add_argument("--timeout", type=float, default=None, help="Max seconds before aborting hung verifier (default: 180 or PLAN_VERIFY_TIMEOUT; 0 disables)")
     register_digest_parser(sub, plan_parent)
     for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser, register_compile_pending_parser):
         register(sub, root_parent)

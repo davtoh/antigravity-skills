@@ -261,13 +261,39 @@ def _mark_orphaned_runs_timeout(root: Path, before: set[Path]) -> None:
             sp.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
 
 
+DEFAULT_VERIFY_TIMEOUT = 180.0
+DEFAULT_FAST_CI_TIMEOUT = 900.0
+
+
+def _env_timeout(name: str, fallback: float) -> float | None:
+    """Read a timeout override from env; <= 0 disables timeout, invalid/empty uses fallback."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return fallback
+    try:
+        val = float(raw)
+    except ValueError:
+        return fallback
+    return None if val <= 0 else val
+
+
+def _is_fast_ci_cmd(exec_cmd: str) -> bool:
+    return bool(re.search(r"\bdiagnose\.py\b[^\n]*\bci\b[^\n]*--fast\b", exec_cmd) and "--checks" not in exec_cmd)
+
+
 def _resolve_timeout(args: argparse.Namespace, exec_cmd: str) -> float | None:
-    """Resolve effective timeout; bump default 180s to 900s for full ``diagnose.py ci --fast`` runs."""
-    raw = getattr(args, "timeout", 180.0)
-    if raw is None or raw <= 0:
+    """Resolve effective timeout from CLI, env vars, and ``ci --fast`` default bump."""
+    raw = getattr(args, "timeout", None)
+    if raw is None:
+        if os.environ.get("PLAN_VERIFY_TIMEOUT", "").strip():
+            return _env_timeout("PLAN_VERIFY_TIMEOUT", DEFAULT_VERIFY_TIMEOUT)
+        if _is_fast_ci_cmd(exec_cmd):
+            return _env_timeout("PLAN_VERIFY_FAST_TIMEOUT", DEFAULT_FAST_CI_TIMEOUT)
+        return DEFAULT_VERIFY_TIMEOUT
+    if raw <= 0:
         return None
-    if raw == 180.0 and re.search(r"\bdiagnose\.py\b[^\n]*\bci\b[^\n]*--fast\b", exec_cmd) and "--checks" not in exec_cmd:
-        return 900.0
+    if raw == DEFAULT_VERIFY_TIMEOUT and _is_fast_ci_cmd(exec_cmd):
+        return _env_timeout("PLAN_VERIFY_FAST_TIMEOUT", DEFAULT_FAST_CI_TIMEOUT)
     return raw
 
 

@@ -8,16 +8,16 @@
       "retries": 2,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 96,
-      "token_efficiency_grade": "B",
+      "steps": 104,
+      "token_efficiency_grade": "C",
       "tool_gaps": [
         "plan_commit_resolve.py:40 still uses slug.replace('_plan', '') instead of .removesuffix('_plan')."
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
-        "hypothesis_accuracy": 4,
-        "overall": 4.25,
-        "token_efficiency": 4,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
         "tool_reliability": 4
       },
       "went_well": [
@@ -25,6 +25,37 @@
       ],
       "went_wrong": [
         "Initial git command ran in parent config/ instead of skills/ repo; plan_commit_hint.py already had removesuffix so checked sibling plan_commit_resolve.py (left untouched out of scope). | Better: Check repo root inside skills/ immediately and split new test helpers out before growing files near 350 lines."
+      ]
+    },
+    "retro_11sess_1220_tooling_backlog#2": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Never use str.lstrip() with a multi-char prefix containing dots like './' on dotfiles such as '.TODO/'; use removeprefix()."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "When bumping plan_checks._TIMEOUT, update both the banner string and test_plan_queue_dedup.py together."
+      ],
+      "steps": 135,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "Pre-existing header-sync drift in retro_18sess_dec08_dec19_tooling_backlog and system_diagnostics_django_connector_and_install_ux blocks ci --fast step 6 before suites run."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "All 11 modified scripts stayed under 350L with PASS audit; new tests caught lstrip('./') bug on .TODO/archive/ immediately; full-repo scan ran in 18.85s with 0 active defects; all 4 skill suites passed (47 + 409 fixed + 187 + 1372)."
+      ],
+      "went_wrong": [
+        "Initial is_excluded_rel_path used lstrip('./') which mangled .TODO/archive/, and test_plan_queue_dedup.py asserted old '10 s to 3 min' Checks banner; ci --fast stopped at step 6 on 2 pre-existing unrelated header-sync drifts. | Better: Use removeprefix loop instead of lstrip for path prefixes and grep test files for changed user-facing banner strings before running full suites."
       ]
     }
   },

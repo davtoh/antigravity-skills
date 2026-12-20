@@ -93,6 +93,13 @@ class TestAdvanceTiers(_AdvanceTiersBase):
 
 
 class TestAdvanceTierFallbacks(_AdvanceTiersBase):
+    def test_checks_timeout_default_is_300_and_env_overridable(self) -> None:
+        self.assertEqual(plan_checks._TIMEOUT, 300)
+        with mock.patch.dict("os.environ", {"PLAN_CHECKS_TIMEOUT": "420"}, clear=False):
+            self.assertEqual(plan_checks._checks_timeout(), 420.0)
+        with mock.patch.dict("os.environ", {"PLAN_CHECKS_TIMEOUT": "bad"}, clear=False):
+            self.assertEqual(plan_checks._checks_timeout(), 300.0)
+
     def test_checks_that_hang_are_unverified(self) -> None:
         self.tools()
         self._write("system-diagnostics/scripts/diagnose.py", "import time\ntime.sleep(60)\n")

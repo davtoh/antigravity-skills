@@ -111,6 +111,7 @@ class TestPlanEngineFixes(unittest.TestCase):
         parser = plan_engine.build_parser()
         v_args = parser.parse_args(["verify", "demo_plan", "--verify-cmd", "python -m unittest"])
         self.assertEqual(v_args.command, "python -m unittest")
+        self.assertIsNone(v_args.timeout)
         r_args = parser.parse_args(["retrospective", "demo_plan", "--summary", "Clean milestone"])
         self.assertEqual(r_args.notes, "Clean milestone")
         self.assertIsNone(r_args.went_well)

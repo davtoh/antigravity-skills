@@ -56,7 +56,7 @@ class TestPlanQueueDedup(unittest.TestCase):
             self.assertEqual(status, "passed")
             output = buf.getvalue()
             self.assertNotIn("about 10 s", output)
-            self.assertIn("10 s to 3 min", output)
+            self.assertIn("10 s to 5 min", output)
 
     def test_write_workspace_scaffold_prunes_resolved_and_closed_diag_items(self) -> None:
         import json
