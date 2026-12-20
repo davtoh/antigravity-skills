@@ -223,9 +223,20 @@ def _print_parent_sync(ps: dict[str, Any], parent_synced: tuple[str, int] | tupl
         print(f"[plan_engine] Master Sync: Run 'plan_engine.py advance {p['slug']} --milestone {p['milestone']}' then prompt '/frontier-architect continue {p['slug']}'.")
 
 
+def _print_missing_prior_retros(ps: dict[str, Any], missing_prior_retro: int | list[int] | None) -> None:
+    """Print retrospective reminders for any unlogged prior milestones."""
+    missing = [missing_prior_retro] if isinstance(missing_prior_retro, int) else list(missing_prior_retro or [])
+    if len(missing) == 1:
+        idx = missing[0]
+        print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {idx} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {idx} ...`).")
+    elif len(missing) > 1:
+        joined = ", ".join(str(i) for i in missing)
+        print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone(s) {joined} have no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone <N> ...`).")
+
+
 def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
-    missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
+    missing_prior_retro: int | list[int] | None = None, scaffold_rel: str | None = None,
     parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, obs_gate: ObservationGate | None = None,
     commit_ctx: dict[str, Any] | None = None,
 ) -> None:
@@ -239,8 +250,7 @@ def print_advance_summary(
     shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     print_observation_gate(obs_gate, ps["slug"], target_idx)
-    if missing_prior_retro is not None:
-        print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")
+    _print_missing_prior_retros(ps, missing_prior_retro)
     if ps["status"] == "completed":
         print(f"[plan_engine] MANDATORY BEFORE SIGN-OFF: Log Milestone {target_idx} telemetry via `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri \"5,5,5,5\" ...`.")
         print(f"[plan_engine] All milestones COMPLETED! Enforce Final Sign-Off Gate (`diagnose.py scan --path .` + `plan_engine.py digest {ps['slug']} --cids <all_cids> --backfill --write-scaffold`).")

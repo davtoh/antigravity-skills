@@ -243,6 +243,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
     merge_debug_retro_items(root, learns, skill_learns, escalations, cids=_dedupe_cids([*entry_cids, *active_fcids]))
     _merge_runtime_diagnostics(root, escalations, tool_gaps)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
+    tool_gaps = dedupe_near_identical(tool_gaps)
     completed_count = sum(1 for m in ps["milestones"] if m["status"] == "completed") if not ps.get("child_plans") else 0
     foreign_cids = find_foreign_cids(root, ps["slug"], entry_cids, brain_dir) if entry_cids else set()
     return {
@@ -260,7 +261,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
 
 from spike_engine import summary_lines  # noqa: E402
 from plan_scaffold import (  # noqa: E402, F401
-    _build_workspace_digest_core, _write_scaffold_file, format_digest, format_workspace_digest,
+    _build_workspace_digest_core, _write_scaffold_file, dedupe_near_identical, format_digest, format_workspace_digest,
     merge_debug_retro_items, promote_transcript_findings, record_followup_cid,
     refresh_stale_retro_entry, triage_plan_candidates, write_learning_scaffold,
     write_workspace_scaffold,

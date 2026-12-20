@@ -96,6 +96,9 @@ def _cap_section(title: str, items: list[str], limit: int = 12) -> list[str]:
     return ["", f"## {title}"] + shown
 
 
+_QUEUE_ORDER = {"in_progress": 0, "not_started": 1, "unknown": 2, "completed": 3}
+
+
 def format_workspace_digest(d: dict[str, Any]) -> str:
     """Render a compact multi-plan workspace digest & LEARN_QUEUE.md (< 80 lines)."""
     lines = [
@@ -103,7 +106,7 @@ def format_workspace_digest(d: dict[str, Any]) -> str:
         "| Plan | Status | Milestones | Retro | Issues |",
         "|---|---:|---:|---:|---:|",
     ]
-    for p in sorted(d["plans"], key=lambda x: 0 if x["status"] != "completed" else 1)[:15]:
+    for p in sorted(d["plans"], key=lambda x: _QUEUE_ORDER.get(x["status"], 2))[:15]:
         lines.append(f"| {p['slug']} | {p['status']} | {p['done']}/{p['total']} | {p['retro_entries']} | {p['integrity_issues']} |")
     lines += _cap_section("Unresolved Project /learn Candidates", d.get("learn_candidates", []), 12)
     lines += _cap_section("Skill & Tooling /learn Candidates", d.get("skill_learn_candidates", []), 10)
@@ -114,13 +117,39 @@ def format_workspace_digest(d: dict[str, Any]) -> str:
     return "\n".join(lines[:78])
 
 
+_STOP_WORDS = {"with", "from", "that", "this", "when", "into", "only", "must", "never", "always", "before", "after", "instead", "rather", "than", "also", "keep", "stay", "under", "files"}
+
+
+def _sig_tokens(raw: str) -> set[str]:
+    import re
+    return {t for t in re.findall(r"[a-z0-9_]{3,}", raw.lower()) if t not in _STOP_WORDS}
+
+
+def dedupe_near_identical(items: list[str], threshold: float = 0.75) -> list[str]:
+    """Deduplicate exact-normalized and high-overlap bullets (Jaccard >= threshold), keeping first."""
+    import re
+    seen_norm: set[str] = set()
+    seen_toks: list[set[str]] = []
+    kept: list[str] = []
+    for raw in items:
+        norm = re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
+        if not norm or norm in seen_norm:
+            continue
+        toks = _sig_tokens(raw)
+        if len(toks) >= 3 and any(len(toks & p) / len(toks | p) >= threshold for p in seen_toks if p):
+            continue
+        seen_norm.add(norm)
+        seen_toks.append(toks)
+        kept.append(raw)
+    return kept
+
+
 def _is_already_codified(raw: str, doc_lines: list[set[str]]) -> bool:
     """Return True if a candidate's identifiers or signal words already appear in a doc line."""
     import re
     ids = {t.lower() for t in re.findall(r"`([A-Za-z_][A-Za-z0-9_]{3,})(?:\(\))?`", raw)}
     ids |= {t.lower() for t in re.findall(r"\b([A-Za-z][a-z]+[A-Z][A-Za-z0-9]*|[a-z]+_[a-z0-9_]{3,})\b", raw)}
-    stop = {"with", "from", "that", "this", "when", "into", "only", "must", "never", "always", "before", "after", "instead", "rather", "than", "also", "keep", "stay", "under", "files"}
-    sig = {t for t in re.findall(r"[a-z_][a-z0-9_]{3,}", raw.lower()) if t not in stop}
+    sig = {t for t in re.findall(r"[a-z_][a-z0-9_]{3,}", raw.lower()) if t not in _STOP_WORDS}
     return (len(ids) >= 2 and any(len(ids & lt) >= 2 for lt in doc_lines)) or (
         len(sig) >= 4 and any(len(sig & lt) * 5 >= len(sig) * 3 for lt in doc_lines)
     )
@@ -134,16 +163,7 @@ def _triage_candidates(items: list[str], doc_paths: list[Path]) -> list[str]:
         for p in doc_paths if p.is_file()
         for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()
     ]
-    seen_norm: set[str] = set()
-    kept: list[str] = []
-    for raw in items:
-        norm = re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
-        if not norm or norm in seen_norm:
-            continue
-        seen_norm.add(norm)
-        if not _is_already_codified(raw, doc_lines):
-            kept.append(raw)
-    return kept
+    return [raw for raw in dedupe_near_identical(items) if not _is_already_codified(raw, doc_lines)]
 
 
 def triage_plan_candidates(root: Path, learns: list[str], skill_learns: list[str]) -> tuple[list[str], list[str]]:
@@ -283,7 +303,7 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
     return {
         "plans": plans, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
-        "tool_gaps": list(dict.fromkeys(gaps)), "escalations": list(dict.fromkeys(escs)),
+        "tool_gaps": dedupe_near_identical(gaps), "escalations": dedupe_near_identical(escs),
     }
 
 

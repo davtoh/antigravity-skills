@@ -21,6 +21,34 @@
       "went_wrong": [
         "Initial plan_engine verify ran from parent workspace root instead of skills/ root; ruff/mypy not installed in system python3.14. | Better: Always run plan_engine verify/advance from skills/ when plan lives in skills/.TODO/."
       ]
+    },
+    "retro_18sess_dec08_dec19_tooling_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When working on skills plans from the parent config directory, pass --root skills (or cd skills) so plan_engine targets the skills git repo."
+      ],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 103,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_checks.py prints 'about 10 s' for ci --checks, which actually took 2m16s during advance on this repo."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 4,
+        "token_efficiency": 3,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "All 5 Milestone 2 tasks landed cleanly with 0 retries, 48/48 targeted tests and 96/96 legacy plan tests passing, and Checks passed on advance."
+      ],
+      "went_wrong": [
+        "Initial edit pushed print_advance_summary in plan_cli_helpers.py to 44 lines (over the 40-line function budget), requiring a follow-up extract; ran discover/status from parent config/ dir before switching --root to skills/. | Better: Check function line count before editing near-ceiling helpers and run plan_engine with --root skills when active workspace is the parent config dir."
+      ]
     }
   },
   "schema": 2,

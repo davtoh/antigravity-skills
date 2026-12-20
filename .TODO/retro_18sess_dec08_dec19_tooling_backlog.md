@@ -15,17 +15,17 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests system-diagnostics/tests/test_retro_commit_check.py system-diagnostics/tests/test_transcript_audit_catches.py system-diagnostics/tests/test_transcript_auditor.py`
 
-## Milestone 2: Plan Integrity, Workspace Digest Parity & `AGENTS.md` Sync (D2) *(Active)*
+## Milestone 2: Plan Integrity, Workspace Digest Parity & `AGENTS.md` Sync (D2)
 
-- [ ] **frontier-architect/scripts/plan_telemetry.py** and **frontier-architect/scripts/plan_sessions.py**: when `plan_engine.py retrospective` runs without explicit `--cid` or `--steps`/`--retries`, attempt workspace-scoped active-session CID fallback (and emit an actionable warning when unresolved) so non-Claude sessions stop leaving `Retrospective integrity` `--steps`/`--retries` gaps.
-- [ ] **frontier-architect/scripts/plan_engine.py** (extract helper if approaching 350L; currently 336L) and **frontier-architect/scripts/plan_cli_helpers.py**: warn in `advance` when `verify.json` has no passing verification for `target_idx` (preventing `Verification: not run` surprises) and check all prior milestones (`1..target_idx-1`) for missing retrospectives rather than only `target_idx - 1`.
-- [ ] **frontier-architect/scripts/plan_digest.py**, **frontier-architect/scripts/plan_scaffold.py**, and **frontier-architect/scripts/plan_status.py**: preserve `not_started` and `unknown` statuses from `plan-status` in `LEARN_QUEUE.md` (never render them as `in_progress 0/N`) and deduplicate near-identical bullets in `tool_gaps` and `skill_learn_candidates`.
-- [ ] **AGENTS.md**: add `perf` to the `diagnose.py` subcommand list in §1 and remove the hardcoded subcommand count (`27`) so `AGENTS.md` stops drifting when new subcommands land.
-- [ ] **frontier-architect/tests/test_plan_digest.py**, **frontier-architect/tests/test_plan_retro_signals.py**, and **frontier-architect/tests/test_plan_engine_fixes.py**: add unit tests covering CID fallback/warnings, unverified and missing-prior-retro `advance` warnings, `LEARN_QUEUE.md` status parity, and bullet deduplication.
+- [x] **frontier-architect/scripts/plan_telemetry.py** and **frontier-architect/scripts/plan_sessions.py**: when `plan_engine.py retrospective` runs without explicit `--cid` or `--steps`/`--retries`, attempt workspace-scoped active-session CID fallback (and emit an actionable warning when unresolved) so non-Claude sessions stop leaving `Retrospective integrity` `--steps`/`--retries` gaps.
+- [x] **frontier-architect/scripts/plan_engine.py** (extract helper if approaching 350L; currently 336L) and **frontier-architect/scripts/plan_cli_helpers.py**: warn in `advance` when `verify.json` has no passing verification for `target_idx` (preventing `Verification: not run` surprises) and check all prior milestones (`1..target_idx-1`) for missing retrospectives rather than only `target_idx - 1`.
+- [x] **frontier-architect/scripts/plan_digest.py**, **frontier-architect/scripts/plan_scaffold.py**, and **frontier-architect/scripts/plan_status.py**: preserve `not_started` and `unknown` statuses from `plan-status` in `LEARN_QUEUE.md` (never render them as `in_progress 0/N`) and deduplicate near-identical bullets in `tool_gaps` and `skill_learn_candidates`.
+- [x] **AGENTS.md**: add `perf` to the `diagnose.py` subcommand list in §1 and remove the hardcoded subcommand count (`27`) so `AGENTS.md` stops drifting when new subcommands land.
+- [x] **frontier-architect/tests/test_plan_digest.py**, **frontier-architect/tests/test_plan_retro_signals.py**, and **frontier-architect/tests/test_plan_engine_fixes.py**: add unit tests covering CID fallback/warnings, unverified and missing-prior-retro `advance` warnings, `LEARN_QUEUE.md` status parity, and bullet deduplication.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests frontier-architect/tests/test_plan_digest.py frontier-architect/tests/test_plan_retro_signals.py frontier-architect/tests/test_plan_engine_fixes.py`
 
-## Milestone 3: Recipe & Skill Rules, Retro-History Correctives & Full Sign-Off (D3 + D5) — *Deferred to Next Turn / Milestone*
+## Milestone 3: Recipe & Skill Rules, Retro-History Correctives & Full Sign-Off (D3 + D5) *(Active)*
 
 - [ ] **frontier-architect/references/audit-recipe.md**: mandate looking up class constructors, methods, and schema columns via `diagnose.py arch-map --path . --symbol <Class.method>` before writing any inline benchmark or diagnostic probe.
 - [ ] **app-debugger/SKILL.md**: reinforce mandatory `run_diagnose.py debug-retro` closeout for every `/app-debugger` session `>= 20` steps (including RCA-only exits) and `diagnose.py commit-hint` whenever files were modified.

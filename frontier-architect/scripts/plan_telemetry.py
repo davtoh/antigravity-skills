@@ -163,17 +163,22 @@ def _build_retrospective_entry(
 
 
 def _resolve_cid_telemetry(
-    args: argparse.Namespace, steps: int | None, retries: int | None
+    args: argparse.Namespace, steps: int | None, retries: int | None,
+    root: Path | None = None, slug: str = "", milestone: int | None = None,
 ) -> tuple[int | None, int | None, str | None]:
-    """Populate missing steps/retries from --cid or the running session, preserving explicit values."""
+    """Populate missing steps/retries from --cid, running session, or workspace-scoped fallback."""
     cid = getattr(args, "cid", None)
+    brain_dir = getattr(args, "brain_dir", None)
     if not cid and (steps is None or retries is None):
-        from plan_sessions import current_session
+        from plan_sessions import current_session, find_workspace_session_cid
         cid = current_session()[1]
+        if not cid and root is not None:
+            if cid := find_workspace_session_cid(root, slug, milestone, brain_dir):
+                print(f"[plan_engine] Resolved session CID {cid[:8]} via workspace fallback.")
     if not cid:
         return steps, retries, None
     from plan_digest import audit_single_cid
-    if row := audit_single_cid(cid, getattr(args, "brain_dir", None)):
+    if row := audit_single_cid(cid, brain_dir):
         cid = str(row.get("cid") or cid)
         if steps is None:
             steps = row["steps"]
@@ -235,7 +240,9 @@ def _apply_retry_floors(tri_scores: dict[str, Any], entry: dict[str, Any], retri
         entry["hypotheses_tested"] = max(1, 1 + retries)
 
 
-def _resolve_retro_inputs(args: argparse.Namespace) -> tuple[dict[str, Any], int | None, int | None, str | None]:
+def _resolve_retro_inputs(
+    args: argparse.Namespace, root: Path | None = None, slug: str = "", milestone: int | None = None,
+) -> tuple[dict[str, Any], int | None, int | None, str | None]:
     """Parse --tri, steps, retries, and --cid, warning when telemetry metadata is omitted."""
     tri_scores = _parse_tri(args.tri)
     if args.tri and not tri_scores:
@@ -245,9 +252,9 @@ def _resolve_retro_inputs(args: argparse.Namespace) -> tuple[dict[str, Any], int
     raw_retries, raw_steps = getattr(args, "retries", None), getattr(args, "steps", None)
     retries = raw_retries if isinstance(raw_retries, int) and not isinstance(raw_retries, bool) else None
     steps = raw_steps if isinstance(raw_steps, int) and not isinstance(raw_steps, bool) else None
-    steps, retries, cid = _resolve_cid_telemetry(args, steps, retries)
+    steps, retries, cid = _resolve_cid_telemetry(args, steps, retries, root=root, slug=slug, milestone=milestone)
     if steps is None or retries is None:
-        print("[plan_engine] Warning: --steps/--retries unresolved (pass --cid <id> or explicit --steps/--retries for rubric validation).")
+        print("[plan_engine] Warning: --steps/--retries unresolved (no active session CID matched this workspace; run `diagnose.py transcript-audit --latest 1 --workspace .` and pass --cid <id> or explicit --steps <N> --retries <R>).")
     return tri_scores, retries, steps, cid
 
 
@@ -273,7 +280,8 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     milestone_idx = args.milestone if args.milestone is not None else ps.get("last_advanced_milestone", ps["active_milestone_index"])
     if getattr(args, "refuted_by", None):
         return _refute_milestone(root, ps, milestone_idx, args)
-    tri_scores, retries, steps, cid = _resolve_retro_inputs(args)
+    raw_cid = getattr(args, "cid", None)
+    tri_scores, retries, steps, cid = _resolve_retro_inputs(args, root=root, slug=ps["slug"], milestone=milestone_idx)
     grade = _cap_grade_by_rubric((args.grade or "A").upper(), retries, steps)
     tri_scores = _cap_tri_by_grade(tri_scores, grade)
     entry = _build_retrospective_entry(milestone_idx, tri_scores, grade, retries, steps, args)
@@ -291,7 +299,8 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
         ws = load_json(fdir / "state.json", {})
         _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
         save_json(fdir / "state.json", ws)
-    from plan_sessions import record_session; record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid)  # noqa: E702
+    from plan_sessions import current_session, record_session
+    record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid, inferred=bool(cid and not raw_cid and cid != current_session()[1]))
     from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
     if ps.get("status") == "completed":

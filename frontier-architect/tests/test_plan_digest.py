@@ -121,6 +121,45 @@ class TestWorkspaceQueueMatchesPortfolio(_PlanDigestBase):
         w = pd.build_workspace_digest(self.root.resolve())
         self.assertEqual({p["slug"]: p["status"] for p in w["plans"]}["demo"], "completed")
 
+    def test_queue_preserves_not_started_and_unknown_statuses(self) -> None:
+        (self.root / ".TODO" / "fresh_plan.md").write_bytes(PLAN.encode("utf-8"))
+        (self.root / ".TODO" / "bare_plan.md").write_bytes("# Bare\n\nJust prose.\n".encode("utf-8"))
+        plan_engine.main(["init", ".TODO/fresh_plan.md"], root=self.root)
+        plan_engine.main(["init", ".TODO/bare_plan.md"], root=self.root)
+        w = pd.build_workspace_digest(self.root.resolve())
+        statuses = {p["slug"]: p["status"] for p in w["plans"]}
+        self.assertEqual(statuses["fresh_plan"], "not_started")
+        self.assertEqual(statuses["bare_plan"], "unknown")
+        import plan_scaffold
+        md = plan_scaffold.format_workspace_digest(w)
+        self.assertIn("| fresh_plan | not_started | 0/2 |", md)
+        self.assertIn("| bare_plan | unknown | 0/0 |", md)
+        self.assertNotIn("| fresh_plan | in_progress |", md)
+
+    def test_dedupe_near_identical_tool_gaps_and_skill_learns(self) -> None:
+        import plan_scaffold
+        gaps = [
+            "plan_engine verify default 180s timeout is shorter than ci --fast (~5 min)",
+            "plan_engine verify default 180s timeout is shorter than ci --fast (5 minutes)",
+            "Tracked run timeout (20261219-042517-80e142): 'ci' exited 124 (run `diagnose.py runs tail 20261219-042517-80e142`)",
+            "Tracked run timeout (20261219-050000-abcdef): 'ci' exited 124 (run `diagnose.py runs tail 20261219-050000-abcdef`)",
+        ]
+        deduped = plan_scaffold.dedupe_near_identical(gaps)
+        self.assertEqual(len(deduped), 3)
+        self.assertEqual(deduped[0], gaps[0])
+        self._write_retros([
+            {"milestone_index": 1, "token_efficiency_grade": "A", "steps": 15, "retries": 0,
+             "tool_reliability_scores": {"overall": 5},
+             "tool_gaps": gaps[:2],
+             "skill_learn_candidates": [
+                 "Always check existing helper signatures before writing unit tests",
+                 "Always check existing helper signatures before writing unit test files",
+             ]},
+        ])
+        d = pd.build_digest(self.root.resolve(), "demo")
+        self.assertEqual(len(d["tool_gaps"]), 1)
+        self.assertEqual(len(d["skill_learn_candidates"]), 1)
+
 
 class TestPlanDigestBackfillAndScaffold(_PlanDigestBase):
     def test_digest_backfill_persists_steps_retries_and_caps_inflated_grade(self) -> None:

@@ -128,16 +128,16 @@ def collect_rows(root: Path) -> list[dict[str, Any]]:
 
 
 def portfolio_overrides(root: Path, plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Re-label digest plan rows with the ``plan-status`` state so queue and portfolio never disagree.
-
-    Only a derived ``completed``/``in_progress`` state with checkbox counts replaces the ledger view.
-    """
+    """Re-label digest plan rows with the ``plan-status`` state so queue and portfolio never disagree."""
     by_slug = {r["slug"]: r for r in collect_rows(root)}
     out = []
     for p in plans:
         r = by_slug.get(p["slug"])
-        if r and r["state"] in ("completed", "in_progress") and r["total"] and r["state"] != p["status"]:
-            p = {**p, "status": r["state"], "done": r["done"], "total": r["total"]}
+        if r and r["state"] in ("completed", "in_progress", "not_started", "unknown"):
+            if r["total"] and (r["state"] != p["status"] or r["done"] != p.get("done") or r["total"] != p.get("total")):
+                p = {**p, "status": r["state"], "done": r["done"], "total": r["total"]}
+            elif not r["total"] and r["state"] in ("not_started", "unknown") and r["state"] != p["status"]:
+                p = {**p, "status": r["state"]}
         out.append(p)
     return out
 

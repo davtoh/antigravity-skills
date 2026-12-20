@@ -97,6 +97,47 @@ class TestPlanRetroSignals(unittest.TestCase):
         ws = json.loads((self.root / ".frontier/state.json").read_text(encoding="utf-8"))
         self.assertEqual(ws["retrospectives"][0]["refuted_by"], ["live page shows no menu"])
 
+    def test_workspace_cid_fallback_scopes_to_root_and_marks_inferred(self) -> None:
+        import os
+        from unittest.mock import patch
+        brain = Path(self._tmp.name).resolve() / "brain"
+        for cid, path_ref in (
+            ("foreign-1111", "/other/unrelated/repo/demo.md"),
+            ("local-2222", f"{self.root.as_posix()}/demo.md"),
+        ):
+            log_dir = brain / cid / ".system_generated" / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            steps = [
+                {"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "read_file", "args": {"Path": path_ref}}]},
+                {"type": "GENERIC", "content": "ok"},
+            ]
+            (log_dir / "transcript.jsonl").write_text("\n".join(json.dumps(s) for s in steps) + "\n", encoding="utf-8")
+        with patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": ""}):
+            code, out = self.run_cli([
+                "retrospective", "demo", "--milestone", "1", "--tri", "5,5,5,5",
+                "--brain-dir", str(brain), "--went-wrong", "none",
+            ])
+        self.assertEqual(code, 0)
+        self.assertIn("Resolved session CID local-22 via workspace fallback", out)
+        entry = self.retros()[0]
+        self.assertEqual((entry["cid"], entry["steps"], entry["retries"]), ("local-2222", 2, 0))
+        ledger_lines = [json.loads(ln) for ln in (self.root / ".frontier/sessions.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((ledger_lines[-1]["session_id"], ledger_lines[-1]["inferred"]), ("local-2222", True))
+
+    def test_unresolved_cid_emits_actionable_warning(self) -> None:
+        import os
+        from unittest.mock import patch
+        empty_brain = Path(self._tmp.name).resolve() / "empty_brain"
+        empty_brain.mkdir()
+        with patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": ""}):
+            code, out = self.run_cli([
+                "retrospective", "demo", "--milestone", "1", "--tri", "5,5,5,5",
+                "--brain-dir", str(empty_brain), "--went-wrong", "none",
+            ])
+        self.assertEqual(code, 0)
+        self.assertIn("Warning: --steps/--retries unresolved", out)
+        self.assertIn("transcript-audit --latest 1 --workspace .", out)
+
 
 if __name__ == "__main__":
     unittest.main()

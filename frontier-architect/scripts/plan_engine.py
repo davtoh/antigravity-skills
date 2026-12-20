@@ -242,11 +242,9 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     from plan_telemetry import rollup_child_retrospective
     rollup_child_retrospective(root, ps, target_idx)
 
-    missing_prior_retro = None
     retros = load_json(fdir / "plans" / ps["slug"] / "retrospectives.json", [])
     logged = {r.get("milestone_index") for r in retros if isinstance(r, dict)}
-    if target_idx > 1 and (target_idx - 1) not in logged:
-        missing_prior_retro = target_idx - 1
+    missing_prior_retro = [i for i in range(1, target_idx) if i not in logged] or None
     if ps.get("status") == "completed" and target_idx not in logged and not ps.get("child_plans"):
         print(f"[plan_engine] Reminder: run `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri ...` before final handoff.")
 
@@ -255,7 +253,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     if ps["status"] == "completed":
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
     print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
-    commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=has_code_diff)
+    commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=True)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 

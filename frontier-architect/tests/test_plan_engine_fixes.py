@@ -285,6 +285,43 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("patched 0 checkboxes (0 parsed tasks)", out)
             self.assertIn("Keep it clean", out)
 
+    def test_advance_warns_unverified_even_on_clean_tree_and_checks_all_prior_retros(self):
+        import io
+        from contextlib import redirect_stdout
+        import plan_engine
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p = root / ".TODO" / "three_m.md"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(
+                "# Three\n\n## Milestone 1: A\n- [ ] **a.py**: a\n\n"
+                "## Milestone 2: B\n- [ ] **b.py**: b\n\n"
+                "## Milestone 3: C\n- [ ] **c.py**: c\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(plan_engine.main(["init", str(p)], root=root), 0)
+            with patch.object(plan_engine, "_get_working_tree_code_changes", return_value=([], True)):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "1"], root=root), 0)
+                self.assertIn("WARNING: no passing `verify` is recorded for Milestone 1", buf.getvalue())
+
+                buf3 = io.StringIO()
+                with redirect_stdout(buf3):
+                    self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "3"], root=root), 0)
+                out3 = buf3.getvalue()
+                self.assertIn("WARNING: no passing `verify` is recorded for Milestone 3", out3)
+                self.assertIn("Milestone(s) 1, 2 have no retrospective logged yet", out3)
+
+            buf_m2 = io.StringIO()
+            with redirect_stdout(buf_m2):
+                self.assertEqual(plan_engine.main(["retrospective", "three_m", "--milestone", "2", "--tri", "5,5,5,5", "--steps", "10", "--retries", "0"], root=root), 0)
+            buf_m3_again = io.StringIO()
+            with redirect_stdout(buf_m3_again):
+                self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "3"], root=root), 0)
+            self.assertIn("Milestone 1 has no retrospective logged yet", buf_m3_again.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
