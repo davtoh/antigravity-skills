@@ -6,6 +6,23 @@ Observations are what a human sees while testing an app (picked elements, record
 
 Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir>` is the `system-diagnostics` folder.
 
+## Installing in a New App
+
+Use `observations install` to auto-detect the framework (`django`, `fastapi`, `flask`, or `generic` fallback), check `.gitignore` for `.diagnostics/`, preview exact mount instructions, and scaffold `diagnostic_bridge.py`:
+
+```bash
+# 1. Dry-run preview (auto-detects framework, writes no files)
+python "<skill_dir>/scripts/diagnose.py" observations install --path .
+
+# 2. Generate <dest>/diagnostic_bridge.py with observation routes enabled
+python "<skill_dir>/scripts/diagnose.py" observations install --path . --write
+
+# 3. Verify the running connector against Wire Contract v1 (stores nothing)
+FRONTIER_DEBUG_OBSERVATIONS=1 python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url http://127.0.0.1:8000
+```
+
+Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write`, `--force`, `--url <url>`, `--json`. It never overwrites an existing `diagnostic_bridge.py` without `--force` and never mutates `.gitignore` silently. Framework mount snippets (including Django `urls.py` catch-all/Wagtail ordering, `@csrf_exempt`, and `APPEND_SLASH`) are in [`observation-connector-contract.md`](./observation-connector-contract.md#tier-a-python-apps-uses-the-skill).
+
 ## Workflow
 
 1. **Enable** (app owner, local dev only): start the app with `FRONTIER_DEBUG_OBSERVATIONS=1`; the HUD loads when `window.__FRONTIER_DEBUG__ === true`.

@@ -62,7 +62,7 @@ class ObservationTemplateTests(unittest.TestCase):
             self.assertEqual(status, 404)
             self.assertIn(b"engine unavailable", body)
 
-    def test_django_adapter_contract_with_minimal_stub(self):
+    def _django_env(self):
         class FakeHttpResponse:
             def __init__(self, content=b"", status=200):
                 self.content = content
@@ -82,76 +82,72 @@ class ObservationTemplateTests(unittest.TestCase):
         urls_mod.re_path = lambda pattern, view, name=None: (pattern, view, name)
         ns: dict = {}
         exec(tpl.observation_block("django"), ns)
+        fake_mods = {"django": django_mod, "django.http": http_mod, "django.urls": urls_mod}
+        ws = Path(tempfile.mkdtemp(prefix="sysdiag_dj_")).resolve()
+        self.addCleanup(shutil.rmtree, ws, ignore_errors=True)
+        return ns, fake_mods, ws
+
+    def test_django_adapter_health_and_dry_run_post(self):
+        ns, fake_mods, ws = self._django_env()
         view = ns["django_diagnostics_view"]
         self.assertTrue(getattr(view, "csrf_exempt", False))
-        ws = Path(tempfile.mkdtemp(prefix="sysdiag_dj_")).resolve()
-        try:
-            env = {"FRONTIER_DEBUG_OBSERVATIONS": "1"}
-            fake_mods = {"django": django_mod, "django.http": http_mod, "django.urls": urls_mod}
-            with mock.patch.dict("os.environ", env), mock.patch.dict(sys.modules, fake_mods):
-                # GET /health
-                req = types.SimpleNamespace(method="GET", META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": ""}, headers={})
-                res = view(req, rest="health", workspace_root=ws)
-                self.assertEqual((res.status_code, res["X-Diagnostics-Contract"]), (200, "1"))
+        with mock.patch.dict("os.environ", {"FRONTIER_DEBUG_OBSERVATIONS": "1"}), mock.patch.dict(sys.modules, fake_mods):
+            req = types.SimpleNamespace(method="GET", META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": ""}, headers={})
+            res = view(req, rest="health", workspace_root=ws)
+            self.assertEqual((res.status_code, res["X-Diagnostics-Contract"]), (200, "1"))
 
-                # POST /observation?dry_run=1
-                payload = json.dumps({"kind": "note", "message": "django stub"}).encode("utf-8")
-                req_post = types.SimpleNamespace(
-                    method="POST",
-                    META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": "dry_run=1", "CONTENT_LENGTH": str(len(payload))},
-                    headers={"Content-Type": "application/json"},
-                    body=payload,
-                )
-                res_post = view(req_post, rest="observation", workspace_root=ws)
-                self.assertEqual((res_post.status_code, res_post["X-Diagnostics-Contract"]), (200, "1"))
-                self.assertTrue(json.loads(res_post.content)["dry_run"])
+            payload = json.dumps({"kind": "note", "message": "django stub"}).encode("utf-8")
+            req_post = types.SimpleNamespace(
+                method="POST",
+                META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": "dry_run=1", "CONTENT_LENGTH": str(len(payload))},
+                headers={"Content-Type": "application/json"},
+                body=payload,
+            )
+            res_post = view(req_post, rest="observation", workspace_root=ws)
+            self.assertEqual((res_post.status_code, res_post["X-Diagnostics-Contract"]), (200, "1"))
+            self.assertTrue(json.loads(res_post.content)["dry_run"])
 
-                # Oversize normal POST /observation returns 413 with capped read
-                seen_limits = []
+    def test_django_adapter_body_caps_and_remote_403(self):
+        ns, fake_mods, ws = self._django_env()
+        view = ns["django_diagnostics_view"]
+        seen_limits: list[int] = []
+        with mock.patch.dict("os.environ", {"FRONTIER_DEBUG_OBSERVATIONS": "1"}), mock.patch.dict(sys.modules, fake_mods):
+            req_big = types.SimpleNamespace(
+                method="POST",
+                META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": ""},
+                headers={"Content-Type": "application/json"},
+                read=lambda n: (seen_limits.append(n) or b" " * min(n, 70000)),
+            )
+            res_big = view(req_big, rest="observation", workspace_root=ws)
+            self.assertEqual((res_big.status_code, seen_limits), (413, [65537]))
 
-                def reader(n):
-                    seen_limits.append(n)
-                    return b" " * min(n, 70000)
+            seen_limits.clear()
+            req_shot = types.SimpleNamespace(
+                method="POST",
+                META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": ""},
+                headers={"Content-Type": "application/json"},
+                read=lambda n: (seen_limits.append(n) or b"{}"),
+            )
+            view(req_shot, rest="observations/OBS-001/screenshot", workspace_root=ws)
+            self.assertEqual(seen_limits, [8 * 1024 * 1024 + 1])
 
-                req_big = types.SimpleNamespace(
-                    method="POST",
-                    META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": ""},
-                    headers={"Content-Type": "application/json"},
-                    read=reader,
-                )
-                res_big = view(req_big, rest="observation", workspace_root=ws)
-                self.assertEqual(res_big.status_code, 413)
-                self.assertEqual(seen_limits, [65537])
+            seen_limits.clear()
+            req_remote = types.SimpleNamespace(
+                method="POST",
+                META={"REMOTE_ADDR": "8.8.8.8", "QUERY_STRING": ""},
+                headers={"Content-Type": "application/json"},
+                read=lambda n: (seen_limits.append(n) or b"{}"),
+            )
+            res_remote = view(req_remote, rest="health", workspace_root=ws)
+            self.assertEqual((res_remote.status_code, res_remote["X-Diagnostics-Contract"]), (403, "1"))
+            self.assertEqual(seen_limits, [])
 
-                # Screenshot route requests 8 MiB + 1 cap
-                seen_limits.clear()
-                req_shot = types.SimpleNamespace(
-                    method="POST",
-                    META={"REMOTE_ADDR": "127.0.0.1", "QUERY_STRING": ""},
-                    headers={"Content-Type": "application/json"},
-                    read=lambda n: (seen_limits.append(n) or b"{}"),
-                )
-                view(req_shot, rest="observations/OBS-001/screenshot", workspace_root=ws)
-                self.assertEqual(seen_limits, [8 * 1024 * 1024 + 1])
-
-                # Remote caller gets 403 and body is never read
-                seen_limits.clear()
-                req_remote = types.SimpleNamespace(
-                    method="POST",
-                    META={"REMOTE_ADDR": "8.8.8.8", "QUERY_STRING": ""},
-                    headers={"Content-Type": "application/json"},
-                    read=lambda n: (seen_limits.append(n) or b"{}"),
-                )
-                res_remote = view(req_remote, rest="health", workspace_root=ws)
-                self.assertEqual((res_remote.status_code, res_remote["X-Diagnostics-Contract"]), (403, "1"))
-                self.assertEqual(seen_limits, [])
-
-                # URL patterns omit trailing slash
-                patterns = ns["get_diagnostics_urlpatterns"](workspace_root=ws)
-                self.assertEqual(len(patterns), 1)
-                self.assertEqual(patterns[0][0], r"^api/diagnostics/(?P<rest>.*)$")
-        finally:
-            shutil.rmtree(ws, ignore_errors=True)
+    def test_django_urlpatterns_omit_trailing_slash(self):
+        ns, fake_mods, ws = self._django_env()
+        with mock.patch.dict("os.environ", {"FRONTIER_DEBUG_OBSERVATIONS": "1"}), mock.patch.dict(sys.modules, fake_mods):
+            patterns = ns["get_diagnostics_urlpatterns"](workspace_root=ws)
+            self.assertEqual(len(patterns), 1)
+            self.assertEqual(patterns[0][0], r"^api/diagnostics/(?P<rest>.*)$")
 
 
 if __name__ == "__main__":

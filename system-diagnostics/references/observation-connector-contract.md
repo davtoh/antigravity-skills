@@ -89,11 +89,24 @@ Limit: scripts on the page where you load the HUD can read `window.__FRONTIER_OB
 
 ## Tier A: Python apps (uses the skill)
 
+Preview and auto-detect the framework (non-destructive dry-run by default; pass `--write` to generate `diagnostic_bridge.py` with observations enabled, `--force` to overwrite an existing file, and `--url` to customize the printed `verify-connector` command):
+
 ```bash
-python "<skill_dir>/scripts/diagnose.py" traces --scaffold fastapi --dest services --with-observations
+python "<skill_dir>/scripts/diagnose.py" observations install --path .
+python "<skill_dir>/scripts/diagnose.py" observations install --path . --write
 ```
 
-Then in the app (`fastapi` shown; `flask` calls `register_observation_routes(app)` the same way; `generic` exposes `handle_diagnostics_request(method, rel_path, query, headers, client_host, body)` for any router):
+| Scenario / Objective | Key Flags | Exact Runnable Command |
+| :--- | :--- | :--- |
+| Auto-detect & dry-run preview | `--path .` | `diagnose.py observations install --path .` |
+| Apply auto-detected bridge | `--write` | `diagnose.py observations install --path . --write` |
+| Override framework & target dir | `--framework`, `--dest` | `diagnose.py observations install --path . --framework django --dest myproject --write` |
+| Machine-readable install plan | `--json` | `diagnose.py observations install --path . --json` |
+| Scaffold directly via `traces` | `--scaffold`, `--with-observations` | `diagnose.py traces --scaffold fastapi --dest services --with-observations` |
+
+`observations install` supports `--framework auto|django|fastapi|flask|generic`, warns if `.gitignore` is missing `.diagnostics/` (never modifies `.gitignore` silently), and refuses to overwrite an existing `diagnostic_bridge.py` without `--force`. Generated adapters enforce loopback-gated reads capped at `65537` bytes (64 KB + 1) by default and `8 * 1024 * 1024 + 1` bytes (8 MiB + 1) for `POST /observations/{id}/screenshot`.
+
+**FastAPI** (`flask` calls `register_observation_routes(app)` the same way; `generic` exposes `handle_diagnostics_request(method, rel_path, query, headers, client_host, body)` for any router):
 
 ```python
 from services.diagnostic_bridge import init_diagnostic_tracer, DiagnosticTraceMiddleware, register_observation_routes
@@ -101,6 +114,23 @@ init_diagnostic_tracer()
 app.add_middleware(DiagnosticTraceMiddleware)
 register_observation_routes(app)
 ```
+
+**Django** (uses `@csrf_exempt` view `django_diagnostics_view` and loopback-gated body reads; routes omit trailing slashes so `APPEND_SLASH=True` is safe):
+
+```python
+# In apps.py / startup (global exception hooks)
+from myproject.diagnostic_bridge import init_diagnostic_tracer, wrap_wsgi_application
+init_diagnostic_tracer()
+
+# In wsgi.py (optional WSGI trace middleware)
+application = wrap_wsgi_application(application)
+
+# In urls.py — BEFORE any catch-all or Wagtail routes (no trailing slash)
+from myproject.diagnostic_bridge import get_diagnostics_urlpatterns
+urlpatterns = [*get_diagnostics_urlpatterns(), *urlpatterns]
+```
+
+Then enable `FRONTIER_DEBUG_OBSERVATIONS=1`, add `.diagnostics/` to `.gitignore`, and run `diagnose.py observations verify-connector --url http://127.0.0.1:8000`.
 
 ## Tier B: any language
 

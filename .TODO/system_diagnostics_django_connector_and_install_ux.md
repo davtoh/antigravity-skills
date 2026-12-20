@@ -66,8 +66,8 @@ Close three real gaps discovered while planning the `enterprise_website` observa
 
 *Deferred to Next Turn / Milestone.* Brings reference documentation and skill instructions in sync with the new Django adapter, 8 MiB screenshot cap, and `observations install` command.
 
-- [ ] **system-diagnostics/references/observation-connector-contract.md**: Add Django quick-setup block (including Wagtail/catch-all ordering, `@csrf_exempt`, no trailing slash) and document `diagnose.py observations install`.
-- [ ] **system-diagnostics/references/observations.md**: Add a concise "Installing in a New App" section pointing to `observations install` and `verify-connector`.
-- [ ] **system-diagnostics/SKILL.md**: Mention `diagnose.py observations install` and Django support in the observations workflow summary.
-- [ ] **CHANGELOG.md**: Record milestone completion via `python "system-diagnostics/scripts/diagnose.py" changelog add`.
-- [ ] **Full Verification**: Run `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"` and `diagnose.py audit` on every modified script.
+- [x] **system-diagnostics/references/observation-connector-contract.md**: Add Django quick-setup block (including Wagtail/catch-all ordering, `@csrf_exempt`, no trailing slash) and document `diagnose.py observations install`.
+- [x] **system-diagnostics/references/observations.md**: Add a concise "Installing in a New App" section pointing to `observations install` and `verify-connector`.
+- [x] **system-diagnostics/SKILL.md**: Mention `diagnose.py observations install` and Django support in the observations workflow summary.
+- [x] **CHANGELOG.md**: Record milestone completion via `python "system-diagnostics/scripts/diagnose.py" changelog add`.
+- [x] **Full Verification**: Run `python -m unittest discover -s system-diagnostics/tests -p "test_*.py"` and `diagnose.py audit` on every modified script.

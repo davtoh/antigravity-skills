@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026-12-20] feat: Add Django connector adapter, 8 MiB screenshot cap, and observations install UX
+- **Type**: feat
+- **Summary**: Added first-class Django observation adapter (@csrf_exempt, loopback-gated reads, no trailing slash), route-aware 8 MiB (+1) screenshot body cap, guided diagnose.py observations install with framework auto-detection, and synced contract/workflow docs.
+- **Files** (3):
+  - `system-diagnostics/SKILL.md`
+  - `system-diagnostics/references/observation-connector-contract.md`
+  - `system-diagnostics/references/observations.md`
+- **Verification**: python -m unittest discover -s system-diagnostics/tests -p test_*.py (1348 ok, 3 skipped)
+
 ## [2026-12-20] feat: Complete retro_18sess_dec08_dec19_tooling_backlog tooling and recipe hardening
 - **Type**: feat
 - **Summary**: Scoped retro_commit_check, expanded transcript_checks, synced workspace CID and LEARN_QUEUE parity, added Symbol Lookup Gate, >=20-step debug-retro closeout, 1-milestone-per-session rule, 7 retro-history correctives, and Eval 38 rule mappings.
