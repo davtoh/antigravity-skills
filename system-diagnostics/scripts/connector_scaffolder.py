@@ -59,6 +59,34 @@ def init_diagnostic_tracer(app=None, workspace_root: Optional[Path] = None) -> b
         app.wsgi_app = DiagnosticWSGIMiddleware(app.wsgi_app, workspace_root=workspace_root)
     return ok
 """,
+    "django": """#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+\"\"\"Diagnostic Trace Bridge, WSGI Middleware & Django Observation View.\"\"\"
+
+from typing import Optional
+
+# @@ENGINE_BOOTSTRAP@@
+
+try:
+    from trace_recorder import install_trace_recorder, record_exception
+    from trace_middleware import DiagnosticWSGIMiddleware
+except ImportError:
+    install_trace_recorder = lambda *args, **kwargs: False  # type: ignore
+    record_exception = lambda *args, **kwargs: None  # type: ignore
+    DiagnosticWSGIMiddleware = None  # type: ignore
+
+
+def init_diagnostic_tracer(workspace_root: Optional[Path] = None) -> bool:
+    \"\"\"Initialize global exception hooks for sys, threading, and asyncio.\"\"\"
+    return bool(install_trace_recorder(workspace_root=workspace_root))
+
+
+def wrap_wsgi_application(application, workspace_root: Optional[Path] = None):
+    \"\"\"Wrap a Django WSGI ``application`` with DiagnosticWSGIMiddleware when available.\"\"\"
+    if application is not None and DiagnosticWSGIMiddleware is not None:
+        return DiagnosticWSGIMiddleware(application, workspace_root=workspace_root)
+    return application
+""",
     "generic": """#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 \"\"\"Universal Runtime Diagnostic Trace Connector.\"\"\"
@@ -100,6 +128,54 @@ def scaffold_connector(
     return out_file
 
 
+_SETUP_SNIPPETS = {
+    "fastapi": (
+        "  from {mod}.diagnostic_bridge import init_diagnostic_tracer, DiagnosticTraceMiddleware",
+        "  init_diagnostic_tracer()",
+        "  app.add_middleware(DiagnosticTraceMiddleware)",
+    ),
+    "flask": (
+        "  from {mod}.diagnostic_bridge import init_diagnostic_tracer",
+        "  init_diagnostic_tracer(app)",
+    ),
+    "django": (
+        "  from {mod}.diagnostic_bridge import init_diagnostic_tracer, wrap_wsgi_application",
+        "  init_diagnostic_tracer()",
+        "  # In wsgi.py (optional): application = wrap_wsgi_application(application)",
+    ),
+    "generic": (
+        "  from {mod}.diagnostic_bridge import init_diagnostic_tracer",
+        "  init_diagnostic_tracer()",
+    ),
+}
+
+_OBS_SNIPPETS = {
+    "django": (
+        "  Observations (urls.py, BEFORE any catch-all / Wagtail routes, no trailing slash):",
+        "    from {mod}.diagnostic_bridge import get_diagnostics_urlpatterns",
+        "    urlpatterns = [*get_diagnostics_urlpatterns(), *urlpatterns]",
+        "  Note: APPEND_SLASH=True is safe because routes omit trailing slashes; set FRONTIER_DEBUG_OBSERVATIONS=1",
+        "  Note: add `.diagnostics/` to .gitignore so local observations/screenshots stay untracked.",
+        "  (routes under /api/diagnostics, loopback only; see references/observation-connector-contract.md)",
+    ),
+    "default": (
+        "  Observations: call register_observation_routes(app) and set FRONTIER_DEBUG_OBSERVATIONS=1",
+        "  (routes under /api/diagnostics, loopback only; see references/observation-connector-contract.md)",
+    ),
+}
+
+
+def format_setup_instructions(framework: str, dest: str = "services", with_observations: bool = False) -> list[str]:
+    """Return human-readable Quick Setup lines for a scaffolded connector bridge."""
+    mod = dest.replace("\\", "/").replace("/", ".").strip(".")
+    fw = framework.lower()
+    lines = ["Quick Setup:", *(s.format(mod=mod) for s in _SETUP_SNIPPETS.get(fw, _SETUP_SNIPPETS["generic"]))]
+    if with_observations:
+        obs_lines = _OBS_SNIPPETS.get(fw, _OBS_SNIPPETS["default"])
+        lines += ["", *(s.format(mod=mod) for s in obs_lines)]
+    return lines
+
+
 def cmd_traces_scaffold(args: Any) -> int:
     """CLI handler for 'diagnose.py traces scaffold'."""
     root = Path(args.path).resolve() if getattr(args, "path", None) else Path.cwd().resolve()
@@ -114,19 +190,6 @@ def cmd_traces_scaffold(args: Any) -> int:
         rel_path = out_file
 
     print(f"\n[diagnose traces scaffold] Successfully generated {framework} bridge:")
-    print(f"  Path: {rel_path}")
-    print(f"\nQuick Setup:")
-    if framework == "fastapi":
-        print(f"  from {dest.replace('/', '.')}.diagnostic_bridge import init_diagnostic_tracer, DiagnosticTraceMiddleware")
-        print(f"  init_diagnostic_tracer()")
-        print(f"  app.add_middleware(DiagnosticTraceMiddleware)\n")
-    elif framework == "flask":
-        print(f"  from {dest.replace('/', '.')}.diagnostic_bridge import init_diagnostic_tracer")
-        print(f"  init_diagnostic_tracer(app)\n")
-    else:
-        print(f"  from {dest.replace('/', '.')}.diagnostic_bridge import init_diagnostic_tracer")
-        print(f"  init_diagnostic_tracer()\n")
-    if with_obs:
-        print("  Observations: call register_observation_routes(app) and set FRONTIER_DEBUG_OBSERVATIONS=1")
-        print("  (routes under /api/diagnostics, loopback only; see references/observation-connector-contract.md)\n")
+    print(f"  Path: {rel_path}\n")
+    print("\n".join(format_setup_instructions(framework, dest=dest, with_observations=with_obs)) + "\n")
     return 0
