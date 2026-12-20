@@ -16,6 +16,7 @@ from typing import Any
 
 import retro_commit_check
 import transcript_auditor as ta
+import transcript_proposals
 import transcript_sources as src
 from transcript_claude import iter_records, read_session
 from transcript_summary import export_summary, read_summary
@@ -190,7 +191,9 @@ def run_cli(args: argparse.Namespace, brain: Path, root: Path | None = None) -> 
     if rows is None:
         return 2
     claude = getattr(args, "claude_dir", None)
-    retro_commit_check.attach(rows, root, brain, Path(claude) if claude else None)
+    claude_path = Path(claude) if claude else None
+    retro_commit_check.attach(rows, root, brain, claude_path)
+    transcript_proposals.attach(rows, root, brain, claude_path)
     if getattr(args, "export_summary", False):
         for r in rows:
             export_summary(root, r)

@@ -1,0 +1,34 @@
+{
+  "retrospectives": {
+    "retro_16sess_1220_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "hypotheses_text": "H1: dedupe prefix stripping caused 4/6 Jaccard miss, fixed; H2: audit_conversation 41L budget overrun, fixed",
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [
+        "Classify truncated background diagnose.py tests exit-1 failures as audit_catch instead of cmd_fail in transcript_checks.py"
+      ],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 95,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Cleanly extracted plan_proposals.py to keep plan_scaffold.py under 300L and reused _EXPLICIT_PATTERNS in _strip_label; 209 targeted+legacy tests passed after 1-line prefix fix."
+      ],
+      "went_wrong": [
+        "Initial dedupe_proposals kept label prefixes when computing Jaccard similarity, causing 1 unit test failure, and audit_conversation hit 41L (+1L over budget). | Better: Strip label prefixes before fingerprinting/tokenizing from the start and check audit_conversation line count before adding lines."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_16sess_1220_tooling_backlog"
+}

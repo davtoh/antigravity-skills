@@ -18,6 +18,7 @@ from transcript_checks import (
     append_row_notes, classify_result, compute_grade_cap,
     extract_user_correction, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_rejected,
 )
+from transcript_proposals import append_proposal_notes, extract_proposals_from_text, tag_proposals
 
 from transcript_io import (  # noqa: F401
     _LOG_REL, _MODEL_RE, _SENDER_RE, _SUB_CID_RE, _TASK_ID_RE, _USER_REQ_RE, _collect_subagent_reads,
@@ -28,7 +29,7 @@ from transcript_steps import (  # noqa: F401
 )
 
 
-def audit_conversation(brain_dir: Path, cid: str) -> dict[str, Any]:
+def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> dict[str, Any]:
     """Audit one conversation; returns ``{"cid", "missing": True}`` when no transcript exists."""
     path = brain_dir / cid / _LOG_REL
     if not path.is_file():
@@ -40,7 +41,7 @@ def audit_conversation(brain_dir: Path, cid: str) -> dict[str, Any]:
         "pending_calls": [], "bg_tasks": {}, "seen_first_user": False, "failures": Counter(),
         "audit_catches": 0, "tooling_cli_fails": 0, "failure_samples": [], "user_corrections": [], "workflow_redirects": [], "plan_mode_calls": 0,
         "schedule_while_subagent": 0, "has_commit_hint": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
-        "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0,
+        "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "proposals": [],
     }
     steps = planner = 0
     for idx, step in enumerate(_iter_steps(path)):
@@ -51,6 +52,7 @@ def audit_conversation(brain_dir: Path, cid: str) -> dict[str, Any]:
             if (sm := str(step.get("model") or "").strip()) and sm not in acc["observed_models"]: acc["observed_models"].append(sm)
             if "git commit" in content: acc["has_commit_hint"] = True
             if "Continuous Learning & Introspective Options" in content: acc["has_learning_block"] = True
+            if content: acc["proposals"].extend(extract_proposals_from_text(content, idx))
             _record_calls(step, idx, acc)
         elif kind == "USER_INPUT":
             acc["awaiting_user_answer"] = False
@@ -65,6 +67,7 @@ def audit_conversation(brain_dir: Path, cid: str) -> dict[str, Any]:
     doc_only = all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/", "/docs/", "/brain/", "/agents.md", "/.agents/", "/claude.md")) for ep in acc["edited_paths"])
     acc["plan_only_edits"] = bool(acc["edited_paths"]) and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/", "/brain/")) for ep in acc["edited_paths"])
     acc["overlap_reads"] = 0 if (doc_only and raw_overlap <= 8) else raw_overlap
+    acc["proposals"] = tag_proposals(acc["proposals"], root)
     return _summarize(cid, steps, planner, acc)
 
 
@@ -88,6 +91,7 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         **({"user_rejected": acc["user_rejected"]} if acc["user_rejected"] else {}),
         **({"last_tool": acc["last_tool"]} if acc["last_tool"] else {}),
         **({"is_debug_session": True} if acc["is_debug_session"] else {}),
+        **({"proposals": acc["proposals"]} if acc.get("proposals") else {}),
         **({"awaiting_user_answer": True} if acc["awaiting_user_answer"] else {}), **({"plan_only_edits": True} if acc.get("plan_only_edits") else {}),
     }
 
@@ -142,6 +146,7 @@ def format_markdown(rows: list[dict[str, Any]]) -> str:
             continue
         out.append(f"| {cid8} | {r['steps']} | {r['total_failures']} | {len(r['subagents'])} | {r['reads_after_subagent']} | {r['suggested_grade_cap']} |")
         append_row_notes(r, cid8, notes)
+        append_proposal_notes(r, cid8, notes)
     return "\n".join(out + ([""] + notes if notes else [""]))
 
 

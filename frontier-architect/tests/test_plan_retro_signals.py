@@ -138,6 +138,32 @@ class TestPlanRetroSignals(unittest.TestCase):
         self.assertIn("Warning: --steps/--retries unresolved", out)
         self.assertIn("transcript-audit --latest 1 --workspace .", out)
 
+    def test_repeatable_proposal_persists_and_renders_in_learn_queue(self) -> None:
+        code, out = self.run_cli([
+            *BASE, "--retries", "0", "--went-wrong", "none",
+            "--proposal", "Add dry-run flag to `cleanup_cli.py`",
+            "--proposal", "none",
+            "--proposal", "Add dry-run flag to `cleanup_cli.py`",
+            "--proposal", "Surface stale lock PID in `lock_util.py` warning",
+        ])
+        self.assertEqual(code, 0)
+        entry = self.retros()[0]
+        self.assertEqual(entry["proposals"], [
+            "Add dry-run flag to `cleanup_cli.py`",
+            "Surface stale lock PID in `lock_util.py` warning",
+        ])
+        self.assertIn("Proposals: Add dry-run flag to `cleanup_cli.py`", out)
+        self.assertIn("- **Unadopted proposal**: Surface stale lock PID in `lock_util.py` warning", out)
+        self.assertIn("## Unadopted Proposals", self.scaffold())
+
+        code_q, _ = self.run_cli(["digest", "--all", "--write-scaffold"])
+        self.assertEqual(code_q, 0)
+        queue_text = (self.root / ".frontier" / "LEARN_QUEUE.md").read_text(encoding="utf-8")
+        self.assertIn("## Unadopted Proposals", queue_text)
+        self.assertIn("Add dry-run flag to `cleanup_cli.py`", queue_text)
+        self.assertIn("Surface stale lock PID in `lock_util.py` warning", queue_text)
+        self.assertLess(len(queue_text.splitlines()), 80)
+
 
 if __name__ == "__main__":
     unittest.main()

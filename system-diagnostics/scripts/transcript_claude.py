@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_user_rejected
+from transcript_proposals import extract_proposals_from_text
 
 SNIPPET_MAX = 120
 CANONICAL_TOOLS = {
@@ -186,10 +187,14 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         return None
     btype = block.get("type")
     if btype == "text" and block.get("text"):
+        raw_text = str(block["text"])
         step = _base(rec, role, "text", agent)
-        step["text_snippet"], step["markers"] = _snippet(block["text"]), _text_markers(role, str(block["text"]))
+        step["text_snippet"], step["markers"] = _snippet(raw_text), _text_markers(role, raw_text)
+        if role == "assistant" and agent is None:
+            if props := extract_proposals_from_text(raw_text, 0):
+                step["proposals"] = props
         if role == "user" and not rec.get("isMeta") and not rec.get("isSidechain"):
-            step["cue_text"] = " ".join(_REMINDER_RE.sub(" ", str(block["text"])).split())[:600]
+            step["cue_text"] = " ".join(_REMINDER_RE.sub(" ", raw_text).split())[:600]
         return step
     if btype == "tool_use":
         step = _base(rec, "assistant", "tool_call", agent)

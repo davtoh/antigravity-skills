@@ -39,6 +39,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--learn", "--learn-project", "--lesson", "--lessons", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
+    p_retro.add_argument("--proposal", action="append", default=None, help="Unadopted agent proposal surfaced during milestone (repeatable)")
     p_retro.add_argument("--went-well", "--worked", "--did-well", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
     p_retro.add_argument("--went-wrong", default=None, help="What went wrong, or an explicit 'none'")
     p_retro.add_argument("--better", default=None, help="The improved approach for --went-wrong, or 'none'")
@@ -54,6 +55,7 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
         ("/learn candidate (project)", "learn_candidates"),
         ("/learn candidate (skill)", "skill_learn_candidates"),
         ("Tool gap", "tool_gaps"),
+        ("Proposals", "proposals"),
         ("Went well", "went_well"),
         ("Went wrong", "went_wrong"),
     )
@@ -73,6 +75,8 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
     for label, key in (("project", "learn_candidates"), ("skill", "skill_learn_candidates")):
         if entry.get(key):
             print(f"- **`/learn` candidate ({label})**: {entry[key][0]}")
+    for prop in (entry.get("proposals") or [])[:3]:
+        print(f"- **Unadopted proposal**: {prop}")
     target = scaffold_rel or f".frontier/plans/{slug}/LEARNING_SCAFFOLD.md"
     print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
     print("- **Commit Reminder (MANDATORY if files changed)**: Paste the `Suggested Commit` `git commit -m ...` block from `plan_engine.py advance` (or `diagnose.py commit-hint`) verbatim into your closing reply; never run `git commit` before `advance` or without user consent.")

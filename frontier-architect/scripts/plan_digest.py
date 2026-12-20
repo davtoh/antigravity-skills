@@ -17,6 +17,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_learn_fold import fold_learning_proposals
+from plan_proposals import collect_retro_proposals
 from plan_rollup import sync_and_rollup_plan
 from plan_transcripts import (  # noqa: F401
     _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid,
@@ -253,7 +254,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
         "retro_entries": len(entries), "backfilled_entries": backfilled,
         "integrity_issues": check_retro_integrity(entries, completed_count, ps["slug"], foreign_cids=foreign_cids),
         "went_well": went_well, "went_wrong": went_wrong_summary(entries), "learn_candidates": learns, "skill_learn_candidates": skill_learns,
-        "tool_gaps": tool_gaps, "escalations": escalations,
+        "tool_gaps": tool_gaps, "proposals": collect_retro_proposals(entries), "escalations": escalations,
         "latest_retro_at": max((str(e.get("timestamp") or "") for e in entries), default=""),
         "cids": _dedupe_cids([*entry_cids, *active_fcids]), "transcripts": rows, "transcripts_unavailable": rows is None,
         "next_step": "Run `diagnose.py scan` on touched packages, or invoke `/learn` to promote project/skill candidates.",

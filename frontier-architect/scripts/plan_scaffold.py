@@ -4,6 +4,14 @@
 from pathlib import Path
 from typing import Any
 
+from plan_proposals import (  # noqa: F401
+    _STOP_WORDS,
+    _is_already_codified,
+    _sig_tokens,
+    _triage_candidates,
+    dedupe_near_identical,
+    triage_plan_candidates,
+)
 from plan_state import get_frontier_dir
 from plan_transcript_promote import _append_unique, json_snap, promote_transcript_findings  # noqa: F401
 
@@ -26,7 +34,7 @@ def _build_health_alerts(d: dict[str, Any]) -> list[str]:
 _DIGEST_SECTIONS = (
     ("What Went Well", "went_well"), ("What Went Wrong (and a better approach)", "went_wrong"),
     ("Unresolved /learn candidates", "learn_candidates"), ("Skill & Tooling /learn candidates", "skill_learn_candidates"),
-    ("Tooling & Script Gaps", "tool_gaps"),
+    ("Tooling & Script Gaps", "tool_gaps"), ("Unadopted Proposals", "proposals"),
 )
 
 
@@ -111,68 +119,12 @@ def format_workspace_digest(d: dict[str, Any]) -> str:
     lines += _cap_section("Unresolved Project /learn Candidates", d.get("learn_candidates", []), 12)
     lines += _cap_section("Skill & Tooling /learn Candidates", d.get("skill_learn_candidates", []), 10)
     lines += _cap_section("Tooling & Script Gaps", d.get("tool_gaps", []), 10)
+    if d.get("proposals"):
+        lines += _cap_section("Unadopted Proposals", d["proposals"], 8)
     lines += _cap_section("Escalated Root Causes (/app-debugger)", d.get("escalations", []), 8)
     lines += _cap_section("SPIKE Portfolio", d.get("spikes", []), 6)
     lines += ["", "Next: Invoke `/learn` with user choice to promote queue items, or inspect `.frontier/plans/<slug>/LEARNING_SCAFFOLD.md`."]
     return "\n".join(lines[:78])
-
-
-_STOP_WORDS = {"with", "from", "that", "this", "when", "into", "only", "must", "never", "always", "before", "after", "instead", "rather", "than", "also", "keep", "stay", "under", "files"}
-
-
-def _sig_tokens(raw: str) -> set[str]:
-    import re
-    return {t for t in re.findall(r"[a-z0-9_]{3,}", raw.lower()) if t not in _STOP_WORDS}
-
-
-def dedupe_near_identical(items: list[str], threshold: float = 0.75) -> list[str]:
-    """Deduplicate exact-normalized and high-overlap bullets (Jaccard >= threshold), keeping first."""
-    import re
-    seen_norm: set[str] = set()
-    seen_toks: list[set[str]] = []
-    kept: list[str] = []
-    for raw in items:
-        norm = re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
-        if not norm or norm in seen_norm:
-            continue
-        toks = _sig_tokens(raw)
-        if len(toks) >= 3 and any(len(toks & p) / len(toks | p) >= threshold for p in seen_toks if p):
-            continue
-        seen_norm.add(norm)
-        seen_toks.append(toks)
-        kept.append(raw)
-    return kept
-
-
-def _is_already_codified(raw: str, doc_lines: list[set[str]]) -> bool:
-    """Return True if a candidate's identifiers or signal words already appear in a doc line."""
-    import re
-    ids = {t.lower() for t in re.findall(r"`([A-Za-z_][A-Za-z0-9_]{3,})(?:\(\))?`", raw)}
-    ids |= {t.lower() for t in re.findall(r"\b([A-Za-z][a-z]+[A-Z][A-Za-z0-9]*|[a-z]+_[a-z0-9_]{3,})\b", raw)}
-    sig = {t for t in re.findall(r"[a-z_][a-z0-9_]{3,}", raw.lower()) if t not in _STOP_WORDS}
-    return (len(ids) >= 2 and any(len(ids & lt) >= 2 for lt in doc_lines)) or (
-        len(sig) >= 4 and any(len(sig & lt) * 5 >= len(sig) * 3 for lt in doc_lines)
-    )
-
-
-def _triage_candidates(items: list[str], doc_paths: list[Path]) -> list[str]:
-    """Deduplicate near-identical /learn candidates and filter out items already codified on a line of AGENTS.md/SKILL.md."""
-    import re
-    doc_lines = [
-        set(re.findall(r"[a-z_][a-z0-9_]{3,}", ln.lower()))
-        for p in doc_paths if p.is_file()
-        for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()
-    ]
-    return [raw for raw in dedupe_near_identical(items) if not _is_already_codified(raw, doc_lines)]
-
-
-def triage_plan_candidates(root: Path, learns: list[str], skill_learns: list[str]) -> tuple[list[str], list[str]]:
-    """Filter per-plan /learn candidates against AGENTS.md/.agents/rules/SKILL.md and drop noisy repeated-read warnings."""
-    skill_md = Path(__file__).resolve().parents[1] / "SKILL.md"
-    rules_dir = root / ".agents" / "rules"
-    proj_docs = [root / "AGENTS.md", *(sorted(rules_dir.glob("*.md")) if rules_dir.is_dir() else ())]
-    cleaned_skill = [x for x in skill_learns if not x.startswith("Transcript audit: repeated file reads")]
-    return _triage_candidates(learns, proj_docs), _triage_candidates(cleaned_skill, [skill_md])
 
 
 def record_followup_cid(root: Path, slug: str, cid: str | None, brain_dir: str | None = None) -> bool:
@@ -298,12 +250,14 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
         if not item.startswith("Transcript audit: repeated file reads") and "parallel same-file edit(s)" not in item
     ]
     gaps = [item for d in queued for item in d["tool_gaps"]]
+    proposals = [item for d in queued for item in d.get("proposals", [])]
     escs = [item for d in queued for item in d["escalations"]]
     merge_debug_retro_items(root, learns, skill_learns, escs)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
     return {
         "plans": plans, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
-        "tool_gaps": dedupe_near_identical(gaps), "escalations": dedupe_near_identical(escs),
+        "tool_gaps": dedupe_near_identical(gaps), "proposals": dedupe_near_identical(proposals),
+        "escalations": dedupe_near_identical(escs),
     }
 
 

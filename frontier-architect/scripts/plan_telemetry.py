@@ -12,6 +12,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_cli_helpers import print_retrospective_summary
+from plan_proposals import clean_proposals
 from plan_retro_signals import apply_went_wrong, mark_refuted
 from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 from plan_verify import (  # noqa: F401
@@ -150,6 +151,7 @@ def _build_retrospective_entry(
         "learn_candidates": _clean_list(args.learn),
         "skill_learn_candidates": _clean_list(getattr(args, "skill_learn", None)),
         "tool_gaps": _clean_list(getattr(args, "tool_gap", None)),
+        "proposals": clean_proposals(getattr(args, "proposal", None)),
         "went_well": went_well,
     }
     for key in ("notes", "hypotheses_text"):
