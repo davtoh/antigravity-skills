@@ -14,6 +14,7 @@ try:
     import observation_cli_capture as capture
     import observation_cli_request as request_capture
     import observation_cli_perf as perf_cli
+    import observation_cli_install as install_cli
 except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
     from . import observation_correlate as correlate
@@ -21,8 +22,9 @@ except ImportError:  # pragma: no cover - package-style import
     from . import observation_cli_capture as capture
     from . import observation_cli_request as request_capture
     from . import observation_cli_perf as perf_cli
+    from . import observation_cli_install as install_cli
 
-ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS
+ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS + install_cli.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
 
 
@@ -59,6 +61,7 @@ def register_parser(sub: Any) -> None:
     remote.add_flags(p)
     capture.add_flags(p)
     perf_cli.add_flags(p)
+    install_cli.add_flags(p)
 
 
 def _compact(entry: dict[str, Any]) -> dict[str, Any]:
@@ -275,6 +278,6 @@ def cmd_observations(args: Any) -> int:
     handlers = {
         "list": _list, "show": _show, "add": _add, "triage": _triage,
         "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS, **capture.HANDLERS,
-        **request_capture.HANDLERS, **perf_cli.HANDLERS,
+        **request_capture.HANDLERS, **perf_cli.HANDLERS, **install_cli.HANDLERS,
     }
     return handlers[getattr(args, "action", None) or "list"](ws, args)

@@ -53,10 +53,10 @@ Close three real gaps discovered while planning the `enterprise_website` observa
 
 *Deferred to Next Turn / Milestone.* Gives users and agents one discoverable, self-documenting command to install or inspect an observation connector in any repo.
 
-- [ ] **system-diagnostics/scripts/observation_cli_install.py**: Create a focused CLI module (`< 220L`) implementing `observations install` with `--framework` (`auto|django|fastapi|flask|generic`), `--dest`, `--write` (default: dry-run preview printing exact diff/commands), `--force`, and `--json`. Auto-detects framework from `manage.py` + `settings`/`urls.py` (Django), `fastapi` imports/deps (FastAPI), `flask` imports/deps (Flask), else `generic`; checks `.gitignore` for `.diagnostics/`; detects existing `diagnostic_bridge.py` to avoid clobbering.
-- [ ] **system-diagnostics/scripts/observation_cli.py**: Register `install` action and flags from `observation_cli_install` (keep `observation_cli.py` well under `350L`).
-- [ ] **system-diagnostics/tests/test_observation_install_cli.py**: Add isolated temp-dir tests covering Django/FastAPI/Flask/generic auto-detection, dry-run (no files created), `--write` scaffolding, existing-file protection without `--force`, `.gitignore` missing warning, and `--json` output shape.
-- [ ] **Verification**: Run `diagnose.py audit` on touched files and `python -m unittest system-diagnostics/tests/test_observation_install_cli.py`.
+- [x] **system-diagnostics/scripts/observation_cli_install.py**: Create a focused CLI module (`< 220L`) implementing `observations install` with `--framework` (`auto|django|fastapi|flask|generic`), `--dest`, `--write` (default: dry-run preview printing exact diff/commands), `--force`, and `--json`. Auto-detects framework from `manage.py` + `settings`/`urls.py` (Django), `fastapi` imports/deps (FastAPI), `flask` imports/deps (Flask), else `generic`; checks `.gitignore` for `.diagnostics/`; detects existing `diagnostic_bridge.py` to avoid clobbering.
+- [x] **system-diagnostics/scripts/observation_cli.py**: Register `install` action and flags from `observation_cli_install` (keep `observation_cli.py` well under `350L`).
+- [x] **system-diagnostics/tests/test_observation_install_cli.py**: Add isolated temp-dir tests covering Django/FastAPI/Flask/generic auto-detection, dry-run (no files created), `--write` scaffolding, existing-file protection without `--force`, `.gitignore` missing warning, and `--json` output shape.
+- [x] **Verification**: Run `diagnose.py audit` on touched files and `python -m unittest system-diagnostics/tests/test_observation_install_cli.py`.
 
 **Suggested Commit (Milestone 2):** `feat(system-diagnostics): add guided observations install command`
 
