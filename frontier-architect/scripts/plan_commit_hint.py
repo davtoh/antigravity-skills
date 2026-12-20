@@ -4,7 +4,7 @@
 import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from plan_milestone_verify import last_result, verification_text, warn_unverified
@@ -16,6 +16,11 @@ _STATUS_TAIL = re.compile(
     re.IGNORECASE,
 )
 _BARE_ACTIVE = re.compile(r"\s+\*?Active\*?\s*$", re.IGNORECASE)
+_FILENAME_RE = re.compile(
+    r"(?<![\w./-])[\w.-]+\.(?:py|js|ts|tsx|jsx|mjs|cjs|md|json|sh|cmd|ps1|yaml|yml|toml|html|css|scss|sql|txt|cfg|ini|xml|csv|rs|go|dart|java|kt|rb|php|c|h|cpp)(?![\w.-])",
+    re.IGNORECASE,
+)
+_MORE_TAIL = re.compile(r"\band \d+ more\b", re.IGNORECASE)
 
 
 def clean_subject(title: str, fallback: str) -> str:
@@ -34,11 +39,37 @@ def clean_subject(title: str, fallback: str) -> str:
     return " ".join(tokens).lower() or fallback
 
 
-def build_commit_suggestion(ps: dict[str, Any], target_idx: int) -> str:
+def _strip_filenames(subject: str, changed_files: list[str] | None, fallback: str) -> str:
+    """Strip changed filenames/extensions so auto-generated subjects never trip ``file-list-subject``."""
+    text = subject
+    if changed_files:
+        banned: set[str] = set()
+        for raw in changed_files:
+            fp = PurePosixPath(raw.replace("\\", "/").strip())
+            for tok in (fp.name, fp.stem):
+                if len(tok) >= 4:
+                    banned.add(tok.lower())
+        for tok in sorted(banned, key=len, reverse=True):
+            text = re.sub(rf"(?<![\w.-]){re.escape(tok)}(?![\w.-])", " ", text, flags=re.IGNORECASE)
+    else:
+        hits = _FILENAME_RE.findall(text)
+        if len(hits) >= 2 or (hits and _MORE_TAIL.search(text)):
+            text = _FILENAME_RE.sub(" ", text)
+    if text != subject:
+        text = _MORE_TAIL.sub(" ", text)
+        tokens = [t for t in text.split() if t and t not in (",", "and", "&")]
+        text = " ".join(tokens)
+    return text.strip() or fallback
+
+
+def build_commit_suggestion(
+    ps: dict[str, Any], target_idx: int, changed_files: list[str] | None = None,
+) -> str:
     """Build a conventional git commit suggestion for the completed milestone."""
     title = next((m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx), f"milestone {target_idx}")
     scope = ps.get("slug", "feature").removesuffix("_plan").replace("_", "-")
-    subject = clean_subject(title, f"complete milestone {target_idx}")
+    fallback = f"complete milestone {target_idx}"
+    subject = _strip_filenames(clean_subject(title, fallback), changed_files, fallback)
     total = ps.get("total_milestones") or "?"
     return f'git commit -m "feat({scope}): [M{target_idx}/{total}] {subject}"'
 

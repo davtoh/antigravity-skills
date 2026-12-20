@@ -175,6 +175,31 @@ def audit_plan(args: argparse.Namespace, brain: Path, root: Path) -> list[dict[s
     return rows
 
 
+def _resolve_git_root(root: Path) -> Path:
+    """Resolve a single child ``skills/`` git repo when invoked from a non-git parent dir."""
+    if (root / ".git").exists() or not root.is_dir():
+        return root
+    try:
+        git_children = [d for d in root.iterdir() if d.is_dir() and (d / ".git").exists()]
+    except OSError:
+        return root
+    if len(git_children) == 1 and git_children[0].name == "skills":
+        child = git_children[0]
+        print(
+            f"transcript-audit: warning: {root} is not a git repo; "
+            f"using child repo {child} for commit checks (pass --workspace {child} or run inside skills/).",
+            file=sys.stderr,
+        )
+        return child
+    return root
+
+
+def _merge_cids(args: argparse.Namespace) -> list[str] | None:
+    """Combine optional positional ``cids_pos`` with ``--cids`` without clobbering either."""
+    merged = [*(getattr(args, "cids_pos", None) or []), *(getattr(args, "cids", None) or [])]
+    return merged or None
+
+
 def run_cli(args: argparse.Namespace, brain: Path, root: Path | None = None) -> int:
     """Entry for ``transcript-audit``; keeps the legacy path byte-identical when no new flag is used."""
     ws = Path(getattr(args, "workspace", None) or ".")
@@ -186,14 +211,15 @@ def run_cli(args: argparse.Namespace, brain: Path, root: Path | None = None) -> 
     if getattr(args, "plan", None):
         rows = audit_plan(args, brain, root)
     else:
-        cids = ta._resolve_cids(brain, args.cids, args.latest, getattr(args, "min_steps", 6), getattr(args, "workspace", None))
+        cids = ta._resolve_cids(brain, _merge_cids(args), args.latest, getattr(args, "min_steps", 6), getattr(args, "workspace", None))
         rows = audit_for_cli(args, brain, cids)
     if rows is None:
         return 2
     claude = getattr(args, "claude_dir", None)
     claude_path = Path(claude) if claude else None
-    retro_commit_check.attach(rows, root, brain, claude_path)
-    transcript_proposals.attach(rows, root, brain, claude_path)
+    git_root = _resolve_git_root(root)
+    retro_commit_check.attach(rows, git_root, brain, claude_path)
+    transcript_proposals.attach(rows, git_root if not (root / ".TODO").is_dir() else root, brain, claude_path)
     if getattr(args, "export_summary", False):
         for r in rows:
             export_summary(root, r)

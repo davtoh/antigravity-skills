@@ -61,7 +61,7 @@ def resolve_commit_hint(
         if commit_arg:
             return f"(Already committed as {commit_arg})", True
         return "(None - Milestone was verification/audit only; no application code changes)", False
-    return build_commit_suggestion(ps, target_idx), True
+    return build_commit_suggestion(ps, target_idx, changed_files=code_changes), True
 
 
 def _milestone_overload_warning(slug: str, milestones: list[dict[str, Any]]) -> str | None:

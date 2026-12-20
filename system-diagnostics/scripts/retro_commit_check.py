@@ -5,7 +5,9 @@ Rules: ``plan-missing`` (``Plan:`` names a file the commit does not hold), ``tod
 with no tracked destination), ``file-list-body`` (bullets that repeat what git stores), ``milestone-unfinished``
 (``Plan-Milestone`` for a milestone still open), ``ledger-redundant`` (an export that adds nothing to its plan),
 ``file-list-subject`` (changed file names used as the subject), ``verification-failed`` (a ``Verification: FAILED ...``
-trailer), and ``verification-unrecorded`` (a ``Verification:`` command the session never ran). A commit outside the
+trailer), ``verification-unrecorded`` (a ``Verification:`` command the session never ran), ``conventional-prefix``
+(mangled/unknown commit type prefix such as ``eat(``), and ``collapsed-trailer`` (``Verification:`` and
+``Plan-Milestone:`` collapsed onto one line). A commit outside the
 grace window still belongs to the session that advanced its ``Plan-Milestone``. Every rule reads the commit's own tree,
 so a later fix does not hide the finding. Only commits reachable from HEAD count.
 """
@@ -36,6 +38,10 @@ _MORE = re.compile(r"\band \d+ more\b")
 _NOT_RUN = re.compile(r"^(?:not run|none|n/a|skipped)\b", re.I)
 _FAILED_VERIFY = re.compile(r"^FAILED\b", re.I)
 _LEDGER = re.compile(r"^\.TODO/ledger/(?!_)[^/]+\.json$")
+_CONVENTIONAL_TYPES = frozenset({"feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"})
+_PREFIX_RE = re.compile(r"^([A-Za-z][\w-]*)(?:\([^)]*\))?!?:\s")
+_COLLAPSED_TRAILER = re.compile(r"^Verification:[^\n]+[ \t]+(Plan-Milestone:[ \t]*[\w-]+#\d+)", re.M)
+_SKILLS_PREFIX = re.compile(r"(?:^|(?<=[\s'\"=;]))skills/")
 
 
 def _show(root: Path, sha: str, path: str) -> str | None:
@@ -94,19 +100,39 @@ def _check_subject(subject: str, changes: list[tuple[str, str]]) -> list[tuple[s
     return []
 
 
+def _check_conventional_prefix(subject: str) -> list[tuple[str, str]]:
+    """Flag mangled or unknown conventional commit prefixes (e.g. ``eat(`` or ``ocs(``)."""
+    match = _PREFIX_RE.match(subject)
+    if match and match.group(1).lower() not in _CONVENTIONAL_TYPES:
+        return [("conventional-prefix", f"unknown or mangled conventional prefix: {match.group(1)!r}")]
+    return []
+
+
+def _check_collapsed_trailers(body: str) -> list[tuple[str, str]]:
+    """Flag ``Verification:`` and ``Plan-Milestone:`` collapsed onto a single line."""
+    if _COLLAPSED_TRAILER.search(body):
+        return [("collapsed-trailer", "Verification: and Plan-Milestone: trailers are collapsed onto one line")]
+    return []
+
+
+def _normalize_cmd(text: str) -> str:
+    """Normalize slashes and strip leading ``skills/`` prefixes for verification matching."""
+    return _SKILLS_PREFIX.sub("", text.replace("\\", "/"))
+
+
 def _check_verification(body: str, ran: str | None) -> list[tuple[str, str]]:
     """``Verification:`` must not report a failure and must show a command the session ran."""
     line = _VERIFY.search(body)
     if not line:
         return []
-    raw = line.group(1).strip()
+    raw = re.sub(r"[ \t]+Plan-Milestone:[ \t]*.*$", "", line.group(1)).strip()
     if _FAILED_VERIFY.match(raw):
         return [("verification-failed", f"Verification: {raw[:80]} records a failed check")]
     if ran is None:
         return []
-    ran_norm = ran.replace("\\", "/")
-    claim = re.sub(r"\s*\([^()]*\)\s*$", "", raw).strip().replace("\\", "/")
-    cmds = [" ".join(c.split()) for c in claim.split(";") if c.strip()]
+    ran_norm = _normalize_cmd(ran)
+    claim = re.sub(r"\s*\([^()]*\)\s*$", "", raw).strip()
+    cmds = [" ".join(_normalize_cmd(c).split()) for c in claim.split(";") if c.strip()]
     if not cmds or _NOT_RUN.match(claim) or any(c in ran_norm for c in cmds):
         return []
     verified_slugs = set(_VERIFY_RUN.findall(ran_norm))
@@ -158,7 +184,8 @@ def check_commit(root: Path, sha: str, message: str, ran: str | None = None) -> 
     """Findings for one commit as ``{"sha", "rule", "detail"}``; ``ran`` is the owning session's normalized log."""
     subject, _, body = message.partition("\n")
     changes = _changes(root, sha)
-    hits = [*_check_plan(root, sha, body), *_check_deleted(root, sha, changes), *_check_bullets(body, changes),
+    hits = [*_check_conventional_prefix(subject), *_check_collapsed_trailers(body),
+            *_check_plan(root, sha, body), *_check_deleted(root, sha, changes), *_check_bullets(body, changes),
             *_check_subject(subject, changes), *_check_milestone(root, sha, body), *_check_ledgers(root, sha, changes),
             *_check_verification(body, ran)]
     return [{"sha": sha, "rule": rule, "detail": detail} for rule, detail in hits]

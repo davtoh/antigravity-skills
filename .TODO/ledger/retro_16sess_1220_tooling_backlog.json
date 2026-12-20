@@ -27,6 +27,35 @@
       "went_wrong": [
         "Initial dedupe_proposals kept label prefixes when computing Jaccard similarity, causing 1 unit test failure, and audit_conversation hit 41L (+1L over budget). | Better: Strip label prefixes before fingerprinting/tokenizing from the start and check audit_conversation line count before adding lines."
       ]
+    },
+    "retro_16sess_1220_tooling_backlog#2": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Preserve test_plan_drift.py clean_subject contract by stripping changed filenames in build_commit_suggestion when changed_files is passed or >=2 filename tokens appear."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 92,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_plan_engine_fixes.py class TestPlanEngineFixes already had 15 methods (>12 budget); plan_engine.py advance Checks caught RA-CROSSED-350 cleanly."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean vertical slice across 6 files, all 80 matching legacy tests green on first try, RA-CROSSED-350 resolved via boilerplate hoisting without losing coverage."
+      ],
+      "went_wrong": [
+        "Initial _COLLAPSED_TRAILER regex used \\s+ instead of [ \\t]+ and crossed newlines; first test_plan_engine_fixes.py edit pushed it to 385L triggering RA-CROSSED-350. | Better: Always use horizontal whitespace [ \\t]+ for single-line trailer regexes and check test file line counts before adding new test methods."
+      ]
     }
   },
   "schema": 2,

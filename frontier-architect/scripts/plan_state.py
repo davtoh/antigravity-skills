@@ -24,13 +24,35 @@ from plan_state_io import ledger_lock, locked_update, read_json_safe  # noqa: F4
 from plan_parser import STATUS_TAG_REGEX, discover_plans, parse_plan_markdown, slugify
 
 
+def _single_skills_repo(parent: Path) -> Path | None:
+    """Return ``parent/skills`` when ``parent`` is non-git and holds only a ``skills/`` git repo."""
+    if (parent / ".git").exists() or not parent.is_dir():
+        return None
+    try:
+        git_children = [d for d in parent.iterdir() if d.is_dir() and (d / ".git").exists()]
+    except OSError:
+        return None
+    if len(git_children) == 1 and git_children[0].name == "skills":
+        return git_children[0]
+    return None
+
+
 def get_repo_root(target: Path | None = None) -> Path:
     """Find the root workspace or repository containing target."""
     cur = (target or Path.cwd()).resolve()
+    matched = cur
     for parent in [cur, *cur.parents]:
         if any((parent / d).exists() for d in (".git", ".frontier", ".plans", ".TODO")):
-            return parent
-    return cur
+            matched = parent
+            break
+    if child := _single_skills_repo(matched):
+        print(
+            f"[plan_engine] warning: {matched} is not a git repo; "
+            f"resolving child repo {child} (pass --root {child} or run inside skills/).",
+            file=sys.stderr,
+        )
+        return child
+    return matched
 
 
 def get_frontier_dir(root: Path) -> Path:

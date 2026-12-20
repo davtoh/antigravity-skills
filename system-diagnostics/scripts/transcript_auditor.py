@@ -159,6 +159,7 @@ def cmd_transcript_audit(args: argparse.Namespace) -> int:
 def register_parser(subparsers: argparse._SubParsersAction) -> None:
     """Register the ``transcript-audit`` subcommand in diagnose.py."""
     p = subparsers.add_parser("transcript-audit", help="Audit conversation transcripts for waste, errors and subagent duplication")
+    p.add_argument("cids_pos", nargs="*", metavar="CID", help="Optional positional conversation ids (merged with --cids)")
     p.add_argument("--cids", nargs="+", default=None, help="Conversation ids (full, 8-char prefix, or comma-separated)")
     p.add_argument("--latest", type=int, default=None, help="Audit the N most recently modified substantive conversations")
     p.add_argument("--min-steps", type=int, default=6, help="Minimum steps preferred for --latest (default: 6)")

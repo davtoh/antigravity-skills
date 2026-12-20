@@ -171,6 +171,28 @@ class TestRules(unittest.TestCase):
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_pe, msg_pe, "ran: sh py.sh plan_engine.py verify demo")], [])
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_pe, msg_pe, "ran: sh py.sh plan_engine.py verify other")], ["verification-unrecorded"])
 
+    def test_conventional_prefix_collapsed_trailer_and_skills_path_norm(self) -> None:
+        self.assertEqual(self._rules("eat(demo): mangled feat prefix", {"a.py": "1\n"}), ["conventional-prefix"])
+        self.assertEqual(self._rules("ocs(demo): mangled docs prefix", {"a.py": "2\n"}), ["conventional-prefix"])
+        self.assertEqual(self._rules("doc: singular docs prefix", {"a.py": "3\n"}), ["conventional-prefix"])
+        self.assertEqual(self._rules("Initial commit without prefix", {"a.py": "4\n"}), [])
+
+        collapsed = "feat(demo): one line trailers\n\nVerification: sh py.sh diagnose.py tests (exit 0) Plan-Milestone: demo#1"
+        sha_c = self.repo.commit(collapsed, {"a.py": "5\n"})
+        self.assertEqual(
+            [f["rule"] for f in rc.check_commit(self.repo.root, sha_c, collapsed, "ran: sh py.sh diagnose.py tests")],
+            ["collapsed-trailer"],
+        )
+
+        msg_skills = "feat(demo): norm\n\nVerification: sh skills/frontier-architect/scripts/py.sh skills/system-diagnostics/scripts/diagnose.py tests (exit 0)"
+        sha_s = self.repo.commit(msg_skills, {"a.py": "6\n"})
+        log_inner = "ran: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests"
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_s, msg_skills, log_inner)], [])
+        msg_inner = "feat(demo): norm\n\nVerification: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests (exit 0)"
+        sha_i = self.repo.commit(msg_inner, {"a.py": "7\n"})
+        log_skills = "ran: sh skills/frontier-architect/scripts/py.sh skills/system-diagnostics/scripts/diagnose.py tests"
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_i, msg_inner, log_skills)], [])
+
 
 @unittest.skipUnless(shutil.which("git"), "git not installed")
 class TestSessionWiring(_Base):
@@ -236,6 +258,32 @@ class TestSessionWiring(_Base):
         # Also verify blob fallback (no cwd) strips shared <root>/<skill>/scripts/... invocations.
         self.assertFalse(rc._belongs_to_repo([], self.repo.root, invoke))
         self.assertTrue(rc._belongs_to_repo([], self.repo.root, f"editing {self.repo.root.as_posix()}/README.md"))
+
+    def test_non_git_parent_with_single_skills_repo_warns_and_checks_commits(self) -> None:
+        import argparse
+        import contextlib
+        import io
+        parent = self.brain.parent / "cfg_parent"
+        skills_repo = _Repo(parent / "skills")
+        sha = skills_repo.commit("feat: child\n\n- c.py (M)", {"c.py": "1\n"})
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(skills_repo.root)
+        session(self.claude, SID, [first, rec("assistant", use("t1", "Bash", command="ls"), ts="2026-11-20T10:00:00Z")])
+        ns = argparse.Namespace(brain_dir=str(self.brain), claude_dir=str(self.claude), cids=[SID], latest=None, json=True, vendor="claude", workspace=None)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = tl.run_cli(ns, self.brain, parent)
+        self.assertEqual(code, 0)
+        self.assertIn("not a git repo", err.getvalue())
+        row = json.loads(out.getvalue())[0]
+        self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, sha))
+
+        # Multiple git children in parent must not be guessed.
+        _Repo(parent / "other")
+        err2 = io.StringIO()
+        with contextlib.redirect_stderr(err2):
+            self.assertEqual(tl._resolve_git_root(parent), parent)
+        self.assertEqual(err2.getvalue(), "")
 
 
 if __name__ == "__main__":

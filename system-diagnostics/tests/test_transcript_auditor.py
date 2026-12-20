@@ -600,6 +600,25 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertNotIn("FLAG preplan-", md)
         self.assertIn("FLAG code-no-: 1 file edit/write call(s) without commit-hint block", md)
 
+    def test_positional_cids_merge_with_flag_cids(self) -> None:
+        import contextlib
+        import io
+        _write(self.brain, "pos-1111-aaaa", [_planner()])
+        _write(self.brain, "flag-2222-bbbb", [_planner()])
+        parser = argparse.ArgumentParser()
+        ta.register_parser(parser.add_subparsers(dest="cmd"))
+        ns_pos = parser.parse_args(["transcript-audit", "pos-1111", "flag-2222", "--brain-dir", str(self.brain), "--json"])
+        out_pos = io.StringIO()
+        with contextlib.redirect_stdout(out_pos):
+            self.assertEqual(ta.cmd_transcript_audit(ns_pos), 0)
+        self.assertEqual([r["cid"] for r in json.loads(out_pos.getvalue())], ["pos-1111-aaaa", "flag-2222-bbbb"])
+
+        ns_both = parser.parse_args(["transcript-audit", "pos-1111", "--cids", "flag-2222", "--brain-dir", str(self.brain), "--json"])
+        out_both = io.StringIO()
+        with contextlib.redirect_stdout(out_both):
+            self.assertEqual(ta.cmd_transcript_audit(ns_both), 0)
+        self.assertEqual([r["cid"] for r in json.loads(out_both.getvalue())], ["pos-1111-aaaa", "flag-2222-bbbb"])
+
 
 if __name__ == "__main__":
     unittest.main()

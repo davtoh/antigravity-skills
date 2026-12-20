@@ -1,6 +1,8 @@
 """Unit tests for Frontier Architect plan_engine fixes (concurrency, tactical master gate, commit hint)."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
+import io
 from pathlib import Path
 import os
 import sys
@@ -36,9 +38,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertEqual(list(Path(tmp).glob("*.tmp")), [])
 
     def test_tactical_master_gate_vs_full_gate(self):
-        import io
-        from contextlib import redirect_stdout
-
         ps = {"slug": "demo_master_roadmap", "title": "Demo Master", "child_plans": {}}
         buf_small = io.StringIO()
         with redirect_stdout(buf_small):
@@ -63,9 +62,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertFalse(has_diff_audit)
 
     def test_tactical_master_gate_allows_concrete_4_file_slice(self):
-        import io
-        from contextlib import redirect_stdout
-
         ps = {"slug": "perf_master_roadmap", "title": "Perf Master", "child_plans": {}}
         tasks = [
             {"text": "**Files**:"},
@@ -82,9 +78,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertIn("Tactical Master Step", buf.getvalue())
 
     def test_retrospective_summary_includes_commit_reminder(self):
-        import io
-        from contextlib import redirect_stdout
-
         entry = {
             "milestone_index": 1,
             "token_efficiency_grade": "A",
@@ -133,8 +126,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertEqual(a_notes_args.note, "Via notes")
 
     def test_advance_single_milestone_reminds_when_retrospective_missing(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -151,8 +142,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("Reminder: run `plan_engine.py retrospective single_m_plan --milestone 1", buf.getvalue())
 
     def test_retrospective_warns_when_tri_steps_or_retries_missing(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
         import plan_telemetry
 
@@ -189,9 +178,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertEqual(plan_telemetry._resolve_cid_telemetry(ns2, 10, None), (10, 7, "full-cid-1234"))
 
     def test_tactical_master_gate_counts_all_paths_per_line(self):
-        import io
-        from contextlib import redirect_stdout
-
         ps = {"slug": "demo_master_roadmap", "title": "Demo Master", "child_plans": {}}
         tasks = [
             {"text": "`pkg/a.py`, `pkg/b.py`, `pkg/c.py`"},
@@ -227,9 +213,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertIsNone(assess_plan_scope(overloaded_two_m, master_ps, parent_arg=None))
 
     def test_h3_subheadings_inside_h2_milestone_parse_and_patch_without_checking_verifier_bullets(self):
-        import io
-        from contextlib import redirect_stdout
-        import plan_engine
         from plan_parser import parse_plan_markdown, patch_milestone_checkboxes
 
         md = (
@@ -263,8 +246,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("- [ ] **c.py**: task three", out_md)
 
     def test_retrospective_accepts_lesson_alias_and_zero_task_warns(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -286,8 +267,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("Keep it clean", out)
 
     def test_advance_warns_unverified_even_on_clean_tree_and_checks_all_prior_retros(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -321,6 +300,43 @@ class TestPlanEngineFixes(unittest.TestCase):
             with redirect_stdout(buf_m3_again):
                 self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "3"], root=root), 0)
             self.assertIn("Milestone 1 has no retrospective logged yet", buf_m3_again.getvalue())
+
+    def test_py_sh_prefers_cwd_venv_over_system_python(self):
+        py_sh = Path(__file__).resolve().parents[1] / "scripts" / "py.sh"
+        text = py_sh.read_text(encoding="utf-8")
+        self.assertIn('"$PWD/.venv/bin/python"', text)
+        self.assertLess(text.index('"$PWD/.venv/bin/python"'), text.index('"$VIRTUAL_ENV/bin/python"'))
+
+    def test_get_repo_root_resolves_single_skills_child_from_non_git_parent(self):
+        from plan_state import get_repo_root
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp).resolve()
+            (parent / ".TODO").mkdir()
+            skills = parent / "skills"
+            (skills / ".git").mkdir(parents=True)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(get_repo_root(parent), skills)
+            self.assertIn("not a git repo", err.getvalue())
+            (parent / "other" / ".git").mkdir(parents=True)
+            err2 = io.StringIO()
+            with redirect_stderr(err2):
+                self.assertEqual(get_repo_root(parent), parent)
+            self.assertEqual(err2.getvalue(), "")
+
+    def test_commit_suggestion_strips_changed_filenames(self):
+        from plan_commit_hint import build_commit_suggestion
+        cases = [
+            (1, "SSOT retro_commit_check.py & transcript_checks.py Fixes", None, "ssot fixes"),
+            (1, "Fix retro_commit_check.py parser", ["system-diagnostics/scripts/retro_commit_check.py"], "fix parser"),
+            (2, "retro_commit_check.py", ["retro_commit_check.py"], "complete milestone 2"),
+        ]
+        for idx, title, files, want in cases:
+            ps = {"slug": "demo_plan", "total_milestones": 2, "milestones": [{"index": idx, "title": title}]}
+            self.assertEqual(
+                build_commit_suggestion(ps, idx, changed_files=files),
+                f'git commit -m "feat(demo): [M{idx}/2] {want}"',
+            )
 
 
 if __name__ == "__main__":
