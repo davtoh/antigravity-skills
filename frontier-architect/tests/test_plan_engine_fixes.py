@@ -338,6 +338,11 @@ class TestPlanEngineFixes(unittest.TestCase):
                 f'git commit -m "feat(demo): [M{idx}/2] {want}"',
             )
 
+    def test_commit_suggestion_uses_removesuffix_for_mid_string_plan(self):
+        from plan_commit_hint import build_commit_suggestion
+        ps = {"slug": "my_plan_v2_plan", "total_milestones": 3, "milestones": [{"index": 1, "title": "Normalize slug"}]}
+        self.assertEqual(build_commit_suggestion(ps, 1), 'git commit -m "feat(my-plan-v2): [M1/3] normalize slug"')
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,8 @@ _EXPLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("flag", re.compile(r"^(?:\*\*)?(?:flag|tooling\s+gap|tool\s+gap|latent\s+defect|gap\s+found|/learn`?\s+candidate[^:]*)(?:\*\*)?\s*[:\-—]\s*(.+)", re.I)),
 )
 _INLINE_SKIP_RE = re.compile(
-    r"^(?:none|n/a|null|commit\s+reminder|introspective\s+options|suggested\s+commit|ready\s+prompt|review\s+`?\.frontier/|verified|not\s+verified)\b",
+    r"^(?:none|n/a|null|commit\s+reminder|introspective\s+options|suggested\s+commit|ready\s+prompt|"
+    r"review\s+`?\.frontier/|verified|not\s+verified|what\s+went\s+(?:well|wrong)|token\s+(?:efficiency\s+)?grade|tri)\b",
     re.I,
 )
 _BOILERPLATE_PHRASES = (

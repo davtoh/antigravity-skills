@@ -1,0 +1,33 @@
+{
+  "retrospectives": {
+    "retro_11sess_1220_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 96,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_commit_resolve.py:40 still uses slug.replace('_plan', '') instead of .removesuffix('_plan')."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Implemented all Milestone 1 retro signal precision and queue/CI hygiene updates with zero defects on scan; caught and fixed plan_scaffold function budget and test_plan_engine_fixes 350L crossing via audit and regress-audit."
+      ],
+      "went_wrong": [
+        "Initial git command ran in parent config/ instead of skills/ repo; plan_commit_hint.py already had removesuffix so checked sibling plan_commit_resolve.py (left untouched out of scope). | Better: Check repo root inside skills/ immediately and split new test helpers out before growing files near 350 lines."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_11sess_1220_tooling_backlog"
+}

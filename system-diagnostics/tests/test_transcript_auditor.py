@@ -497,6 +497,21 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertEqual(row["audit_catches"], 2)
         self.assertEqual(row["total_failures"], 1)
 
+    def test_truncated_background_diagnose_tests_and_audit_are_audit_catch(self) -> None:
+        _write(self.brain, "diag-trunc", [
+            _planner(("run_command", {"CommandLine": "sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests tests/test_core.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-trunc/task-1", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nsender=diag-trunc/task-1\nThe tool's output was truncated due to being too long.\nCommand exited with code 1.\nTraceback (most recent call last):\nAssertionError: mismatch\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py audit --path src/mod.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-trunc/task-2", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nsender=diag-trunc/task-2\nThe tool's output was truncated due to being too long.\nCommand exited with code 1.\nTraceback (most recent call last):\nline check failed\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests tests/missing.py"})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\nModuleNotFoundError: No module named 'tests.missing'\n", "status": "DONE"},
+        ])
+        row = ta.audit_conversation(self.brain, "diag-trunc")
+        self.assertEqual(row["audit_catches"], 2)
+        self.assertEqual(row["total_failures"], 1)
+
     def test_awaiting_user_answer_and_last_tool_tracking(self) -> None:
         _write(self.brain, "paused-ask", [
             _planner(("read_file", {"Path": "a.py"})),

@@ -164,6 +164,22 @@ class TestTranscriptProposals(unittest.TestCase):
         self.assertEqual(rc_md, 0)
         self.assertIn("PROPOSALS ag-cli-0: 1 unadopted (1 total)", buf_md.getvalue())
 
+    def test_filters_reflection_and_grade_summary_bullets_but_keeps_real_proposals(self) -> None:
+        text = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **What went well**: Clean vertical slice with zero regressions\n"
+            "- **What went wrong**: Needed one extra pass on edge case\n"
+            "- **Token Grade**: B (cap from step count)\n"
+            "- **Token Efficiency Grade**: A (within budget)\n"
+            "- **TRI**: tool_reliability=5, hypothesis_accuracy=4\n"
+            "- **Suggestion**: Add retry trigger for flaky webhook delivery\n"
+            "- **Tooling gap**: Expose JSON summary flag in `check_cli.py`\n"
+        )
+        extracted = tp.extract_proposals_from_text(text, step_idx=4)
+        self.assertEqual([p["kind"] for p in extracted], ["suggestion", "flag"])
+        self.assertIn("retry trigger", extracted[0]["text"])
+        self.assertIn("check_cli.py", extracted[1]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

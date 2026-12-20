@@ -8,12 +8,12 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 *Active Execution Target.*
 
-- [ ] **system-diagnostics/scripts/transcript_proposals.py**: filter non-proposal summary/reflection prefixes (`What went well`, `What went wrong`, `Token Grade`, `TRI`) so `PROPOSALS` only surfaces actionable proposals, `/learn` candidates, and tool gaps.
-- [ ] **system-diagnostics/scripts/transcript_checks.py**: classify truncated background `diagnose.py tests` and `diagnose.py audit` exit-1 outputs as `audit_catch` instead of `cmd_fail`.
-- [ ] **system-diagnostics/scripts/retro_commit_check.py**: tighten the session start-time lower bound so commits authored before a session started are not attributed to the next session (extract a helper if approaching 350L).
-- [ ] **frontier-architect/scripts/plan_commit_hint.py**: replace `.replace('_plan', '')` with `.removesuffix('_plan')` when normalizing plan slugs.
-- [ ] **frontier-architect/scripts/plan_scaffold.py** and **system-diagnostics/scripts/mini_ci_record.py**: prune already-resolved/completed items when refreshing `LEARN_QUEUE.md` and keep `ci_full.json` synced when `diagnose.py ci` exits 0.
-- [ ] **system-diagnostics/tests/test_transcript_proposals.py**, **system-diagnostics/tests/test_transcript_auditor.py**, **system-diagnostics/tests/test_retro_commit_check.py**, and **frontier-architect/tests/test_plan_engine_fixes.py**: add neutral unit tests covering reflection-bullet filtering, truncated background test `audit_catch`, commit-window lower bound, `.removesuffix('_plan')`, and queue/CI state sync.
+- [x] **system-diagnostics/scripts/transcript_proposals.py**: filter non-proposal summary/reflection prefixes (`What went well`, `What went wrong`, `Token Grade`, `TRI`) so `PROPOSALS` only surfaces actionable proposals, `/learn` candidates, and tool gaps.
+- [x] **system-diagnostics/scripts/transcript_checks.py**: classify truncated background `diagnose.py tests` and `diagnose.py audit` exit-1 outputs as `audit_catch` instead of `cmd_fail`.
+- [x] **system-diagnostics/scripts/retro_commit_check.py**: tighten the session start-time lower bound so commits authored before a session started are not attributed to the next session (extract a helper if approaching 350L).
+- [x] **frontier-architect/scripts/plan_commit_hint.py**: replace `.replace('_plan', '')` with `.removesuffix('_plan')` when normalizing plan slugs.
+- [x] **frontier-architect/scripts/plan_scaffold.py** and **system-diagnostics/scripts/mini_ci_record.py**: prune already-resolved/completed items when refreshing `LEARN_QUEUE.md` and keep `ci_full.json` synced when `diagnose.py ci` exits 0.
+- [x] **system-diagnostics/tests/test_transcript_proposals.py**, **system-diagnostics/tests/test_transcript_auditor.py**, **system-diagnostics/tests/test_retro_commit_check.py**, and **frontier-architect/tests/test_plan_engine_fixes.py**: add neutral unit tests covering reflection-bullet filtering, truncated background test `audit_catch`, commit-window lower bound, `.removesuffix('_plan')`, and queue/CI state sync.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests system-diagnostics/tests/test_transcript_proposals.py system-diagnostics/tests/test_transcript_auditor.py system-diagnostics/tests/test_retro_commit_check.py frontier-architect/tests/test_plan_engine_fixes.py`
 

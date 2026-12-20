@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Markdown formatter and LEARNING_SCAFFOLD.md writer for Frontier Architect plan digests."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +106,44 @@ def _cap_section(title: str, items: list[str], limit: int = 12) -> list[str]:
 
 
 _QUEUE_ORDER = {"in_progress": 0, "not_started": 1, "unknown": 2, "completed": 3}
+_RESOLVED_ITEM_RE = re.compile(
+    r"^(?:\[x\]|\[(?:resolved|completed|done|fixed|dismissed)\]|~~.+~~)|"
+    r"\((?:resolved|completed|done|fixed)\)\s*$",
+    re.I,
+)
+_TRACKED_ID_RE = re.compile(r"\b(?:TRC|OBS)-[A-Za-z0-9-]+\b", re.I)
+
+
+def _resolved_diag_ids(root: Path) -> set[str]:
+    """Collect lowercased TRC-*/OBS-* IDs marked resolved/dismissed/closed in local catalogs."""
+    from plan_state import load_json
+    closed: set[str] = set()
+    for fname, key in (("trace_catalog.json", "issues"), ("observations.json", "observations")):
+        path = root / ".diagnostics" / fname
+        for entry in (load_json(path, {}).get(key) or []) if path.is_file() else ():
+            if isinstance(entry, dict) and str(entry.get("status") or "").lower() in ("resolved", "dismissed", "closed"):
+                if eid := str(entry.get("id") or "").strip().lower():
+                    closed.add(eid)
+    return closed
+
+
+def _prune_resolved_items(root: Path, items: list[str], resolved_ids: set[str] | None = None) -> list[str]:
+    """Drop items marked resolved/completed/done/fixed or referencing a closed TRC/OBS ID."""
+    closed = _resolved_diag_ids(root) if resolved_ids is None else resolved_ids
+    return [
+        item for item in items
+        if (text := str(item or "").strip()) and not _RESOLVED_ITEM_RE.search(text)
+        and not (closed and any(m.group(0).lower() in closed for m in _TRACKED_ID_RE.finditer(text)))
+    ]
+
+
+def _prune_digest_lists(root: Path, digest: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of ``digest`` with resolved/completed items dropped from all queue lists."""
+    closed = _resolved_diag_ids(root)
+    return {**digest, **{
+        k: _prune_resolved_items(root, list(digest.get(k) or []), closed)
+        for k in ("learn_candidates", "skill_learn_candidates", "tool_gaps", "proposals", "escalations")
+    }}
 
 
 def format_workspace_digest(d: dict[str, Any]) -> str:
@@ -254,11 +293,11 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
     escs = [item for d in queued for item in d["escalations"]]
     merge_debug_retro_items(root, learns, skill_learns, escs)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
-    return {
+    return _prune_digest_lists(root, {
         "plans": plans, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
         "tool_gaps": dedupe_near_identical(gaps), "proposals": dedupe_near_identical(proposals),
         "escalations": dedupe_near_identical(escs),
-    }
+    })
 
 
 def refresh_stale_retro_entry(
@@ -292,6 +331,6 @@ def write_workspace_scaffold(root: Path, digest: dict[str, Any]) -> str:
     """Persist ``.frontier/LEARN_QUEUE.md`` and return its workspace-relative POSIX path."""
     queue_p = get_frontier_dir(root) / "LEARN_QUEUE.md"
     from plan_learn_fold import folded_queue_lines
-    body = format_workspace_digest(digest) + "\n".join([""] + folded_queue_lines(root))
+    body = format_workspace_digest(_prune_digest_lists(root, digest)) + "\n".join([""] + folded_queue_lines(root))
     queue_p.write_bytes((body + "\n").encode("utf-8"))
     return queue_p.relative_to(root).as_posix()

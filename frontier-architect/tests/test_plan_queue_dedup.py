@@ -58,6 +58,34 @@ class TestPlanQueueDedup(unittest.TestCase):
             self.assertNotIn("about 10 s", output)
             self.assertIn("10 s to 3 min", output)
 
+    def test_write_workspace_scaffold_prunes_resolved_and_closed_diag_items(self) -> None:
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            diag = root / ".diagnostics"
+            diag.mkdir(parents=True)
+            (diag / "trace_catalog.json").write_text(
+                json.dumps({"issues": [{"id": "TRC-001", "status": "resolved"}, {"id": "TRC-002", "status": "active"}]}),
+                encoding="utf-8",
+            )
+            (diag / "observations.json").write_text(
+                json.dumps({"observations": [{"id": "OBS-010", "status": "dismissed"}]}),
+                encoding="utf-8",
+            )
+            digest = {
+                "plans": [],
+                "learn_candidates": ["[resolved] Old rule", "Active lesson"],
+                "skill_learn_candidates": ["Completed check (done)", "Keep skill lesson"],
+                "tool_gaps": ["Runtime trace (TRC-001): old crash", "Runtime trace (TRC-002): active crash"],
+                "proposals": ["[x] Already applied", "OBS-010 follow-up", "Pending proposal"],
+                "escalations": ["~~Struck out escalation~~", "Live escalation"],
+            }
+            text = (root / plan_scaffold.write_workspace_scaffold(root, digest)).read_text(encoding="utf-8")
+            for keep in ("Active lesson", "Keep skill lesson", "TRC-002", "Pending proposal", "Live escalation"):
+                self.assertIn(keep, text)
+            for stale in ("Old rule", "Completed check", "TRC-001", "Already applied", "OBS-010", "Struck out escalation"):
+                self.assertNotIn(stale, text)
+
 
 if __name__ == "__main__":
     unittest.main()

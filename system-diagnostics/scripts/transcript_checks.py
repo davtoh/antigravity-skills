@@ -110,13 +110,15 @@ def _is_audit_catch(code: int, low: str, content: str, last_cmd: str) -> bool:
         or bool(re.search(r"\|\s*(?:critical|high|medium|low|info)\s*\|\s*ra-[a-z0-9-]+", low))
         or "| - | none | - | - | - | no findings | - |" in low
     )
-    is_test_runner = bool(re.search(r"\b(?:unittest|pytest)\b", last_cmd, re.I))
-    is_truncated = "truncated due to being too long" in content[:800].lower()
+    is_diag_tests = bool(re.search(r"(?:(?:run_)?diagnose\.py|\$[a-z_]\w*\b)[^\n]*\btests\b", last_cmd, re.I | re.M))
+    is_test_runner = bool(re.search(r"\b(?:unittest|pytest)\b", last_cmd, re.I)) or is_diag_tests
+    is_truncated = "truncated due to being too long" in content[:1200].lower()
     has_runner_crash = any(tok in low for tok in ("can't open file", "no such file or directory", "modulenotfounderror", "syntaxerror"))
     is_tdd_fail = (
         bool(re.search(r"failed\s*\((?:failures|errors)=", low))
         or bool(re.search(r"fullyqualifiederrorid\s*:\s*(?:[\w-]+\s+)?(?:tests|unittest|pytest|probe)\s+failed", low))
         or (is_test_runner and (is_truncated or bool(re.search(r"(?:^|\s)-f(?:\s|$)", last_cmd, re.M))) and not has_runner_crash)
+        or (has_audit_cmd and is_truncated and not has_runner_crash)
     )
     if is_tdd_fail and not has_runner_crash and (not last_cmd or re.search(r"\b(?:unittest|pytest|diagnose\.py|plan_engine\.py)\b", last_cmd, re.I)):
         return True

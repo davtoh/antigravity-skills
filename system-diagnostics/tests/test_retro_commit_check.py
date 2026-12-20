@@ -243,6 +243,19 @@ class TestSessionWiring(_Base):
         self.assertEqual([f["rule"] for f in findings if f["sha"] != self.sha], ["verification-unrecorded"])
         self.assertEqual(rows["bbbbbbbb"]["commit_check"]["checked"], 1)
 
+    def test_prior_session_commit_not_attributed_to_later_session(self) -> None:
+        message = "feat(demo): [M1/2] earlier\n\nVerification: make check\nPlan-Milestone: demo#1"
+        self.repo.commit(message, {"early.py": "1\n"}, when="2026-11-20T09:30:00+00:00")
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(self.repo.root)
+        advance = use("t1", "Bash", command="sh py.sh plan_engine.py advance demo --milestone 1 --note retry")
+        session(self.claude, SID, [first, rec("assistant", advance, ts="2026-11-20T10:02:00Z")])
+        rows = json.loads(self._audit(SID)[1])
+        checked_shas = [f["sha"] for f in (rows[0].get("commit_check") or {}).get("findings", [])]
+        self.assertEqual(rows[0]["commit_check"]["checked"], 1)
+        self.assertEqual(rows[0]["commit_check"]["findings"][0]["sha"], self.sha)
+        self.assertNotIn("earlier", json.dumps(checked_shas))
+
     def test_late_commit_and_other_repository_are_ignored(self) -> None:
         self._session(SID, "2026-11-20T09:00:00Z")
         self._session(SID_B, "2026-11-20T10:00:00Z", cwd=self.brain.parent / "elsewhere")

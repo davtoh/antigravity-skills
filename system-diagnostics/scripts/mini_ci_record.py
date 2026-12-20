@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import re
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -40,7 +42,12 @@ def code_state(root: Path) -> str | None:
 
 def start_full_run(root: Path, args: Any) -> str | None:
     """State to record when this run is a full one in a repo that ships the tool, else None. Call it before the steps start."""
-    partial = args.checks or args.tests or args.skip_lint or args.dry_run
+    partial = (
+        getattr(args, "checks", False)
+        or getattr(args, "tests", None)
+        or getattr(args, "skip_lint", False)
+        or getattr(args, "dry_run", False)
+    )
     return None if partial or not (root / TOOL).is_file() else code_state(root)
 
 
@@ -73,7 +80,15 @@ def record(root: Path, state: str | None, exit_code: int) -> None:
     path = root / RECORD
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {"state": state, "exit_code": exit_code, "timestamp": datetime.now(timezone.utc).isoformat(), "chrome": chrome}
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    payload = json.dumps(data, indent=2) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".ci_full_", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+        os.replace(tmp_name, path)
+    except OSError:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def status(root: Path) -> str:

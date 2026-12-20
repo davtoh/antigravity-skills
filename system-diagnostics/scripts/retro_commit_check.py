@@ -266,17 +266,26 @@ def _step_times(log: Path, root: Path, blob: str) -> list[datetime]:
     return [t for s in steps if (t := _ts(s.get("timestamp") or s.get("created_at")))]
 
 
+def _started_by(when: datetime, ts: list[datetime]) -> bool:
+    """True when ``ts`` has at least one step at or before ``when`` (commit not from an earlier session)."""
+    return bool(ts) and when >= min(ts)
+
+
 def _owner(when: datetime, times: dict[int, list[datetime]]) -> int | None:
     """Row whose last step before ``when`` is the closest, within ``GRACE``."""
-    last = {i: max((t for t in ts if t <= when), default=None) for i, ts in times.items()}
+    last = {i: max((t for t in ts if t <= when), default=None) for i, ts in times.items() if _started_by(when, ts)}
     near = {i: t for i, t in last.items() if t and when - t <= GRACE}
     return max(near, key=lambda i: near[i]) if near else None
 
 
-def _advancer(message: str, blobs: dict[int, str]) -> int | None:
-    """Row whose session ran ``plan_engine.py advance`` for a ``Plan-Milestone`` the commit carries."""
+def _advancer(
+    message: str, blobs: dict[int, str], when: datetime | None = None, times: dict[int, list[datetime]] | None = None,
+) -> int | None:
+    """Row whose session started by ``when`` and ran ``plan_engine.py advance`` for a ``Plan-Milestone`` in ``message``."""
     wanted = {(slug, int(n)) for slug, n in _MILESTONE.findall(message)}
     for i, blob in blobs.items():
+        if when is not None and times is not None and not _started_by(when, times.get(i) or []):
+            continue
         if wanted & {(slug, int(n)) for slug, n in _ADVANCE.findall(blob)}:
             return i
     return None
@@ -294,7 +303,7 @@ def attach(rows: list[dict[str, Any]], root: Path, brain: Path, claude_dir: Path
     for sha, when, message in _commits(root) if times else []:
         i = _owner(when, times)
         if i is None:
-            i = _advancer(message, blobs)
+            i = _advancer(message, blobs, when, times)
         if i is None:
             continue
         check = rows[i].setdefault("commit_check", {"checked": 0, "findings": []})
