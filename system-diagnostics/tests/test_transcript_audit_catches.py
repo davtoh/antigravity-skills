@@ -47,6 +47,35 @@ class TestAuditCatchAndThrashFlags(unittest.TestCase):
         tc.append_row_notes({**base, "failure_samples": samples}, "bbbb2222", notes_audit)
         self.assertFalse(any("unescalated thrash" in n for n in notes_audit))
 
+    def test_ruff_mypy_mini_ci_underscore_and_verbose_unittest_are_audit_catches(self) -> None:
+        self.assertEqual(tc.classify_result("E501 line too long\nCommand exited with code 1\n", "DONE", "ruff check src/"), "audit_catch")
+        self.assertEqual(tc.classify_result("error: Incompatible types\nCommand exited with code 1\n", "DONE", "mypy app/"), "audit_catch")
+        self.assertEqual(tc.classify_result("[mini_ci] checks failed\nCommand exited with code 1\n", "DONE", "python run.py"), "audit_catch")
+        ps_cmd = "python -m unittest `\n  -f `\n  discover -s tests"
+        self.assertEqual(tc.classify_result("AssertionError: 1 != 2\nCommand exited with code 1\n", "DONE", ps_cmd), "audit_catch")
+        verbose = ("test_ok ... ok\n" * 50) + "FAILED (failures=1)\nCommand exited with code 1\n"
+        self.assertEqual(tc.classify_result(verbose, "DONE", "python -m unittest discover -v"), "audit_catch")
+
+    def test_signature_guess_thrash_flag(self) -> None:
+        base = {
+            "steps": 30, "total_failures": 2, "failures": {"cmd_fail": 2},
+            "subagents": [], "reads_after_subagent": 0, "parallel_same_file_edits": [],
+            "repeated_reads": {}, "has_debug_retro": False, "is_debug_session": False,
+            "has_commit_hint": True, "plan_mode_calls": 0, "tool_calls": {},
+        }
+        one_note: list[str] = []
+        tc.append_row_notes({**base, "failure_samples": [
+            "step 2 cmd_fail (python bench.py): TypeError: run() got an unexpected keyword argument 'mode'",
+        ]}, "cccc3333", one_note)
+        self.assertFalse(any("signature-guess-thrash" in n for n in one_note))
+
+        two_notes: list[str] = []
+        tc.append_row_notes({**base, "failure_samples": [
+            "step 2 cmd_fail (python bench.py): TypeError: run() got an unexpected keyword argument 'mode'",
+            "step 4 cmd_fail (probe_api.py): TypeError: fetch() missing 1 required positional argument: 'id'",
+        ]}, "dddd4444", two_notes)
+        self.assertTrue(any("signature-guess-thrash" in n for n in two_notes))
+
 
 if __name__ == "__main__":
     unittest.main()

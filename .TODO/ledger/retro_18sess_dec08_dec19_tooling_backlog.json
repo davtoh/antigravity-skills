@@ -1,0 +1,28 @@
+{
+  "retrospectives": {
+    "retro_18sess_dec08_dec19_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 51,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "diagnose_tests": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "All 6 Milestone 1 tasks completed cleanly in one pass; diagnose.py audit caught the 42-line append_row_notes overrun immediately and extracting _append_thrash_flags brought it cleanly under budget; 62/62 tests and plan_engine verify passed."
+      ],
+      "went_wrong": [
+        "Initial plan_engine verify ran from parent workspace root instead of skills/ root; ruff/mypy not installed in system python3.14. | Better: Always run plan_engine verify/advance from skills/ when plan lives in skills/.TODO/."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_18sess_dec08_dec19_tooling_backlog"
+}

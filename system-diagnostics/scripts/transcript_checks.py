@@ -33,6 +33,15 @@ _USER_REJECTED_RE = re.compile(
 )
 _DEBUG_RETRO_CMD_RE = re.compile(r'(?:^|[\s&;|("\'/\\])(?:run_diagnose|diagnose)\.py["\']?\s+debug-retro(?:\s|$)', re.I)
 _RETRO_META_PROMPT_RE = re.compile(r"^\s*/frontier-architect\s+(?:retrospect(?:ive)?|audit|regress-audit)\b", re.I)
+_SIG_GUESS_ERR_RE = re.compile(
+    r"\b(?:TypeError|AttributeError)\b[^\n]*(?:"
+    r"got an unexpected keyword argument"
+    r"|missing \d+ required positional argument"
+    r"|takes \d+ positional argument"
+    r"|has no attribute)",
+    re.I,
+)
+_PROBE_OR_BENCH_RE = re.compile(r"(?:probe|bench|python3?|py\.sh|py\.cmd|\.venv|scripts/| -c\b)", re.I)
 
 
 def is_debug_retro_cmd(cmd_line: str) -> bool:
@@ -78,18 +87,26 @@ def is_cli_usage_error(content: str) -> bool:
     )
 
 
+def is_signature_guess_error(text: str, cmd: str = "") -> bool:
+    """True for TypeError/AttributeError kwarg, positional-arg, or attribute mismatches in probe/benchmark commands."""
+    return bool(_SIG_GUESS_ERR_RE.search(text)) and bool(_PROBE_OR_BENCH_RE.search(cmd or text))
+
+
 def _is_audit_catch(code: int, low: str, content: str, last_cmd: str) -> bool:
     """True when exit 1 represents a test, CI, regress-audit, or static-audit finding rather than a crash."""
     if code != 1 or is_cli_usage_error(content):
         return False
     has_audit_cmd = bool(re.search(
         r"(?:(?:run_)?diagnose\.py|\$[a-z_]\w*\b)[^\n]*\b(?:ci|regress-audit|audit|scan|probe\s+run|surface\s+--verify)\b"
-        r"|plan_engine\.py[^\n]*\bverify\b", last_cmd,
+        r"|plan_engine\.py[^\n]*\bverify\b"
+        r"|(?:^|[\s&;|(])(?:ruff|mypy)\b",
+        last_cmd, re.I | re.M,
     ))
     has_audit_marker = (
         "audit result: defects_found" in low
         or "--- contract verification (mismatches:" in low
         or "[mini-ci]" in low
+        or "[mini_ci" in low
         or bool(re.search(r"\|\s*(?:critical|high|medium|low|info)\s*\|\s*ra-[a-z0-9-]+", low))
         or "| - | none | - | - | - | no findings | - |" in low
     )
@@ -99,7 +116,7 @@ def _is_audit_catch(code: int, low: str, content: str, last_cmd: str) -> bool:
     is_tdd_fail = (
         bool(re.search(r"failed\s*\((?:failures|errors)=", low))
         or bool(re.search(r"fullyqualifiederrorid\s*:\s*(?:[\w-]+\s+)?(?:tests|unittest|pytest|probe)\s+failed", low))
-        or (is_test_runner and (is_truncated or bool(re.search(r"(?:^|\s)-f(?:\s|$)", last_cmd))) and not has_runner_crash)
+        or (is_test_runner and (is_truncated or bool(re.search(r"(?:^|\s)-f(?:\s|$)", last_cmd, re.M))) and not has_runner_crash)
     )
     if is_tdd_fail and not has_runner_crash and (not last_cmd or re.search(r"\b(?:unittest|pytest|diagnose\.py|plan_engine\.py)\b", last_cmd, re.I)):
         return True
@@ -111,6 +128,8 @@ def classify_result(content: str, status: str, last_cmd: str = "") -> str | None
     head = content[:2500] if ("<SYSTEM_MESSAGE>" in content[:200] or "truncated" in content[:350]) else content[:600]
     is_read_output = "Showing lines " in content[:220] or "Partial read " in content[:220]
     match = _EXIT_RE.search(head)
+    if not match and not is_read_output and re.search(r"failed\s*\((?:failures|errors)=", content.lower()):
+        match = _EXIT_RE.search(content[-600:])
     if match and not is_read_output:
         code = int(match.group(1))
         if code == 1 and re.search(r"\bgit\s+grep\b", last_cmd) and "fatal:" not in content.lower():
@@ -189,6 +208,20 @@ def _append_commit_hint_flag(r: dict[str, Any], cid8: str, notes: list[str]) -> 
         notes.append(f"- FLAG {cid8}: {edits} file edit/write call(s) without commit-hint block")
 
 
+def _append_thrash_flags(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
+    """Append unescalated-thrash and signature-guess-thrash flags for one row."""
+    samples = r.get("failure_samples") or []
+    cli_errs = max(int(r.get("tooling_cli_fails") or 0), sum(1 for s in samples if "plan_engine.py" in s and "error:" in s))
+    raw_cmd = (r.get("failures") or {}).get("cmd_fail")
+    non_tdd_fails = sum(1 for s in samples if not re.search(r"unittest|AssertionError|FAILED\s*\(|plan_engine\.py|diagnose\.py.*error:|\[mini[-_]ci|\|\s*(?:info|medium|high|critical|-)\s*\|", s))
+    cmd_fails = (int(raw_cmd) if raw_cmd is not None else int(r.get("total_failures") or 0)) - cli_errs
+    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("plan_only_edits") and not r.get("has_debug_retro") and not r.get("is_debug_session"):
+        notes.append(f"- FLAG {cid8}: {r['total_failures']} failures without /app-debugger or debug-retro (unescalated thrash)")
+    sig_guess = max(int(r.get("signature_guess_errors") or 0), sum(1 for s in samples if is_signature_guess_error(s)))
+    if sig_guess >= 2:
+        notes.append(f"- FLAG {cid8}: signature-guess-thrash ({sig_guess} TypeError/AttributeError kwarg/arg mismatches)")
+
+
 def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     """Append waste flags, failure samples, repeated reads, and user corrections for one row."""
     if r.get("awaiting_user_answer"):
@@ -209,13 +242,7 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     _append_commit_hint_flag(r, cid8, notes)
     if (r.get("failures") or {}).get("read_fail", 0) >= 2:
         notes.append(f"- FLAG {cid8}: {r['failures']['read_fail']} read_fail path-guess errors (use git grep/surface first)")
-    cli_errs = max(int(r.get("tooling_cli_fails") or 0), sum(1 for s in (r.get("failure_samples") or []) if "plan_engine.py" in s and "error:" in s))
-    raw_cmd = (r.get("failures") or {}).get("cmd_fail")
-    samples = r.get("failure_samples") or []
-    non_tdd_fails = sum(1 for s in samples if not re.search(r"unittest|AssertionError|FAILED\s*\(|plan_engine\.py|diagnose\.py.*error:|\[mini-ci\]|\|\s*(?:info|medium|high|critical|-)\s*\|", s))
-    cmd_fails = (int(raw_cmd) if raw_cmd is not None else int(r.get("total_failures") or 0)) - cli_errs
-    if cmd_fails >= 4 and (not samples or non_tdd_fails >= 2) and not r.get("plan_only_edits") and not r.get("has_debug_retro") and not r.get("is_debug_session"):
-        notes.append(f"- FLAG {cid8}: {r['total_failures']} failures without /app-debugger or debug-retro (unescalated thrash)")
+    _append_thrash_flags(r, cid8, notes)
     if r.get("is_debug_session") and int(r.get("steps") or 0) >= 20 and not r.get("has_debug_retro"):
         notes.append(f"- FLAG {cid8}: /app-debugger session ({r['steps']} steps) missing diagnose.py debug-retro closeout")
     notes += [f"- FAIL {cid8}: {s}" for s in r.get("failure_samples", [])]

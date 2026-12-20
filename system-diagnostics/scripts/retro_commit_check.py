@@ -27,7 +27,10 @@ _BULLET = re.compile(r"^\s*[-*]\s+`?(?P<path>[^\s`]+)`?(?:\s+\([A-Z?]{1,2}\))?\s
 _PLAN = re.compile(r"^Plan:\s*`?([^\s`#]+)(?:#[^\s`]*)?`?\s*$", re.M)  # older commits append "#milestone-5"
 _MILESTONE = re.compile(r"^Plan-Milestone:\s*([\w-]+)#(\d+)\s*$", re.M)
 _VERIFY = re.compile(r"^Verification:\s*(.+?)\s*$", re.M)
+_VERIFY_RUN = re.compile(r"plan_engine\.py\s+verify\s+([\w-]+)\b")
 _ADVANCE = re.compile(r"plan_engine\.py\s+advance\s+([\w-]+)\s+--milestone[ =](\d+)")
+_SHARED_SCRIPT_INV = re.compile(r"/[\w.-]+/scripts/[^\s\"'&;|)]+")
+_EDIT_TOOLS = frozenset({"edit_file", "write_file", "Edit", "Write"})
 _SUBJECT_TAG = re.compile(r"^[\w-]+(?:\([^)]*\))?!?:\s*(?:\[[^\]]*\]\s*)?")
 _MORE = re.compile(r"\band \d+ more\b")
 _NOT_RUN = re.compile(r"^(?:not run|none|n/a|skipped)\b", re.I)
@@ -78,10 +81,16 @@ def _check_bullets(body: str, changes: list[tuple[str, str]]) -> list[tuple[str,
 def _check_subject(subject: str, changes: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """A subject that names changed files (``update a, b and 2 more``) says what git already stores."""
     text = _SUBJECT_TAG.sub("", subject)
-    names = {PurePosixPath(p).stem for _, p in changes} | {PurePosixPath(p).name for _, p in changes}
-    named = sorted(n for n in names if len(n) >= 4 and re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w-])", text))
-    if len(named) >= 2 or (named and _MORE.search(text)):
-        return [("file-list-subject", f"subject names changed file(s): {', '.join(named[:3])}")]
+    named: set[str] = set()
+    for _, p in changes:
+        fp = PurePosixPath(p)
+        for n in sorted({fp.name, fp.stem}, key=len, reverse=True):
+            if len(n) >= 4 and re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w.-])", text):
+                named.add(n)
+                break
+    matched = sorted(named)
+    if len(matched) >= 2 or (matched and _MORE.search(text)):
+        return [("file-list-subject", f"subject names changed file(s): {', '.join(matched[:3])}")]
     return []
 
 
@@ -95,9 +104,13 @@ def _check_verification(body: str, ran: str | None) -> list[tuple[str, str]]:
         return [("verification-failed", f"Verification: {raw[:80]} records a failed check")]
     if ran is None:
         return []
-    claim = re.sub(r"\s*\([^()]*\)\s*$", "", raw).strip()
+    ran_norm = ran.replace("\\", "/")
+    claim = re.sub(r"\s*\([^()]*\)\s*$", "", raw).strip().replace("\\", "/")
     cmds = [" ".join(c.split()) for c in claim.split(";") if c.strip()]
-    if not cmds or _NOT_RUN.match(claim) or any(c in ran for c in cmds):
+    if not cmds or _NOT_RUN.match(claim) or any(c in ran_norm for c in cmds):
+        return []
+    verified_slugs = set(_VERIFY_RUN.findall(ran_norm))
+    if any(slug in verified_slugs for slug, _ in _MILESTONE.findall(body)):
         return []
     return [("verification-unrecorded", f"Verification: {claim[:80]} was not run in the session")]
 
@@ -174,13 +187,55 @@ def _blob(log: Path) -> str:
         return ""
 
 
+def _is_under_root(path_val: Any, root_l: str) -> bool:
+    """True when ``path_val`` is ``root_l`` or sits inside it (case-insensitive POSIX comparison)."""
+    if not path_val:
+        return False
+    norm = str(path_val).replace("\\", "/").rstrip("/").lower()
+    return norm == root_l or norm.startswith(root_l + "/")
+
+
+def _has_edit_in_root(steps: list[dict[str, Any]], root_l: str) -> bool:
+    """True when any edit/write tool call targets a file inside ``root_l``."""
+    for step in steps:
+        for call in step.get("tool_calls") or []:
+            if isinstance(call, dict) and call.get("name") in _EDIT_TOOLS:
+                args = call.get("args") or call.get("input") or {}
+                if isinstance(args, dict) and any(_is_under_root(args.get(k), root_l) for k in ("Path", "file_path", "TargetFile")):
+                    return True
+        msg = step.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in _EDIT_TOOLS:
+                inp = block.get("input") or {}
+                if isinstance(inp, dict) and any(_is_under_root(inp.get(k), root_l) for k in ("file_path", "path", "Path")):
+                    return True
+    return False
+
+
+def _belongs_to_repo(steps: list[dict[str, Any]], root: Path, blob: str) -> bool:
+    """True when the session works in ``root`` (not merely invoking ``root/<skill>/scripts/`` from another repo)."""
+    root_l = root.as_posix().rstrip("/").lower()
+    if root_l not in blob.lower():
+        return False
+    cwds = [s["cwd"] for s in steps if s.get("cwd")]
+    if cwds:
+        return any(_is_under_root(c, root_l) for c in cwds) or _has_edit_in_root(steps, root_l)
+    if _has_edit_in_root(steps, root_l):
+        return True
+    stripped = re.sub(re.escape(root_l) + _SHARED_SCRIPT_INV.pattern, "", blob.lower())
+    return root_l in stripped
+
+
 def _step_times(log: Path, root: Path, blob: str) -> list[datetime]:
-    """Step timestamps of a session that mentions ``root``; empty for a session about another repository."""
+    """Step timestamps of a session that belongs to ``root``; empty for a session about another repository."""
     from transcript_list import _ts  # lazy: it imports this module's caller
     from transcript_io import _iter_steps
-    if root.as_posix().lower() not in blob.lower():
+    if root.as_posix().rstrip("/").lower() not in blob.lower():
         return []
-    steps = (s for s in _iter_steps(log) if isinstance(s, dict))
+    steps = [s for s in _iter_steps(log) if isinstance(s, dict)]
+    if not _belongs_to_repo(steps, root, blob):
+        return []
     return [t for s in steps if (t := _ts(s.get("timestamp") or s.get("created_at")))]
 
 

@@ -156,6 +156,21 @@ class TestRules(unittest.TestCase):
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, None)], ["verification-failed"])
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, message)], ["verification-failed"])
 
+    def test_single_filename_in_subject_is_not_double_counted(self) -> None:
+        self.assertEqual(self._rules("fix: handle flag in diagnose.py", {"system-diagnostics/scripts/diagnose.py": "1\n"}), [])
+        self.assertEqual(self._rules("fix(dx): [diagnose] update diagnose.py parser", {"diagnose.py": "2\n"}), [])
+
+    def test_windows_backslash_and_plan_engine_verify_satisfy_verification(self) -> None:
+        msg_win = r"feat: x" + "\n\n" + r"Verification: skills\frontier-architect\scripts\py.cmd skills\system-diagnostics\scripts\diagnose.py tests"
+        sha_win = self.repo.commit(msg_win, {"a.py": "4\n"})
+        log_win = "ran: skills/frontier-architect/scripts/py.cmd skills/system-diagnostics/scripts/diagnose.py tests"
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_win, msg_win, log_win)], [])
+
+        msg_pe = "feat(demo): [M1/2] one\n\nPlan-Milestone: demo#1\nVerification: make check"
+        sha_pe = self.repo.commit(msg_pe, {"a.py": "5\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_pe, msg_pe, "ran: sh py.sh plan_engine.py verify demo")], [])
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_pe, msg_pe, "ran: sh py.sh plan_engine.py verify other")], ["verification-unrecorded"])
+
 
 @unittest.skipUnless(shutil.which("git"), "git not installed")
 class TestSessionWiring(_Base):
@@ -210,6 +225,17 @@ class TestSessionWiring(_Base):
         self._session(SID, "2026-11-20T09:00:00Z")
         self._session(SID_B, "2026-11-20T10:00:00Z", cwd=self.brain.parent / "elsewhere")
         self.assertNotIn("commit_check", self._audit(SID, SID_B)[1])
+
+    def test_external_repo_invoking_shared_skill_scripts_does_not_steal_commit(self) -> None:
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(self.brain.parent / "external_app")
+        invoke = f"sh {self.repo.root.as_posix()}/frontier-architect/scripts/py.sh {self.repo.root.as_posix()}/frontier-architect/scripts/plan_engine.py status"
+        session(self.claude, SID, [first, rec("assistant", use("t1", "Bash", command=invoke), ts="2026-11-20T10:00:00Z")])
+        self.assertNotIn("commit_check", self._audit(SID)[1])
+
+        # Also verify blob fallback (no cwd) strips shared <root>/<skill>/scripts/... invocations.
+        self.assertFalse(rc._belongs_to_repo([], self.repo.root, invoke))
+        self.assertTrue(rc._belongs_to_repo([], self.repo.root, f"editing {self.repo.root.as_posix()}/README.md"))
 
 
 if __name__ == "__main__":
