@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026-12-20] feat: Complete retro_18sess_dec08_dec19_tooling_backlog tooling and recipe hardening
+- **Type**: feat
+- **Summary**: Scoped retro_commit_check, expanded transcript_checks, synced workspace CID and LEARN_QUEUE parity, added Symbol Lookup Gate, >=20-step debug-retro closeout, 1-milestone-per-session rule, 7 retro-history correctives, and Eval 38 rule mappings.
+- **Files** (6):
+  - `.TODO/ledger/_global.json`
+  - `.TODO/retro_18sess_dec08_dec19_tooling_backlog.md`
+  - `app-debugger/SKILL.md`
+  - `frontier-architect/references/audit-recipe.md`
+  - `frontier-architect/references/phase-protocols.md`
+  - `system-diagnostics/tests/test_skill_evals.py`
+- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+
 ## [2026-12-19] feat: Add HUD Perf Monitor and stdlib diagnose.py perf profiler
 - **Type**: feat
 - **Summary**: Added opt-in hud_perf.js Perf Monitor with zero-overhead teardown, stdlib perf_profiler.py and diagnose.py perf CLI (sample-stacks, db-audit), observations attach-perf and perf_snapshot validation with safe optional merge on import, docs, eval #38, and unit tests.

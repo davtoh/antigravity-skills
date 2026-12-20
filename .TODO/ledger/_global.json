@@ -995,7 +995,17 @@
     "debug-retro-missing": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Mandated run_diagnose.py debug-retro closeout for every /app-debugger session >= 20 steps (incl. RCA-only exits) and diagnose.py commit-hint on modified files",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "app-debugger/SKILL.md"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-18",
       "last_seen": "2026-12-19",
       "metric_history": [
@@ -1019,7 +1029,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "open",
+      "status": "monitoring",
       "tag": "debug-retro-missing"
     },
     "gate-finding-not-recorded": {
@@ -1093,7 +1103,18 @@
     "learn-queue-status-drift": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Synced LEARN_QUEUE status parity and deduplication in plan_scaffold.py and plan_telemetry.py",
+          "commit": "9781f9f",
+          "date": "2026-12-20",
+          "files": [
+            "frontier-architect/scripts/plan_scaffold.py",
+            "frontier-architect/scripts/plan_telemetry.py"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-19",
       "last_seen": "2026-12-19",
       "metric_history": [
@@ -1105,7 +1126,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "learn-queue-status-drift"
     },
     "ledger-duplicates-plan": {
@@ -1789,7 +1810,18 @@
     "retro-commit-cross-repo-misattribution": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Scoped retro_commit_check.py to the target repo and skipped cross-repo commits",
+          "commit": "25de239",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/retro_commit_check.py",
+            "system-diagnostics/tests/test_retro_commit_check.py"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-19",
       "last_seen": "2026-12-19",
       "metric_history": [
@@ -1801,7 +1833,7 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "retro-commit-cross-repo-misattribution"
     },
     "retro-no-went-wrong": {
@@ -1855,6 +1887,17 @@
           "date": "2026-12-16",
           "files": [],
           "scope": ""
+        },
+        {
+          "action": "Added workspace CID fallback and advance verify/prior-retro warnings across plan_sessions.py, plan_digest.py, and plan_cli_helpers.py",
+          "commit": "9781f9f",
+          "date": "2026-12-20",
+          "files": [
+            "frontier-architect/scripts/plan_sessions.py",
+            "frontier-architect/scripts/plan_digest.py",
+            "frontier-architect/scripts/plan_cli_helpers.py"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-16",
@@ -1886,7 +1929,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "regressed",
+      "status": "monitoring",
       "tag": "retro-steps-missing"
     },
     "runtime_trace_blindspot": {
@@ -1999,7 +2042,18 @@
     "signature-guess-thrash": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Added signature-guess-thrash check in transcript_checks.py and mandated arch-map --symbol lookup gate in audit-recipe.md",
+          "commit": "25de239",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/transcript_checks.py",
+            "frontier-architect/references/audit-recipe.md"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-19",
       "last_seen": "2026-12-19",
       "metric_history": [
@@ -2011,13 +2065,23 @@
         }
       ],
       "occurrences": 1,
-      "status": "open",
+      "status": "monitoring",
       "tag": "signature-guess-thrash"
     },
     "single-session-bloat": {
       "clean_streak": 0,
       "close_threshold": 2,
-      "correctives": [],
+      "correctives": [
+        {
+          "action": "Reinforced 1-milestone-per-session stop even on small 2-milestone child plans and at most one changelog add per milestone in phase-protocols.md",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "frontier-architect/references/phase-protocols.md"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        }
+      ],
       "first_seen": "2026-12-19",
       "last_seen": "2026-12-19",
       "metric_history": [
@@ -2035,7 +2099,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "open",
+      "status": "monitoring",
       "tag": "single-session-bloat"
     },
     "subagent_overlap_reads": {
@@ -2078,6 +2142,16 @@
           "date": "2026-12-19",
           "files": [],
           "scope": "retro_5sess_tp4_1219"
+        },
+        {
+          "action": "Expanded audit_catch classification in transcript_checks.py to avoid false thrash flags",
+          "commit": "25de239",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/transcript_checks.py",
+            "system-diagnostics/tests/test_transcript_audit_catches.py"
+          ],
+          "scope": "retro_18sess_dec08_dec19_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-19",

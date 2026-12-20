@@ -25,12 +25,12 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests frontier-architect/tests/test_plan_digest.py frontier-architect/tests/test_plan_retro_signals.py frontier-architect/tests/test_plan_engine_fixes.py`
 
-## Milestone 3: Recipe & Skill Rules, Retro-History Correctives & Full Sign-Off (D3 + D5) *(Active)*
+## Milestone 3: Recipe & Skill Rules, Retro-History Correctives & Full Sign-Off (D3 + D5)
 
-- [ ] **frontier-architect/references/audit-recipe.md**: mandate looking up class constructors, methods, and schema columns via `diagnose.py arch-map --path . --symbol <Class.method>` before writing any inline benchmark or diagnostic probe.
-- [ ] **app-debugger/SKILL.md**: reinforce mandatory `run_diagnose.py debug-retro` closeout for every `/app-debugger` session `>= 20` steps (including RCA-only exits) and `diagnose.py commit-hint` whenever files were modified.
-- [ ] **frontier-architect/references/phase-protocols.md**: reinforce 1-milestone-per-session discipline even on small 2-milestone child plans and calling `diagnose.py changelog add` at most once per milestone at closeout.
-- [ ] **retro-history correctives & full verification**: log `plan_engine.py retro-history corrective --root .` entries for resolved tags (`retro-commit-cross-repo-misattribution`, `thrash-flag-false-positive`, `signature-guess-thrash`, `retro-steps-missing`, `learn-queue-status-drift`, `debug-retro-missing`, `single-session-bloat`), confirm `diagnose.py leak-scan --all-files` is clean, and run full `ci --fast`.
+- [x] **frontier-architect/references/audit-recipe.md**: mandate looking up class constructors, methods, and schema columns via `diagnose.py arch-map --path . --symbol <Class.method>` before writing any inline benchmark or diagnostic probe.
+- [x] **app-debugger/SKILL.md**: reinforce mandatory `run_diagnose.py debug-retro` closeout for every `/app-debugger` session `>= 20` steps (including RCA-only exits) and `diagnose.py commit-hint` whenever files were modified.
+- [x] **frontier-architect/references/phase-protocols.md**: reinforce 1-milestone-per-session discipline even on small 2-milestone child plans and calling `diagnose.py changelog add` at most once per milestone at closeout.
+- [x] **retro-history correctives & full verification**: log `plan_engine.py retro-history corrective --root .` entries for resolved tags (`retro-commit-cross-repo-misattribution`, `thrash-flag-false-positive`, `signature-guess-thrash`, `retro-steps-missing`, `learn-queue-status-drift`, `debug-retro-missing`, `single-session-bloat`), confirm `diagnose.py leak-scan --all-files` is clean, and run full `ci --fast`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
