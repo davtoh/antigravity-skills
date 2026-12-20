@@ -9,6 +9,7 @@ from typing import Any
 import argparse
 import json
 import re
+import shlex
 import subprocess
 
 from plan_ledger_export import export_plan
@@ -242,16 +243,89 @@ def _emit_summary(state: dict[str, Any], slug: str, plan_rel: str, rendered: str
         print("\n" + rendered.rstrip())
 
 
+def _format_compile_cmd(repo_path: Path, excluded_ids: set[str]) -> str:
+    """Build a portable one-command compile-pending invocation for a repo path."""
+    cmd = f"plan_engine.py compile-pending --root {shlex.quote(repo_path.as_posix())} --write --init"
+    if excluded_ids:
+        cmd += " --exclude-defect " + " ".join(sorted(excluded_ids))
+    return cmd
+
+
+def _format_git_note(entry: dict[str, Any]) -> str:
+    """Format unpushed commit or git state label for summary output."""
+    return f"{entry['unpushed_commits']} unpushed commit(s)" if entry["git_state"] == "ok" else str(entry["git_state"])
+
+
+def summarize_repos(
+    root: Path,
+    repo_args: list[str],
+    exclude_defects: set[str] | None = None,
+) -> dict[str, Any]:
+    """Summarize unpushed commits and gitignored pending counts across repositories."""
+    excluded_ids = {d.strip().upper() for d in (exclude_defects or set()) if d.strip()}
+    rows: list[dict[str, Any]] = []
+    for raw in repo_args:
+        candidate = Path(raw)
+        repo_path = (candidate if candidate.is_absolute() else (root / candidate)).resolve()
+        if not repo_path.is_dir():
+            rows.append({
+                "name": repo_path.name or raw, "repo": repo_path.as_posix(), "exists": False,
+                "total_pending": 0, "unpushed_commits": 0, "git_state": "missing",
+                "counts": {}, "compile_command": None,
+            })
+            continue
+        st = collect_pending_state(repo_path, excluded_ids)
+        counts = {k: len(st.get(k) or []) for k in (
+            "learn_project", "learn_skill", "tool_gaps", "proposals", "escalations",
+            "active_traces", "active_defects", "excluded_defects", "reconcile_drift", "retro_integrity",
+        )}
+        rows.append({
+            "name": repo_path.name or raw, "repo": repo_path.as_posix(), "exists": True,
+            "total_pending": st["total_pending"], "unpushed_commits": st["unpushed_commits"],
+            "git_state": st["git_state"], "counts": counts,
+            "compile_command": _format_compile_cmd(repo_path, excluded_ids) if st["total_pending"] > 0 else None,
+        })
+    return {
+        "mode": "multi_repo_summary", "repos": rows,
+        "total_pending": sum(r["total_pending"] for r in rows),
+        "total_unpushed": sum(r["unpushed_commits"] for r in rows),
+        "repos_needing_compile": sum(1 for r in rows if r["total_pending"] > 0),
+    }
+
+
+def _emit_multi_repo_summary(summary: dict[str, Any]) -> None:
+    """Print human-readable multi-repo handoff summary and compile commands."""
+    repos = summary["repos"]
+    print(f"[plan_engine] Multi-repo handoff summary ({len(repos)} repo(s), {summary['total_pending']} pending item(s), {summary['total_unpushed']} unpushed commit(s)):")
+    for entry in repos:
+        state_txt = "missing" if not entry["exists"] else f"{entry['total_pending']} pending"
+        print(f"  - {entry['name']} ({entry['repo']}): {state_txt}, {_format_git_note(entry)}")
+        if entry["compile_command"]:
+            print(f"    Next: {entry['compile_command']}")
+
+
 def cmd_compile_pending(root: Path, args: argparse.Namespace) -> int:
     """CLI handler for ``plan_engine.py compile-pending``."""
     do_write = bool(getattr(args, "write", False))
     do_init = bool(getattr(args, "init", False))
+    repos = list(getattr(args, "repos", None) or [])
+    exclude_set = set(getattr(args, "exclude_defect", None) or [])
+    if repos:
+        if do_write or do_init:
+            print("[plan_engine] Error: --repos is summary-only and cannot be combined with --write or --init.")
+            return 1
+        summary = summarize_repos(root, repos, exclude_set)
+        if getattr(args, "json", False):
+            print(json.dumps(summary, indent=2))
+        else:
+            _emit_multi_repo_summary(summary)
+        return 0
     if do_init and not do_write:
         print("[plan_engine] Error: --init requires --write (dry-run does not modify workspace state).")
         return 1
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
     slug = slugify(getattr(args, "slug", None) or f"pending_handoff_{day}")
-    state = collect_pending_state(root, set(getattr(args, "exclude_defect", None) or []))
+    state = collect_pending_state(root, exclude_set)
     plan_rel = f".TODO/{slug}.md"
     rendered = render_pending_plan(root, state, slug) if state["total_pending"] > 0 else ""
     wrote = inited = False

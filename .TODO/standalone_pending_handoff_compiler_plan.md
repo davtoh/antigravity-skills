@@ -18,9 +18,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/scripts/plan_pending_compiler.py**: add `--repos <path...>` multi-repo handoff summary mode reporting per-repo unpushed commits, gitignored pending counts, and one-command `compile-pending --write --init` invocations.
-- [ ] **frontier-architect/references/retrospective-recipe.md**, **frontier-architect/references/cli-cheatsheet.md**, and **frontier-architect/SKILL.md**: add a Part 5 Cross-Machine & Multi-Repo Handoff step so retrospectives touching external repos automatically offer `plan_engine.py compile-pending --root <repo> --write --init` before switching machines.
-- [ ] **frontier-architect/tests/test_plan_pending_compiler.py**: add multi-repo summary tests, verify `diagnose.py leak-scan --all-files` clean, and run full `diagnose.py ci --root . --fast`.
+- [x] **frontier-architect/scripts/plan_pending_compiler.py**: add `--repos <path...>` multi-repo handoff summary mode reporting per-repo unpushed commits, gitignored pending counts, and one-command `compile-pending --write --init` invocations.
+- [x] **frontier-architect/references/retrospective-recipe.md**, **frontier-architect/references/cli-cheatsheet.md**, and **frontier-architect/SKILL.md**: add a Part 5 Cross-Machine & Multi-Repo Handoff step so retrospectives touching external repos automatically offer `plan_engine.py compile-pending --root <repo> --write --init` before switching machines.
+- [x] **frontier-architect/tests/test_plan_pending_compiler.py**: add multi-repo summary tests, verify `diagnose.py leak-scan --all-files` clean, and run full `diagnose.py ci --root . --fast`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

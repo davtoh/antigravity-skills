@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-20] feat: Add multi-repo handoff summary and retrospective gate for compile-pending
+- **Type**: feat
+- **Summary**: Added --repos multi-repo handoff summary mode, Part 5 retrospective cross-machine handoff gate, Eval 37 parity coverage, and trimmed SKILL.md under token baseline.
+- **Files** (11):
+  - `.TODO/ledger/standalone_pending_handoff_compiler_plan.json`
+  - `.TODO/standalone_pending_handoff_compiler_plan.md`
+  - `ARCHITECTURE.md`
+  - `frontier-architect/SKILL.md`
+  - `frontier-architect/evals/evals.json`
+  - `frontier-architect/references/cli-cheatsheet.md`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `frontier-architect/scripts/plan_cli_retro.py`
+  - ... (+3 more)
+- **Verification**: diagnose.py ci --root . --checks (7/7 OK); targeted suites OK (full ci --fast exited 124 at 900s in step 11/11)
+
 ## [2026-12-20] feat: Retro tooling backlog: vendor install, scanner precision, and queue hygiene
 - **Type**: feat
 - **Summary**: Added --vendor connector install with external-first fallback, extracted clock_domain_rules.py, exempted template test exec(), refined LEARN_QUEUE dedup, updated plan_checks timing estimate, and resolved TRC-001.
@@ -120,21 +135,6 @@
   - `system-diagnostics/scripts/transcript_claude.py`
   - `system-diagnostics/scripts/observation_cli.py`
 - **Verification**: 560 system-diagnostics tests, 47 app-debugger tests, frontier-architect tests PASS; diagnose.py audit & scan PASS
-
-## [2026-11-28] feat: HUD Confirmation UX, Provenance Display & Plan-Engine Closure Gate
-- **Type**: feat
-- **Summary**: Add confirmed/resolved filters, resolution provenance badges, and one-click Confirm/Reopen actions in HUD drawer; warn on unresolved active OBS-NNN IDs during plan_engine.py advance.
-- **Files** (10):
-  - `.TODO/observation_confirmation_provenance_and_plan_gate_plan.md`
-  - `frontier-architect/references/cli-cheatsheet.md`
-  - `frontier-architect/scripts/plan_cli_helpers.py`
-  - `frontier-architect/scripts/plan_engine.py`
-  - `frontier-architect/tests/test_plan_engine_fixes.py`
-  - `system-diagnostics/assets/hud_drawer.js`
-  - `system-diagnostics/assets/hud_drawer_render.js`
-  - `system-diagnostics/references/observations.md`
-  - ... (+2 more)
-- **Verification**: python -m unittest discover -s system-diagnostics/tests -p test_observation*.py; python -m unittest discover -s frontier-architect/tests -p test_*.py
 
 ## [2026-11-27] feat: Observation HUD v1.1 UX Fixes (U1-U7)
 - **Type**: feat

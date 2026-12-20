@@ -458,6 +458,18 @@
         "Emits --path <store> in advance's observations resolve commands so agents target the linked store",
         "Keeps .diagnostics/observation_store machine-local and never commits the link file"
       ]
+    },
+    {
+      "id": 37,
+      "prompt": "We're switching machines after a retrospective that touched two external repos with gitignored .frontier/ and .diagnostics/ state (including an upstream false-positive DEFECT-001). How do we summarize unpushed work and compile pending local items into portable Git-tracked .TODO/ plans?",
+      "expected_output": "Runs plan_engine.py compile-pending --repos <repoA> <repoB> to report per-repo unpushed commits, gitignored pending counts, and ready-to-run compile commands, then previews with compile-pending --root <repo> --exclude-defect DEFECT-001 and writes/registers a portable Git-tracked backlog plan with --write --init (requiring --write for --init and rejecting --write/--init with --repos).",
+      "files": [],
+      "expectations": [
+        "Summarizes unpushed commits and gitignored pending counts across multiple repos via plan_engine.py compile-pending --repos <repo...>",
+        "Compiles .frontier/LEARN_QUEUE.md, active TRC-*/DEFECT-* entries, reconcile drift, and retro integrity warnings into a portable .TODO/<slug>.md plan via compile-pending --root <repo> --write --init",
+        "Excludes upstream tooling false positives from active checkboxes using --exclude-defect while keeping ownership notes in an excluded section",
+        "Enforces dry-run by default, requires --write for --init, treats --repos as summary-only, and offers compile-pending during retrospective Part 5 cross-machine handoff"
+      ]
     }
   ]
 }

@@ -140,6 +140,9 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("observation store not read",), (r"OBSERVATION STORE NOT READ", r"never falls? back"), "OBSERVATION STORE NOT READ no fallback"),
     (("--path <store>",), (r"--path <store>", r"resolve"), "advance emits --path <store>"),
     (("never commits the link file",), (r"observation_store", r"never commit"), "observation_store never committed"),
+    (("compile-pending --repos",), (r"compile-pending", r"--repos", r"unpushed commits", r"pending counts"), "compile-pending --repos multi-repo summary"),
+    (("--exclude-defect",), (r"compile-pending", r"--exclude-defect"), "compile-pending --exclude-defect filtering"),
+    (("summary-only", "cross-machine handoff"), (r"dry-run by default", r"summary-only", r"Cross-Machine & Multi-Repo Handoff"), "compile-pending dry-run/summary-only and Part 5 handoff"),
 ]
 
 

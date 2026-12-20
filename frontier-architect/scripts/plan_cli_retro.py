@@ -93,4 +93,5 @@ def register_compile_pending_parser(sub: Any, root_parent: argparse.ArgumentPars
     p.add_argument("--init", action="store_true", help="Initialize and export the written backlog plan ledger (requires --write)")
     p.add_argument("--slug", default=None, help="Output plan slug under .TODO/<slug>.md (default: pending_handoff_<YYYYMMDD>)")
     p.add_argument("--exclude-defect", nargs="+", action="extend", default=[], help="DEFECT-* ID(s) to exclude from active checkboxes")
+    p.add_argument("--repos", nargs="+", default=[], help="Summarize unpushed commits and pending items across multiple repos (summary-only)")
     p.add_argument("--json", action="store_true", help="Output structured JSON summary")

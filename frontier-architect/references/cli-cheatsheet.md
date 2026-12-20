@@ -16,6 +16,7 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 - `PE retro-history trend|show|issues|record|corrective|close` — `record --date D --scope S --cids ... [--findings] [--practices] [--metrics tag=v/n]`; `corrective --tag T --action A`; `retro-history close --tag T` (`clean_streak >= 2`; recurrences -> `regressed`).
 - `PE digest <slug> --cids <id...> --backfill --write-scaffold` / `digest --all ...`.
 - `PE reconcile [--apply] [--json]` · `PE plan-doctor [--check [CAT]] [--fix [CAT]] [--undo <id|latest>] [--json]` (dry run by default; `header-sync|classify|stale-ledger|checkbox|unreachable-sha|all`).
+- `PE compile-pending [--write [--init]] [--slug S] [--exclude-defect ID...] [--repos <path...>] [--json]` — dry-run by default (`--init` needs `--write`; `--repos` is summary-only); compiles gitignored pending state into `.TODO/<slug>.md` or summarizes unpushed commits and pending counts across repos.
 - `PE lookup "<keyword_or_sha>"` — historical plans, SHAs, lessons.
 - `PE spike init <slug> --sra "<assumption>" [--metric --pass-threshold --fail-threshold --decision-rule --timebox-days]` · `spike verdict <slug> --result pass|fail|inconclusive` · `spike promote <slug>` · `spike status|list`.
 

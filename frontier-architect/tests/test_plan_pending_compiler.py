@@ -153,6 +153,61 @@ class TestPlanPendingCompiler(unittest.TestCase):
         self.assertEqual(data["unpushed_commits"], 0)
         self.assertEqual(data["git_state"], "no_upstream")
 
+    def test_repos_rejects_write_and_init(self) -> None:
+        for flag in ("--write", "--init"):
+            rc, out = _run_cli(self.root, "compile-pending", "--repos", str(self.root), flag)
+            self.assertEqual(rc, 1)
+            self.assertIn("--repos is summary-only", out)
+
+    def test_repos_summary_reports_pending_unpushed_clean_and_missing(self) -> None:
+        bare = self.root / "remote.git"
+        repo_a = self.root / "repo_a"
+        repo_b = self.root / "repo_b"
+        missing = self.root / "does_not_exist"
+        repo_b.mkdir()
+        _make_repo_with_unpushed_commit(bare, repo_a)
+        _seed_pending_repo(repo_a)
+        rc_j, out_j = _run_cli(
+            self.root, "compile-pending", "--repos", str(repo_a), "repo_b", str(missing),
+            "--exclude-defect", "defect-001", "--json",
+        )
+        self.assertEqual(rc_j, 0)
+        summary = json.loads(out_j)
+        self.assertEqual(summary["mode"], "multi_repo_summary")
+        self.assertEqual(summary["repos_needing_compile"], 1)
+        self.assertEqual(summary["total_unpushed"], 1)
+        row_a, row_b, row_m = summary["repos"]
+        self.assertEqual(row_a["unpushed_commits"], 1)
+        self.assertEqual(row_a["git_state"], "ok")
+        self.assertEqual(row_a["counts"]["excluded_defects"], 1)
+        self.assertIn("compile-pending --root ", row_a["compile_command"])
+        self.assertIn("--write --init --exclude-defect DEFECT-001", row_a["compile_command"])
+        self.assertIsNone(row_b["compile_command"])
+        self.assertEqual(row_b["total_pending"], 0)
+        self.assertFalse(row_m["exists"])
+        self.assertEqual(row_m["git_state"], "missing")
+        rc_t, out_t = _run_cli(self.root, "compile-pending", "--repos", str(repo_a), "repo_b", str(missing))
+        self.assertEqual(rc_t, 0)
+        self.assertIn("Multi-repo handoff summary (3 repo(s)", out_t)
+        self.assertIn("1 unpushed commit(s)", out_t)
+        self.assertIn("Next: plan_engine.py compile-pending --root ", out_t)
+        self.assertIn("does_not_exist", out_t)
+        self.assertIn("missing", out_t)
+
+
+def _make_repo_with_unpushed_commit(bare: Path, work: Path) -> None:
+    """Create a local bare remote + cloned repo with exactly one unpushed commit."""
+    subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+    subprocess.run(["git", "clone", str(bare), str(work)], check=True, capture_output=True)
+    for key, val in (("user.name", "Test User"), ("user.email", "test@example.com")):
+        subprocess.run(["git", "-C", str(work), "config", key, val], check=True, capture_output=True)
+    (work / "README.md").write_text("base\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(work), "add", "README.md"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(work), "commit", "-m", "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(work), "push", "-u", "origin", "HEAD"], check=True, capture_output=True)
+    (work / "README.md").write_text("next\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(work), "commit", "-am", "local unpushed"], check=True, capture_output=True)
+
 
 if __name__ == "__main__":
     unittest.main()
