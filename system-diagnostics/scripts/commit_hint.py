@@ -1,44 +1,31 @@
 #!/usr/bin/env python3
-"""``diagnose.py commit-hint``: deterministic ``Suggested Commit`` for edits made outside ``plan_engine advance``.
+"""``diagnose.py commit-hint``: the commit message for edits made outside ``plan_engine advance``, and the commit itself.
 
-Reads ``git status`` (never commits, never stages) and prints the AGENTS.md section 5 block with an inferred
-``type(scope)``. Use it as the last step after retrospective follow-ups or any unregistered work. Exits 3 with the
-``leak-scan`` hits, and no message, when the pending changes or the drafted message hold client data.
+Reads ``git status`` and prints the AGENTS.md section 5 message with an inferred ``type(scope)``. An agent gets the
+message, a ``files:`` line and a ``commit: commit-hint --commit <id>`` line to run once the user said yes; a person at a
+terminal gets a ``[y/e/N]`` prompt. The id binds the message, the paths and their content: ``--commit`` refuses and
+prints a fresh hint when any of them changed. Exits 3 with the ``leak-scan`` hits, and no message, on client data.
 """
 
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import commit_apply
+import commit_audience
 import leak_identity
 import leak_scan
+from commit_apply import TITLE_PLACEHOLDER as _TITLE_PLACEHOLDER
+from commit_apply import parse_porcelain_z  # noqa: F401  (re-exported for callers and tests)
 from commit_hint_gate import debug_retro_warning, gate_notes, regress_result
 from push_status import push_status, render
 
 _MAX_TITLE = 60
-_TITLE_PLACEHOLDER = "<imperative description: pass --title>"
-_IGNORED = (".diagnostics/", ".frontier/", ".refactor/", "__pycache__/")
-
-
-def parse_porcelain_z(raw: str) -> list[tuple[str, str]]:
-    """Parse ``git status --porcelain=v1 -z`` into ``(status, path)`` pairs (rename keeps the new path)."""
-    parts, out, i = raw.split("\0"), [], 0
-    while i < len(parts):
-        entry = parts[i]
-        i += 1
-        if len(entry) < 4:
-            continue
-        status, path = entry[:2], entry[3:]
-        if status[0] in "RC":
-            i += 1  # skip the original path that follows a rename/copy
-        if not any(tok in f"{path}/" or path.startswith(tok) for tok in _IGNORED):
-            out.append((status, path))
-    return out
+_NOT_RUN = "not run"
 
 
 def _is_plan_file(path: str) -> bool:
@@ -80,17 +67,27 @@ def infer_title(root: Path, plan_ref: str) -> str:
 
 
 def infer_verify(changes: list[tuple[str, str]], root: Path) -> str:
-    """Suite command per touched skill dir that has ``tests/`` (a recommendation: it was not run)."""
+    """Suite command per touched skill dir that has ``tests/``: a suggestion for stderr, never written as run."""
     cmds = []
     for top in dict.fromkeys(p.split("/")[0] for _, p in changes if "/" in p):
         if (root / top / "tests").is_dir():
             cmds.append(f'python -m unittest discover -s {top}/tests -p "test_*.py"')
-    return "; ".join(cmds) or "n/a (no tests directory touched)"
+    return "; ".join(cmds)
+
+
+def recorded_verify(root: Path) -> str:
+    """The full ``ci --fast`` run, when one passed on exactly this code ('' otherwise)."""
+    try:
+        import mini_ci_record
+        passed = (root / mini_ci_record.RECORD).is_file() and mini_ci_record.status(root) == "passed"
+    except (ImportError, OSError, ValueError):
+        return ""
+    return f"{mini_ci_record.TOOL} ci --root . --fast (exit 0)" if passed else ""
 
 
 def build_message(changes: list[tuple[str, str]], plan: str | None = None, title: str | None = None,
                   verify: str | None = None, root: Path | None = None, why: str | None = None) -> str:
-    """Commit text (AGENTS.md section 5): subject, optional reason, ``Verification:``. Every field is inferred when missing.
+    """Commit text (AGENTS.md section 5): subject, optional reason, ``Verification:`` (``not run`` unless given).
 
     Git already records the touched files, and only ``plan_engine advance`` knows a milestone is finished, so neither a
     file list nor a ``Plan-Milestone`` trailer is written here.
@@ -102,16 +99,7 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     label = f"[{stem}] " if plan_ref != "n/a" and stem != scope else ""
     subject = f"{ctype}({scope}): {label}{title or infer_title(root, plan_ref) or _TITLE_PLACEHOLDER}"
     body = [why.strip(), ""] if why and why.strip() else []
-    return "\n".join([subject, ""] + body + [f"Verification: {verify or infer_verify(changes, root)}"])
-
-
-def build_hint(message: str) -> str:
-    """Short message on its own line, then the paste-ready ``git commit -F -`` heredoc (no indentation, no prose inside)."""
-    return f"{message.splitlines()[0]}\n\n{_heredoc(message)}"
-
-
-def _heredoc(message: str) -> str:
-    return f"git commit -F - <<'EOF'\n{message}\nEOF"
+    return "\n".join([subject, ""] + body + [f"Verification: {verify or _NOT_RUN}"])
 
 
 def next_step(plan_ref: str) -> str:
@@ -148,18 +136,10 @@ def _plan_ref(changes: list[tuple[str, str]], plan: str | None, root: Path) -> s
     return found[0] if len(found) == 1 else "n/a"
 
 
-def _git_status(root: Path) -> list[tuple[str, str]] | None:
-    try:
-        res = subprocess.run(["git", "status", "--porcelain=v1", "-z", "-uall"], cwd=root, capture_output=True, text=True, encoding="utf-8", check=False)
-    except OSError:
-        return None
-    return parse_porcelain_z(res.stdout) if res.returncode == 0 else None
-
-
 def leak_refusal(root: Path, message: str, as_json: bool) -> int:
     """Exit code 3 (and the hits) when the pending changes or the drafted message hold client data, else 0.
 
-    No suggested message is printed then: a hint that carries a leak gets pasted as is.
+    No suggested message is printed then: a hint that carries a leak gets committed as is.
     """
     hits, error = leak_scan.gate(root, message)
     if not hits and not error:
@@ -181,52 +161,129 @@ def leak_refusal(root: Path, message: str, as_json: bool) -> int:
 
 
 def register_parser(sub: Any) -> None:
-    p = sub.add_parser("commit-hint", help="Print a structured Suggested Commit for the current dirty tree (never commits)")
+    p = sub.add_parser("commit-hint", help="Commit message for the current changes; commits only on --commit <id> or a typed y")
     p.add_argument("--root", "--path", default=".", help="Repository root (default: .)")
     p.add_argument("--plan", default=None, help="Plan/proposal path to reference (default: the changed plan, or the active one when several changed)")
     p.add_argument("--title", default=None, help="Imperative description to fill in")
     p.add_argument("--why", default=None, help="Optional reason for the change, when the subject does not say it")
-    p.add_argument("--verify", default=None, help="Verification command(s) you actually ran")
-    p.add_argument("--message-only", action="store_true", help="Print only the commit message text (no git command wrapper)")
-    p.add_argument("--copy", action="store_true", help="Copy only the commit message text to the OS clipboard (never the git command wrapper)")
+    p.add_argument("--verify", default=None, help="Verification command(s) you actually ran (default: a passing ci --fast on this code, else 'not run')")
+    p.add_argument("--commit", default=None, metavar="ID", help="Commit the hint shown with this id (refuses with a fresh hint if anything changed)")
+    p.add_argument("--trailer", action="append", default=[], help="Trailer line added after the id check, e.g. 'Co-Authored-By: ...' (repeatable)")
+    p.add_argument("--for", dest="for_audience", choices=("human", "agent"), default=None, help="Layout: human prompt or agent lines (default: detected)")
+    p.add_argument("--yes", action="store_true", help="Human layout: commit without the [y/e/N] prompt")
+    p.add_argument("--message-only", action="store_true", help="Print only the commit message text")
+    p.add_argument("--copy", action="store_true", help="Copy only the commit message text to the OS clipboard")
     p.add_argument("--no-regress", action="store_true", help="Skip the regress-audit gate tag")
     p.add_argument("--debug", action="store_true", help="Flag this session as debugging for debug-retro closeout reminder")
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
-def cmd_commit_hint(args: argparse.Namespace) -> int:
-    changes = _git_status(Path(args.root).resolve())
-    if changes is None:
+def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
+    """Message, paths and id for the current changes (saved for ``--commit``), or the exit code that stops here."""
+    found = commit_apply.change_set(root)
+    if found is None:
         print("[commit-hint] Not a git repository (or git unavailable).")
         return 2
+    changes, staged = found
     if not changes:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
-    root = Path(args.root).resolve()
     plan_ref = _plan_ref(changes, args.plan, root)
     if not args.title and not infer_title(root, plan_ref):
         print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
         return 2
-    message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
-    if refused := leak_refusal(root, message, args.json):
+    verify = args.verify or recorded_verify(root)
+    message = build_message(changes, args.plan, args.title, verify, root, getattr(args, "why", None))
+    if refused := leak_refusal(root, message, getattr(args, "json", False)):
         return refused
-    hint = message if getattr(args, "message_only", False) else build_hint(message)
+    paths = [p for _, p in changes]
+    record = {"id": commit_apply.fingerprint(root, message, paths, staged), "message": message, "paths": paths, "staged": staged}
+    commit_apply.save(root, record)
+    return {"changes": changes, "plan_ref": plan_ref, "record": record, "verified": bool(verify)}
+
+
+def _notes(root: Path, args: argparse.Namespace, ctx: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
+    """Stderr lines (verification, next step, regress-audit, debug-retro, GitHub) and the same facts for ``--json``."""
+    message, plan_ref = ctx["record"]["message"], ctx["plan_ref"]
     tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
     dbg_warn = debug_retro_warning(root, subject=message.splitlines()[0], plan_ref=plan_ref, explicit_debug=getattr(args, "debug", False))
     github = push_status(root)
-    if args.json:
-        payload = {"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag, "regress_findings": findings, "github_ci": github, **({"debug_retro_warning": dbg_warn} if dbg_warn else {})}
-        print(json.dumps(payload, indent=2))
-    else:
-        print(hint)
-        if not args.verify:
-            print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
-        print("# " + next_step(plan_ref), file=sys.stderr)
-        notes = (gate_notes(root, tag, findings) if tag else []) + ([f"# {dbg_warn}"] if dbg_warn else []) + [f"# {line}" for line in render(github)]
-        for note in notes:
-            print(note, file=sys.stderr)
+    lines = []
+    if not ctx["verified"]:
+        hint = infer_verify(ctx["changes"], root)
+        lines.append("# Verification: not run. Run the tests" + (f" (suggested: {hint})" if hint else "") + ", then pass --verify '<cmd>'.")
+    lines.append("# " + next_step(plan_ref))
+    lines += (gate_notes(root, tag, findings) if tag else []) + ([f"# {dbg_warn}"] if dbg_warn else []) + [f"# {ln}" for ln in render(github)]
+    facts = {"regress_audit": tag, "regress_findings": findings, "github_ci": github, **({"debug_retro_warning": dbg_warn} if dbg_warn else {})}
+    return lines, facts
+
+
+def _print_json(ctx: dict[str, Any], facts: dict[str, Any]) -> None:
+    rec = ctx["record"]
+    print(json.dumps({"files": rec["paths"], "subject": rec["message"].splitlines()[0], "message": rec["message"],
+                      "suggested_commit": commit_audience.commit_line(rec["id"]), "id": rec["id"], "paths": rec["paths"],
+                      "staged": rec["staged"], **facts}, indent=2))
+
+
+def _copy(message: str) -> None:
+    from pr_description import copy_to_clipboard
+    ok = copy_to_clipboard(message)  # only the message: a pasted command wrapper ends up inside the commit
+    print("[commit-hint] commit message copied to clipboard" if ok else "[commit-hint] no clipboard tool found; not copied", file=sys.stderr)
+
+
+def _present(root: Path, args: argparse.Namespace, ctx: dict[str, Any]) -> int:
+    """Print the hint in the audience's layout; a person at a terminal is asked ``[y/e/N]``."""
+    rec, changes = ctx["record"], ctx["changes"]
+    notes, facts = _notes(root, args, ctx)
     if getattr(args, "copy", False):
-        from pr_description import copy_to_clipboard
-        ok = copy_to_clipboard(message)  # only the message: a pasted heredoc wrapper ends up inside the editor
-        print("[commit-hint] commit message copied to clipboard" if ok else "[commit-hint] no clipboard tool found; not copied", file=sys.stderr)
-    return 0
+        _copy(rec["message"])
+    if getattr(args, "json", False):
+        _print_json(ctx, facts)
+        return 0
+    asks = not getattr(args, "message_only", False) and commit_audience.detect(args) == "human" and commit_audience.can_prompt(args)
+    if not asks:
+        print(rec["message"] if getattr(args, "message_only", False) else commit_audience.render_agent(rec["message"], changes, rec["id"]))
+    sys.stdout.flush()  # keep the message above the notes when both streams are piped together
+    for note in notes:
+        print(note, file=sys.stderr)
+    return commit_audience.ask_human(root, rec, changes, args) if asks else 0
+
+
+def _carried(stored: dict[str, Any], args: argparse.Namespace) -> argparse.Namespace:
+    """Arguments for the fresh hint after a stale id: the approved title and reason; a verification run is not carried."""
+    lines = str(stored.get("message") or "").split("\n")
+    title = re.sub(r"^[^:]*:\s*(\[[^\]]*\]\s*)?", "", lines[0], count=1) if lines[0] else None
+    why = "\n".join(ln for ln in lines[2:] if not ln.startswith("Verification:")).strip() or None
+    return argparse.Namespace(**{**vars(args), "title": args.title or title, "why": getattr(args, "why", None) or why,
+                                 "verify": args.verify, "commit": None, "json": False})
+
+
+def _commit_by_id(root: Path, args: argparse.Namespace) -> int:
+    """Commit the saved hint when ``args.commit`` still names the current changes; else exit 4 with a fresh hint."""
+    found = commit_apply.change_set(root)
+    if found is None:
+        print("[commit-hint] Not a git repository (or git unavailable).")
+        return 2
+    (changes, staged), stored = found, commit_apply.load(root)
+    paths = [p for _, p in changes]
+    if not changes:
+        print("[commit-hint] Working tree clean; nothing to commit.")
+        return 1
+    same = stored.get("id") == args.commit and stored.get("paths") == paths and stored.get("staged") == staged
+    if same and commit_apply.fingerprint(root, str(stored.get("message")), paths, staged) == args.commit:
+        return commit_apply.apply(root, stored["message"], paths, staged, list(getattr(args, "trailer", None) or []))
+    print(f"[commit-hint] REFUSED: id {args.commit} no longer matches the changes or the message; nothing committed. Fresh hint:")
+    ctx = _draft(root, _carried(stored, args))
+    if isinstance(ctx, int):
+        return ctx
+    rec = ctx["record"]
+    print(commit_audience.render_agent(rec["message"], ctx["changes"], rec["id"]))
+    return 4
+
+
+def cmd_commit_hint(args: argparse.Namespace) -> int:
+    root = Path(args.root).resolve()
+    if getattr(args, "commit", None):
+        return _commit_by_id(root, args)
+    ctx = _draft(root, args)
+    return ctx if isinstance(ctx, int) else _present(root, args, ctx)

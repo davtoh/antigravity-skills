@@ -169,7 +169,8 @@ class CommitHintRefusal(RepoCase):
         write(self.root, "page.md", "neutral\n")
         code, out = self._run()
         self.assertEqual(code, 0)
-        self.assertIn("git commit -F -", out)
+        self.assertIn("commit: commit-hint --commit ", out)
+        self.assertNotIn("<<'EOF'", out)
 
     def test_tool_error_reports_fix_guidance_not_placeholders(self) -> None:
         write(self.root, "page.md", "neutral\n")
