@@ -4,7 +4,7 @@
 H.REC_TYPES = [['click', 'Clicks', 15, 'clicks'], ['network', 'Network', 15, 'requests'], ['console', 'Console (errors)', 10, 'console lines'], ['nav', 'Navigation', 10, 'page changes']];
 H.REC_TOTAL = 50; /* the store keeps 50 events per trace (observation_store.MAX_TIMELINE) */
 var REC_KEY = 'frontier-hud-record-options', REC_GROUP = { click: 'click', fetch: 'network', console: 'console', error: 'console', nav: 'nav' };
-var REC_CSS = '.fh-rec-opts{font-size:11px;color:#f3f4f6;display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;}.fh-rec-opts.fh-sub{padding-left:16px;}' +
+var REC_CSS = '.fh-rec-opts{font-size:11px;font-weight:400;line-height:normal;margin:0;padding:0;color:#f3f4f6;display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;}.fh-rec-opts.fh-sub{padding-left:16px;}' +
   '.fh-rec-limits{font-size:10px;color:#9ca3af;max-width:170px;}' +
   '.fh-rec-opts input,.fh-rec-opts input:hover,.fh-rec-opts input:focus{background-color:#1f2937 !important;color:#f9fafb !important;accent-color:#f59e0b;}';
 

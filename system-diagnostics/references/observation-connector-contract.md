@@ -89,7 +89,7 @@ A `conflicts` item has `id` (local), `source_id`, `version` and the two sides (`
 
 A cross-origin server must also answer the `OPTIONS` preflight itself, because a preflight never carries the token, and list every header the HUD sends in `Access-Control-Allow-Headers`: `observation_routes.CORS_ALLOW_HEADERS` (`Content-Type`, `X-Debug-Recording-Id`, `X-Diagnostics-Client`, `X-Frontier-Obs-Token`). Build the list from that constant: a missing header fails the preflight, and the drawer then says "no answer from ... (Failed to fetch)". No response contains the token; compare it in constant time.
 
-Limit: scripts on the page where you load the HUD can read `window.__FRONTIER_OBS_TOKEN__`. The token keeps out every other page, not the page you are debugging.
+Limit: scripts on the page where you load the HUD can read `window.__FRONTIER_OBS_TOKEN__`. The token keeps out every other page, not the page you are debugging. The [browser extension](./observations.md#strict-pages-browser-extension) keeps it from that page too.
 
 ## Tier A: Python apps (uses the skill)
 

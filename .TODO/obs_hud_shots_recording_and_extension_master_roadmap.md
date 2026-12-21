@@ -54,9 +54,9 @@ Verifier: `sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_e
 
 *Deferred to Next Turn / Milestone.* Depends on Milestones 2 and 3: Record needs a main-world script for network, console, navigation and performance. Evidence: SPIKE `obs_hud_strict_pages` (pass, 2026-12-16), prototype in `.frontier/scratch/obs_hud_strict_pages/`.
 
-- [ ] **system-diagnostics/extension/** (new): unchanged HUD bundle as an isolated-world content script, service worker relays to the store and holds the token, main-world tap only while Record is on, toolbar activation, token setup, recording ID header.
-- [ ] **system-diagnostics/scripts/skill_packager.py** or **diagnose.py expose**: a command that builds the unpacked extension from the HUD assets so it never forks them.
-- [ ] **Live check (user present)**: Load unpacked, a real strict page, an https page reaching the local store, iframes; record what a managed browser policy blocks.
+- [x] **system-diagnostics/extension/** (new): unchanged HUD bundle as an isolated-world content script, service worker relays to the store and holds the token, main-world tap only while Record is on, toolbar activation, token setup, recording ID header.
+- [x] **system-diagnostics/scripts/skill_packager.py** or **diagnose.py expose**: a command that builds the unpacked extension from the HUD assets so it never forks them.
+- [x] **Live check (user present)**: Load unpacked, a real strict page, an https page reaching the local store, iframes; record what a managed browser policy blocks.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

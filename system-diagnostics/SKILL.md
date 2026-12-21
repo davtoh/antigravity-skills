@@ -98,6 +98,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --uncommitted --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
 | **One-Call Audit Baseline (`audit-brief`)** | Repo / optional `--pull URL` | Composes `brief`, `observations_by_kind`, `audit`, `plan_portfolio`; `--json`, `--run-probes`, `--skip-audit`; `UNAVAILABLE(reason)` = `[UNVERIFIED]` | `diagnose.py audit-brief --json` |
 | **Install Observation Connector** | Django / FastAPI / Flask / generic | Auto-detects framework, checks `.gitignore`; dry-run by default (`--write`, `--vendor`, `--force`, `--framework`, `--dest`, `--url`, `--json`); `--vendor` bundles stdlib runtime + `hud_*.js` into `<dest>/_diagnostics_vendor/` (external-first fallback; place redirect guard ahead of CMS redirects, avoid `disable_existing_loggers: True`) | `diagnose.py observations install --path .` |
+| **HUD on Strict Pages (extension)** | Chrome / Edge, Load unpacked | Builds the unpacked extension from the HUD assets (`--out`, `--json`) | `diagnose.py observations extension` |
 | **Inspect Tracked Long Runs (`runs`)** | Interrupted / quiet run | `list`, `status <id>`, `tail <id> --lines N` (`.diagnostics/runs/<id>/`) | `diagnose.py runs list` |
 
 ---

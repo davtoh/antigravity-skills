@@ -8,7 +8,7 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 124 | 20722 |
+| `system-diagnostics` | 125 | 20814 |
 | `frontier-architect` | 42 | 7004 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
@@ -58,7 +58,7 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 - **Docker:** `docker_audit.py`.
 - **Surface / AST scanners:** `surface_scanners.py`, `surface_verifier.py`, `surface_contracts.py`, `surface_layout_checks.py`, `arch_mapper.py`, `arch_block.py`, `cross_module_rules.py`, `ast_guard_rules.py`, `signature_drift_rules.py`, `router_di_rules.py`.
 - **Defects, audit, probes, CI & leak guard:** `shadow_prober.py`, `defect_catalog.py`, `scaffold_templates.py` (*defect* templates, not connector templates), `static_auditor.py`, `audit_stages.py`, `audit_brief.py`, `function_length.py` (the one function-length counter, shared with `regress_checks.py`), `probe_runner.py`, `probes/camera_hardware.py`, `mini_ci*.py`, `regress_*.py`, `leak_*.py`.
-- **Observation connector (M1-M5+):** `observation_store.py` (`.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` + `observation_cli_remote.py`, `observation_correlate.py`, `observation_routes.py` (wire contract v1), `observation_token.py` (`FRONTIER_OBS_REQUIRE_TOKEN=1`), `observation_pull.py`, `observation_merge.py`, `observation_identity.py` (`uid`, cross-store matching, link remapping), `observation_revisions.py` (wording history), `observation_choice.py`, `observation_verify.py` (`verify-connector`), `observation_assets.py` (`HUD_FILES` load order) + `assets/hud_*.js`, `connector_templates_obs.py`, `connector_bridge_common.py`, `brief.py` + `brief_sections.py`, `probe_history.py`. Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
+- **Observation connector (M1-M5+):** `observation_store.py` (`.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` + `observation_cli_remote.py`, `observation_correlate.py`, `observation_routes.py` (wire contract v1), `observation_token.py` (`FRONTIER_OBS_REQUIRE_TOKEN=1`), `observation_pull.py`, `observation_merge.py`, `observation_identity.py` (`uid`, cross-store matching, link remapping), `observation_revisions.py` (wording history), `observation_choice.py`, `observation_verify.py` (`verify-connector`), `observation_assets.py` (`HUD_FILES` load order) + `assets/hud_*.js`, `observation_extension.py` + `extension/` (`observations extension`: the HUD as an unpacked browser extension for strict pages), `connector_templates_obs.py`, `connector_bridge_common.py`, `brief.py` + `brief_sections.py`, `probe_history.py`. Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
 - **Runtime traces and connectors:** `trace_recorder.py` (`.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py`, `connector_scaffolder.py` (writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py`.
 - **Changelog, transcripts, PR text:** `changelog_manager.py`, `changelog_archive.py`, `pr_description.py`, `transcript_auditor.py`, `transcript_checks.py`, `retro_commit_check.py`, `debug_retro.py`, `skill_packager.py`.
 

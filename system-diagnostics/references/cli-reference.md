@@ -226,7 +226,7 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit [<branch>] [<base>] [--ro
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
@@ -239,6 +239,7 @@ python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull 
 - `capture`: `--id <OBS-NNN>` (or positional), `--url <page URL to match a tab>`, `--debug-port <N>`, `[--full]`; CDP clip screenshot (tier 4).
 - `request-capture`: `--id <OBS-NNN>`, `--url <app or sidecar>`, `[--selector S | --full]`, `--note N`, `--token`, `--timeout`, `--json`; asks the HUD user for a shot (default: the observation's picked elements) and waits until it is captured (exit 0), or denied, failed, expired or refused (exit 3). Server unreachable or not queued: exit 1. Limits: one request at a time, 5 a minute, none past 5 shots (`no_evict` prevents dropping existing shots; `409 shot_cap` on race).
 - `pull`/`verify-connector`: `--url`, `--allow-remote`, `--timeout`, `--token` (default env `FRONTIER_OBS_TOKEN`). `pull --resolve OBS-NNN=ours|theirs|both@<version>` (repeatable) decides a wording that pull listed as undecided. Workflow and privacy: [`observations.md`](./observations.md).
+- `extension`: `[--out DIR]` (default `<workspace>/.diagnostics/hud_extension`), `--json`; builds the unpacked browser extension that runs the HUD on strict pages. Rebuilds its own folder, refuses one that holds something else (exit 2). Setup: [`observations.md`](./observations.md#strict-pages-browser-extension).
 - `brief`: `--run-probes` (fresh probes, 60 s each), `--pull URL`, `--max-lines` (default 120), `--compact` (single capped session digest).
 
 ## 2. Architecture & Bundled Scripts

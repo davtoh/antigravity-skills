@@ -40,6 +40,7 @@ function onPickClick(e) {
   }
   r = el.getBoundingClientRect();
   pick = { selector: H.selectorFor(el), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, attrs: H.attrsFor(el), element: el };
+  H.rememberPick(pick); /* hud_capture_pick.js */
   H.exitPick();
   handled = H.onPicked ? H.onPicked(pick) : false;
   if (!handled) {

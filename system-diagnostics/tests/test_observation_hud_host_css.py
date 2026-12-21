@@ -32,7 +32,15 @@ select:hover{background-color:#f3f3f3;border-color:#999}
 input[type="text"],input[type="search"],textarea{appearance:none;background-color:#fff;border:1px solid #ccc;color:rgba(0,0,0,.75);
   height:2.3125rem;margin:0 0 1rem;width:100%}
 input[type="text"]:focus,input[type="search"]:focus,textarea:focus{background:#fafafa;border-color:#999;outline:none}
+label{color:#262626;font-weight:700}
+input[type=checkbox]{display:inline-block;width:1rem;height:1rem;margin:0 0 1rem;opacity:0}
+input[type=checkbox]+label::before{content:"";position:absolute;width:1rem;height:1rem;border:1px solid #999}
 """
+RECORD_MENU = """(() => { const p = window.__FRONTIER_HUD__.panelEl; window.__FRONTIER_HUD__.toggleDrawer(false); p.querySelector('[data-a=card]').hidden = false;
+  p.querySelector('[data-rec-menu]').open = true;
+  return [...p.querySelectorAll('input[data-rt]')].map(b => { const s = getComputedStyle(b), r = b.getBoundingClientRect();
+    return { key: b.dataset.rt, opacity: s.opacity, appearance: s.appearance, w: r.width, h: r.height, disabled: b.disabled, checked: b.checked,
+      hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b, x: r.x, y: r.y }; }); })()"""
 SETUP = """(async () => { const H = window.__FRONTIER_HUD__;
   const item = { id: 'OBS-001', kind: 'note', status: 'open', message: 'hello', page_path: '/', elements: [], created_at: '2026-01-01T00:00:00Z' };
   H.rawFetch = () => Promise.resolve({ status: 200, json: () => Promise.resolve({ observations: [item] }) });
@@ -122,6 +130,28 @@ class HudHostCss(unittest.TestCase):
             arrows = self.out[sel]["arrows"]
             self.assertEqual(len(arrows), count, (sel, arrows))
             self.assertTrue(all(n >= 5 for n in arrows.values()), (sel, arrows))
+
+    @staticmethod
+    async def _record_menu(cdp):
+        """The Record menu's boxes under the host CSS, how many pixels each paints, and the boxes again after a real click on the first."""
+        async def boxes():
+            return (await cdp.send("Runtime.evaluate", {"expression": RECORD_MENU, "returnByValue": True}))["result"]["value"]
+        before, painted = await boxes(), []
+        for b in before:
+            clip = {"x": b["x"] - 2, "y": b["y"] - 2, "width": b["w"] + 4, "height": b["h"] + 4, "scale": 1}
+            rows = decode_gray(base64.b64decode((await cdp.send("Page.captureScreenshot", {"format": "png", "clip": clip}))["data"]))[2]
+            painted.append(sum(abs(v - rows[0][0]) > 40 for row in rows for v in row))
+        for kind in ("mousePressed", "mouseReleased"):
+            await cdp.send("Input.dispatchMouseEvent", {"type": kind, "x": before[0]["x"] + 6, "y": before[0]["y"] + 6, "button": "left", "clickCount": 1})
+        return before, painted, await boxes()
+
+    def test_record_options_show_and_toggle_on_a_host_that_hides_checkboxes(self):
+        before, painted, after = run_on_page(self.port, self._record_menu)
+        self.assertEqual(len(before), 6)
+        for box, pixels in zip(before, painted):
+            self.assertEqual((box["opacity"], box["appearance"], box["w"], box["h"], box["hit"]), ("1", "auto", 13, 13, True), box)
+            self.assertGreaterEqual(pixels, 20, box["key"])
+        self.assertNotEqual(before[0]["checked"], after[0]["checked"])
 
     def test_hidden_controls_stay_hidden(self):
         leaked = [r["name"] for out in self.out.values() for r in out["rows"] if r["hiddenAttr"] and r["shown"]]

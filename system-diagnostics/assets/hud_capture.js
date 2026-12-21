@@ -225,12 +225,19 @@ H.captureShots = function (item, full, onStep) {
   var plan = full ? { targets: [{ el: null, selector: '' }], picked: 0, skipped: 0 } : capResolve(item), out = [];
   if (!full && !plan.picked) return Promise.resolve({ results: [], message: CAP_PICK_FIRST });
   if (H.nothingNew(plan)) return Promise.resolve({ results: [], skipped: plan.skipped, nothing_new: true, message: H.nothingNewText(plan) });
-  if (!plan.targets.length) return Promise.resolve({ results: [], message: 'Picked element not found on this page (navigate to ' + ((item && item.page_path) || 'its page') + ')' });
+  if (!plan.targets.length) return Promise.resolve({ results: [], message: H.missingText(item) });
   if (capBusy) return Promise.resolve({ results: [], message: 'Another capture is still running, try again when it ends' });
   capBusy = true;
   return plan.targets.reduce(function (p, t) {
-    return p.then(function () { return H.capture(t.el, { full: full, onStep: onStep }).then(function (res) { if (t.selector) res.selector = t.selector; out.push(res); }); });
-  }, Promise.resolve()).then(function () { capBusy = false; return { results: out, skipped: plan.skipped }; }, function (e) {
+    return p.then(function () { return H.capture(t.el, { full: full, onStep: onStep }).then(function (res) {
+      if (t.selector) res.selector = t.selector;
+      if (t.container) res.failures = ['picked element is hidden now: shot its container'].concat(res.failures);
+      out.push(res);
+    }); });
+  }, Promise.resolve()).then(function () {
+    capBusy = false;
+    return { results: out, skipped: plan.skipped, missing: plan.missing, containers: plan.targets.filter(function (t) { return t.container; }).length };
+  }, function (e) {
     capBusy = false;
     return { results: [], message: 'Capture failed: ' + (e && e.message || 'error') };
   });
@@ -256,7 +263,7 @@ H.captureObservation = function (item, full, onStep) {
   return H.captureShots(item, full, onStep).then(function (c) {
     if (!c.results.length) return { http: 0, message: c.message };
     if (onStep) onStep('upload');
-    return H.uploadShots(item.id, c.results).then(function (r) { r.skipped = c.skipped; return r; });
+    return H.uploadShots(item.id, c.results).then(function (r) { r.skipped = c.skipped; r.missing = c.missing; r.containers = c.containers; return r; });
   });
 };
 // Drawer button handler: say(text, refresh) reports progress and the outcome. Capture picked skips picks that already have a shot.

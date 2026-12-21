@@ -28,10 +28,10 @@ class SlowCDPSession(CDPSession):
 
 
 def page_ws_url(port: int) -> str:
-    """WebSocket URL of the first page target of the Chrome debugging on ``port``."""
+    """WebSocket URL of the first page target of the Chrome debugging on ``port``, not one of Edge's own pop-ups (``edge://sync-...``)."""
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=CDP_TEST_TIMEOUT_S) as res:
         tabs = json.load(res)
-    return next(t for t in tabs if t["type"] == "page")["webSocketDebuggerUrl"]
+    return next(t for t in tabs if t["type"] == "page" and not t["url"].startswith("edge://"))["webSocketDebuggerUrl"]
 
 
 @contextlib.asynccontextmanager

@@ -9,7 +9,9 @@ H.scopeCss = function (css) {
 var HOST_RESET = '*{box-sizing:border-box;}[hidden]{display:none !important;}' +
   '.fh-btn,.fh-pill,.fh-input,.fh-select{margin:0;height:auto;line-height:normal;font-family:Arial,sans-serif;letter-spacing:normal;text-transform:none;text-shadow:none;box-shadow:none;background-image:none;transition:none;}' +
   '.fh-select{-webkit-appearance:auto !important;appearance:auto !important;}.fh-input::placeholder{color:#9ca3af;opacity:1;}' +
-  '.fh-btn:focus-visible,.fh-pill:focus-visible,.fh-input:focus,.fh-select:focus{outline:2px solid #fbbf24;outline-offset:1px;}';
+  /* Hosts hide the native box (opacity:0) and draw their own on `input + label`, which the HUD's markup never matches. */
+  'input[type=checkbox]{-webkit-appearance:auto !important;appearance:auto !important;opacity:1 !important;visibility:visible !important;display:inline-block !important;position:static !important;width:13px !important;height:13px !important;min-width:0;margin:0 !important;padding:0;flex:none;transform:none;clip:auto;clip-path:none;pointer-events:auto;}' +
+  '.fh-btn:focus-visible,.fh-pill:focus-visible,input[type=checkbox]:focus-visible,.fh-input:focus,.fh-select:focus{outline:2px solid #fbbf24;outline-offset:1px;}';
 // Text and background for rest, hover and focus; !important also holds against a host !important.
 function controlColors(sel, bg, fg) {
   return sel + ',' + sel + ':hover,' + sel + ':focus{background-color:' + bg + ' !important;color:' + fg + ' !important;}';

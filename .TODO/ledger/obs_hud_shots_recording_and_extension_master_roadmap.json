@@ -82,6 +82,31 @@
       "went_wrong": [
         "First version kept query values from relative quoted src attributes and let later work hide a slow click; the fresh reviewer found both | Better: Build privacy fixtures from real browser output, not from an assumed format"
       ]
+    },
+    "obs_hud_shots_recording_and_extension_master_roadmap#4": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "A host that hides native checkboxes (opacity 0) hides the HUD's too: reset every control type the HUD uses"
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 105,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "page_ws_url attached to Edge's sync pop-up, so Edge failed suites that were fine; fixed in tests/_cdp_page.py"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "The tap reuses hud_core.js and hud_recorder.js, so the extension forks nothing; a real toolbar click was tested over the CDP pipe in Chrome and Edge"
+      ],
+      "went_wrong": [
+        "The live check found invisible Record checkboxes on the host app (shipped in M2) and hover-only picks that could not be shot | Better: Every new HUD control type goes into the host CSS test in the same milestone"
+      ]
     }
   },
   "schema": 2,

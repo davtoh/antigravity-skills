@@ -20,8 +20,9 @@ H.hex = function (n) {
 H.esc = function (s) { return (win.CSS && win.CSS.escape) ? win.CSS.escape(s) : String(s).replace(/[^a-zA-Z0-9_-]/g, '\\$&'); };
 H.htmlEsc = function (s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 H.isUnique = function (root, sel) { try { return root.querySelectorAll(sel).length === 1; } catch (e) { return false; } };
+var STATE_CLASS = /hover|focus|active|pressed|visible/i; /* gone once the mouse leaves (OBS-042): never build a selector on these */
 H.partFor = function (el) {
-  var tag = el.tagName.toLowerCase(), cls = (el.getAttribute('class') || '').split(/\s+/).filter(Boolean).slice(0, 2);
+  var tag = el.tagName.toLowerCase(), cls = (el.getAttribute('class') || '').split(/\s+/).filter(function (c) { return c && !STATE_CLASS.test(c); }).slice(0, 2);
   var part = tag + cls.map(function (c) { return '.' + H.esc(c); }).join('');
   var p = el.parentNode, same = 0, idx = 0, k;
   if (p && p.children) {

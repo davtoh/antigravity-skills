@@ -1,0 +1,122 @@
+"""The built extension in a real headless browser: strict pages, activation, the store relay and its options page."""
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _extension_page as fixture  # noqa: E402
+import observation_store as store  # noqa: E402
+from _cdp_page import stop_servers  # noqa: E402
+from _cdp_pipe import wait_for  # noqa: E402
+from _extension_page import HUD, PageHandler  # noqa: E402
+
+
+class ExtensionHudTests(fixture.ExtensionCase):
+    def test_saves_on_a_strict_page_and_leaks_nothing_to_it(self):
+        page, tab = self.open_with_hud()
+        self.assertEqual(self.badge(tab)[0], "on")
+        self.assertEqual(self.browser.js(page, f"getComputedStyle({HUD}).position"), "fixed")
+        saved = self.hud(page, "H.pick(); document.getElementById('target').click(); return H.logObservation('note', 'from the extension');")
+        self.assertEqual(saved.get("http"), 201, saved)
+        entry = store.get_observation(self.ws, saved["id"])
+        self.assertEqual((entry["selector"], entry["message"]), ("#target", "from the extension"))
+        leaked = self.browser.js(page, "Object.getOwnPropertyNames(window).filter(k => /FRONTIER|FHUD|fhud/.test(k))")
+        self.assertEqual(leaked, [])
+        self.assertEqual(self.browser.js(page, "(() => { try { document.createElement('b').innerHTML = 'x'; return 'allowed'; } catch (e) { return e.name; } })()"), "TypeError")
+        self.assertEqual(self.browser.js(page, f"fetch('{self.store_url}/api/diagnostics/health').then(() => 'allowed', () => 'blocked')"), "blocked")
+
+    def test_toolbar_click_on_a_site_without_standing_permission(self):
+        """The other tests run on 127.0.0.1, which the manifest always allows; a real site has only the click's activeTab grant."""
+        port = self.site.rsplit(":", 1)[1]
+        page = self.browser.attach(self.browser.send("Target.createTarget", {"url": f"http://one.test:{port}/strict"})["targetId"])
+        self.addCleanup(self.browser.send, "Page.close", None, page)
+        wait_for(lambda: self.browser.js(page, "document.readyState === 'complete' && location.host.indexOf('one.test') === 0"))
+        tabs = self.browser.send("Target.getTargets", {"filter": [{"type": "tab"}]})["targetInfos"]
+        tab = next(t["targetId"] for t in tabs if "one.test" in t["url"])
+        try:
+            self.browser.send("Extensions.triggerAction", {"id": self.ext_id, "targetId": tab})
+        except RuntimeError as exc:
+            self.skipTest(f"this browser cannot click a toolbar icon over CDP: {exc}")
+        wait_for(lambda: self.browser.js(page, f"!!{HUD}"))
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, f"document.readyState === 'complete' && !!{HUD}"))
+        self.browser.send("Page.navigate", {"url": f"http://two.test:{port}/strict"}, page)
+        wait_for(lambda: self.sw("chrome.tabs.query({active: true}).then(ts => Promise.all(ts.map(t => chrome.action.getBadgeText({tabId: t.id}))))"
+                                 ".then(texts => texts.includes('!'))"))
+        self.assertFalse(self.browser.js(page, f"!!{HUD}"), "another site needs its own click")
+
+    def test_content_script_cannot_read_the_token(self):
+        page, _ = self.open_with_hud()
+        self.assertEqual(self.hud(page, "return chrome.storage.local.get(null).then(() => 'read', () => 'refused');"), "refused")
+
+    def test_relay_refuses_other_addresses(self):
+        page, _ = self.open_with_hud()
+        for url in (self.site + "/ping", self.store_url + "/other", self.store_url + "/api/diagnostics/../secret"):
+            said = self.hud(page, f"return fetch({json.dumps(url)}).then(() => 'sent', e => e.message);")
+            self.assertIn("store address changed", said, url)
+        self.assertEqual(PageHandler.calls, [])
+
+    def test_reload_keeps_it_on_and_a_second_click_hides_it(self):
+        page, tab = self.open_with_hud()
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, f"!!{HUD}"))
+        wait_for(lambda: self.badge(tab)[0] == "on")
+        self.sw(f"toggle({tab})")
+        self.assertEqual(self.browser.js(page, f"{HUD}.style.display"), "none")
+        self.sw(f"toggle({tab})")
+        self.assertEqual(self.browser.js(page, f"[{HUD}.style.display, document.querySelectorAll('#__frontier_hud__').length]"), ["", 1])
+        self.sw(f"toggle({tab})")
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, "document.readyState === 'complete'"))
+        self.browser.js(page, "new Promise(r => setTimeout(r, 500))")
+        self.assertFalse(self.browser.js(page, f"!!{HUD}"), "off stays off after a reload")
+
+    def test_page_with_its_own_hud_is_left_alone(self):
+        page, tab = self.open_with_hud("/own-hud")
+        badge, title = self.badge(tab)
+        self.assertEqual(badge, "!")
+        self.assertIn("already has its own HUD", title)
+        self.assertEqual(self.browser.js(page, "document.querySelectorAll('#__frontier_hud__').length"), 1)
+
+    def test_store_problems_are_named(self):
+        page, _ = self.open_with_hud()
+        self.configure(self.store_url, "wrong")
+        listed = "await H.refreshDrawer(); return H.drawerEl.querySelector('[data-da=dstatus]').textContent;"
+        said = self.hud(page, listed)
+        self.assertIn("refused the token", said)
+        self.assertNotIn("CORS", said)
+        dead, address = fixture.serve(fixture.QuietHandler)
+        stop_servers(dead)
+        self.configure(address, "")
+        page, _ = self.open_with_hud("/strict?dead")
+        self.assertIn("did not answer", self.hud(page, listed))
+
+    def test_frame_pick_and_unknown_network_metrics(self):
+        page, _ = self.open_with_hud()
+        picked = self.hud(page, "H.attachFrames(); const el = document.getElementById('frame').contentDocument.getElementById('inner');"
+                                " H.pick(); el.click(); return H.lastPick && H.lastPick.selector;")
+        self.assertEqual(picked, "#frame >>> #inner")
+        self.assertEqual(self.hud(page, "const s = H.perfSnapshot(); return [s.fetch_count, s.xhr_count, s.ws_msg_rate, s.ws_msg_count];"), [None] * 4)
+
+    def test_first_click_opens_options_and_options_check_the_store(self):
+        self.configure("", "")
+        _, tab = self.open("/strict?first")
+        self.sw(f"toggle({tab})")
+        options = self.browser.target("page", "options.html")
+        self.addCleanup(self.browser.send, "Page.close", None, options)
+        wait_for(lambda: self.browser.js(options, "document.readyState === 'complete' && !!document.getElementById('form')"))
+        fill = ("(async () => {{ const said = document.getElementById('status'); store.value = {0}; token.value = {1}; said.textContent = '';"
+                " document.getElementById('form').requestSubmit();"
+                " while (!said.textContent || said.textContent === 'Testing...') await new Promise(r => setTimeout(r, 50));"
+                " return said.textContent; }})()")
+        for address, token, expected in ((self.store_url + "/api/diagnostics/observation", self.token, "The store answered."),
+                                         (self.store_url, "wrong", "refused the token"), ("https://example.test", "", "must be on this machine")):
+            said = self.browser.js(options, fill.format(json.dumps(address), json.dumps(token)))
+            self.assertIn(expected, said)
+        self.assertEqual(self.sw("FHUD.load().then(s => s.store)"), self.store_url)
+
+
+if __name__ == "__main__":
+    unittest.main()

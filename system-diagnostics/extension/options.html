@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Frontier Debug HUD options</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 480px; margin: 32px auto; padding: 0 16px; }
+  h1 { font-size: 18px; }
+  label { display: block; margin: 16px 0 4px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+  small { display: block; margin-top: 4px; }
+  button { margin-top: 16px; padding: 6px 14px; font: inherit; }
+  #status { margin-top: 12px; min-height: 1.5em; }
+</style>
+<h1>Frontier Debug HUD</h1>
+<form id="form">
+  <label for="store">Store address</label>
+  <input id="store" type="text" placeholder="http://127.0.0.1:9000" autocomplete="off" spellcheck="false" required>
+  <small>The app or sidecar that keeps the observations. It must run on this machine.</small>
+  <label for="token">Access token</label>
+  <input id="token" type="password" autocomplete="off">
+  <small>The text in <code>.diagnostics/observation_token</code> next to the store. Leave empty if the store does not ask for one.</small>
+  <button type="submit">Save and test</button>
+</form>
+<div id="status" role="status"></div>
+<script src="settings.js"></script>
+<script src="options.js"></script>
+</html>

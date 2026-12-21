@@ -96,6 +96,24 @@ Privacy: screenshots contain whatever the captured element showed (names, grades
 
 Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.
 
+## Strict pages (browser extension)
+
+A page with Trusted Types or a tight `connect-src` blocks the HUD snippet. The extension (Chrome and Edge) runs the same HUD there without weakening the page's policy:
+
+```bash
+python "<skill_dir>/scripts/diagnose.py" observations extension --path .
+```
+
+1. Open `chrome://extensions` (`edge://extensions`), turn on Developer mode, choose **Load unpacked** and pick the printed folder.
+2. In the options page set the store address (`http://127.0.0.1:<port>`) and, if the store requires one, the token from `.diagnostics/observation_token`. **Save and test** says whether the store answered.
+3. Open a page and click the toolbar icon. A second click hides the HUD. It stays on through reloads of the same site; another site needs its own click. A `!` badge means it could not start: hover for the reason.
+
+After a skill update run the command again, press Reload on the extensions page, then reload the tab. The version on that page ends in a hash of the built files.
+
+- **Permissions:** the clicked tab only, plus the store on this machine. The service worker holds the token; the page and the HUD's own world cannot read it. The store needs no CORS headers for it.
+- **Record** adds a script to the page only while it is on, because network, console, errors and `pushState` cannot be seen from outside the page. Stop puts the page's functions back. The first moments after clicking Record, until that script loads, have clicks only.
+- **Limits:** the page could forge its own network, console and navigation events. Drafts are kept in the page's `localStorage`, as with the snippet. The Perf Monitor reports network and WebSocket numbers as unknown. Frames from another site are not reached. A pick that only shows while hovered (a card overlay) is shot as its container, and the status line says so. A page that already loads its own HUD is left alone.
+
 ## Agent captures (`request-capture`)
 
 The agent can ask the person at the browser for a shot instead of asking them to click Capture: `observations request-capture --id <ID> --url <app or sidecar> [--selector S | --full] [--note N]` (flags and exit codes: [`cli-reference.md`](./cli-reference.md)). With neither flag it captures the observation's picked elements, like Shot picked.
