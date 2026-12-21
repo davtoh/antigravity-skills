@@ -9,7 +9,7 @@ var REC_CSS = '.fh-rec-opts{font-size:11px;color:#f3f4f6;display:flex;align-item
   '.fh-rec-opts input,.fh-rec-opts input:hover,.fh-rec-opts input:focus{background-color:#1f2937 !important;color:#f9fafb !important;accent-color:#f59e0b;}';
 
 function recStorage() { try { return win.localStorage || null; } catch (e) { return null; } }
-function recDefaults() { return { click: true, network: true, console: true, nav: true, verbose: false }; }
+function recDefaults() { return { click: true, network: true, console: true, nav: true, verbose: false, perf: false }; }
 function recLoad() {
   var o = recDefaults(), s = recStorage(), raw, k;
   try { raw = s && JSON.parse(s.getItem(REC_KEY) || 'null'); } catch (e) { raw = null; }
@@ -54,6 +54,7 @@ H.recMenuHtml = function () {
   for (i = 0; i < H.REC_TYPES.length; i++) {
     t = H.REC_TYPES[i];
     h += '<label class="fh-rec-opts"><input type="checkbox" data-rt="' + t[0] + '"> ' + H.htmlEsc(t[1]) + '</label>';
+    if (t[0] === 'click') h += '<label class="fh-rec-opts fh-sub" title="Slowest step per click: script, rendering or request. Let the page settle before Stop"><input type="checkbox" data-rt="perf"> with timing</label>';
     if (t[0] === 'console') h += '<label class="fh-rec-opts fh-sub"><input type="checkbox" data-rt="verbose"> also warn / log</label>';
   }
   return h + '<span class="fh-rec-limits">Keeps ' + H.REC_TOTAL + ' events. When full, the type over its share drops its oldest first: ' + H.REC_TYPES.map(function (x) { return x[2] + ' ' + x[3]; }).join(', ') + '</span></div></details>';
@@ -63,7 +64,7 @@ H.syncRecMenu = function (p) {
   for (i = 0; i < boxes.length; i++) {
     k = boxes[i].getAttribute('data-rt');
     boxes[i].checked = !!H.recOpts[k];
-    boxes[i].disabled = busy || (k === 'verbose' && !H.recOpts.console);
+    boxes[i].disabled = busy || (k === 'verbose' && !H.recOpts.console) || (k === 'perf' && !H.recOpts.click);
   }
 };
 function recWire(p) {

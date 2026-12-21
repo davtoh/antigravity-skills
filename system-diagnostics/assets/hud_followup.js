@@ -20,7 +20,7 @@ H.traceChips = function (trs) {
   var i, h = '', r;
   for (i = 0; i < trs.length; i++) {
     r = H.htmlEsc(trs[i].recording_id);
-    h += '<span class="fh-chip" data-a="trace-chip" title="' + r + '"><span class="fh-chip-label">Trace: ' + r + ' (' + (trs[i].count || 0) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="remove-trace" data-rid="' + r + '">x</button></span>';
+    h += '<span class="fh-chip" data-a="trace-chip" title="' + r + H.htmlEsc(H.traceSlowTitle(trs[i])) + '"><span class="fh-chip-label">Trace: ' + r + ' (' + (trs[i].count || 0) + ')' + H.traceSlowLabel(trs[i]) + '</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="remove-trace" data-rid="' + r + '">x</button></span>';
   }
   return h;
 };

@@ -129,7 +129,7 @@ H.pendingTraceChips = function () {
   for (i = 0; i < pts.length; i++) {
     pt = pts[i];
     cnt = typeof pt.count === 'number' ? pt.count : (pt.timeline ? pt.timeline.length : 0);
-    h += '<span class="fh-chip" data-a="pending-trace-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(pt.id) + ' (' + cnt + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace" data-rid="' + H.htmlEsc(pt.id) + '">x</button></span>';
+    h += '<span class="fh-chip" data-a="pending-trace-chip" title="' + H.htmlEsc(pt.id + H.traceSlowTitle(pt)) + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(pt.id) + ' (' + cnt + ')' + H.traceSlowLabel(pt) + '</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace" data-rid="' + H.htmlEsc(pt.id) + '">x</button></span>';
   }
   return h;
 };

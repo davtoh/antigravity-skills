@@ -153,7 +153,7 @@ H.drawerUi = {
     if (trs.length > 1 || (trs.length === 1 && open)) {
       for (j = 0; j < trs.length; j++) {
         t = trs[j];
-        th += '<span class="fh-chip" data-da="trace-chip" title="' + H.htmlEsc(t.recording_id + ' (' + t.count + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(t.recording_id) + ' (' + t.count + ')</span>' +
+        th += '<span class="fh-chip" data-da="trace-chip" title="' + H.htmlEsc(t.recording_id + ' (' + t.count + ' events)' + H.traceSlowTitle(t)) + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(t.recording_id) + ' (' + t.count + ')' + H.traceSlowLabel(t) + '</span>' +
           (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(t.recording_id) + '" title="Remove this trace from ' + H.htmlEsc(it.id) + '">x</button>' : '') + '</span>';
       }
       return '<div class="fh-chips">' + th + '</div>';
@@ -161,10 +161,10 @@ H.drawerUi = {
     var tl = (it && Array.isArray(it.timeline)) ? it.timeline : [];
     var cnt = (it && typeof it.trace_count === 'number') ? it.trace_count : tl.length;
     if (!rid && !w && !cnt) return '';
-    var label = rid || 'trace';
+    var label = rid || 'trace', one = trs[0] || it;
     var rm = (open && rid) ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-trace" data-id="' + H.htmlEsc(it.id) + '" data-rid="' + H.htmlEsc(rid) + '" title="Remove this trace from ' + H.htmlEsc(it.id) + '">x</button>' : '';
     return '<div class="fh-chips"><span class="fh-chip" data-da="trace-chip" title="' +
-      H.htmlEsc(label + ' (' + cnt + ' events)') + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(label) + ' (' + cnt + ')</span>' + rm + '</span></div>';
+      H.htmlEsc(label + ' (' + cnt + ' events)' + H.traceSlowTitle(one)) + '"><span class="fh-chip-label">Trace: ' + H.htmlEsc(label) + ' (' + cnt + ')' + H.traceSlowLabel(one) + '</span>' + rm + '</span></div>';
   },
   renderRelated: function (it, open, allItems) {
     var rels = (it && Array.isArray(it.related_ids)) ? it.related_ids : [], i, h = '';

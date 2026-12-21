@@ -39,7 +39,7 @@ class TestHudRecordOptions(unittest.TestCase):
         cls.out = json.loads(proc.stdout)
 
     def test_saved_options_load_and_junk_is_ignored(self):
-        self.assertEqual(self.out["loaded"], {"click": True, "network": True, "console": True, "nav": False, "verbose": False})
+        self.assertEqual(self.out["loaded"], {"click": True, "network": True, "console": True, "nav": False, "verbose": False, "perf": False})
         self.assertTrue(self.out["setOk"])
         self.assertTrue(self.out["saved"]["verbose"])
 

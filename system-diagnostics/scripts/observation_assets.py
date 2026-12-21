@@ -17,6 +17,7 @@ HUD_FILES = (
     "hud_picker.js",
     "hud_recorder.js",
     "hud_record_opts.js",  # OBS-020: Record ▾ options and per-type timeline limits; wraps H.record/H.stop/H.buildPanel
+    "hud_record_perf.js",  # OBS-034: click timing (slowest step per click); wraps H.record/H.stop/H.pushTimeline
     "hud_drawer_render.js",
     "hud_followup.js",
     "hud_transfer.js",

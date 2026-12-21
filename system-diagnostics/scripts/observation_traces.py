@@ -7,6 +7,7 @@ MAX_TRACES = 10
 TYPE_LIMITS = {"click": 15, "network": 15, "console": 10, "nav": 10}
 TYPE_GROUP = {"click": "click", "fetch": "network", "console": "console", "error": "console", "nav": "nav"}
 OTHER_LIMIT = 10
+MAX_SLOW = 15  # OBS-034: timed clicks listed per trace in `GET /observations`
 
 
 def _group(ev: Any) -> str:
@@ -40,6 +41,26 @@ def trim_timeline(value: Any, max_total: int = 50) -> list[Any]:
         for i in [i for i, k in enumerate(keep) if not k][-(max_total - kept):]:
             keep[i] = True
     return [ev for ev, k in zip(value, keep) if k][-max_total:]
+
+
+def slow_actions(timeline: Any) -> list[dict[str, Any]]:
+    """Timed clicks of a timeline (OBS-034) in order, each with its slowest step; the newest MAX_SLOW of them."""
+    out: list[dict[str, Any]] = []
+    for ev in timeline if isinstance(timeline, list) else []:
+        perf = ev.get("perf") if isinstance(ev, dict) and ev.get("type") == "click" else None
+        if not isinstance(perf, dict) or not isinstance(perf.get("ms"), (int, float)):
+            continue
+        texts = {k: str(v or "")[:200] for k, v in (("target", ev.get("target")), ("step", perf.get("step")), ("name", perf.get("name")))}
+        out.append({**texts, "ms": perf["ms"]})
+    return out[-MAX_SLOW:]
+
+
+def trace_summary(trace: dict[str, Any]) -> dict[str, Any]:
+    """One `traces[]` row for the list route: no events, but `slow` when the recording timed its clicks."""
+    timeline = trace.get("timeline") or []
+    row = {"recording_id": trace.get("recording_id"), "window": trace.get("window"), "count": len(timeline)}
+    slow = slow_actions(timeline)
+    return {**row, "slow": slow} if slow else row
 
 
 def normalize_traces(value: Any, max_timeline: int = 50) -> list[dict[str, Any]]:
