@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-21] fix: Harden retro auditor precision, debug-retro commit-hint gate, and init milestone-size warning
+- **Type**: fix
+- **Summary**: Guarded cross-repo commit attribution via retro_commit_scope, filtered status/handoff proposal noise, exempted empty git grep exit-1 across Antigravity and Claude auditors, fixed mid-string _plan resolution and subject path dedup, added commit-hint debug-retro closeout warning, and added non-blocking >3-module milestone-size warning on init.
+- **Files** (19):
+  - `.TODO/ledger/_global.json`
+  - `.TODO/retro_12sess_1220_tooling_backlog.md`
+  - `ARCHITECTURE.md`
+  - `app-debugger/SKILL.md`
+  - `frontier-architect/scripts/plan_cli_helpers.py`
+  - `frontier-architect/scripts/plan_commit_hint.py`
+  - `frontier-architect/scripts/plan_commit_resolve.py`
+  - `frontier-architect/tests/test_retro_12sess_guards.py`
+  - ... (+11 more)
+- **Verification**: plan_engine.py verify retro_12sess_1220_tooling_backlog; diagnose.py ci --root . --fast (OK)
+
 ## [2026-12-20] feat: Add multi-repo handoff summary and retrospective gate for compile-pending
 - **Type**: feat
 - **Summary**: Added --repos multi-repo handoff summary mode, Part 5 retrospective cross-machine handoff gate, Eval 37 parity coverage, and trimmed SKILL.md under token baseline.
@@ -126,26 +141,3 @@
   - `system-diagnostics/assets/hud_followup.js`
   - `system-diagnostics/tests/fixtures/hud/ux_session6_drafts_driver.js`
   - `system-diagnostics/tests/test_observation_hud_session6.py`
-
-## [2026-12-02] fix: Harden transcript auditor, Claude bg_launch detection, and batch obs show
-- **Type**: fix
-- **Summary**: Included write_file and normalized Windows paths in parallel_same_file_edits, tracked all subagent types in schedule_while_subagent, derived Claude bg_launch from tool_use run_in_background, and aligned observation_cli _show batch error handling with _transition.
-- **Files** (3):
-  - `system-diagnostics/scripts/transcript_auditor.py`
-  - `system-diagnostics/scripts/transcript_claude.py`
-  - `system-diagnostics/scripts/observation_cli.py`
-- **Verification**: 560 system-diagnostics tests, 47 app-debugger tests, frontier-architect tests PASS; diagnose.py audit & scan PASS
-
-## [2026-11-27] feat: Observation HUD v1.1 UX Fixes (U1-U7)
-- **Type**: feat
-- **Summary**: Added composer edit mode, drawer draft preservation, multi-element picks without kind overwrite, clickable related_ids linker, Dismissed filter with Reopen/Undo, live counts, and 2-step delete confirmation.
-- **Files** (8):
-  - `.TODO/observation_hud_ux_v1_1_plan.md`
-  - `system-diagnostics/assets/hud_core.js`
-  - `system-diagnostics/assets/hud_drawer.js`
-  - `system-diagnostics/assets/hud_drawer_render.js`
-  - `system-diagnostics/assets/hud_picker.js`
-  - `system-diagnostics/scripts/observation_assets.py`
-  - `system-diagnostics/tests/fixtures/hud/ux_driver.js`
-  - `system-diagnostics/tests/test_observation_hud.py`
-- **Verification**: python -m unittest discover -s skills/system-diagnostics/tests -p test_*.py

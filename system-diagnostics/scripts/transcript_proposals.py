@@ -31,6 +31,7 @@ _EXPLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 _INLINE_SKIP_RE = re.compile(
     r"^(?:none|n/a|null|commit\s+reminder|introspective\s+options|suggested\s+commit|ready\s+prompt|"
+    r"retrospective\s+logged|next\s+steps?|"
     r"review\s+`?\.frontier/|verified|not\s+verified|what\s+went\s+(?:well|wrong)|token\s+(?:efficiency\s+)?grade|tri)\b",
     re.I,
 )

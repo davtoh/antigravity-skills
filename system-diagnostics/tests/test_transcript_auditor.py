@@ -171,14 +171,25 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         _write(self.brain, "grep-1", [
             _planner(("run_command", {"CommandLine": 'git grep -n "missing_sym" src/'})),
             {"type": "GENERIC", "content": "Command exited with code 1.\nNo output from the command.\n", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": 'git -C repo grep -n "missing_sym" src/'})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\nCommand output:\n", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": 'git grep -n --bad-flag src/'})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\nerror: unknown switch `bad-flag'\n", "status": "DONE"},
             _planner(("run_command", {"CommandLine": 'git grep -n "[" src/'})),
             {"type": "GENERIC", "content": "Command exited with code 2.\nfatal: bad pattern\n", "status": "DONE"},
             _planner(("run_command", {"CommandLine": "pytest tests/"})),
             {"type": "GENERIC", "content": "Command exited with code 1.\n1 failed\n", "status": "DONE"},
         ])
         row = ta.audit_conversation(self.brain, "grep-1")
-        self.assertEqual(row["failures"], {"cmd_fail": 2})
-        self.assertEqual(row["total_failures"], 2)
+        self.assertEqual(row["failures"], {"cmd_fail": 3})
+        self.assertEqual(row["total_failures"], 3)
+
+        import transcript_claude as tc
+        self.assertIsNone(tc._result_failure("run_command", 'git grep -n "missing"', "Exit code 1", True))
+        self.assertEqual(
+            tc._result_failure("run_command", 'git grep -n --bad', "Exit code 1\nerror: unknown switch", True),
+            "cmd_fail",
+        )
 
     def test_parallel_call_target_attribution_and_audit_catch_exclusion(self) -> None:
         _write(self.brain, "fifo-1", [

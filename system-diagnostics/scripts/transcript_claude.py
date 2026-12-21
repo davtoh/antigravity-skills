@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterator
 
-from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_user_rejected
+from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_exempt_exit, is_user_rejected
 from transcript_proposals import extract_proposals_from_text
 
 SNIPPET_MAX = 120
@@ -159,7 +159,10 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
 def _result_failure(tool: str, cmd: str, text: str, is_error: bool) -> str | None:
     """Classify one result like the Antigravity reader (``Exit code N`` is rewritten to its wording)."""
     if tool == "run_command":
-        fail = classify_result(_EXIT_RE.sub(r"Command exited with code \1", text, count=1), "", cmd)
+        rewritten = _EXIT_RE.sub(r"Command exited with code \1", text, count=1)
+        fail = classify_result(rewritten, "", cmd)
+        if fail is None and is_error and is_exempt_exit(rewritten, cmd):
+            return None
         return fail or ("cmd_fail" if is_error else None)
     return _FAIL_BY_TOOL.get(tool, "tool_fail") if is_error else None
 

@@ -298,6 +298,35 @@ class TestSessionWiring(_Base):
             self.assertEqual(tl._resolve_git_root(parent), parent)
         self.assertEqual(err2.getvalue(), "")
 
+    def test_antigravity_skill_ref_does_not_claim_repo_commit(self) -> None:
+        ext_root = (self.brain.parent / "external_repo").resolve()
+        ag_cid = "cccc1111-2222-3333-4444-555555555555"
+        ag_log = self.brain / ag_cid / ".system_generated" / "logs" / "transcript.jsonl"
+        ag_log.parent.mkdir(parents=True, exist_ok=True)
+        skill_ref = f"{self.repo.root.as_posix()}/frontier-architect/SKILL.md"
+        ext_edit = f"{ext_root.as_posix()}/service.py"
+        ag_steps = [{"type": "PLANNER_RESPONSE", "timestamp": "2026-11-20T10:00:00Z", "tool_calls": [
+            {"name": "read_file", "args": {"Path": skill_ref}}, {"name": "edit_file", "args": {"Path": ext_edit}},
+        ]}]
+        ag_log.write_text("\n".join(json.dumps(s) for s in ag_steps) + "\n", encoding="utf-8")
+        self.assertNotIn("commit_check", self._audit(ag_cid, vendor="gemini")[1])
+        self.assertFalse(rc._belongs_to_repo([], self.repo.root, f"read {skill_ref}"))
+
+    def test_touched_file_intersection_guards_timestamp_window(self) -> None:
+        ext_root = (self.brain.parent / "external_repo").resolve()
+        sha_b = self.repo.commit("feat(demo): [M1/1] b only\n\nVerification: make test\n", {"b.py": "1\n"}, when="2026-11-20T10:06:00+00:00")
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(ext_root)
+        session(self.claude, SID, [first, rec("assistant", use("t1", "Edit", file_path=str(self.repo.root / "b.py")), ts="2026-11-20T10:00:00Z")])
+        row = json.loads(self._audit(SID)[1])[0]
+        self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, sha_b))
+        ag_hit = "dddd1111-2222-3333-4444-555555555555"
+        hit_log = self.brain / ag_hit / ".system_generated" / "logs" / "transcript.jsonl"
+        hit_log.parent.mkdir(parents=True, exist_ok=True)
+        hit_log.write_text(json.dumps({"type": "PLANNER_RESPONSE", "timestamp": "2026-11-20T10:00:00Z", "tool_calls": [{"name": "edit_file", "args": {"Path": str(self.repo.root / "a.py")}}]}) + "\n", encoding="utf-8")
+        row_hit = json.loads(self._audit(ag_hit, vendor="gemini")[1])[0]
+        self.assertEqual((row_hit["commit_check"]["checked"], row_hit["commit_check"]["findings"][0]["sha"]), (1, self.sha))
+
 
 if __name__ == "__main__":
     unittest.main()

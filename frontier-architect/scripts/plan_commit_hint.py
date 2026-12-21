@@ -39,6 +39,25 @@ def clean_subject(title: str, fallback: str) -> str:
     return " ".join(tokens).lower() or fallback
 
 
+def _dedupe_path_tokens(tokens: list[str]) -> list[str]:
+    """Keep the first occurrence of each path/directory token (containing ``/``), dropping trailing connectors."""
+    seen: set[str] = set()
+    out: list[str] = []
+    dropped = False
+    for tok in tokens:
+        if "/" in tok:
+            key = tok.lower()
+            if key in seen:
+                dropped = True
+                continue
+            seen.add(key)
+        out.append(tok)
+    if dropped:
+        while out and out[-1].lower() in (",", "and", "&"):
+            out.pop()
+    return out
+
+
 def _strip_filenames(subject: str, changed_files: list[str] | None, fallback: str) -> str:
     """Strip changed filenames/extensions so auto-generated subjects never trip ``file-list-subject``."""
     text = subject
@@ -58,8 +77,10 @@ def _strip_filenames(subject: str, changed_files: list[str] | None, fallback: st
     if text != subject:
         text = _MORE_TAIL.sub(" ", text)
         tokens = [t for t in text.split() if t and t not in (",", "and", "&")]
-        text = " ".join(tokens)
-    return text.strip() or fallback
+    else:
+        tokens = text.split()
+    tokens = _dedupe_path_tokens(tokens)
+    return " ".join(tokens).strip() or fallback
 
 
 def build_commit_suggestion(

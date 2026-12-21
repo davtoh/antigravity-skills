@@ -24,6 +24,8 @@ _NOISE_PREFIXES = (
     "Created At:", "Completed At:", "Command output:", "Log: file:///",
     "<SYSTEM_MESSAGE>", "</SYSTEM_MESSAGE>", "YOU MUST TAKE ", "DO NOTHING ELSE.",
 )
+_GIT_GREP_RE = re.compile(r"\bgit(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?))*\s+grep\b")
+_EMPTY_NOISE_RE = re.compile(r"^(?:no output from the command\.?|exit code -?\d+\.?)$", re.I)
 _USER_REJECTED_RE = re.compile(
     r"user doesn't want to proceed"
     r"|tool (?:use|call|execution) was (?:rejected|cancel+ed|denied by (?:the )?user)"
@@ -125,6 +127,32 @@ def _is_audit_catch(code: int, low: str, content: str, last_cmd: str) -> bool:
     return not has_runner_crash and (has_audit_cmd or has_audit_marker) and ("traceback" not in low or has_audit_marker or is_tdd_fail)
 
 
+def _is_empty_cmd_output(content: str) -> bool:
+    """True when command output has no payload lines beyond noise headers or exit lines."""
+    for raw in content.splitlines():
+        ln = raw.strip()
+        if not ln or ln.startswith(_NOISE_PREFIXES) or _EXIT_RE.match(ln) or _EMPTY_NOISE_RE.match(ln):
+            continue
+        return False
+    return True
+
+
+def is_exempt_exit(content: str, last_cmd: str, code: int | None = None) -> bool:
+    """True when exit code 1 represents expected zero-match/filter semantics rather than a failure."""
+    if code is None:
+        match = _EXIT_RE.search(content[:2500])
+        if not match:
+            return False
+        code = int(match.group(1))
+    if code != 1:
+        return False
+    if _GIT_GREP_RE.search(last_cmd) and "fatal:" not in content.lower() and _is_empty_cmd_output(content):
+        return True
+    if re.search(r"\bGet-ChildItem\b[^\n]*-ErrorAction\s+SilentlyContinue", last_cmd, re.I) and "Traceback" not in content:
+        return True
+    return "Select-Object -First" in last_cmd and "Traceback" not in content
+
+
 def classify_result(content: str, status: str, last_cmd: str = "") -> str | None:
     """Classify a tool-result step as cmd_fail / audit_catch / edit_fail / read_fail, else None."""
     head = content[:2500] if ("<SYSTEM_MESSAGE>" in content[:200] or "truncated" in content[:350]) else content[:600]
@@ -134,11 +162,7 @@ def classify_result(content: str, status: str, last_cmd: str = "") -> str | None
         match = _EXIT_RE.search(content[-600:])
     if match and not is_read_output:
         code = int(match.group(1))
-        if code == 1 and re.search(r"\bgit\s+grep\b", last_cmd) and "fatal:" not in content.lower():
-            return None
-        if code == 1 and re.search(r"\bGet-ChildItem\b[^\n]*-ErrorAction\s+SilentlyContinue", last_cmd, re.I) and "Traceback" not in content:
-            return None
-        if code == 1 and "Select-Object -First" in last_cmd and "Traceback" not in content:
+        if is_exempt_exit(content, last_cmd, code):
             return None
         if _is_audit_catch(code, content.lower(), content, last_cmd):
             return "audit_catch"

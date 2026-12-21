@@ -180,6 +180,20 @@ class TestTranscriptProposals(unittest.TestCase):
         self.assertIn("retry trigger", extracted[0]["text"])
         self.assertIn("check_cli.py", extracted[1]["text"])
 
+    def test_filters_retrospective_logged_and_next_step_bullets(self) -> None:
+        text = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **Retrospective logged**: Saved entry for milestone 1 in ledger\n"
+            "- **Next Step**: Run `/frontier-architect continue demo_plan` in a new session\n"
+            "- **Next Steps**: Open a PR after running the full suite\n"
+            "- **Suggested next step**: Add schema check for `config_loader.py`\n"
+            "- **Suggestion**: Cache parsed manifests inside `manifest_store.py`\n"
+        )
+        extracted = tp.extract_proposals_from_text(text, step_idx=9)
+        self.assertEqual([p["kind"] for p in extracted], ["suggestion", "suggestion"])
+        self.assertIn("config_loader.py", extracted[0]["text"])
+        self.assertIn("manifest_store.py", extracted[1]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

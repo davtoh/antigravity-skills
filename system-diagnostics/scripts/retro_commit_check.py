@@ -21,6 +21,7 @@ from typing import Any
 
 import transcript_sources as src
 from regress_refs import git
+from retro_commit_scope import belongs_to_repo as _belongs_to_repo, eligible_for_commit, session_scope
 from transcript_io import _LOG_REL
 
 GRACE = timedelta(minutes=30)  # the user often commits from a terminal shortly after the session's last step
@@ -31,8 +32,6 @@ _MILESTONE = re.compile(r"^Plan-Milestone:\s*([\w-]+)#(\d+)\s*$", re.M)
 _VERIFY = re.compile(r"^Verification:\s*(.+?)\s*$", re.M)
 _VERIFY_RUN = re.compile(r"plan_engine\.py\s+verify\s+([\w-]+)\b")
 _ADVANCE = re.compile(r"plan_engine\.py\s+advance\s+([\w-]+)\s+--milestone[ =](\d+)")
-_SHARED_SCRIPT_INV = re.compile(r"/[\w.-]+/scripts/[^\s\"'&;|)]+")
-_EDIT_TOOLS = frozenset({"edit_file", "write_file", "Edit", "Write"})
 _SUBJECT_TAG = re.compile(r"^[\w-]+(?:\([^)]*\))?!?:\s*(?:\[[^\]]*\]\s*)?")
 _MORE = re.compile(r"\band \d+ more\b")
 _NOT_RUN = re.compile(r"^(?:not run|none|n/a|skipped)\b", re.I)
@@ -180,10 +179,12 @@ def _check_ledgers(root: Path, sha: str, changes: list[tuple[str, str]]) -> list
     return out
 
 
-def check_commit(root: Path, sha: str, message: str, ran: str | None = None) -> list[dict[str, str]]:
+def check_commit(
+    root: Path, sha: str, message: str, ran: str | None = None, changes: list[tuple[str, str]] | None = None,
+) -> list[dict[str, str]]:
     """Findings for one commit as ``{"sha", "rule", "detail"}``; ``ran`` is the owning session's normalized log."""
     subject, _, body = message.partition("\n")
-    changes = _changes(root, sha)
+    changes = _changes(root, sha) if changes is None else changes
     hits = [*_check_conventional_prefix(subject), *_check_collapsed_trailers(body),
             *_check_plan(root, sha, body), *_check_deleted(root, sha, changes), *_check_bullets(body, changes),
             *_check_subject(subject, changes), *_check_milestone(root, sha, body), *_check_ledgers(root, sha, changes),
@@ -214,56 +215,16 @@ def _blob(log: Path) -> str:
         return ""
 
 
-def _is_under_root(path_val: Any, root_l: str) -> bool:
-    """True when ``path_val`` is ``root_l`` or sits inside it (case-insensitive POSIX comparison)."""
-    if not path_val:
-        return False
-    norm = str(path_val).replace("\\", "/").rstrip("/").lower()
-    return norm == root_l or norm.startswith(root_l + "/")
-
-
-def _has_edit_in_root(steps: list[dict[str, Any]], root_l: str) -> bool:
-    """True when any edit/write tool call targets a file inside ``root_l``."""
-    for step in steps:
-        for call in step.get("tool_calls") or []:
-            if isinstance(call, dict) and call.get("name") in _EDIT_TOOLS:
-                args = call.get("args") or call.get("input") or {}
-                if isinstance(args, dict) and any(_is_under_root(args.get(k), root_l) for k in ("Path", "file_path", "TargetFile")):
-                    return True
-        msg = step.get("message")
-        content = msg.get("content") if isinstance(msg, dict) else None
-        for block in content if isinstance(content, list) else []:
-            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in _EDIT_TOOLS:
-                inp = block.get("input") or {}
-                if isinstance(inp, dict) and any(_is_under_root(inp.get(k), root_l) for k in ("file_path", "path", "Path")):
-                    return True
-    return False
-
-
-def _belongs_to_repo(steps: list[dict[str, Any]], root: Path, blob: str) -> bool:
-    """True when the session works in ``root`` (not merely invoking ``root/<skill>/scripts/`` from another repo)."""
-    root_l = root.as_posix().rstrip("/").lower()
-    if root_l not in blob.lower():
-        return False
-    cwds = [s["cwd"] for s in steps if s.get("cwd")]
-    if cwds:
-        return any(_is_under_root(c, root_l) for c in cwds) or _has_edit_in_root(steps, root_l)
-    if _has_edit_in_root(steps, root_l):
-        return True
-    stripped = re.sub(re.escape(root_l) + _SHARED_SCRIPT_INV.pattern, "", blob.lower())
-    return root_l in stripped
-
-
-def _step_times(log: Path, root: Path, blob: str) -> list[datetime]:
-    """Step timestamps of a session that belongs to ``root``; empty for a session about another repository."""
+def _session_info(log: Path, root: Path, blob: str) -> tuple[list[datetime], dict[str, Any] | None]:
+    """Step timestamps and scope for a session belonging to ``root``; ``([], None)`` for another repository."""
     from transcript_list import _ts  # lazy: it imports this module's caller
     from transcript_io import _iter_steps
     if root.as_posix().rstrip("/").lower() not in blob.lower():
-        return []
+        return [], None
     steps = [s for s in _iter_steps(log) if isinstance(s, dict)]
     if not _belongs_to_repo(steps, root, blob):
-        return []
-    return [t for s in steps if (t := _ts(s.get("timestamp") or s.get("created_at")))]
+        return [], None
+    return [t for s in steps if (t := _ts(s.get("timestamp") or s.get("created_at")))], session_scope(steps, root, blob)
 
 
 def _started_by(when: datetime, ts: list[datetime]) -> bool:
@@ -295,20 +256,25 @@ def attach(rows: list[dict[str, Any]], root: Path, brain: Path, claude_dir: Path
     """Add ``commit_check`` (``checked`` count and ``findings``) to each row whose session made commits in ``root``."""
     times: dict[int, list[datetime]] = {}
     blobs: dict[int, str] = {}
+    scopes: dict[int, dict[str, Any]] = {}
     for i, row in enumerate(rows):
         log = None if row.get("missing") else _log_path(row, brain, claude_dir or src.default_claude_dir())
         blob = _blob(log) if log else ""
-        if log and (found := _step_times(log, root, blob)):
-            times[i], blobs[i] = found, blob
+        found, scope = _session_info(log, root, blob) if log else ([], None)
+        if found and scope is not None:
+            times[i], blobs[i], scopes[i] = found, blob, scope
     for sha, when, message in _commits(root) if times else []:
-        i = _owner(when, times)
+        changes = _changes(root, sha)
+        commit_paths = {p.replace("\\", "/").lstrip("./").lower() for _, p in changes}
+        eligible_times = {idx: ts for idx, ts in times.items() if eligible_for_commit(scopes[idx], commit_paths)}
+        i = _owner(when, eligible_times)
         if i is None:
             i = _advancer(message, blobs, when, times)
         if i is None:
             continue
         check = rows[i].setdefault("commit_check", {"checked": 0, "findings": []})
         check["checked"] += 1
-        check["findings"] += check_commit(root, sha, message, " ".join(blobs[i].split()))
+        check["findings"] += check_commit(root, sha, message, " ".join(blobs[i].split()), changes=changes)
 
 
 def format_notes(rows: list[dict[str, Any]]) -> str:

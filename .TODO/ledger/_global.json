@@ -1178,6 +1178,17 @@
             "app-debugger/SKILL.md"
           ],
           "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        },
+        {
+          "action": "Added debug-retro closeout warning in commit_hint_gate.py/commit_hint.py and reinforced debug-retro before commit-hint/transcript-audit in app-debugger/SKILL.md",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/commit_hint_gate.py",
+            "system-diagnostics/scripts/commit_hint.py",
+            "app-debugger/SKILL.md"
+          ],
+          "scope": "retro_12sess_1220_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-18",
@@ -2128,6 +2139,17 @@
           "date": "2026-12-20",
           "files": [],
           "scope": "retro_11sess_1220_tooling_backlog"
+        },
+        {
+          "action": "Filtered Retrospective logged and Next Step(s) bullets in transcript_proposals._INLINE_SKIP_RE and exempted empty git grep exit-1 across Antigravity and Claude auditors",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/transcript_proposals.py",
+            "system-diagnostics/scripts/transcript_checks.py",
+            "system-diagnostics/scripts/transcript_claude.py"
+          ],
+          "scope": "retro_12sess_1220_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-20",
@@ -2199,6 +2221,16 @@
             "system-diagnostics/tests/test_retro_commit_check.py"
           ],
           "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        },
+        {
+          "action": "Extracted retro_commit_scope.py requiring confirmed repo cwd or touched-file intersection before attributing commits by timestamp window",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "system-diagnostics/scripts/retro_commit_scope.py",
+            "system-diagnostics/scripts/retro_commit_check.py"
+          ],
+          "scope": "retro_12sess_1220_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-19",
@@ -2230,7 +2262,7 @@
         }
       ],
       "occurrences": 2,
-      "status": "regressed",
+      "status": "monitoring",
       "tag": "retro-commit-cross-repo-misattribution"
     },
     "retro-no-went-wrong": {
@@ -2571,6 +2603,15 @@
             "frontier-architect/references/phase-protocols.md"
           ],
           "scope": "retro_18sess_dec08_dec19_tooling_backlog"
+        },
+        {
+          "action": "Added non-blocking milestone-size warning during plan_engine.py init when a single milestone targets more than 3 unrelated top-level modules/subsystems",
+          "commit": "",
+          "date": "2026-12-20",
+          "files": [
+            "frontier-architect/scripts/plan_cli_helpers.py"
+          ],
+          "scope": "retro_12sess_1220_tooling_backlog"
         }
       ],
       "first_seen": "2026-12-19",
