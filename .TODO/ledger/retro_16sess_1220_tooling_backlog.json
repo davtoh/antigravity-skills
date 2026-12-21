@@ -1,0 +1,90 @@
+{
+  "retrospectives": {
+    "retro_16sess_1220_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "hypotheses_text": "H1: dedupe prefix stripping caused 4/6 Jaccard miss, fixed; H2: audit_conversation 41L budget overrun, fixed",
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [
+        "Classify truncated background diagnose.py tests exit-1 failures as audit_catch instead of cmd_fail in transcript_checks.py"
+      ],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 101,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Cleanly extracted plan_proposals.py to keep plan_scaffold.py under 300L and reused _EXPLICIT_PATTERNS in _strip_label; 209 targeted+legacy tests passed after 1-line prefix fix."
+      ],
+      "went_wrong": [
+        "Initial dedupe_proposals kept label prefixes when computing Jaccard similarity, causing 1 unit test failure, and audit_conversation hit 41L (+1L over budget). | Better: Strip label prefixes before fingerprinting/tokenizing from the start and check audit_conversation line count before adding lines."
+      ]
+    },
+    "retro_16sess_1220_tooling_backlog#2": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Preserve test_plan_drift.py clean_subject contract by stripping changed filenames in build_commit_suggestion when changed_files is passed or >=2 filename tokens appear."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 98,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_plan_engine_fixes.py class TestPlanEngineFixes already had 15 methods (>12 budget); plan_engine.py advance Checks caught RA-CROSSED-350 cleanly."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean vertical slice across 6 files, all 80 matching legacy tests green on first try, RA-CROSSED-350 resolved via boilerplate hoisting without losing coverage."
+      ],
+      "went_wrong": [
+        "Initial _COLLAPSED_TRAILER regex used \\s+ instead of [ \\t]+ and crossed newlines; first test_plan_engine_fixes.py edit pushed it to 385L triggering RA-CROSSED-350. | Better: Always use horizontal whitespace [ \\t]+ for single-line trailer regexes and check test file line counts before adding new test methods."
+      ]
+    },
+    "retro_16sess_1220_tooling_backlog#3": {
+      "hypotheses_tested": 4,
+      "learn_candidates": [
+        "Always check test_skill_evals.py regex rules before tightening reference docs to fit token_baseline.json."
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 3,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 139,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Pre-flight audit caught test_plan_digest.py budget overrun before editing; fast doc/eval pre-check caught Eval 34 before running 13-min ci --fast; M3 verifier passed 11/11 checks including 1,362 system-diagnostics tests."
+      ],
+      "went_wrong": [
+        "Initial containment dedup collapsed distinct tracked run IDs, check_mixed_clock_domains hit 44 lines, and trimming retrospective-recipe.md removed a token required by Eval 34. | Better: Guard dedup containment with distinct-ID comparison, run audit before targeted tests on new helpers, and check test_skill_evals.py regexes before trimming recipe docs."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_16sess_1220_tooling_backlog"
+}

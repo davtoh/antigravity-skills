@@ -207,6 +207,123 @@ class TestSession3GuardEdgeCases(unittest.TestCase):
             self.assertIn("JS_IMG_ONERROR_HIDE", rule_ids)
             self.assertIn("JS_VIDEO_SEEK_BEFORE_READY", rule_ids)
 
+    def test_mixed_clock_domain_exempts_epoch_serialization_but_flags_math(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "status_worker.py").write_text(
+                "import time\n"
+                "def snapshot(start):\n"
+                "    return {'ts': time.time(), 'uptime': time.monotonic() - start}\n"
+                "def heartbeat(start):\n"
+                "    event_ts = time.time()\n"
+                "    elapsed = time.monotonic() - start\n"
+                "    return dict(ts=event_ts, elapsed=elapsed)\n",
+                encoding="utf-8",
+            )
+            self.assertNotIn("MIXED_CLOCK_DOMAIN", {d.rule_id for d in scan_path(root)})
+
+            (root / "bad_worker.py").write_text(
+                "import time\n"
+                "def bad():\n"
+                "    start = time.monotonic()\n"
+                "    ts = time.time()\n"
+                "    return ts - start\n",
+                encoding="utf-8",
+            )
+            bad_hits = [d for d in scan_path(root) if d.rule_id == "MIXED_CLOCK_DOMAIN"]
+            self.assertEqual(len(bad_hits), 1)
+            self.assertEqual(bad_hits[0].file, "bad_worker.py")
+
+    def test_unsafe_eval_exec_exempts_template_tests_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests_dir = root / "tests"
+            tests_dir.mkdir()
+            (tests_dir / "test_connector_bridge_templates.py").write_text(
+                "def test_tpl(tpl):\n"
+                "    ns = {}\n"
+                "    exec(tpl.observation_block('generic'), ns)\n",
+                encoding="utf-8",
+            )
+            self.assertNotIn("UNSAFE_EVAL_EXEC", {d.rule_id for d in scan_path(root)})
+
+            (tests_dir / "test_bad.py").write_text(
+                "def test_dyn(user_input):\n"
+                "    exec(user_input)\n",
+                encoding="utf-8",
+            )
+            (root / "prod.py").write_text(
+                "def run(tpl):\n"
+                "    exec(tpl.observation_block('generic'), {})\n",
+                encoding="utf-8",
+            )
+            exec_files = {d.file for d in scan_path(root) if d.rule_id == "UNSAFE_EVAL_EXEC"}
+            self.assertEqual(exec_files, {"tests/test_bad.py", "prod.py"})
+
+    def test_celery_bind_true_does_not_false_positive_signature_drift(self):
+        from signature_drift_rules import check_callable_signature_drift
+        src = (
+            "from celery import shared_task\n"
+            "@shared_task(bind=True, max_retries=3)\n"
+            "def sync_job(self, item_id, mode='fast'):\n"
+            "    return item_id, mode\n"
+            "@app.task(bind=True)\n"
+            "def app_job(self, payload):\n"
+            "    return payload\n"
+            "@shared_task\n"
+            "def plain_job(x):\n"
+            "    return x\n"
+            "def caller():\n"
+            "    try:\n"
+            "        sync_job(1)\n"
+            "        app_job({})\n"
+            "        plain_job(1, 2)\n"
+            "    except Exception:\n"
+            "        pass\n"
+        )
+        out = check_callable_signature_drift([("tasks.py", ast.parse(src))], {}, set(), lambda *_: {})
+        self.assertEqual([(f["rule_id"], f["symbol"]) for f in out], [("CALLABLE_SIGNATURE_DRIFT", "plain_job")])
+
+    def test_scan_default_excludes_skip_noise_dirs(self):
+        from surface_scanners import walk_source_files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in (
+                ".frontier/scratch/a.py", ".diagnostics/b.py",
+                ".TODO/archive/c.py", "evals/d.py", "app.py",
+            ):
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("def f(x=[]):\n    pass\n", encoding="utf-8")
+            self.assertEqual({d.file for d in scan_path(root)}, {"app.py"})
+            walked = [p.relative_to(root).as_posix() for p in walk_source_files(root)["py"]]
+            self.assertEqual(walked, ["app.py"])
+
+    def test_scan_changed_only_reports_dirty_files_without_clobbering_catalog(self):
+        import argparse, io, json, subprocess
+        from contextlib import redirect_stdout
+        from shadow_prober import cmd_scan, scan_and_save
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
+            (root / "clean_a.py").write_text("def a(x=[]):\n    pass\n", encoding="utf-8")
+            subprocess.run(["git", "add", "clean_a.py"], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)
+            scan_and_save(root)
+            (root / "new_b.py").write_text("def b(y=[]):\n    pass\n", encoding="utf-8")
+            buf = io.StringIO()
+            args = argparse.Namespace(path=[str(root)], deep=False, changed_only=True, json=True, strict=True, prune=False)
+            with redirect_stdout(buf):
+                rc = cmd_scan(args)
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertTrue(payload.get("changed_only"))
+            self.assertEqual({d["file"] for d in payload["defects"]}, {"new_b.py"})
+            cat = json.loads((root / ".diagnostics" / "defect_catalog.json").read_text(encoding="utf-8"))
+            self.assertEqual({d["file"] for d in cat["defects"]}, {"clean_a.py"})
+
 
 if __name__ == "__main__":
     unittest.main()

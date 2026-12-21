@@ -136,6 +136,45 @@ class TestRunState(unittest.TestCase):
         tc = json.loads((self.root / ".diagnostics" / "trace_catalog.json").read_text(encoding="utf-8"))
         self.assertEqual(tc["issues"][0]["exception_type"], "TimeoutError")
 
+    def test_run_records_pid_and_reaps_dead_pid_orphan(self) -> None:
+        from unittest.mock import patch
+        run_state.run_tracked(self.root, "ok", lambda r: 0)
+        self.assertEqual(self._only_state().get("pid"), os.getpid())
+        dead_dir = run_state.runs_root(self.root) / "20260101-000000-dead01"
+        dead_dir.mkdir(parents=True)
+        (dead_dir / "state.json").write_text(json.dumps({
+            "id": "20260101-000000-dead01", "command": "tests", "status": "running",
+            "stage": "running", "exit_code": None, "pid": 999999,
+            "started_at": run_state._now(), "last_progress_at": run_state._now(),
+        }), encoding="utf-8")
+        live_dir = run_state.runs_root(self.root) / "20260101-000001-live01"
+        live_dir.mkdir(parents=True)
+        (live_dir / "state.json").write_text(json.dumps({
+            "id": "20260101-000001-live01", "command": "ci", "status": "running",
+            "stage": "running", "exit_code": None, "pid": os.getpid(),
+            "started_at": run_state._now(), "last_progress_at": run_state._now(),
+        }), encoding="utf-8")
+        with patch.object(run_state, "_is_pid_alive", side_effect=lambda p: p == os.getpid()):
+            runs = {r["id"]: r for r in run_state.list_runs(self.root)}
+        dead = runs["20260101-000000-dead01"]
+        self.assertEqual((dead["status"], dead["stage"], dead["exit_code"], dead["reaped"]), ("killed", "orphaned", 137, True))
+        persisted = run_state.read_state(dead_dir)
+        self.assertEqual(persisted["status"], "killed")
+        self.assertEqual(runs["20260101-000001-live01"]["status"], "running")
+
+    def test_legacy_running_without_pid_reaped_only_when_stale(self) -> None:
+        old_dir = run_state.runs_root(self.root) / "20200101-000000-old001"
+        fresh_dir = run_state.runs_root(self.root) / "20261220-000000-fresh1"
+        for d, ts in ((old_dir, "2020-01-01T00:00:00Z"), (fresh_dir, run_state._now())):
+            d.mkdir(parents=True)
+            (d / "state.json").write_text(json.dumps({
+                "id": d.name, "command": "scan", "status": "running",
+                "stage": "running", "exit_code": None, "started_at": ts, "last_progress_at": ts,
+            }), encoding="utf-8")
+        runs = {r["id"]: r for r in run_state.list_runs(self.root, stale_seconds=60)}
+        self.assertEqual((runs[old_dir.name]["status"], runs[old_dir.name]["stage"]), ("killed", "orphaned"))
+        self.assertEqual(runs[fresh_dir.name]["status"], "running")
+
 
 class TestRunsCli(unittest.TestCase):
     def setUp(self) -> None:
@@ -159,6 +198,21 @@ class TestRunsCli(unittest.TestCase):
         rc, out = self._cli(runs_action="tail", run_id=rid, lines=2)
         self.assertEqual(out.strip().splitlines(), ["y", "z"])
         self.assertEqual(self._cli(runs_action="status", run_id="nope")[0], 1)
+
+    def test_runs_cli_list_marks_orphaned_run(self) -> None:
+        from unittest.mock import patch
+        dead_dir = run_state.runs_root(self.root) / "20260101-000000-dead02"
+        dead_dir.mkdir(parents=True)
+        (dead_dir / "state.json").write_text(json.dumps({
+            "id": dead_dir.name, "command": "ci", "status": "running",
+            "stage": "running", "exit_code": None, "pid": 888888,
+            "started_at": run_state._now(), "last_progress_at": run_state._now(),
+        }), encoding="utf-8")
+        with patch.object(run_state, "_is_pid_alive", return_value=False):
+            rc, out = self._cli(runs_action="list")
+        self.assertEqual(rc, 0)
+        self.assertIn("killed", out)
+        self.assertIn("[orphaned]", out)
 
     def test_runs_cli_rejects_traversal_ids(self) -> None:
         outside = self.root / ".diagnostics" / "secret"

@@ -103,7 +103,8 @@ def cmd_brief(args: Any) -> int:
     ws = Path(args.path).resolve() if args.path else Path.cwd().resolve()
     if getattr(args, "compact", False):
         import brief_compact
-        print(brief_compact.build(ws), flush=True)
+        text = brief_compact.build(ws)
+        print(json.dumps({"compact": text}, indent=2) if getattr(args, "json", False) else text, flush=True)
         return 0
     report = build(ws, args.run_probes, args.pull, args.max_lines)
     print(json.dumps(report, indent=2, default=str) if args.json else render(report), flush=True)

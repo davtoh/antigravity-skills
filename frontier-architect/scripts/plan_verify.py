@@ -247,6 +247,56 @@ def _verify_target(root: Path, args: argparse.Namespace) -> tuple[str, str, int]
     return args.command or resolve_command(root, slug, content, index), slug, index
 
 
+def _mark_orphaned_runs_timeout(root: Path, before: set[Path]) -> None:
+    """Mark any newly created diagnose run still ``running`` as ``timeout`` (exit 124)."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for d in sorted(_run_dirs(root) - before):
+        sp = d / "state.json"
+        try:
+            st = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(st, dict) and st.get("status") == "running" and st.get("exit_code") is None:
+            st.update(status="timeout", stage="timeout", exit_code=124, last_progress_at=now)
+            sp.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+
+
+DEFAULT_VERIFY_TIMEOUT = 180.0
+DEFAULT_FAST_CI_TIMEOUT = 900.0
+
+
+def _env_timeout(name: str, fallback: float) -> float | None:
+    """Read a timeout override from env; <= 0 disables timeout, invalid/empty uses fallback."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return fallback
+    try:
+        val = float(raw)
+    except ValueError:
+        return fallback
+    return None if val <= 0 else val
+
+
+def _is_fast_ci_cmd(exec_cmd: str) -> bool:
+    return bool(re.search(r"\bdiagnose\.py\b[^\n]*\bci\b[^\n]*--fast\b", exec_cmd) and "--checks" not in exec_cmd)
+
+
+def _resolve_timeout(args: argparse.Namespace, exec_cmd: str) -> float | None:
+    """Resolve effective timeout from CLI, env vars, and ``ci --fast`` default bump."""
+    raw = getattr(args, "timeout", None)
+    if raw is None:
+        if os.environ.get("PLAN_VERIFY_TIMEOUT", "").strip():
+            return _env_timeout("PLAN_VERIFY_TIMEOUT", DEFAULT_VERIFY_TIMEOUT)
+        if _is_fast_ci_cmd(exec_cmd):
+            return _env_timeout("PLAN_VERIFY_FAST_TIMEOUT", DEFAULT_FAST_CI_TIMEOUT)
+        return DEFAULT_VERIFY_TIMEOUT
+    if raw <= 0:
+        return None
+    if raw == DEFAULT_VERIFY_TIMEOUT and _is_fast_ci_cmd(exec_cmd):
+        return _env_timeout("PLAN_VERIFY_FAST_TIMEOUT", DEFAULT_FAST_CI_TIMEOUT)
+    return raw
+
+
 def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     """Run the active milestone's verifier and record the result for that milestone."""
     cmd, slug, index = _verify_target(root, args)
@@ -259,11 +309,12 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     run_env = dict(os.environ)
     run_env.setdefault("PYTHONUNBUFFERED", "1")
     run_env.update(extra_env)
-    raw_timeout = getattr(args, "timeout", 180.0)
-    timeout = raw_timeout if (raw_timeout is not None and raw_timeout > 0) else None
+    timeout = _resolve_timeout(args, exec_cmd)
     print(f"[plan_engine] Running verifier: {exec_cmd}", flush=True)
     before = _run_dirs(root)
     rc, output = _stream_verifier_process(exec_cmd, root, run_env, timeout)
+    if rc == 124:
+        _mark_orphaned_runs_timeout(root, before)
     run = _consume_run_state(root, before)
     logs = [o for o in run.get("outputs", []) if o]  # quiet runs only echo a summary; logs hold the result
     if rc == 0 and run.get("status") in _BAD_RUN_STATUSES:

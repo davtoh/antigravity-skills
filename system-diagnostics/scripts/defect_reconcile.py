@@ -9,9 +9,69 @@ IGNORED_WORKSPACE_DIRS: frozenset[str] = frozenset({
     ".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules", "vendor", "__pycache__",
     ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build", "_build",
     "out", "target", ".idea", ".vscode", "scratch", "coverage", "htmlcov",
-    "migrations", ".refactor", ".diagnostics",
+    "migrations", ".refactor", ".diagnostics", ".frontier", "evals",
 })
 IGNORED_RECONCILE_DIRS = IGNORED_WORKSPACE_DIRS
+DEFAULT_SCAN_EXCLUDE_GLOBS: tuple[str, ...] = (
+    ".frontier/", ".diagnostics/", ".TODO/archive/", "evals/",
+)
+
+
+def is_excluded_rel_path(rel_path: str, extra_excludes: tuple[str, ...] = ()) -> bool:
+    """Return True when POSIX-normalized `rel_path` matches default or extra excluded prefixes."""
+    norm = rel_path.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    norm = norm.lstrip("/")
+    if not norm:
+        return False
+    padded = f"/{norm}/"
+    for raw in (*DEFAULT_SCAN_EXCLUDE_GLOBS, *extra_excludes):
+        token = raw.replace("\\", "/").strip("/")
+        if token and f"/{token}/" in padded:
+            return True
+    return False
+
+
+def git_changed_files(target: Path, extensions: tuple[str, ...]) -> list[Path] | None:
+    """Return existing git-changed/untracked files under `target`, or None if git is unavailable."""
+    base = target if target.is_dir() else target.parent
+    try:
+        top_res = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], cwd=base,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5.0, check=False,
+        )
+        if top_res.returncode != 0:
+            return None
+        repo_root = Path(top_res.stdout.strip()).resolve()
+        res = subprocess.run(
+            ["git", "status", "--porcelain", "-z", "-uall"], cwd=repo_root,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10.0, check=False,
+        )
+        if res.returncode != 0:
+            return None
+    except (OSError, subprocess.SubprocessError):
+        return None
+    target_res = target.resolve()
+    entries = res.stdout.split("\0")
+    out: list[Path] = []
+    idx = 0
+    while idx < len(entries):
+        entry = entries[idx]
+        idx += 1
+        if len(entry) < 4:
+            continue
+        code, rel = entry[:2], entry[3:]
+        if code[0] in ("R", "C"):
+            idx += 1  # skip original path in rename/copy NUL pair
+        if code in (" D", "D ", "DD"):
+            continue
+        p = (repo_root / rel).resolve()
+        if p.is_file() and p.suffix in extensions and p.is_relative_to(target_res):
+            rel_t = p.relative_to(target_res).as_posix() if target_res.is_dir() else p.name
+            if not any(part in IGNORED_WORKSPACE_DIRS for part in p.relative_to(repo_root).parts) and not is_excluded_rel_path(rel_t):
+                out.append(p)
+    return out
 
 
 def check_git_dirty(workspace: Path) -> tuple[bool, list[str]]:

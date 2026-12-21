@@ -94,6 +94,15 @@ def split_command(cmd: str, *, posix: bool | None = None) -> list[str]:
     return parts
 
 
+def _unwrap_python_command(parts: list[str]) -> list[str]:
+    """Unwrap `sh .../py.sh <script|args>` or `sh <script.py> ...` to `[sys.executable, ...]`."""
+    if len(parts) > 2 and parts[0] == "sh" and (parts[1] == "py.sh" or parts[1].replace("\\", "/").endswith("/py.sh")):
+        return [sys.executable, *parts[2:]]
+    if len(parts) > 1 and parts[0] == "sh" and parts[1].endswith(".py"):
+        return [sys.executable, *parts[1:]]
+    return parts
+
+
 def _probe_agents(root: Path) -> list[str] | None:
     """First command line of the fenced block under an AGENTS.md ``Verification Commands`` heading."""
     text = _read(root / "AGENTS.md")
@@ -102,10 +111,7 @@ def _probe_agents(root: Path) -> list[str] | None:
     for line in (block.group(1).splitlines() if block else []):
         cmd = line.split(" #")[0].strip()
         if cmd and not cmd.startswith("#"):
-            parts = split_command(cmd)
-            if len(parts) > 1 and parts[0] == "sh" and parts[1].endswith(".py"):
-                parts[0] = sys.executable  # AGENTS.md writes `sh x.py`; run Python scripts with Python
-            return parts
+            return _unwrap_python_command(split_command(cmd))
     return None
 
 

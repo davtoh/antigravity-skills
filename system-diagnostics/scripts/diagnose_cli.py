@@ -158,6 +158,7 @@ def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
     p_scan = subparsers.add_parser("scan", aliases=["defects"], help="Polyglot scan for latent defects, smells, and vulnerabilities")
     p_scan.add_argument("--path", "--root", dest="path", nargs="+", default=None, help="Directory or file path(s) to scan (default: current directory)")
     for flag, dest, h in (("--deep", "deep", "Include CSS/SCSS and deeper AST rules"), ("--all", "deep", "Alias for --deep"),
+                          ("--changed-only", "changed_only", "Scan only git-changed/untracked files without reconciling full catalog"),
                           ("--prune", "prune", "Purge closed/vanished defects"), ("--json", "json", "Output JSON catalog"),
                           ("--strict", "strict", "Exit 1 if active defects found")):
         p_scan.add_argument(flag, dest=dest, action="store_true", help=h)

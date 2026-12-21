@@ -434,6 +434,42 @@
         "Logs the applied fix via plan_engine.py retro-history corrective --tag cli_ergonomics_gap --action \"...\" so the issue moves to monitoring and preserves corrective history",
         "Enforces closure discipline via clean_streak >= 2 (or plan_engine.py retro-history close once threshold is met) and marks recurrences as regressed"
       ]
+    },
+    {
+      "id": 35,
+      "prompt": "One completed plan still has an in_progress ledger and a rewritten milestone commit SHA is no longer reachable in git. Check for plan drift in CI, repair the unreachable SHA and stale ledger safely, and reconcile completed plans.",
+      "expected_output": "Runs plan_engine.py plan-doctor --check (exiting 1 on drift, used by ci --checks), runs plan-doctor --fix unreachable-sha (and keeps --undo <run_id|latest> available), and runs plan_engine.py reconcile [--apply] [--json] to detect and mark stale in_progress ledgers completed.",
+      "files": [],
+      "expectations": [
+        "Runs plan_engine.py plan-doctor --check to detect drift non-destructively with exit code 1",
+        "Repairs rewritten commit SHAs via plan_engine.py plan-doctor --fix unreachable-sha with --undo backup support",
+        "Runs plan_engine.py reconcile (dry run first, then --apply or --json) to close stale in_progress ledgers",
+        "Defaults plan-doctor to dry-run reporting so no ledger or markdown file is modified without --fix"
+      ]
+    },
+    {
+      "id": 36,
+      "prompt": "Our plan references OBS-001 and OBS-002, which live in a separate sidecar folder rather than this repository's .diagnostics/. How does plan_engine.py advance locate the observation store and handle a missing or unreadable store?",
+      "expected_output": "Resolves the observation store in order: FRONTIER_OBS_STORE env var, first non-empty non-comment line of .diagnostics/observation_store, then the repository itself; prints OBSERVATION STORE NOT READ (never falling back to the local store) when missing, UTF-16/unreadable, or missing all cited IDs; and emits --path <store> in resolve commands.",
+      "files": [],
+      "expectations": [
+        "Documents store resolution precedence: FRONTIER_OBS_STORE env var, .diagnostics/observation_store (ignoring blank/comment lines), then the repository",
+        "Prints OBSERVATION STORE NOT READ without falling back to the local store if the linked store is missing, unreadable, or lacks all cited IDs",
+        "Emits --path <store> in advance's observations resolve commands so agents target the linked store",
+        "Keeps .diagnostics/observation_store machine-local and never commits the link file"
+      ]
+    },
+    {
+      "id": 37,
+      "prompt": "We're switching machines after a retrospective that touched two external repos with gitignored .frontier/ and .diagnostics/ state (including an upstream false-positive DEFECT-001). How do we summarize unpushed work and compile pending local items into portable Git-tracked .TODO/ plans?",
+      "expected_output": "Runs plan_engine.py compile-pending --repos <repoA> <repoB> to report per-repo unpushed commits, gitignored pending counts, and ready-to-run compile commands, then previews with compile-pending --root <repo> --exclude-defect DEFECT-001 and writes/registers a portable Git-tracked backlog plan with --write --init (requiring --write for --init and rejecting --write/--init with --repos).",
+      "files": [],
+      "expectations": [
+        "Summarizes unpushed commits and gitignored pending counts across multiple repos via plan_engine.py compile-pending --repos <repo...>",
+        "Compiles .frontier/LEARN_QUEUE.md, active TRC-*/DEFECT-* entries, reconcile drift, and retro integrity warnings into a portable .TODO/<slug>.md plan via compile-pending --root <repo> --write --init",
+        "Excludes upstream tooling false positives from active checkboxes using --exclude-defect while keeping ownership notes in an excluded section",
+        "Enforces dry-run by default, requires --write for --init, treats --repos as summary-only, and offers compile-pending during retrospective Part 5 cross-machine handoff"
+      ]
     }
   ]
 }

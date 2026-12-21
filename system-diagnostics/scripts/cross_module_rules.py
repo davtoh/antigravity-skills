@@ -13,53 +13,18 @@ from typing import Any
 
 try:
     from ast_guard_rules import check_ast_guard_rules
+    from clock_domain_rules import check_mixed_clock_domains  # noqa: F401
     from signature_drift_rules import (
         check_callable_signature_drift,
         check_method_kwarg_mismatch,
     )
 except ImportError:
     from .ast_guard_rules import check_ast_guard_rules  # type: ignore[no-redef]
+    from .clock_domain_rules import check_mixed_clock_domains  # type: ignore[no-redef]  # noqa: F401
     from .signature_drift_rules import (  # type: ignore[no-redef]
         check_callable_signature_drift,
         check_method_kwarg_mismatch,
     )
-
-
-def check_mixed_clock_domains(
-    rel_path: str,
-    time_calls: list[tuple[int, str]],
-    monotonic_calls: list[tuple[int, str]],
-    add_fn: Any,
-    timing_re: Any,
-) -> None:
-    """Flag mixed time.time() and time.monotonic() usage in the same scope or timing module."""
-    if not (time_calls and monotonic_calls):
-        return
-    by_scope_m = {s: ln for ln, s in monotonic_calls}
-    time_calls = [(ln, s) for ln, s in time_calls if s in by_scope_m or not any(k in s.lower() for k in ("wall", "epoch"))]
-    if not time_calls:
-        return
-    by_scope_t = {s: ln for ln, s in time_calls}
-    shared = sorted(set(by_scope_t) & set(by_scope_m))
-    if shared:
-        for sc in shared:
-            add_fn(
-                "MIXED_CLOCK_DOMAIN", "BAD_LOGIC", "HIGH", "architectural",
-                min(by_scope_t[sc], by_scope_m[sc]), sc or rel_path,
-                f"Mixed clock domains in '{sc or rel_path}': time.time() (L{by_scope_t[sc]}) and time.monotonic() (L{by_scope_m[sc]}).",
-                "Unify elapsed/deadline timing on time.monotonic() and reserve time.time() for wall-clock/epoch timestamps.",
-                f"clock:{sc}",
-            )
-    elif timing_re.search(rel_path):
-        t_ln, _ = time_calls[0]
-        m_ln, _ = monotonic_calls[0]
-        add_fn(
-            "MIXED_CLOCK_DOMAIN", "BAD_LOGIC", "HIGH", "architectural",
-            min(t_ln, m_ln), rel_path,
-            f"Timing/worker module mixes time.time() (L{t_ln}) and time.monotonic() (L{m_ln}).",
-            "Unify elapsed/deadline timing on time.monotonic() and reserve time.time() for wall-clock/epoch timestamps.",
-            f"clock:{rel_path}",
-        )
 
 
 _EXTERNAL_DYNAMIC_BASES = frozenset({"BaseModel", "Structure", "Union", "list", "dict", "set", "SimpleNamespace"})

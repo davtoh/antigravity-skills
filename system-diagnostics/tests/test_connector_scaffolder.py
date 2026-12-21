@@ -2,6 +2,8 @@
 """Scaffolder tests: bootstrap parity (Claude layout), flag wiring, CLI validation."""
 
 import argparse
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -26,7 +28,7 @@ class TestScaffolder(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_without_flag_has_no_observation_code(self):
-        for fw in ("fastapi", "flask", "generic"):
+        for fw in ("fastapi", "flask", "django", "generic"):
             text = connector_scaffolder.scaffold_connector(self.root, fw).read_text(encoding="utf-8")
             self.assertNotIn("register_observation_routes", text)
             self.assertIn("SYSTEM_DIAGNOSTICS_DIR", text)
@@ -34,11 +36,37 @@ class TestScaffolder(unittest.TestCase):
             compile(text, "bridge.py", "exec")
 
     def test_with_flag_adds_routes_for_every_framework(self):
-        for fw in ("fastapi", "flask", "generic"):
+        for fw in ("fastapi", "flask", "django", "generic"):
             text = connector_scaffolder.scaffold_connector(self.root, fw, with_observations=True).read_text(encoding="utf-8")
             self.assertIn("def register_observation_routes", text)
             self.assertIn("handle_diagnostics_request", text)
             compile(text, "bridge.py", "exec")
+
+    def test_django_scaffold_includes_csrf_exempt_and_setup_instructions(self):
+        buf = io.StringIO()
+        args = argparse.Namespace(path=str(self.root), framework="django", dest="core", with_observations=True)
+        with contextlib.redirect_stdout(buf):
+            rc = connector_scaffolder.cmd_traces_scaffold(args)
+        self.assertEqual(rc, 0)
+        bridge = (self.root / "core" / "diagnostic_bridge.py").read_text(encoding="utf-8")
+        compile(bridge, "diagnostic_bridge.py", "exec")
+        self.assertIn("@csrf_exempt", bridge)
+        self.assertIn("def django_diagnostics_view", bridge)
+        self.assertIn("def get_diagnostics_urlpatterns", bridge)
+        self.assertIn("def wrap_wsgi_application", bridge)
+        out = buf.getvalue()
+        self.assertIn("urls.py", out)
+        self.assertIn("APPEND_SLASH", out)
+        self.assertIn(".gitignore", out)
+        self.assertIn(".diagnostics/", out)
+
+    def test_trace_cli_accepts_django_scaffold_choice(self):
+        parser = argparse.ArgumentParser()
+        sub = parser.add_subparsers()
+        trace_cli.register_parser(sub)
+        parsed = parser.parse_args(["traces", "--scaffold", "django", "--with-observations"])
+        self.assertEqual(parsed.scaffold, "django")
+        self.assertTrue(parsed.with_observations)
 
     def test_claude_layout_finds_engine_from_another_cwd(self):
         skills = self.root / ".claude" / "skills"

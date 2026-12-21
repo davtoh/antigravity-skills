@@ -26,7 +26,7 @@ RETRO = [{"milestone_index": 1, "timestamp": "2026-01-01T00:00:00+00:00", "cid":
           "learn_candidates": ["lesson", "pending:abc", "/Users/me/x"], "tool_gaps": [], "skill_learn_candidates": []}]
 
 
-class LedgerExportTests(unittest.TestCase):
+class _LedgerExportBase(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -36,6 +36,8 @@ class LedgerExportTests(unittest.TestCase):
         (pdir / "retrospectives.json").write_text(json.dumps(RETRO), encoding="utf-8")
         self.out = self.root / ".TODO" / "ledger" / "p.json"
 
+
+class LedgerExportTests(_LedgerExportBase):
     def test_export_strips_volatile_fields(self) -> None:
         self.assertTrue(le.export_plan(self.root, "p"))
         text = self.out.read_text(encoding="utf-8")
@@ -87,6 +89,8 @@ class LedgerExportTests(unittest.TestCase):
         got = le.build_plan_doc(self.root, "p")["retrospectives"]["p#1"]
         self.assertEqual((got["learn_candidates"], got["retries"]), (["a", "b"], 0))
 
+
+class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
     def test_deterministic_and_noop_when_unchanged(self) -> None:
         le.export_plan(self.root, "p")
         first = self.out.read_bytes()
@@ -141,6 +145,27 @@ class LedgerExportTests(unittest.TestCase):
         rc = plan_engine.main(["init", ".TODO/b.md", "--backlog", "--verify", "python -m unittest"], root=self.root)
         self.assertEqual(rc, 0)
         self.assertFalse((self.root / ".TODO" / "ledger" / "b.json").exists())
+
+    def test_plan_doctor_fix_undo_and_reconcile_apply_refresh_ledger(self) -> None:
+        from types import SimpleNamespace
+        from unittest import mock
+        import plan_cli_helpers  # noqa: E402
+        import plan_engine  # noqa: E402
+        (self.root / ".TODO").mkdir(exist_ok=True)
+        (self.root / ".TODO" / "p.md").write_text("# P\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
+        with mock.patch.object(le, "refresh_all") as mock_refresh, contextlib.redirect_stdout(io.StringIO()):
+            plan_engine.main(["plan-doctor"], root=self.root)
+            plan_engine.main(["plan-doctor", "--check", "header-sync"], root=self.root)
+            plan_engine.main(["reconcile"], root=self.root)
+            mock_refresh.assert_not_called()
+            self.assertEqual(plan_engine.main(["plan-doctor", "--fix", "header-sync"], root=self.root), 0)
+            mock_refresh.assert_called_once_with(self.root)
+            mock_refresh.reset_mock()
+            plan_cli_helpers.export_after_command(self.root, SimpleNamespace(subcommand="plan-doctor", undo="latest", fix=None, check=None))
+            mock_refresh.assert_called_once_with(self.root)
+            mock_refresh.reset_mock()
+            self.assertEqual(plan_engine.main(["reconcile", "--apply"], root=self.root), 0)
+            mock_refresh.assert_called_once_with(self.root)
 
 
 if __name__ == "__main__":

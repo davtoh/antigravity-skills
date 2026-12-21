@@ -86,7 +86,7 @@ class TestAdvanceObservationGate(_ObsGateCase):
         self.assertNotIn("OBSERVATION STORE", self._advance("clean_obs_plan", 1))
 
 
-class TestLinkedObservationStore(_ObsGateCase):
+class _LinkedStoreBase(_ObsGateCase):
     """The store comes from FRONTIER_OBS_STORE, then `.diagnostics/observation_store`, then the repository."""
 
     def setUp(self):
@@ -108,6 +108,8 @@ class TestLinkedObservationStore(_ObsGateCase):
     def _resolve_line(self, out: str) -> list[str]:
         return shlex.split(next(line for line in out.splitlines() if "observations resolve --id" in line))
 
+
+class TestLinkedObservationStore(_LinkedStoreBase):
     def test_linked_file_is_read_and_the_banner_names_that_store(self):
         self._write_catalog({"OBS-001": "resolved"})
         store = self._store("sidecar", {"OBS-001": "open"})
@@ -147,6 +149,8 @@ class TestLinkedObservationStore(_ObsGateCase):
         self.assertIn("OBS-001, OBS-003", out)
         self.assertNotIn("OBSERVATION WARNING", out)
 
+
+class TestLinkedStoreErrors(_LinkedStoreBase):
     def test_unreadable_catalog_or_link_is_reported(self):
         store = self._store("broken", {})
         for content in ("{not json", "[]", "{}", '{"observations": 3}'):
@@ -176,6 +180,23 @@ class TestLinkedObservationStore(_ObsGateCase):
         for script in words[1:3]:
             self.assertTrue((self.root / script).is_file(), script)
         self.assertEqual(Path(words[2]).name, "diagnose.py")
+
+
+class TestStoreLinkComments(unittest.TestCase):
+    def test_first_non_empty_non_comment_line_wins(self):
+        import plan_observations
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "ext_store"
+            target.mkdir()
+            link = root / ".diagnostics" / "observation_store"
+            link.parent.mkdir(parents=True)
+            link.write_text("\n# comment line\n   \n  ext_store  \n# ignored tail\n", encoding="utf-8-sig")
+            with mock.patch.dict(os.environ, {"FRONTIER_OBS_STORE": ""}):
+                store, source = plan_observations.resolve_store(root)
+            self.assertEqual(store, target.resolve())
+            self.assertEqual(source, ".diagnostics/observation_store")
 
 
 if __name__ == "__main__":

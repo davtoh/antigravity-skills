@@ -99,7 +99,7 @@ def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
     if has_el or rec["elements"]:
         observation_fields.sync_primary_element(rec)
     rec["related_ids"] = observation_fields.normalize_related_ids(rec.get("related_ids"))
-    observation_fields.hydrate_traces(rec, MAX_TIMELINE)
+    observation_fields.hydrate_record_extras(rec, MAX_TIMELINE)
     rec.setdefault("schema", 1)
     rec.setdefault("ts", _now())
     return rec
@@ -182,7 +182,7 @@ def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
         "traces": rec.get("traces", []), "timeline": rec["timeline"], "correlated_traces": [], "root_cause": "", "missed_by": [],
         "proposed_guard": "", "resolution": "", "linked_plan": "", "linked_commit": "",
         **{k: str(rec.get(k) or "") for k in observation_fields.PROVENANCE_FIELDS},
-        "source_url": rec.get("source_url", ""), "history": [],
+        "source_url": rec.get("source_url", ""), "history": [], **({"perf_snapshot": rec["perf_snapshot"]} if rec.get("perf_snapshot") else {}),
     })
 
 
@@ -281,21 +281,30 @@ def patch_observation(workspace: Path, id_or_fp: str, updates: dict[str, Any]) -
     if entry is None:
         raise KeyError(id_or_fp)
     old_status, before = entry["status"], observation_revisions.snapshot(entry)
+    before_msg = str(entry.get("message") or "")
+    undone = False
     if "status" in clean and clean["status"] != old_status:
         new_status = clean["status"]
         if new_status not in TRANSITIONS:
             raise ValueError(f"unknown status {new_status!r}")
         if new_status not in TRANSITIONS[old_status]:
-            raise ValueError(f"illegal transition {old_status} -> {new_status}")
+            if observation_fields.can_undo_transition(entry, old_status, new_status, clean):
+                undone = True
+            else:
+                raise ValueError(f"illegal transition {old_status} -> {new_status}")
         entry["status"] = new_status
+    elif "undo_reopen" in clean:
+        observation_fields.can_undo_transition(entry, old_status, old_status, clean)
     observation_fields.apply_patch_fields(entry, clean, KINDS, MAX_MESSAGE, MAX_TIMELINE)
+    now = _now()
+    observation_fields.apply_followup_patch(entry, clean, old_status, before_msg, MAX_MESSAGE, now)
     observation_revisions.note_edit(entry, before)
     entry["fingerprint"] = make_fingerprint(entry["kind"], entry.get("page_path", ""), _target(entry), entry["message"])
-    now = _now()
     if entry["status"] == "confirmed" and old_status != "confirmed" and not clean.get("confirmed_at"):
         entry["confirmed_at"] = now
     entry["updated_at"] = now
-    entry.setdefault("history", []).append({"ts": now, "from": old_status, "to": entry["status"], "note": "edited"})
+    note = "undo_reopen" if undone else ("followup" if ("followup" in clean or "add_followup" in clean) else "edited")
+    entry.setdefault("history", []).append({"ts": now, "from": old_status, "to": entry["status"], "note": note})
     save_catalog(workspace, catalog)
     return entry
 

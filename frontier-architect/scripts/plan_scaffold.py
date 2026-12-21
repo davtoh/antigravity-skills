@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
 """Markdown formatter and LEARNING_SCAFFOLD.md writer for Frontier Architect plan digests."""
 
+import re
 from pathlib import Path
 from typing import Any
 
+from plan_proposals import (  # noqa: F401
+    _STOP_WORDS,
+    _is_already_codified,
+    _sig_tokens,
+    _triage_candidates,
+    dedupe_near_identical,
+    triage_plan_candidates,
+)
 from plan_state import get_frontier_dir
 from plan_transcript_promote import _append_unique, json_snap, promote_transcript_findings  # noqa: F401
 
@@ -26,7 +35,7 @@ def _build_health_alerts(d: dict[str, Any]) -> list[str]:
 _DIGEST_SECTIONS = (
     ("What Went Well", "went_well"), ("What Went Wrong (and a better approach)", "went_wrong"),
     ("Unresolved /learn candidates", "learn_candidates"), ("Skill & Tooling /learn candidates", "skill_learn_candidates"),
-    ("Tooling & Script Gaps", "tool_gaps"),
+    ("Tooling & Script Gaps", "tool_gaps"), ("Unadopted Proposals", "proposals"),
 )
 
 
@@ -96,6 +105,47 @@ def _cap_section(title: str, items: list[str], limit: int = 12) -> list[str]:
     return ["", f"## {title}"] + shown
 
 
+_QUEUE_ORDER = {"in_progress": 0, "not_started": 1, "unknown": 2, "completed": 3}
+_RESOLVED_ITEM_RE = re.compile(
+    r"^(?:\[x\]|\[(?:resolved|completed|done|fixed|dismissed)\]|~~.+~~)|"
+    r"\((?:resolved|completed|done|fixed)\)\s*$",
+    re.I,
+)
+_TRACKED_ID_RE = re.compile(r"\b(?:TRC|OBS)-[A-Za-z0-9-]+\b", re.I)
+
+
+def _resolved_diag_ids(root: Path) -> set[str]:
+    """Collect lowercased TRC-*/OBS-* IDs marked resolved/dismissed/closed in local catalogs."""
+    from plan_state import load_json
+    closed: set[str] = set()
+    for fname, key in (("trace_catalog.json", "issues"), ("observations.json", "observations")):
+        path = root / ".diagnostics" / fname
+        for entry in (load_json(path, {}).get(key) or []) if path.is_file() else ():
+            if isinstance(entry, dict) and str(entry.get("status") or "").lower() in ("resolved", "dismissed", "closed"):
+                if eid := str(entry.get("id") or "").strip().lower():
+                    closed.add(eid)
+    return closed
+
+
+def _prune_resolved_items(root: Path, items: list[str], resolved_ids: set[str] | None = None) -> list[str]:
+    """Drop items marked resolved/completed/done/fixed or referencing a closed TRC/OBS ID."""
+    closed = _resolved_diag_ids(root) if resolved_ids is None else resolved_ids
+    return [
+        item for item in items
+        if (text := str(item or "").strip()) and not _RESOLVED_ITEM_RE.search(text)
+        and not (closed and any(m.group(0).lower() in closed for m in _TRACKED_ID_RE.finditer(text)))
+    ]
+
+
+def _prune_digest_lists(root: Path, digest: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of ``digest`` with resolved/completed items dropped from all queue lists."""
+    closed = _resolved_diag_ids(root)
+    return {**digest, **{
+        k: _prune_resolved_items(root, list(digest.get(k) or []), closed)
+        for k in ("learn_candidates", "skill_learn_candidates", "tool_gaps", "proposals", "escalations")
+    }}
+
+
 def format_workspace_digest(d: dict[str, Any]) -> str:
     """Render a compact multi-plan workspace digest & LEARN_QUEUE.md (< 80 lines)."""
     lines = [
@@ -103,56 +153,17 @@ def format_workspace_digest(d: dict[str, Any]) -> str:
         "| Plan | Status | Milestones | Retro | Issues |",
         "|---|---:|---:|---:|---:|",
     ]
-    for p in sorted(d["plans"], key=lambda x: 0 if x["status"] != "completed" else 1)[:15]:
+    for p in sorted(d["plans"], key=lambda x: _QUEUE_ORDER.get(x["status"], 2))[:15]:
         lines.append(f"| {p['slug']} | {p['status']} | {p['done']}/{p['total']} | {p['retro_entries']} | {p['integrity_issues']} |")
     lines += _cap_section("Unresolved Project /learn Candidates", d.get("learn_candidates", []), 12)
     lines += _cap_section("Skill & Tooling /learn Candidates", d.get("skill_learn_candidates", []), 10)
     lines += _cap_section("Tooling & Script Gaps", d.get("tool_gaps", []), 10)
+    if d.get("proposals"):
+        lines += _cap_section("Unadopted Proposals", d["proposals"], 8)
     lines += _cap_section("Escalated Root Causes (/app-debugger)", d.get("escalations", []), 8)
     lines += _cap_section("SPIKE Portfolio", d.get("spikes", []), 6)
     lines += ["", "Next: Invoke `/learn` with user choice to promote queue items, or inspect `.frontier/plans/<slug>/LEARNING_SCAFFOLD.md`."]
     return "\n".join(lines[:78])
-
-
-def _is_already_codified(raw: str, doc_lines: list[set[str]]) -> bool:
-    """Return True if a candidate's identifiers or signal words already appear in a doc line."""
-    import re
-    ids = {t.lower() for t in re.findall(r"`([A-Za-z_][A-Za-z0-9_]{3,})(?:\(\))?`", raw)}
-    ids |= {t.lower() for t in re.findall(r"\b([A-Za-z][a-z]+[A-Z][A-Za-z0-9]*|[a-z]+_[a-z0-9_]{3,})\b", raw)}
-    stop = {"with", "from", "that", "this", "when", "into", "only", "must", "never", "always", "before", "after", "instead", "rather", "than", "also", "keep", "stay", "under", "files"}
-    sig = {t for t in re.findall(r"[a-z_][a-z0-9_]{3,}", raw.lower()) if t not in stop}
-    return (len(ids) >= 2 and any(len(ids & lt) >= 2 for lt in doc_lines)) or (
-        len(sig) >= 4 and any(len(sig & lt) * 5 >= len(sig) * 3 for lt in doc_lines)
-    )
-
-
-def _triage_candidates(items: list[str], doc_paths: list[Path]) -> list[str]:
-    """Deduplicate near-identical /learn candidates and filter out items already codified on a line of AGENTS.md/SKILL.md."""
-    import re
-    doc_lines = [
-        set(re.findall(r"[a-z_][a-z0-9_]{3,}", ln.lower()))
-        for p in doc_paths if p.is_file()
-        for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()
-    ]
-    seen_norm: set[str] = set()
-    kept: list[str] = []
-    for raw in items:
-        norm = re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
-        if not norm or norm in seen_norm:
-            continue
-        seen_norm.add(norm)
-        if not _is_already_codified(raw, doc_lines):
-            kept.append(raw)
-    return kept
-
-
-def triage_plan_candidates(root: Path, learns: list[str], skill_learns: list[str]) -> tuple[list[str], list[str]]:
-    """Filter per-plan /learn candidates against AGENTS.md/.agents/rules/SKILL.md and drop noisy repeated-read warnings."""
-    skill_md = Path(__file__).resolve().parents[1] / "SKILL.md"
-    rules_dir = root / ".agents" / "rules"
-    proj_docs = [root / "AGENTS.md", *(sorted(rules_dir.glob("*.md")) if rules_dir.is_dir() else ())]
-    cleaned_skill = [x for x in skill_learns if not x.startswith("Transcript audit: repeated file reads")]
-    return _triage_candidates(learns, proj_docs), _triage_candidates(cleaned_skill, [skill_md])
 
 
 def record_followup_cid(root: Path, slug: str, cid: str | None, brain_dir: str | None = None) -> bool:
@@ -278,13 +289,15 @@ def _build_workspace_digest_core(root: Path, brain_dir: str | None, backfill: bo
         if not item.startswith("Transcript audit: repeated file reads") and "parallel same-file edit(s)" not in item
     ]
     gaps = [item for d in queued for item in d["tool_gaps"]]
+    proposals = [item for d in queued for item in d.get("proposals", [])]
     escs = [item for d in queued for item in d["escalations"]]
     merge_debug_retro_items(root, learns, skill_learns, escs)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
-    return {
+    return _prune_digest_lists(root, {
         "plans": plans, "learn_candidates": learns, "skill_learn_candidates": skill_learns,
-        "tool_gaps": list(dict.fromkeys(gaps)), "escalations": list(dict.fromkeys(escs)),
-    }
+        "tool_gaps": dedupe_near_identical(gaps), "proposals": dedupe_near_identical(proposals),
+        "escalations": dedupe_near_identical(escs),
+    })
 
 
 def refresh_stale_retro_entry(
@@ -318,6 +331,6 @@ def write_workspace_scaffold(root: Path, digest: dict[str, Any]) -> str:
     """Persist ``.frontier/LEARN_QUEUE.md`` and return its workspace-relative POSIX path."""
     queue_p = get_frontier_dir(root) / "LEARN_QUEUE.md"
     from plan_learn_fold import folded_queue_lines
-    body = format_workspace_digest(digest) + "\n".join([""] + folded_queue_lines(root))
+    body = format_workspace_digest(_prune_digest_lists(root, digest)) + "\n".join([""] + folded_queue_lines(root))
     queue_p.write_bytes((body + "\n").encode("utf-8"))
     return queue_p.relative_to(root).as_posix()

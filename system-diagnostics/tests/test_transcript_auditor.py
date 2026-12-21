@@ -171,14 +171,25 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         _write(self.brain, "grep-1", [
             _planner(("run_command", {"CommandLine": 'git grep -n "missing_sym" src/'})),
             {"type": "GENERIC", "content": "Command exited with code 1.\nNo output from the command.\n", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": 'git -C repo grep -n "missing_sym" src/'})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\nCommand output:\n", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": 'git grep -n --bad-flag src/'})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\nerror: unknown switch `bad-flag'\n", "status": "DONE"},
             _planner(("run_command", {"CommandLine": 'git grep -n "[" src/'})),
             {"type": "GENERIC", "content": "Command exited with code 2.\nfatal: bad pattern\n", "status": "DONE"},
             _planner(("run_command", {"CommandLine": "pytest tests/"})),
             {"type": "GENERIC", "content": "Command exited with code 1.\n1 failed\n", "status": "DONE"},
         ])
         row = ta.audit_conversation(self.brain, "grep-1")
-        self.assertEqual(row["failures"], {"cmd_fail": 2})
-        self.assertEqual(row["total_failures"], 2)
+        self.assertEqual(row["failures"], {"cmd_fail": 3})
+        self.assertEqual(row["total_failures"], 3)
+
+        import transcript_claude as tc
+        self.assertIsNone(tc._result_failure("run_command", 'git grep -n "missing"', "Exit code 1", True))
+        self.assertEqual(
+            tc._result_failure("run_command", 'git grep -n --bad', "Exit code 1\nerror: unknown switch", True),
+            "cmd_fail",
+        )
 
     def test_parallel_call_target_attribution_and_audit_catch_exclusion(self) -> None:
         _write(self.brain, "fifo-1", [
@@ -497,6 +508,21 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertEqual(row["audit_catches"], 2)
         self.assertEqual(row["total_failures"], 1)
 
+    def test_truncated_background_diagnose_tests_and_audit_are_audit_catch(self) -> None:
+        _write(self.brain, "diag-trunc", [
+            _planner(("run_command", {"CommandLine": "sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests tests/test_core.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-trunc/task-1", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nsender=diag-trunc/task-1\nThe tool's output was truncated due to being too long.\nCommand exited with code 1.\nTraceback (most recent call last):\nAssertionError: mismatch\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py audit --path src/mod.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-trunc/task-2", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nsender=diag-trunc/task-2\nThe tool's output was truncated due to being too long.\nCommand exited with code 1.\nTraceback (most recent call last):\nline check failed\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests tests/missing.py"})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\nModuleNotFoundError: No module named 'tests.missing'\n", "status": "DONE"},
+        ])
+        row = ta.audit_conversation(self.brain, "diag-trunc")
+        self.assertEqual(row["audit_catches"], 2)
+        self.assertEqual(row["total_failures"], 1)
+
     def test_awaiting_user_answer_and_last_tool_tracking(self) -> None:
         _write(self.brain, "paused-ask", [
             _planner(("read_file", {"Path": "a.py"})),
@@ -599,6 +625,25 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         md = ta.format_markdown([row_pre, row_code])
         self.assertNotIn("FLAG preplan-", md)
         self.assertIn("FLAG code-no-: 1 file edit/write call(s) without commit-hint block", md)
+
+    def test_positional_cids_merge_with_flag_cids(self) -> None:
+        import contextlib
+        import io
+        _write(self.brain, "pos-1111-aaaa", [_planner()])
+        _write(self.brain, "flag-2222-bbbb", [_planner()])
+        parser = argparse.ArgumentParser()
+        ta.register_parser(parser.add_subparsers(dest="cmd"))
+        ns_pos = parser.parse_args(["transcript-audit", "pos-1111", "flag-2222", "--brain-dir", str(self.brain), "--json"])
+        out_pos = io.StringIO()
+        with contextlib.redirect_stdout(out_pos):
+            self.assertEqual(ta.cmd_transcript_audit(ns_pos), 0)
+        self.assertEqual([r["cid"] for r in json.loads(out_pos.getvalue())], ["pos-1111-aaaa", "flag-2222-bbbb"])
+
+        ns_both = parser.parse_args(["transcript-audit", "pos-1111", "--cids", "flag-2222", "--brain-dir", str(self.brain), "--json"])
+        out_both = io.StringIO()
+        with contextlib.redirect_stdout(out_both):
+            self.assertEqual(ta.cmd_transcript_audit(ns_both), 0)
+        self.assertEqual([r["cid"] for r in json.loads(out_both.getvalue())], ["pos-1111-aaaa", "flag-2222-bbbb"])
 
 
 if __name__ == "__main__":

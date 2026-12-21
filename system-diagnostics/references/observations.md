@@ -6,6 +6,23 @@ Observations are what a human sees while testing an app (picked elements, record
 
 Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir>` is the `system-diagnostics` folder.
 
+## Installing in a New App
+
+Use `observations install` to auto-detect the framework (`django`, `fastapi`, `flask`, or `generic` fallback), check `.gitignore` for `.diagnostics/`, preview exact mount instructions, and scaffold `diagnostic_bridge.py`:
+
+```bash
+# 1. Dry-run preview (auto-detects framework, writes no files)
+python "<skill_dir>/scripts/diagnose.py" observations install --path .
+
+# 2. Generate <dest>/diagnostic_bridge.py with observation routes enabled
+python "<skill_dir>/scripts/diagnose.py" observations install --path . --write
+
+# 3. Verify the running connector against Wire Contract v1 (stores nothing)
+FRONTIER_DEBUG_OBSERVATIONS=1 python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url http://127.0.0.1:8000
+```
+
+Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write`, `--force`, `--url <url>`, `--json`. It never overwrites an existing `diagnostic_bridge.py` without `--force` and never mutates `.gitignore` silently. Framework mount snippets (including Django `urls.py` catch-all/Wagtail ordering, `@csrf_exempt`, and `APPEND_SLASH`) are in [`observation-connector-contract.md`](./observation-connector-contract.md#tier-a-python-apps-uses-the-skill).
+
 ## Workflow
 
 1. **Enable** (app owner, local dev only): start the app with `FRONTIER_DEBUG_OBSERVATIONS=1`; the HUD loads when `window.__FRONTIER_DEBUG__ === true`.
@@ -14,8 +31,9 @@ Run every command as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skil
 4. **Triage**: `observations triage --id <ID> --root-cause "..." [--missed-by tests,surface,scan,audit,ui,probes,trace,other] [--guard "..."] [--plan <slug>]`. Status moves `open -> triaged -> in_progress`.
 5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
 6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in the observation store (this repository's, or the linked one: see [Link a store](#link-a-store)).
-7. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
-8. **Conformance** (app implementers): `observations verify-connector --url http://127.0.0.1:<port>` reports `PASS`/`FAIL`/`SKIP` per check and stores nothing.
+7. **Logged on another host**: OBS recorded on a different machine (e.g. the Windows host) are absent from this repo's git-ignored `.diagnostics/` store, so `observations resolve` cannot run locally. Track them as "resolve-on-host" in the plan's notes, never claim them resolved, and resolve them where they were logged after landing.
+8. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
+9. **Conformance** (app implementers): `observations verify-connector --url http://127.0.0.1:<port>` reports `PASS`/`FAIL`/`SKIP` per check and stores nothing.
 
 ## When pull cannot tell which side is newer
 
@@ -43,7 +61,7 @@ To combine two texts, answer `ours` and edit the observation.
 When the observations a plan cites are kept in another folder (for example a sidecar next to the app), tell `plan_engine.py advance` where. It uses the first of these that is set:
 
 1. the environment variable `FRONTIER_OBS_STORE`;
-2. the one-line file `.diagnostics/observation_store` in the repository that holds the plan;
+2. the first non-empty, non-comment (`#`) line of `.diagnostics/observation_store` in the repository that holds the plan;
 3. the repository itself.
 
 The value is the folder that **contains** `.diagnostics/`, absolute, relative to the repository, or starting with `~`:
@@ -106,7 +124,23 @@ Under Claude Code, `ask_question` is `AskUserQuestion` and `Model: 'flash'` rese
 - Opening an observation in the HUD dialog parks whatever was unsaved there; Save or Cancel brings it back. It survives a reload, except queued screenshots (the status line says how many were lost).
 - HUD contract v1: `MAX_MESSAGE=4000` characters per observation message and a `traces[]` array of timelines (`PATCH` `add_trace`, deduped by `recording_id`); see `observation-connector-contract.md`.
 
+## Performance Inspector (`hud_perf.js`, `attach-perf`, `diagnose.py perf`)
+
+1. **In-browser Perf Monitor (`hud_perf.js`)**: click **Perf** in the HUD bar (opt-in; zero `rAF`, observer, timer, or network wrapper overhead while off). While enabled it collects `rAF` FPS (`fps`, `fps_avg`, `fps_min`), Long Tasks (`PerformanceObserver('longtask')`), same-origin `fetch`/XHR p95 latency (excluding `/api/diagnostics/`), WebSocket message rate, and optional host `GET /api/diagnostics/perf` JSON via the **Server** button. Cards display attached `perf_snapshot` summary chips and show **Attach Perf** while the monitor is active; creating a new observation while active also attaches `perf_snapshot`.
+2. **CLI attach (`observations attach-perf`)**: attach a compact `perf_snapshot` JSON summary directly to any local observation:
+
+   ```bash
+   python "<skill_dir>/scripts/diagnose.py" observations attach-perf --id OBS-001 --perf-json '{"fps":42,"long_tasks":3,"fetch_p95_ms":180}'
+   python "<skill_dir>/scripts/diagnose.py" observations attach-perf --id OBS-001 --perf-file perf.json
+   ```
+
+   Payloads are redacted (`value`, `password`, `authorization`, `cookie` stripped) and capped at 8 KiB.
+3. **Stdlib empirical bottleneck recipe (`diagnose.py perf`)**:
+   - Thread-stack sampling (`sys._current_frames()`, grouped by thread + hot call chains):
+     `python "<skill_dir>/scripts/diagnose.py" perf sample-stacks --samples 20 --interval-ms 25 --max-frames 8 --top 10 --json`
+   - SQLite read-only table row counts and `EXPLAIN QUERY PLAN` full-table-scan detector (single `SELECT`/`WITH` queries only):
+     `python "<skill_dir>/scripts/diagnose.py" perf db-audit --db app.db --query "SELECT * FROM events WHERE user_id = 1" --json`
+
 ## Privacy
 
 Observations stay in `.diagnostics/` (gitignored) and never leave the machine. The server drops `value`, `password`, `authorization` and `cookie` fields and stores no request or response bodies. `pull` refuses non-loopback URLs unless `--allow-remote`, and then warns. Never enable the flag outside local development, and do not paste raw observation data into external services.
-7. **Logged on another host**: OBS recorded on a different machine (e.g. the Windows host) are absent from this repo's git-ignored `.diagnostics/` store, so `observations resolve` cannot run locally. Track them as "resolve-on-host" in the plan's notes, never claim them resolved, and resolve them where they were logged after landing.

@@ -1,0 +1,46 @@
+{
+  "retrospectives": {
+    "mini_ci_agnosticism_and_parity_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 91,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": []
+    },
+    "mini_ci_agnosticism_and_parity_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Keep mini_ci_detect.py and mini_ci.py under 350L soft ceiling and write JSON configs with LF bytes via write_bytes"
+      ],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Document --init, --root, requirements_files, editable_install, and multi-stack presets in SKILL.md and cli-cheatsheet.md in the same milestone"
+      ],
+      "steps": 96,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Implemented --init/--force scaffolder under 350L modularity budgets, 34/34 mini_ci tests and full 4-skill regression suite passed on first run"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "mini_ci_agnosticism_and_parity_plan"
+}

@@ -1,0 +1,29 @@
+{
+  "retrospectives": {
+    "mini_ci_engine_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Tighten function signatures upfront to stay under custom --max-lines 300 budgets on the first write."
+      ],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 65,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "All 13 unit tests, full system-diagnostics suite, dry-runs, targeted --tests run, and zero-defect scan passed cleanly."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "mini_ci_engine_plan"
+}

@@ -834,8 +834,14 @@ class TestPlanEngineCLI(unittest.TestCase):
         ])
         self.assertEqual(code_r, 0)
         retros = load_json(get_frontier_dir(self.root) / "plans" / "sample_plan" / "retrospectives.json")
-        self.assertEqual(retros[0]["steps"], 120)
-        self.assertEqual(retros[0]["token_efficiency_grade"], "C")
+        self.assertEqual((retros[0]["steps"], retros[0]["retries"]), (12, 0))
+        code_r2, _ = self._run_cli([
+            "retrospective", "sample_plan", "--milestone", "1", "--grade", "A",
+            "--cid", "cid-real-120", "--brain-dir", str(brain),
+        ])
+        self.assertEqual(code_r2, 0)
+        retros = load_json(get_frontier_dir(self.root) / "plans" / "sample_plan" / "retrospectives.json")
+        self.assertEqual((retros[-1]["steps"], retros[-1]["token_efficiency_grade"]), (120, "C"))
 
 
 if __name__ == "__main__":

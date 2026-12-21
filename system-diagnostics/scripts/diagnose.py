@@ -40,6 +40,7 @@ import expose_cli
 import commit_hint
 import regress_audit
 import leak_scan
+import perf_profiler
 import diagnose_cli
 import diagnose_probe
 from diagnose_probe import _print_probe_run_result  # noqa: F401
@@ -198,6 +199,15 @@ def cmd_audit(args: argparse.Namespace) -> int:
     targets = [Path(p).resolve() for p in raw_paths] if raw_paths else [Path.cwd()]
     py_bin = find_virtualenv_python(targets[0])
     overall_code = 0
+    if getattr(args, "json", False) and len(targets) > 1:
+        reports = []
+        for target_path in targets:
+            rc, rep, _line_cnt = static_auditor.run_audit_report(target_path, py_bin, args)
+            reports.append(rep)
+            overall_code = max(overall_code, rc)
+        status = "DEFECTS_FOUND" if any(r.get("status") == "DEFECTS_FOUND" for r in reports) else "PASS"
+        print(json.dumps({"status": status, "targets": reports}, indent=2))
+        return overall_code
     for target_path in targets:
         rc = static_auditor.cmd_audit(target_path, py_bin, args)
         overall_code = max(overall_code, rc)
@@ -241,7 +251,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose_cli.register_core_parsers(sub)
     for mod in (
         probe_runner, static_auditor, shadow_prober, changelog_manager,
-        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, audit_brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit, leak_scan,
+        trace_recorder, runtime_runner, skill_packager, arch_mapper, transcript_auditor, debug_retro, observation_cli, brief, audit_brief, mini_ci, expose_cli, commit_hint, runs_cli, regress_audit, leak_scan, perf_profiler,
     ):
         reg = getattr(mod, "register_parsers", None) or getattr(mod, "register_parser")
         reg(sub)
@@ -277,6 +287,7 @@ def _build_dispatch() -> dict:
         "runs": runs_cli.cmd_runs,
         "regress-audit": regress_audit.main,
         "leak-scan": leak_scan.cmd_leak_scan,
+        "perf": perf_profiler.cmd_perf,
     }
 
 

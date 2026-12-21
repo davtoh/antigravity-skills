@@ -184,21 +184,46 @@ H.drawerUi = {
     }
     return h;
   },
+  hasPriorResolution: function (it) {
+    return !!(it && (it.resolution || it.linked_commit || it.resolved_plan || it.linked_plan || it.resolved_milestone || it.base_commit || it.confirmed_at));
+  },
+  renderProvenance: function (it) {
+    var badges = [], plan = it && (it.resolved_plan || it.linked_plan);
+    if (plan) badges.push('<span class="fh-chip" data-da="prov-plan">plan: ' + H.htmlEsc(plan) + '</span>');
+    if (it && it.resolved_milestone) badges.push('<span class="fh-chip" data-da="prov-milestone">milestone: ' + H.htmlEsc(it.resolved_milestone) + '</span>');
+    if (it && it.linked_commit) badges.push('<span class="fh-chip" data-da="prov-commit">commit: ' + H.htmlEsc(it.linked_commit) + '</span>');
+    else if (it && it.base_commit) badges.push('<span class="fh-chip" data-da="prov-base-commit">base: ' + H.htmlEsc(it.base_commit) + '</span>');
+    return badges.length ? '<div class="fh-chips" data-da="provenance">' + badges.join('') + '</div>' : '';
+  },
+  renderFollowUps: function (it, open) {
+    var h = '', fups = (it && Array.isArray(it.followups)) ? it.followups : [], i, f, idEsc = H.htmlEsc(it.id);
+    var hasPrior = H.drawerUi.hasPriorResolution(it), isResolved = it.status === 'resolved' || it.status === 'confirmed';
+    if (it.original_message && (it.original_message !== it.message || fups.length || hasPrior)) h += '<div class="fh-muted" data-da="original-message"><strong>Original:</strong> ' + H.htmlEsc(it.original_message) + '</div>';
+    if (fups.length) {
+      h += '<div data-da="followups">' + fups.map(function (fu) {
+        f = fu || {};
+        return '<div class="fh-muted" data-da="followup-item">Follow-up' + (f.author ? ' (' + H.htmlEsc(f.author) + ')' : '') + ': ' + H.htmlEsc(f.note || '') + '</div>';
+      }).join('') + '</div>';
+    }
+    if (open && (hasPrior || isResolved)) {
+      h += '<textarea class="fh-input" data-da="followup-note" placeholder="Follow-up note (preserves original description)" style="min-height:42px;margin-top:4px"></textarea>' +
+        '<div class="fh-row" data-da="followup-actions">' + (isResolved
+          ? '<button type="button" class="fh-btn" data-da="reopen-followup" data-id="' + idEsc + '" title="Reopen while keeping the original description and attaching this follow-up">Reopen with Follow-Up</button>'
+          : '<button type="button" class="fh-btn" data-da="add-followup" data-id="' + idEsc + '" title="Append a structured follow-up note without overwriting the original description">Add Follow-Up</button>') + '</div>';
+    }
+    return h;
+  },
   renderResolution: function (it) {
     if (!it) return '';
+    var hasPrior = H.drawerUi.hasPriorResolution(it), prov = H.drawerUi.renderProvenance(it);
     if (it.status !== 'resolved' && it.status !== 'confirmed') {
-      if (!it.resolution && !it.linked_commit) return '';
-      return '<div class="fh-muted" data-da="prior-resolution">Previous resolution: ' + H.htmlEsc(it.resolution || '(none)') + (it.linked_commit ? ' [commit ' + H.htmlEsc(it.linked_commit) + ']' : '') + '</div>';
+      if (!hasPrior) return '';
+      return '<div class="fh-muted" data-da="prior-resolution">Previous resolution: ' + H.htmlEsc(it.resolution || '(none)') + (it.linked_commit ? ' [commit ' + H.htmlEsc(it.linked_commit) + ']' : '') + '</div>' + prov;
     }
-    var idEsc = H.htmlEsc(it.id), h = '', badges = [];
+    var idEsc = H.htmlEsc(it.id), h = '';
     if (it.resolution) h += '<div class="fh-muted" data-da="resolution-note">Resolution: ' + H.htmlEsc(it.resolution) + '</div>';
     if (it.confirmed_note) h += '<div class="fh-muted" data-da="confirmed-note">Confirmed: ' + H.htmlEsc(it.confirmed_note) + '</div>';
-    var plan = it.resolved_plan || it.linked_plan;
-    if (plan) badges.push('<span class="fh-chip" data-da="prov-plan">plan: ' + H.htmlEsc(plan) + '</span>');
-    if (it.resolved_milestone) badges.push('<span class="fh-chip" data-da="prov-milestone">milestone: ' + H.htmlEsc(it.resolved_milestone) + '</span>');
-    if (it.linked_commit) badges.push('<span class="fh-chip" data-da="prov-commit">commit: ' + H.htmlEsc(it.linked_commit) + '</span>');
-    else if (it.base_commit) badges.push('<span class="fh-chip" data-da="prov-base-commit">base: ' + H.htmlEsc(it.base_commit) + '</span>');
-    if (badges.length) h += '<div class="fh-chips" data-da="provenance">' + badges.join('') + '</div>';
+    h += prov;
     if (it.status === 'resolved') {
       h += '<div class="fh-row" data-da="resolve-actions">' +
         '<button type="button" class="fh-btn active" data-da="confirm" data-id="' + idEsc + '" title="Confirm that the fix works">Confirm</button>' +
@@ -217,12 +242,14 @@ H.drawerUi = {
     h += '<span class="fh-muted">' + (open ? '▲' : '▼') + '</span></div>';
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);
+    h += H.drawerUi.renderFollowUps(it, open);
     h += H.drawerUi.renderElements(it, open);
     h += H.drawerUi.renderShots(it, open);
     var advice = open && !closed && H.shotAdvice ? H.shotAdvice((it.screenshots || []).length) : '';
     if (advice) h += '<div class="fh-muted" data-da="shot-advice">' + H.htmlEsc(advice) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">New linked observation</button></div>';
     h += H.upShotsBox(it.id);
     h += H.drawerUi.renderTrace(it, open);
+    if (H.perfChipHtml) h += H.perfChipHtml(it);
     h += H.drawerUi.renderRelated(it, open, state.items);
     if (open) {
       h += '<select class="fh-select" data-da="kind">';
@@ -237,6 +264,7 @@ H.drawerUi = {
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '" title="Edit ' + idEsc + ' in the Debug Observation dialog">Open</button>';
       h += H.cardAttachMenu(it.id);
       h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '" title="Attach what you recorded with Record in the dialog">Attach Trace</button>';
+      if (H.perfAttachBtnHtml) h += H.perfAttachBtnHtml(idEsc);
       h += closed
         ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '" title="Put it back in the open list">Reopen</button>'
         : '<button type="button" class="fh-btn" data-da="dismiss" data-id="' + idEsc + '" title="Close without a fix: it stays stored and can be reopened">Dismiss</button>';

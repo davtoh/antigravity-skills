@@ -40,6 +40,8 @@ from plan_observations import find_unresolved_observations
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
 from plan_doctor import cmd_plan_doctor, register_plan_doctor_parser
+from plan_cli_retro import register_compile_pending_parser
+from plan_pending_compiler import cmd_compile_pending
 from plan_status import cmd_plan_status, register_plan_status_parser
 from retro_history import cmd_retro_history, register_retro_history_parser
 from spike_engine import cmd_spike, register_spike_parser
@@ -242,11 +244,9 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     from plan_telemetry import rollup_child_retrospective
     rollup_child_retrospective(root, ps, target_idx)
 
-    missing_prior_retro = None
     retros = load_json(fdir / "plans" / ps["slug"] / "retrospectives.json", [])
     logged = {r.get("milestone_index") for r in retros if isinstance(r, dict)}
-    if target_idx > 1 and (target_idx - 1) not in logged:
-        missing_prior_retro = target_idx - 1
+    missing_prior_retro = [i for i in range(1, target_idx) if i not in logged] or None
     if ps.get("status") == "completed" and target_idx not in logged and not ps.get("child_plans"):
         print(f"[plan_engine] Reminder: run `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri ...` before final handoff.")
 
@@ -255,7 +255,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     if ps["status"] == "completed":
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
     print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
-    commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=has_code_diff)
+    commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=True)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
 
@@ -294,9 +294,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver = sub.add_parser("verify", parents=[plan_parent], help="Run plan verification baseline")
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
     p_ver.add_argument("--milestone", type=int, default=None, help="Milestone to verify (default: the active one)")
-    p_ver.add_argument("--timeout", type=float, default=180.0, help="Max seconds before aborting hung verifier (default: 180; 0 disables)")
+    p_ver.add_argument("--timeout", type=float, default=None, help="Max seconds before aborting hung verifier (default: 180 or PLAN_VERIFY_TIMEOUT; 0 disables)")
     register_digest_parser(sub, plan_parent)
-    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser):
+    for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser, register_compile_pending_parser):
         register(sub, root_parent)
     return parser
 
@@ -320,7 +320,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     handlers = {
         "discover": cmd_discover, "init": cmd_init, "status": cmd_status, "next": cmd_next, "continue": cmd_next, "advance": cmd_advance,
         "retrospective": cmd_retrospective, "lookup": cmd_lookup, "verify": cmd_verify,
-        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor, "retro-history": cmd_retro_history, "spike": cmd_spike,
+        "digest": cmd_digest, "reconcile": cmd_reconcile, "plan-status": cmd_plan_status, "plan-doctor": cmd_plan_doctor, "retro-history": cmd_retro_history, "spike": cmd_spike, "compile-pending": cmd_compile_pending,
     }
     handler = handlers.get(cmd)
     if not handler:

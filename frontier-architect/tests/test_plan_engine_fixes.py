@@ -1,6 +1,8 @@
 """Unit tests for Frontier Architect plan_engine fixes (concurrency, tactical master gate, commit hint)."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
+import io
 from pathlib import Path
 import os
 import sys
@@ -36,9 +38,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertEqual(list(Path(tmp).glob("*.tmp")), [])
 
     def test_tactical_master_gate_vs_full_gate(self):
-        import io
-        from contextlib import redirect_stdout
-
         ps = {"slug": "demo_master_roadmap", "title": "Demo Master", "child_plans": {}}
         buf_small = io.StringIO()
         with redirect_stdout(buf_small):
@@ -63,9 +62,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertFalse(has_diff_audit)
 
     def test_tactical_master_gate_allows_concrete_4_file_slice(self):
-        import io
-        from contextlib import redirect_stdout
-
         ps = {"slug": "perf_master_roadmap", "title": "Perf Master", "child_plans": {}}
         tasks = [
             {"text": "**Files**:"},
@@ -82,9 +78,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertIn("Tactical Master Step", buf.getvalue())
 
     def test_retrospective_summary_includes_commit_reminder(self):
-        import io
-        from contextlib import redirect_stdout
-
         entry = {
             "milestone_index": 1,
             "token_efficiency_grade": "A",
@@ -118,6 +111,7 @@ class TestPlanEngineFixes(unittest.TestCase):
         parser = plan_engine.build_parser()
         v_args = parser.parse_args(["verify", "demo_plan", "--verify-cmd", "python -m unittest"])
         self.assertEqual(v_args.command, "python -m unittest")
+        self.assertIsNone(v_args.timeout)
         r_args = parser.parse_args(["retrospective", "demo_plan", "--summary", "Clean milestone"])
         self.assertEqual(r_args.notes, "Clean milestone")
         self.assertIsNone(r_args.went_well)
@@ -133,8 +127,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertEqual(a_notes_args.note, "Via notes")
 
     def test_advance_single_milestone_reminds_when_retrospective_missing(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -151,8 +143,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("Reminder: run `plan_engine.py retrospective single_m_plan --milestone 1", buf.getvalue())
 
     def test_retrospective_warns_when_tri_steps_or_retries_missing(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
         import plan_telemetry
 
@@ -174,10 +164,21 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("Warning: --tri omitted", out)
             self.assertIn("Warning: --steps/--retries unresolved", out)
 
-    def test_tactical_master_gate_counts_all_paths_per_line(self):
-        import io
-        from contextlib import redirect_stdout
+    def test_resolve_cid_telemetry_preserves_explicit_counts_and_infers_retries(self):
+        import argparse
+        import plan_telemetry
 
+        fake_row = {"cid": "full-cid-1234", "steps": 42, "total_failures": 7}
+        with patch("plan_digest.audit_single_cid", return_value=fake_row), \
+             patch("plan_sessions.current_session", return_value=("agy", "full-cid-1234")):
+            # Explicit --cid with explicit --steps/--retries preserves both
+            ns = argparse.Namespace(cid="full-cid", brain_dir=None)
+            self.assertEqual(plan_telemetry._resolve_cid_telemetry(ns, 10, 2), (10, 2, "full-cid-1234"))
+            # Explicit --steps alone infers missing --retries from running session
+            ns2 = argparse.Namespace(cid=None, brain_dir=None)
+            self.assertEqual(plan_telemetry._resolve_cid_telemetry(ns2, 10, None), (10, 7, "full-cid-1234"))
+
+    def test_tactical_master_gate_counts_all_paths_per_line(self):
         ps = {"slug": "demo_master_roadmap", "title": "Demo Master", "child_plans": {}}
         tasks = [
             {"text": "`pkg/a.py`, `pkg/b.py`, `pkg/c.py`"},
@@ -213,9 +214,6 @@ class TestPlanEngineFixes(unittest.TestCase):
         self.assertIsNone(assess_plan_scope(overloaded_two_m, master_ps, parent_arg=None))
 
     def test_h3_subheadings_inside_h2_milestone_parse_and_patch_without_checking_verifier_bullets(self):
-        import io
-        from contextlib import redirect_stdout
-        import plan_engine
         from plan_parser import parse_plan_markdown, patch_milestone_checkboxes
 
         md = (
@@ -249,8 +247,6 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("- [ ] **c.py**: task three", out_md)
 
     def test_retrospective_accepts_lesson_alias_and_zero_task_warns(self):
-        import io
-        from contextlib import redirect_stdout
         import plan_engine
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -270,6 +266,83 @@ class TestPlanEngineFixes(unittest.TestCase):
             self.assertIn("ZERO-TASK WARNING", out)
             self.assertIn("patched 0 checkboxes (0 parsed tasks)", out)
             self.assertIn("Keep it clean", out)
+
+    def test_advance_warns_unverified_even_on_clean_tree_and_checks_all_prior_retros(self):
+        import plan_engine
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p = root / ".TODO" / "three_m.md"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(
+                "# Three\n\n## Milestone 1: A\n- [ ] **a.py**: a\n\n"
+                "## Milestone 2: B\n- [ ] **b.py**: b\n\n"
+                "## Milestone 3: C\n- [ ] **c.py**: c\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(plan_engine.main(["init", str(p)], root=root), 0)
+            with patch.object(plan_engine, "_get_working_tree_code_changes", return_value=([], True)):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "1"], root=root), 0)
+                self.assertIn("WARNING: no passing `verify` is recorded for Milestone 1", buf.getvalue())
+
+                buf3 = io.StringIO()
+                with redirect_stdout(buf3):
+                    self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "3"], root=root), 0)
+                out3 = buf3.getvalue()
+                self.assertIn("WARNING: no passing `verify` is recorded for Milestone 3", out3)
+                self.assertIn("Milestone(s) 1, 2 have no retrospective logged yet", out3)
+
+            buf_m2 = io.StringIO()
+            with redirect_stdout(buf_m2):
+                self.assertEqual(plan_engine.main(["retrospective", "three_m", "--milestone", "2", "--tri", "5,5,5,5", "--steps", "10", "--retries", "0"], root=root), 0)
+            buf_m3_again = io.StringIO()
+            with redirect_stdout(buf_m3_again):
+                self.assertEqual(plan_engine.main(["advance", "three_m", "--milestone", "3"], root=root), 0)
+            self.assertIn("Milestone 1 has no retrospective logged yet", buf_m3_again.getvalue())
+
+    def test_py_sh_prefers_cwd_venv_over_system_python(self):
+        py_sh = Path(__file__).resolve().parents[1] / "scripts" / "py.sh"
+        text = py_sh.read_text(encoding="utf-8")
+        self.assertIn('"$PWD/.venv/bin/python"', text)
+        self.assertLess(text.index('"$PWD/.venv/bin/python"'), text.index('"$VIRTUAL_ENV/bin/python"'))
+
+    def test_get_repo_root_resolves_single_skills_child_from_non_git_parent(self):
+        from plan_state import get_repo_root
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp).resolve()
+            (parent / ".TODO").mkdir()
+            skills = parent / "skills"
+            (skills / ".git").mkdir(parents=True)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(get_repo_root(parent), skills)
+            self.assertIn("not a git repo", err.getvalue())
+            (parent / "other" / ".git").mkdir(parents=True)
+            err2 = io.StringIO()
+            with redirect_stderr(err2):
+                self.assertEqual(get_repo_root(parent), parent)
+            self.assertEqual(err2.getvalue(), "")
+
+    def test_commit_suggestion_strips_changed_filenames(self):
+        from plan_commit_hint import build_commit_suggestion
+        cases = [
+            (1, "SSOT retro_commit_check.py & transcript_checks.py Fixes", None, "ssot fixes"),
+            (1, "Fix retro_commit_check.py parser", ["system-diagnostics/scripts/retro_commit_check.py"], "fix parser"),
+            (2, "retro_commit_check.py", ["retro_commit_check.py"], "complete milestone 2"),
+        ]
+        for idx, title, files, want in cases:
+            ps = {"slug": "demo_plan", "total_milestones": 2, "milestones": [{"index": idx, "title": title}]}
+            self.assertEqual(
+                build_commit_suggestion(ps, idx, changed_files=files),
+                f'git commit -m "feat(demo): [M{idx}/2] {want}"',
+            )
+
+    def test_commit_suggestion_uses_removesuffix_for_mid_string_plan(self):
+        from plan_commit_hint import build_commit_suggestion
+        ps = {"slug": "my_plan_v2_plan", "total_milestones": 3, "milestones": [{"index": 1, "title": "Normalize slug"}]}
+        self.assertEqual(build_commit_suggestion(ps, 1), 'git commit -m "feat(my-plan-v2): [M1/3] normalize slug"')
 
 
 if __name__ == "__main__":

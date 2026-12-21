@@ -8,7 +8,7 @@ Audits a branch against a base for **improvements and regressions**: tests, eval
 
 ## Steps
 
-1. **Run the engine** (never ad-hoc `git diff` scripts): `diagnose.py regress-audit [<branch>] [<base>] --root . --json > <scratch>/regress.json`, then read the file (Rule 12: never pipe the verifier). Flags: `--test-cmd`, `--no-tests`, `--timeout`. Exit `0` clean or info-only findings, `1` non-info findings (`high`/`medium`/`low`), `2` usage/ref error (report the message; never guess a base).
+1. **Run the engine** (never ad-hoc `git diff` scripts): `diagnose.py regress-audit [<branch>] [<base>] --root . --json > <scratch>/regress.json`, then read the file (Rule 12: never pipe the verifier). Flags: `--test-cmd`, `--no-tests`, `--uncommitted`, `--timeout`. Exit `0` clean or info-only findings, `1` non-info findings (`high`/`medium`/`low`), `2` usage/ref error (report the message; never guess a base).
 2. **Sweep what the engine cannot see**: delegate changed `SKILL.md` and reference files (`> 3-4`) to `research`, `Model: 'flash'` / Claude: `Explore` agent (read-only), looking for edge cases, prose that contradicts a script, and gates described but never wired. Do not re-read what it swept.
 3. **Judge every finding** `Verified` (you re-ran the check or read the cited `file:line` at both refs) or `UNVERIFIED` (assumed, tooling could not run, or `N/A`).
 4. **Per-skill verdict**, one of `Improved` / `Neutral` / `Regressed` / `Unverified`. `Regressed` needs at least one `Verified` finding of severity `high` (or a `new failure` / `tests removed` / `weakened` test delta); engine severities are `high`, `medium`, `low`, and `info`. `Improved` needs `fixed` tests or added evals with no regressions. Missing evidence is `Unverified`, never `Neutral`.

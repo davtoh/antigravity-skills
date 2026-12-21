@@ -40,12 +40,13 @@ def cmd_runs(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     action = args.runs_action or "list"
     if action == "list":
-        runs = run_state.list_runs(root)
+        runs = run_state.list_runs(root, reap_orphans=True)
         if args.json:
             print(json.dumps(runs, indent=2))
         else:
             for s in runs[:15]:
-                print(f"{s['id']}  {s['status']:<8} exit={s['exit_code']}  {s['command']}")
+                tag = " [orphaned]" if s.get("stage") == "orphaned" else ""
+                print(f"{s['id']}  {s['status']:<8} exit={s['exit_code']}  {s['command']}{tag}")
         return 0
     run_dir = _safe_run_dir(root, args.run_id)
     if run_dir is None:

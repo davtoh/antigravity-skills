@@ -19,6 +19,7 @@ from transcript_claude import read_session
 from transcript_claude_checks import derive, plan_mode_calls, token_note
 from transcript_claude_render import format_rows  # noqa: F401  (re-exported for the CLI hook)
 from transcript_cues import load_cues
+from transcript_proposals import tag_proposals
 from transcript_sources import default_claude_dir, detect_vendor, find_claude_sessions
 
 _TOKEN_KEYS = ("input", "output", "cache_read", "cache_creation")
@@ -69,12 +70,15 @@ def _claude_row(cid: str, path: Path, workspace: Path | None = None) -> dict[str
     n_steps = sum(1 for s in main if s["kind"] == "tool_call" or (s["kind"] == "text" and s["role"] == "user"))
     derived = derive(steps, load_cues(workspace or Path.cwd()))
     row = _empty_row(cid)
+    raw_props = [{**p, "step": s["idx"]} for s in main for p in (s.get("proposals") or [])]
+    proposals = tag_proposals(raw_props, workspace)
     row.update(
         steps=n_steps, planner_turns=sum(1 for s in main if s["role"] == "assistant" and s["kind"] == "text"),
         models=t["models"], observed_models=t["models"], tool_calls=dict(t["tools"]),
         subagents=t["subs"], parallel_same_file_edits=_parallel_edits(steps),
         repeated_reads=dict(sorted(((p, n) for p, n in t["reads"].items() if n > 1 and p), key=lambda kv: -kv[1])[:5]),
         plan_mode_calls=plan_mode_calls(t["tools"]), **derived,
+        **({"proposals": proposals} if proposals else {}),
         suggested_grade_cap=compute_grade_cap(n_steps, derived["total_failures"]),
         vendor="claude", session_id=path.stem, tokens=t["tokens"], token_note=token_note(t["tokens"]))
     return row
@@ -86,7 +90,7 @@ def audit(cid: str, vendor: str = "auto", brain_dir: Path | None = None, claude_
     brain = brain_dir or ta.default_brain_dir()
     chosen = detect_vendor(cid, vendor, brain, claude_dir, project_dir)
     if chosen == "gemini":
-        return ta.audit_conversation(brain, cid)
+        return ta.audit_conversation(brain, cid, root=workspace)
     found = find_claude_sessions(cid, claude_dir or default_claude_dir(), project_dir)
     if len(found) != 1:
         return {"cid": cid, "missing": True, **({"ambiguous": [f.stem for f in found]} if found else {})}

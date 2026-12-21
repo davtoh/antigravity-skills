@@ -16,7 +16,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--recent", "--limit", "-n", dest="recent", type=int, default=5, help="Number of recent issues to display (default: 5)")
     p.add_argument("--json", action="store_true", help="Output full JSON catalog")
     p.add_argument("--clear", action="store_true", help="Clear active trace catalog and logs")
-    p.add_argument("--scaffold", choices=["fastapi", "flask", "generic"], help="Scaffold framework connector bridge")
+    p.add_argument("--scaffold", choices=["fastapi", "flask", "django", "generic"], help="Scaffold framework connector bridge")
     p.add_argument("--dest", default="services", help="Destination folder for scaffold bridge (default: services)")
     p.add_argument("--with-observations", action="store_true", help="With --scaffold: also generate the observation routes (Wire Contract v1)")
 

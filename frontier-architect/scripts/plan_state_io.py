@@ -47,6 +47,17 @@ def read_json_safe(path: Path, default: Any = None) -> Any:
         return default
 
 
+def _break_if_stale_lock(lock: Path, max_age_s: float = STALE_LOCK_S) -> bool:
+    """Remove ``lock`` when its wall-clock mtime is stale or it vanished (isolated epoch clock domain)."""
+    try:
+        if time.time() - lock.stat().st_mtime > max_age_s:
+            lock.unlink(missing_ok=True)
+            return True
+    except OSError:
+        return True
+    return False
+
+
 @contextmanager
 def ledger_lock(path: Path, timeout: float = LOCK_TIMEOUT_S) -> Iterator[None]:
     """Exclusive advisory lock for ``path`` (sibling ``.<name>.lock``); breaks stale locks."""
@@ -58,11 +69,7 @@ def ledger_lock(path: Path, timeout: float = LOCK_TIMEOUT_S) -> Iterator[None]:
             os.close(os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
         except FileExistsError:
-            try:
-                if time.time() - lock.stat().st_mtime > STALE_LOCK_S:
-                    lock.unlink(missing_ok=True)
-                    continue
-            except OSError:
+            if _break_if_stale_lock(lock):
                 continue
             if time.monotonic() > deadline:
                 raise TimeoutError(f"ledger lock busy: {lock.name}")

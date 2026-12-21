@@ -8,9 +8,11 @@ import re
 import sys
 
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
+_WRAPPER_DIRS = frozenset({"src", "apps", "packages", "libs", "skills"})
+_NON_SUBSYSTEM_DIRS = frozenset({"tests", "test", "docs", ".todo", ".frontier", ".diagnostics"})
 
 
-from plan_commit_hint import build_commit_suggestion, leak_refusal, with_subject_first, with_trailers
+from plan_commit_hint import build_commit_suggestion, leak_refusal, verify_refusal, with_subject_first, with_trailers
 from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
@@ -18,13 +20,21 @@ from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, prin
 def export_after_command(root: Path, args: argparse.Namespace) -> None:
     """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
     cmd = getattr(args, "subcommand", None)
-    if cmd not in ("init", "advance", "retrospective", "spike", "digest", "retro-history"):
+    if cmd not in ("init", "advance", "retrospective", "spike", "digest", "retro-history", "plan-doctor", "reconcile"):
         return
     if cmd == "spike" and getattr(args, "spike_action", None) not in ("init", "verdict", "promote"):
         return
     if cmd == "retro-history" and getattr(args, "retro_action", None) not in ("record", "corrective", "close"):
         return
+    if cmd == "plan-doctor" and not (getattr(args, "undo", None) or (getattr(args, "fix", None) and not getattr(args, "check", None))):
+        return
+    if cmd == "reconcile" and not getattr(args, "apply", False):
+        return
     try:
+        if cmd in ("plan-doctor", "reconcile"):
+            from plan_ledger_export import refresh_all
+            refresh_all(root)
+            return
         from plan_ledger_export import export_plan
         from plan_parser import slugify
         from plan_shared_results import export_global
@@ -53,17 +63,50 @@ def resolve_commit_hint(
         if commit_arg:
             return f"(Already committed as {commit_arg})", True
         return "(None - Milestone was verification/audit only; no application code changes)", False
-    return build_commit_suggestion(ps, target_idx), True
+    return build_commit_suggestion(ps, target_idx, changed_files=code_changes), True
+
+
+def _module_subsystem(path: str) -> str | None:
+    """Return the logical top-level module/subsystem for a task file path, ignoring tests/docs/meta dirs."""
+    parts = [p for p in path.replace("\\", "/").lstrip("./").split("/") if p]
+    if not parts:
+        return None
+    top = parts[0].lower()
+    if top in _NON_SUBSYSTEM_DIRS:
+        return None
+    if top in _WRAPPER_DIRS and len(parts) >= 3:
+        sub = parts[1].lower()
+        return None if sub in _NON_SUBSYSTEM_DIRS else sub
+    return top
+
+
+def _milestone_scope_warning(slug: str, milestones: list[dict[str, Any]]) -> str | None:
+    oversized: list[str] = []
+    for m in milestones:
+        mods = {
+            sub
+            for t in m.get("tasks", [])
+            for p in _TASK_PATH_RE.findall(t.get("text", ""))
+            if (sub := _module_subsystem(p))
+        }
+        if len(mods) > 3:
+            oversized.append(f"M{m['index']} ({len(mods)} modules: {', '.join(sorted(mods)[:5])})")
+    if not oversized:
+        return None
+    return (
+        f"[plan_engine] GRANULARITY WARNING (MILESTONE SIZE): '{slug}' has milestone(s) targeting >3 unrelated top-level modules/subsystems ({', '.join(oversized)}).\n"
+        "  Split into cohesive milestones (<=3 modules/subsystems each) to prevent single-session bloat."
+    )
 
 
 def _milestone_overload_warning(slug: str, milestones: list[dict[str, Any]]) -> str | None:
     overloaded = [f"M{m['index']} ({len(m.get('tasks', []))} tasks)" for m in milestones if len(m.get("tasks", [])) > 8]
-    if not overloaded:
-        return None
-    return (
+    task_warn = (
         f"[plan_engine] GRANULARITY WARNING (MILESTONE OVERLOAD): '{slug}' has milestone(s) with >8 tasks ({', '.join(overloaded)}).\n"
         "  Target <=6 tasks per milestone (~40-90 steps) to avoid repeated reads and thrash."
-    )
+    ) if overloaded else None
+    scope_warn = _milestone_scope_warning(slug, milestones)
+    return "\n".join(w for w in (task_warn, scope_warn) if w) or None
 
 
 def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: str | None) -> str | None:
@@ -215,9 +258,20 @@ def _print_parent_sync(ps: dict[str, Any], parent_synced: tuple[str, int] | tupl
         print(f"[plan_engine] Master Sync: Run 'plan_engine.py advance {p['slug']} --milestone {p['milestone']}' then prompt '/frontier-architect continue {p['slug']}'.")
 
 
+def _print_missing_prior_retros(ps: dict[str, Any], missing_prior_retro: int | list[int] | None) -> None:
+    """Print retrospective reminders for any unlogged prior milestones."""
+    missing = [missing_prior_retro] if isinstance(missing_prior_retro, int) else list(missing_prior_retro or [])
+    if len(missing) == 1:
+        idx = missing[0]
+        print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {idx} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {idx} ...`).")
+    elif len(missing) > 1:
+        joined = ", ".join(str(i) for i in missing)
+        print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone(s) {joined} have no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone <N> ...`).")
+
+
 def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
-    missing_prior_retro: int | None = None, scaffold_rel: str | None = None,
+    missing_prior_retro: int | list[int] | None = None, scaffold_rel: str | None = None,
     parent_synced: tuple[str, int] | tuple[str, int, bool] | None = None, obs_gate: ObservationGate | None = None,
     commit_ctx: dict[str, Any] | None = None,
 ) -> None:
@@ -227,12 +281,11 @@ def print_advance_summary(
     if patched == 0 and next((m.get("total_tasks", 0) for m in ps.get("milestones", []) if m.get("index") == target_idx), 0) == 0:
         print(f"[plan_engine] WARNING: Milestone {target_idx} patched 0 checkboxes (0 parsed tasks) — verify markdown headings/tasks.")
     block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
-    block = leak_refusal(block, commit_ctx) or block
+    block = verify_refusal(block, ps, target_idx, commit_ctx) or leak_refusal(block, commit_ctx) or block
     shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     print_observation_gate(obs_gate, ps["slug"], target_idx)
-    if missing_prior_retro is not None:
-        print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone {missing_prior_retro} has no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone {missing_prior_retro} ...`).")
+    _print_missing_prior_retros(ps, missing_prior_retro)
     if ps["status"] == "completed":
         print(f"[plan_engine] MANDATORY BEFORE SIGN-OFF: Log Milestone {target_idx} telemetry via `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri \"5,5,5,5\" ...`.")
         print(f"[plan_engine] All milestones COMPLETED! Enforce Final Sign-Off Gate (`diagnose.py scan --path .` + `plan_engine.py digest {ps['slug']} --cids <all_cids> --backfill --write-scaffold`).")

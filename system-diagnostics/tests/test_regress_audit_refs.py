@@ -65,6 +65,13 @@ class TestRefs(RepoCase):
         with mock.patch("regress_refs.subprocess.run", return_value=bad):
             self.assertEqual(rr._resolve_pr(self.root, "11", first)["error"], "gh-failed")
 
+    def test_prefers_origin_main_when_local_main_is_strict_ancestor(self) -> None:
+        first, second = self._two_commits()
+        rr.git(self.root, "branch", "main", first)
+        rr.git(self.root, "update-ref", "refs/remotes/origin/main", second)
+        res = rr._default_base(self.root, second)
+        self.assertEqual((res["base_sha"], res["base_source"]), (second, "merge-base:origin/main"))
+
     def test_not_a_repo(self) -> None:
         import tempfile
         from pathlib import Path

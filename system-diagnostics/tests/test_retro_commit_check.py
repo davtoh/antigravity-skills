@@ -128,14 +128,70 @@ class TestRules(unittest.TestCase):
         sha = self.repo.commit(not_run, {"a.py": "2\n"})
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, not_run, "ran: git status")], [])
 
-    def test_real_commits_are_flagged_when_history_is_available(self) -> None:
-        expected = {"9ae2708": {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"},
-                    "8ef2d1d": {"file-list-body", "ledger-redundant", "milestone-unfinished"}}
-        for sha, rules in expected.items():
-            code, message = rc.git(REPO, "log", "-1", "--format=%B", sha)
-            if code != 0 or not PARSER.is_file():
-                self.skipTest(f"{sha} not in this checkout")
-            self.assertEqual({f["rule"] for f in rc.check_commit(REPO, sha, message)}, rules)
+    def test_file_list_subject_and_deleted_proposal_in_temp_repo(self) -> None:
+        self.repo.commit("chore: base", {".TODO/learning_proposal_ledger_overwrite.md": "# L\n"})
+        msg = (
+            "feat(TODO): [obs_hud_capture_hardening_backlog] update _global, obs_hud_capture_followups_backlog\n\n"
+            "- .TODO/learning_proposal_ledger_overwrite.md (D)\n"
+            "- .TODO/ledger/_global.json (M)\n"
+            "- .TODO/ledger/obs_hud_capture_hardening_backlog.json (??)\n"
+            "- .TODO/obs_hud_capture_followups_backlog.md (??)\n"
+            "- .TODO/obs_hud_capture_hardening_backlog.md (??)\n\n"
+            "Plan: .TODO/learning_proposal_ledger_overwrite.md\n"
+            "Milestone Status: see plan_engine.py status\n"
+            "Verification: python -m unittest (218 OK)\n"
+        )
+        rules = self._rules(msg, {
+            ".TODO/learning_proposal_ledger_overwrite.md": None,
+            ".TODO/ledger/_global.json": "{}\n",
+            ".TODO/ledger/obs_hud_capture_hardening_backlog.json": EMPTY_LEDGER,
+            ".TODO/obs_hud_capture_followups_backlog.md": "# Followups\n",
+            ".TODO/obs_hud_capture_hardening_backlog.md": OPEN_PLAN,
+        })
+        self.assertEqual(set(rules), {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"})
+
+    def test_failed_verification_trailer_is_flagged_with_or_without_log(self) -> None:
+        message = "feat: x\n\nVerification: FAILED (exit 1): sh py.sh diagnose.py ci --root . --fast"
+        sha = self.repo.commit(message, {"a.py": "3\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, None)], ["verification-failed"])
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, message)], ["verification-failed"])
+
+    def test_single_filename_in_subject_is_not_double_counted(self) -> None:
+        self.assertEqual(self._rules("fix: handle flag in diagnose.py", {"system-diagnostics/scripts/diagnose.py": "1\n"}), [])
+        self.assertEqual(self._rules("fix(dx): [diagnose] update diagnose.py parser", {"diagnose.py": "2\n"}), [])
+
+    def test_windows_backslash_and_plan_engine_verify_satisfy_verification(self) -> None:
+        msg_win = r"feat: x" + "\n\n" + r"Verification: skills\frontier-architect\scripts\py.cmd skills\system-diagnostics\scripts\diagnose.py tests"
+        sha_win = self.repo.commit(msg_win, {"a.py": "4\n"})
+        log_win = "ran: skills/frontier-architect/scripts/py.cmd skills/system-diagnostics/scripts/diagnose.py tests"
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_win, msg_win, log_win)], [])
+
+        msg_pe = "feat(demo): [M1/2] one\n\nPlan-Milestone: demo#1\nVerification: make check"
+        sha_pe = self.repo.commit(msg_pe, {"a.py": "5\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_pe, msg_pe, "ran: sh py.sh plan_engine.py verify demo")], [])
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_pe, msg_pe, "ran: sh py.sh plan_engine.py verify other")], ["verification-unrecorded"])
+
+    def test_conventional_prefix_collapsed_trailer_and_skills_path_norm(self) -> None:
+        self.assertEqual(self._rules("eat(demo): mangled feat prefix", {"a.py": "1\n"}), ["conventional-prefix"])
+        self.assertEqual(self._rules("ocs(demo): mangled docs prefix", {"a.py": "2\n"}), ["conventional-prefix"])
+        self.assertEqual(self._rules("doc: singular docs prefix", {"a.py": "3\n"}), ["conventional-prefix"])
+        self.assertEqual(self._rules("Initial commit without prefix", {"a.py": "4\n"}), [])
+
+        collapsed = "feat(demo): one line trailers\n\nVerification: sh py.sh diagnose.py tests (exit 0) Plan-Milestone: demo#1"
+        sha_c = self.repo.commit(collapsed, {"a.py": "5\n"})
+        self.assertEqual(
+            [f["rule"] for f in rc.check_commit(self.repo.root, sha_c, collapsed, "ran: sh py.sh diagnose.py tests")],
+            ["collapsed-trailer"],
+        )
+
+        msg_skills = "feat(demo): norm\n\nVerification: sh skills/frontier-architect/scripts/py.sh skills/system-diagnostics/scripts/diagnose.py tests (exit 0)"
+        sha_s = self.repo.commit(msg_skills, {"a.py": "6\n"})
+        log_inner = "ran: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests"
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_s, msg_skills, log_inner)], [])
+        msg_inner = "feat(demo): norm\n\nVerification: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py tests (exit 0)"
+        sha_i = self.repo.commit(msg_inner, {"a.py": "7\n"})
+        log_skills = "ran: sh skills/frontier-architect/scripts/py.sh skills/system-diagnostics/scripts/diagnose.py tests"
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha_i, msg_inner, log_skills)], [])
 
 
 @unittest.skipUnless(shutil.which("git"), "git not installed")
@@ -187,10 +243,89 @@ class TestSessionWiring(_Base):
         self.assertEqual([f["rule"] for f in findings if f["sha"] != self.sha], ["verification-unrecorded"])
         self.assertEqual(rows["bbbbbbbb"]["commit_check"]["checked"], 1)
 
+    def test_prior_session_commit_not_attributed_to_later_session(self) -> None:
+        message = "feat(demo): [M1/2] earlier\n\nVerification: make check\nPlan-Milestone: demo#1"
+        self.repo.commit(message, {"early.py": "1\n"}, when="2026-11-20T09:30:00+00:00")
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(self.repo.root)
+        advance = use("t1", "Bash", command="sh py.sh plan_engine.py advance demo --milestone 1 --note retry")
+        session(self.claude, SID, [first, rec("assistant", advance, ts="2026-11-20T10:02:00Z")])
+        rows = json.loads(self._audit(SID)[1])
+        checked_shas = [f["sha"] for f in (rows[0].get("commit_check") or {}).get("findings", [])]
+        self.assertEqual(rows[0]["commit_check"]["checked"], 1)
+        self.assertEqual(rows[0]["commit_check"]["findings"][0]["sha"], self.sha)
+        self.assertNotIn("earlier", json.dumps(checked_shas))
+
     def test_late_commit_and_other_repository_are_ignored(self) -> None:
         self._session(SID, "2026-11-20T09:00:00Z")
         self._session(SID_B, "2026-11-20T10:00:00Z", cwd=self.brain.parent / "elsewhere")
         self.assertNotIn("commit_check", self._audit(SID, SID_B)[1])
+
+    def test_external_repo_invoking_shared_skill_scripts_does_not_steal_commit(self) -> None:
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(self.brain.parent / "external_app")
+        invoke = f"sh {self.repo.root.as_posix()}/frontier-architect/scripts/py.sh {self.repo.root.as_posix()}/frontier-architect/scripts/plan_engine.py status"
+        session(self.claude, SID, [first, rec("assistant", use("t1", "Bash", command=invoke), ts="2026-11-20T10:00:00Z")])
+        self.assertNotIn("commit_check", self._audit(SID)[1])
+
+        # Also verify blob fallback (no cwd) strips shared <root>/<skill>/scripts/... invocations.
+        self.assertFalse(rc._belongs_to_repo([], self.repo.root, invoke))
+        self.assertTrue(rc._belongs_to_repo([], self.repo.root, f"editing {self.repo.root.as_posix()}/README.md"))
+
+    def test_non_git_parent_with_single_skills_repo_warns_and_checks_commits(self) -> None:
+        import argparse
+        import contextlib
+        import io
+        parent = self.brain.parent / "cfg_parent"
+        skills_repo = _Repo(parent / "skills")
+        sha = skills_repo.commit("feat: child\n\n- c.py (M)", {"c.py": "1\n"})
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(skills_repo.root)
+        session(self.claude, SID, [first, rec("assistant", use("t1", "Bash", command="ls"), ts="2026-11-20T10:00:00Z")])
+        ns = argparse.Namespace(brain_dir=str(self.brain), claude_dir=str(self.claude), cids=[SID], latest=None, json=True, vendor="claude", workspace=None)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = tl.run_cli(ns, self.brain, parent)
+        self.assertEqual(code, 0)
+        self.assertIn("not a git repo", err.getvalue())
+        row = json.loads(out.getvalue())[0]
+        self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, sha))
+
+        # Multiple git children in parent must not be guessed.
+        _Repo(parent / "other")
+        err2 = io.StringIO()
+        with contextlib.redirect_stderr(err2):
+            self.assertEqual(tl._resolve_git_root(parent), parent)
+        self.assertEqual(err2.getvalue(), "")
+
+    def test_antigravity_skill_ref_does_not_claim_repo_commit(self) -> None:
+        ext_root = (self.brain.parent / "external_repo").resolve()
+        ag_cid = "cccc1111-2222-3333-4444-555555555555"
+        ag_log = self.brain / ag_cid / ".system_generated" / "logs" / "transcript.jsonl"
+        ag_log.parent.mkdir(parents=True, exist_ok=True)
+        skill_ref = f"{self.repo.root.as_posix()}/frontier-architect/SKILL.md"
+        ext_edit = f"{ext_root.as_posix()}/service.py"
+        ag_steps = [{"type": "PLANNER_RESPONSE", "timestamp": "2026-11-20T10:00:00Z", "tool_calls": [
+            {"name": "read_file", "args": {"Path": skill_ref}}, {"name": "edit_file", "args": {"Path": ext_edit}},
+        ]}]
+        ag_log.write_text("\n".join(json.dumps(s) for s in ag_steps) + "\n", encoding="utf-8")
+        self.assertNotIn("commit_check", self._audit(ag_cid, vendor="gemini")[1])
+        self.assertFalse(rc._belongs_to_repo([], self.repo.root, f"read {skill_ref}"))
+
+    def test_touched_file_intersection_guards_timestamp_window(self) -> None:
+        ext_root = (self.brain.parent / "external_repo").resolve()
+        sha_b = self.repo.commit("feat(demo): [M1/1] b only\n\nVerification: make test\n", {"b.py": "1\n"}, when="2026-11-20T10:06:00+00:00")
+        first = rec("user", text("go"), ts="2026-11-20T10:00:00Z")
+        first["cwd"] = str(ext_root)
+        session(self.claude, SID, [first, rec("assistant", use("t1", "Edit", file_path=str(self.repo.root / "b.py")), ts="2026-11-20T10:00:00Z")])
+        row = json.loads(self._audit(SID)[1])[0]
+        self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, sha_b))
+        ag_hit = "dddd1111-2222-3333-4444-555555555555"
+        hit_log = self.brain / ag_hit / ".system_generated" / "logs" / "transcript.jsonl"
+        hit_log.parent.mkdir(parents=True, exist_ok=True)
+        hit_log.write_text(json.dumps({"type": "PLANNER_RESPONSE", "timestamp": "2026-11-20T10:00:00Z", "tool_calls": [{"name": "edit_file", "args": {"Path": str(self.repo.root / "a.py")}}]}) + "\n", encoding="utf-8")
+        row_hit = json.loads(self._audit(ag_hit, vendor="gemini")[1])[0]
+        self.assertEqual((row_hit["commit_check"]["checked"], row_hit["commit_check"]["findings"][0]["sha"]), (1, self.sha))
 
 
 if __name__ == "__main__":

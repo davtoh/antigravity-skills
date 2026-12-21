@@ -7,7 +7,9 @@ States: queued | running | done | error | timeout | killed.
 
 from __future__ import annotations
 
+import calendar
 import contextlib
+import ctypes
 import json
 import os
 import signal
@@ -20,6 +22,7 @@ from typing import Any, Callable, Iterator
 
 STATES = ("queued", "running", "done", "error", "timeout", "killed")
 SUMMARY_MAX_LINES = 15
+DEFAULT_ORPHAN_AGE_S = 3600.0
 ACTIVE: "Run | None" = None  # run currently tracked by run_tracked; stages heartbeat through it
 
 
@@ -46,7 +49,7 @@ class Run:
         self.log_path.touch()
         self.state: dict[str, Any] = {
             "id": self.id, "command": command, "status": "queued", "started_at": _now(),
-            "last_progress_at": _now(), "stage": "queued", "exit_code": None,
+            "last_progress_at": _now(), "stage": "queued", "exit_code": None, "pid": os.getpid(),
         }
         self._lock = threading.Lock()
         self.out_fd: int | None = None  # caller's original stdout fd while quiet mode redirects fd 1
@@ -76,7 +79,68 @@ def read_state(run_dir: Path) -> dict[str, Any]:
     return json.loads((Path(run_dir) / "state.json").read_text(encoding="utf-8"))
 
 
-def list_runs(root: Path) -> list[dict[str, Any]]:
+def _write_state_atomic(run_dir: Path, state: dict[str, Any]) -> None:
+    tmp = Path(run_dir) / "state.json.tmp"
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    os.replace(tmp, Path(run_dir) / "state.json")
+
+
+def _is_pid_alive(pid: Any) -> bool:
+    """Return True if process `pid` exists on the current host (Windows & POSIX)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+    if os.name == "nt":
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return kernel32.GetLastError() == 5  # ERROR_ACCESS_DENIED => alive
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def _utc_age_seconds(ts: Any) -> float | None:
+    """Return elapsed seconds since a UTC ISO-8601 `%Y-%m-%dT%H:%M:%SZ` timestamp, or None."""
+    if not isinstance(ts, str) or not ts.endswith("Z"):
+        return None
+    try:
+        return max(0.0, time.time() - calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")))
+    except ValueError:
+        return None
+
+
+def _reap_if_orphan(run_dir: Path, state: dict[str, Any], stale_seconds: float = DEFAULT_ORPHAN_AGE_S) -> bool:
+    """Mark a `running` run whose PID is dead (or legacy no-PID run past `stale_seconds`) as `killed`."""
+    if state.get("status") != "running":
+        return False
+    pid = state.get("pid")
+    if pid is not None:
+        is_orphan = not _is_pid_alive(pid)
+    else:
+        age = _utc_age_seconds(state.get("last_progress_at") or state.get("started_at"))
+        is_orphan = age is not None and age >= stale_seconds
+    if not is_orphan:
+        return False
+    state.update(status="killed", stage="orphaned", exit_code=137, reaped=True, last_progress_at=_now())
+    try:
+        _write_state_atomic(run_dir, state)
+    except OSError:
+        return False
+    return True
+
+
+def list_runs(root: Path, reap_orphans: bool = True, stale_seconds: float = DEFAULT_ORPHAN_AGE_S) -> list[dict[str, Any]]:
     base = runs_root(root)
     if not base.is_dir():
         return []
@@ -89,6 +153,8 @@ def list_runs(root: Path) -> list[dict[str, Any]]:
         except (OSError, ValueError):
             continue  # corrupt or half-written state.json must not break `runs list`
         if isinstance(state, dict):
+            if reap_orphans:
+                _reap_if_orphan(d, state, stale_seconds=stale_seconds)
             out.append(state)
     return out
 

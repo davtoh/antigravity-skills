@@ -37,7 +37,7 @@ def _words(text: str) -> list[str]:
 def _is_advance_subject(subject: str, slug: str, index: int) -> bool:
     """True for ``type(<plan>): [M<index>/<n>] ...``. Strict, so a subject that only mentions M1 never matches."""
     m = _ADVANCE_SUBJECT.match(subject)
-    return bool(m) and int(m["i"]) == index and _words(m["scope"]) in (_words(slug), _words(slug.replace("_plan", "")))
+    return bool(m) and int(m["i"]) == index and _words(m["scope"]) in (_words(slug), _words(slug.removesuffix("_plan")))
 
 
 def find_by_subject(root: Path, slug: str, index: int, limit: int = 300) -> str:

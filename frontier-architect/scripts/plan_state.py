@@ -24,13 +24,35 @@ from plan_state_io import ledger_lock, locked_update, read_json_safe  # noqa: F4
 from plan_parser import STATUS_TAG_REGEX, discover_plans, parse_plan_markdown, slugify
 
 
+def _single_skills_repo(parent: Path) -> Path | None:
+    """Return ``parent/skills`` when ``parent`` is non-git and holds only a ``skills/`` git repo."""
+    if (parent / ".git").exists() or not parent.is_dir():
+        return None
+    try:
+        git_children = [d for d in parent.iterdir() if d.is_dir() and (d / ".git").exists()]
+    except OSError:
+        return None
+    if len(git_children) == 1 and git_children[0].name == "skills":
+        return git_children[0]
+    return None
+
+
 def get_repo_root(target: Path | None = None) -> Path:
     """Find the root workspace or repository containing target."""
     cur = (target or Path.cwd()).resolve()
+    matched = cur
     for parent in [cur, *cur.parents]:
         if any((parent / d).exists() for d in (".git", ".frontier", ".plans", ".TODO")):
-            return parent
-    return cur
+            matched = parent
+            break
+    if child := _single_skills_repo(matched):
+        print(
+            f"[plan_engine] warning: {matched} is not a git repo; "
+            f"resolving child repo {child} (pass --root {child} or run inside skills/).",
+            file=sys.stderr,
+        )
+        return child
+    return matched
 
 
 def get_frontier_dir(root: Path) -> Path:
@@ -125,10 +147,11 @@ def _build_plan_state(
     prev_shas = {m.get("index"): m.get("commit_sha", "") for m in existing.get("milestones", [])}
     active_idx = _calc_active_milestone(parsed["milestones"])
     all_done = bool(parsed["milestones"]) and all(m["is_complete"] for m in parsed["milestones"])
+    keep_done = not parsed["milestones"] and existing.get("status") == "completed"
     ps: dict[str, Any] = {
         "slug": slug, "title": parsed["title"], "plan_path": rel_path,
         "active_milestone_index": active_idx, "total_milestones": len(parsed["milestones"]),
-        "status": "completed" if all_done else "in_progress", "updated_at": now_iso,
+        "status": "completed" if (all_done or keep_done) else "in_progress", "updated_at": now_iso,
         "milestones": [
             {
                 "index": m["index"], "title": m["title"], "total_tasks": len(m["tasks"]),
@@ -140,7 +163,7 @@ def _build_plan_state(
             for m in parsed["milestones"]
         ],
     }
-    for key in ("parent_plan", "child_plans", "last_advanced_milestone", "followup_cids"):
+    for key in ("parent_plan", "child_plans", "last_advanced_milestone", "followup_cids", "kind"):
         if existing.get(key) is not None:
             ps[key] = existing[key]
     return ps

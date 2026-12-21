@@ -86,8 +86,19 @@ def _resolve_pr(root: Path, number: str, head_sha: str) -> dict[str, Any]:
     return {"base_sha": out.strip() if rc == 0 and out.strip() else oid, "base_source": f"pr:#{number}"}
 
 
+def _is_strict_ancestor(root: Path, older: str, newer: str) -> bool:
+    older_sha, newer_sha = rev_parse(root, older), rev_parse(root, newer)
+    if not older_sha or not newer_sha or older_sha == newer_sha:
+        return False
+    return git(root, "merge-base", "--is-ancestor", older_sha, newer_sha)[0] == 0
+
+
 def _default_base(root: Path, head_sha: str) -> dict[str, Any]:
-    for cand in MAIN_CANDIDATES:
+    candidates = list(MAIN_CANDIDATES)
+    if _is_strict_ancestor(root, "main", "origin/main"):
+        candidates.remove("origin/main")
+        candidates.insert(candidates.index("main"), "origin/main")
+    for cand in candidates:
         if rev_parse(root, cand):
             rc, out = git(root, "merge-base", head_sha, cand)
             if rc == 0 and out.strip():

@@ -33,11 +33,15 @@ QUARANTINE_DIR = Path("tests") / "quarantine"
 ACTIVE_STATUSES = frozenset({"quarantined", "scaffolded", "elevated"})
 try:
     from defect_reconcile import (  # noqa: F401
-        IGNORED_RECONCILE_DIRS, IGNORED_WORKSPACE_DIRS, _find_symbol_lineno, check_git_dirty, checkout_micro_branch, reconcile_defect,
+        DEFAULT_SCAN_EXCLUDE_GLOBS, IGNORED_RECONCILE_DIRS, IGNORED_WORKSPACE_DIRS,
+        _find_symbol_lineno, check_git_dirty, checkout_micro_branch, git_changed_files,
+        is_excluded_rel_path, reconcile_defect,
     )
 except ImportError:
     from .defect_reconcile import (  # type: ignore[no-redef] # noqa: F401
-        IGNORED_RECONCILE_DIRS, IGNORED_WORKSPACE_DIRS, _find_symbol_lineno, check_git_dirty, checkout_micro_branch, reconcile_defect,
+        DEFAULT_SCAN_EXCLUDE_GLOBS, IGNORED_RECONCILE_DIRS, IGNORED_WORKSPACE_DIRS,
+        _find_symbol_lineno, check_git_dirty, checkout_micro_branch, git_changed_files,
+        is_excluded_rel_path, reconcile_defect,
     )
 
 

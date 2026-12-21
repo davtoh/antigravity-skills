@@ -35,12 +35,21 @@ class ObservationGate(NamedTuple):
     problem: str = ""
 
 
+def _read_store_link(link: Path) -> str:
+    """Return the first non-empty, non-comment line from a `.diagnostics/observation_store` link file."""
+    for raw_line in link.read_text(encoding="utf-8-sig").splitlines():
+        line = raw_line.strip()
+        if line and not line.startswith("#"):
+            return line
+    return ""
+
+
 def resolve_store(root: Path) -> tuple[Path, str]:
     """``(store folder, where the link came from)``; the source is '' for the repository itself. May raise OSError/ValueError."""
     link = Path(root) / STORE_LINK
     target, source = os.getenv(STORE_ENV, "").strip(), STORE_ENV
     if not target and link.is_file():
-        target, source = link.read_text(encoding="utf-8-sig").strip(), STORE_LINK.as_posix()
+        target, source = _read_store_link(link), STORE_LINK.as_posix()
     if not target:
         return Path(root), ""
     return (Path(root) / os.path.expanduser(target)).resolve(), source

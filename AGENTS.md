@@ -10,7 +10,7 @@ This document serves as persistent operational memory across conversations for A
 
 - **`frontier-architect/`**: SOTA system architecture, SPIKE protocols (tracked via `plan_engine.py spike init|verdict|promote|status|list`, ledger in `.frontier/spikes/`), cognitive harness, and plan-first gatekeeper. Uses thin SSOT delegating shims for `scripts/cdp_inspect.py` and `scripts/docker_audit.py`.
 - **`system-diagnostics/`**: Centralized Single Source of Truth (SSOT) diagnostic front door:
-  - `scripts/diagnose.py`: Unified CLI (`ui`, `container`, `surface`, `tests`, `all`, `probe`, `audit`, `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect`, `changelog`, `traces`, `run`, `arch-map`, `transcript-audit`, `debug-retro`, `observations` / `obs`, `brief`, `ci`, `expose`, `commit-hint`, `leak-scan`, `package-skill`).
+  - `scripts/diagnose.py`: Unified CLI (subcommands: `all`, `arch-map`, `audit`, `audit-brief`, `brief`, `changelog`, `ci`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations` / `obs` / `observe`, `package-skill`, `perf`, `probe`, `regress-audit`, `resolve-defect`, `run`, `runs`, `scaffold-defect`, `scan` / `defects`, `surface`, `tests`, `traces`, `transcript-audit`, `ui`).
   - `scripts/cdp_inspect.py`, `cdp_transport.py`, `audit_layout.js`, `docker_audit.py`, `surface_scanners.py`, `css_inspector.py`: Authoritative SSOT diagnostic and scanner engines shared across the monorepo.
   - `scripts/skill_packager.py`: Standalone `/skill-creator`-compliant bundler (`diagnose.py package-skill`) that temp-stages skills, materializes SSOT shims into full scripts, and strips `tests/` & `evals/`.
   - `scripts/static_auditor.py` & `scripts/shadow_prober.py`: Virtualenv typecheckers (`ruff`/`mypy`), platform import smells, callable smoke checks, and polyglot AST/lexer scanner.
@@ -76,7 +76,7 @@ Run each tier at its moment; do not run the full suites on every milestone or co
 `advance` prints the Checks findings without blocking; fix them before committing. `commit-hint` lists the same findings and marks each one open until it is fixed or its `RA-` id is in a live `.TODO/*.md`. Both also print how many commits GitHub has not checked, and suggest a push at 5 (they never push). On the last milestone `advance` asks for a Full run unless one passed on the current code (record: `.diagnostics/ci_full.json`).
 
 ```bash
-# POSIX; on Windows PowerShell use py.cmd (Rule 10). Keep the Full run first: regress-audit uses the first command here as the repo's tests.
+# POSIX; on Windows PowerShell use py.cmd (Rule 10). Keep the Full run first: regress-audit discovers it and runs its test suites directly in worktrees without recursive ci --checks.
 sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
 sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks
 

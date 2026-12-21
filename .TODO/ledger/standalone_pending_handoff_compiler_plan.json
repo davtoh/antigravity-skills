@@ -1,0 +1,59 @@
+{
+  "retrospectives": {
+    "standalone_pending_handoff_compiler_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [
+        "Add compile-pending eval entry to frontier-architect/evals/evals.json to clear RA-UNCOVERED-MODE-e3bcff"
+      ],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 82,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Dry-run on live repo caught missing plan-slug prefix on retro integrity warnings and Checks caught eval-parity and stale ARCHITECTURE.md before commit"
+      ],
+      "went_wrong": [
+        "Initial test asserted .TODO/ledger/<slug> dir instead of state.json; plan_pending_compiler.py started at 290L (>280L plan target) and test helper was 62L | Better: Check export_plan contract before asserting ledger export paths and keep test seed helpers <=40L from the start"
+      ]
+    },
+    "standalone_pending_handoff_compiler_plan#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When adding a new CLI mode in frontier-architect, add its evals.json entry + test_skill_evals.py rule mappings and verify test_token_baseline.py before triggering full ci --fast."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 111,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_engine.py advance built-in ci --checks timeout (180s) and verify default timeout (180s/900s) are shorter than actual macOS runtimes (~223s for ci --checks, ~25m for ci --fast)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Implemented --repos multi-repo handoff summary mode with real git bare-remote unpushed commit test, added Part 5 retrospective handoff gate and Eval 37 parity rules, cleared RA-UNCOVERED-MODE-e3bcff, and passed diagnose.py ci --checks 7/7 and scan 0 defects."
+      ],
+      "went_wrong": [
+        "Initial docs edits pushed SKILL.md over both the 12000B router cap and the 11974B token_baseline ratchet, and full ci --fast exceeded the 900s verify timeout during step 11/11 (system-diagnostics took ~19m standalone on macOS). | Better: Check test_token_baseline.py and test_skill_evals.py byte budgets before running the full monorepo CI, and add an evals.json entry immediately when introducing a new CLI mode."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "standalone_pending_handoff_compiler_plan"
+}

@@ -46,6 +46,13 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(found["source"], "AGENTS.md Verification Commands")
         self.assertEqual(found["command"][1:], ["tools/run.py", "ci", "--fast"])
 
+    def test_agents_md_unwraps_py_sh(self) -> None:
+        import sys
+        text = "## 4. Verification Commands\n```bash\nsh frontier-architect/scripts/py.sh tools/diagnose.py ci --fast\n```\n"
+        (self.root / "AGENTS.md").write_text(text, encoding="utf-8")
+        found = rp.discover_test_command(self.root)
+        self.assertEqual(found["command"], [sys.executable, "tools/diagnose.py", "ci", "--fast"])
+
     def test_none_found_is_unverified(self) -> None:
         found = rp.discover_test_command(self.root)
         self.assertEqual((found["command"], found["status"]), (None, "UNVERIFIED"))

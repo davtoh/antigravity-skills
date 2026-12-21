@@ -17,7 +17,7 @@ import plan_doctor as pd  # noqa: E402
 import plan_engine  # noqa: E402
 
 
-class TestPlanDoctor(unittest.TestCase):
+class _PlanDoctorBase(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -50,6 +50,8 @@ class TestPlanDoctor(unittest.TestCase):
         self.ledger("learning_proposal_z", "in_progress")
         self.plan("learning_proposal_z", "# Note\n")
 
+
+class TestPlanDoctorDryRunAndCheck(_PlanDoctorBase):
     def test_dry_run_changes_nothing(self) -> None:
         self.drifted_workspace()
         before = self.snapshot()
@@ -76,6 +78,13 @@ class TestPlanDoctor(unittest.TestCase):
         cats = {a["fix"] for a in pd.plan_actions(self.root, pd.FIXES)}
         self.assertEqual(cats, set(pd.FIXES) - {"unreachable-sha"})  # needs git history: test_plan_sha_rewrite.py
 
+    def test_clean_workspace_no_backup(self) -> None:
+        self.plan("ok", "# OK\n\n## Milestone 1: X\n- [ ] t\n")
+        self.assertEqual(self.run_cli("--fix", "all"), 0)
+        self.assertFalse((self.root / ".frontier" / "doctor_backup").exists())
+
+
+class TestPlanDoctorFixAndUndo(_PlanDoctorBase):
     def test_each_fix_is_idempotent(self) -> None:
         for fx in pd.FIXES:
             with self.subTest(fix=fx):
@@ -111,10 +120,32 @@ class TestPlanDoctor(unittest.TestCase):
         self.assertEqual(before, restored)
         self.assertEqual(self.run_cli("--undo", "latest"), 1)  # nothing left to undo
 
-    def test_clean_workspace_no_backup(self) -> None:
-        self.plan("ok", "# OK\n\n## Milestone 1: X\n- [ ] t\n")
-        self.assertEqual(self.run_cli("--fix", "all"), 0)
-        self.assertFalse((self.root / ".frontier" / "doctor_backup").exists())
+    def test_undo_skips_corrupt_manifest(self) -> None:
+        self.drifted_workspace()
+        self.run_cli("--fix", "all")
+        bad = self.root / ".frontier" / "doctor_backup" / "99999999-corrupt"
+        bad.mkdir(parents=True)
+        (bad / "manifest.json").write_text("{not valid json", encoding="utf-8")
+        self.assertEqual(self.run_cli("--undo", "latest"), 0)
+
+    def test_archived_zero_milestone_completed_survives_bootstrap_and_digest(self) -> None:
+        import plan_digest
+        import plan_state
+        arch = self.root / ".TODO" / "archive"
+        arch.mkdir(parents=True)
+        plan_p = arch / "legacy_done.md"
+        plan_p.write_bytes(b"# Legacy Done\n**Status:** COMPLETED\n\nDone notes.\n")
+        d = self.root / ".frontier" / "plans" / "legacy_done"
+        d.mkdir(parents=True)
+        (d / "state.json").write_bytes(json.dumps({
+            "slug": "legacy_done", "status": "in_progress", "plan_path": ".TODO/archive/legacy_done.md",
+        }).encode("utf-8"))
+        self.assertEqual(self.run_cli("--fix", "header-sync"), 0)
+        plan_state.bootstrap_plan(self.root, plan_p)
+        data = json.loads((d / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["status"], "completed")
+        plan_digest.build_workspace_digest(self.root)
+        self.assertEqual(pd.check_drift(self.root, "header-sync"), 0)
 
 
 if __name__ == "__main__":

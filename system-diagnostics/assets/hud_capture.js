@@ -223,6 +223,7 @@ function capUpload(id, res) {
   // Tier 3: ask the sidecar to download the image; if it refuses, store the placeholder and say why.
   return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures, no_evict: res.no_evict || undefined }).then(function (r) {
     if (r.http === 201) { res.tier = 3; return r; }
+    if (res.no_evict && r.http === 409 && r.error === 'shot_cap') return r;
     body.failures = res.failures.concat('tier3: ' + (r.error || r.http) + (r.message ? ' ' + String(r.message).slice(0, 80) : '')).slice(-10);
     return send(body);
   });

@@ -4,6 +4,7 @@
 The user's working tree is never touched: worktrees live under a scratch dir and are removed in ``finally``.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -62,7 +63,7 @@ def parse_counts(log: str) -> dict[str, int]:
     return counts
 
 
-def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int) -> dict[str, Any]:
+def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int, env: dict[str, str] | None = None) -> dict[str, Any]:
     """Run ``command`` in ``cwd`` with stdout+stderr redirected to ``log_path`` (never a pipe)."""
     if not command:
         return {"status": "UNVERIFIED", "exit": None, "counts": {}, "log": None}
@@ -70,7 +71,7 @@ def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int
     status, code = "pass", 0
     try:
         with log_path.open("wb") as fh:
-            code = subprocess.run(command, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout).returncode
+            code = subprocess.run(command, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout, env=env).returncode
         status = "pass" if code == 0 else "fail"
     except subprocess.TimeoutExpired:
         status, code = "timeout", -1
@@ -99,25 +100,38 @@ def _related_name(a: str, b: str) -> bool:
     return len(short) >= 15 and long_.startswith(short)
 
 
-def _take_target(name: str, added_by_name: dict[str, list[str]]) -> str | None:
-    """Pop an added test matching ``name`` exactly, else one whose name is prefix-related (rename)."""
+def _shared_stem(a: str, b: str) -> bool:
+    """True when two in-file test names share a meaningful prefix stem (>= 15 chars, >= 3 tokens)."""
+    prefix = os.path.commonprefix([a, b]).rstrip("_")
+    return len(prefix) >= 15 and len([tok for tok in prefix.split("_") if tok]) >= 3
+
+
+def _take_target(file_: str, name: str, added_by_name: dict[str, list[str]]) -> str | None:
+    """Pop an added test matching ``name`` exactly, prefix-related (rename), or same-file shared-stem rename."""
     if added_by_name.get(name):
         return added_by_name[name].pop(0)
     for other, items in added_by_name.items():
         if items and _related_name(name, other):
             return items.pop(0)
+    for other, items in added_by_name.items():
+        if not items or not _shared_stem(name, other):
+            continue
+        for idx, candidate in enumerate(items):
+            if candidate.rsplit("::", 1)[0] == file_:
+                return items.pop(idx)
     return None
 
 
 def _partition_relocations(removed: list[str], added: list[str]) -> tuple[list[str], list[str], list[str]]:
-    """Separate moved/split/renamed tests (same or prefix-related name) from true removals/additions."""
+    """Separate moved/split/renamed tests (same, prefix-related, or same-file shared-stem) from removals/additions."""
     added_by_name: dict[str, list[str]] = {}
     for item in added:
         added_by_name.setdefault(item.rsplit("::", 1)[-1], []).append(item)
     truly_removed: list[str] = []
     relocated: list[str] = []
     for item in removed:
-        target = _take_target(item.rsplit("::", 1)[-1], added_by_name)
+        file_, name = item.rsplit("::", 1)
+        target = _take_target(file_, name, added_by_name)
         if target:
             relocated.append(f"{item} -> {target}")
         else:
@@ -127,9 +141,14 @@ def _partition_relocations(removed: list[str], added: list[str]) -> tuple[list[s
 
 
 def compute_delta(base_tests: set[str], head_tests: set[str], base_run: dict[str, Any], head_run: dict[str, Any]) -> dict[str, Any]:
-    """Delta table row: status class, tests added/removed/relocated and the weakened flag (removed or more skips)."""
+    """Delta table row: status class, tests added/removed/relocated and the weakened flag (removed or existing pass->skip)."""
     removed, added, relocated = _partition_relocations(sorted(base_tests - head_tests), sorted(head_tests - base_tests))
-    more_skips = head_run.get("counts", {}).get("skipped", 0) > base_run.get("counts", {}).get("skipped", 0)
+    base_counts = base_run.get("counts", {})
+    head_counts = head_run.get("counts", {})
+    skip_delta = head_counts.get("skipped", 0) - base_counts.get("skipped", 0)
+    passed_dropped = head_counts.get("passed", 0) < base_counts.get("passed", 0)
+    # Brand-new @skipUnless tests increase skipped without lowering passed or exceeding len(added).
+    more_skips = skip_delta > 0 and (passed_dropped or skip_delta > len(added))
     return {
         "delta": classify_delta(base_run, head_run),
         "tests_added": added,

@@ -12,6 +12,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_cli_helpers import print_retrospective_summary
+from plan_proposals import clean_proposals
 from plan_retro_signals import apply_went_wrong, mark_refuted
 from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 from plan_verify import (  # noqa: F401
@@ -150,6 +151,7 @@ def _build_retrospective_entry(
         "learn_candidates": _clean_list(args.learn),
         "skill_learn_candidates": _clean_list(getattr(args, "skill_learn", None)),
         "tool_gaps": _clean_list(getattr(args, "tool_gap", None)),
+        "proposals": clean_proposals(getattr(args, "proposal", None)),
         "went_well": went_well,
     }
     for key in ("notes", "hypotheses_text"):
@@ -163,24 +165,27 @@ def _build_retrospective_entry(
 
 
 def _resolve_cid_telemetry(
-    args: argparse.Namespace, steps: int | None, retries: int | None
+    args: argparse.Namespace, steps: int | None, retries: int | None,
+    root: Path | None = None, slug: str = "", milestone: int | None = None,
 ) -> tuple[int | None, int | None, str | None]:
-    """Populate steps/retries from --cid, else from the running session, and canonicalize short CIDs.
-
-    An explicit --cid replaces the given counts; the running session only fills the missing ones.
-    """
+    """Populate missing steps/retries from --cid, running session, or workspace-scoped fallback."""
     cid = getattr(args, "cid", None)
-    inferred = not cid and steps is None
-    if inferred:
-        from plan_sessions import current_session
+    brain_dir = getattr(args, "brain_dir", None)
+    if not cid and (steps is None or retries is None):
+        from plan_sessions import current_session, find_workspace_session_cid
         cid = current_session()[1]
+        if not cid and root is not None:
+            if cid := find_workspace_session_cid(root, slug, milestone, brain_dir):
+                print(f"[plan_engine] Resolved session CID {cid[:8]} via workspace fallback.")
     if not cid:
         return steps, retries, None
     from plan_digest import audit_single_cid
-    if row := audit_single_cid(cid, getattr(args, "brain_dir", None)):
+    if row := audit_single_cid(cid, brain_dir):
         cid = str(row.get("cid") or cid)
-        steps = row["steps"]
-        retries = retries if inferred and retries is not None else row["total_failures"]
+        if steps is None:
+            steps = row["steps"]
+        if retries is None:
+            retries = row["total_failures"]
     return steps, retries, cid
 
 
@@ -237,7 +242,9 @@ def _apply_retry_floors(tri_scores: dict[str, Any], entry: dict[str, Any], retri
         entry["hypotheses_tested"] = max(1, 1 + retries)
 
 
-def _resolve_retro_inputs(args: argparse.Namespace) -> tuple[dict[str, Any], int | None, int | None, str | None]:
+def _resolve_retro_inputs(
+    args: argparse.Namespace, root: Path | None = None, slug: str = "", milestone: int | None = None,
+) -> tuple[dict[str, Any], int | None, int | None, str | None]:
     """Parse --tri, steps, retries, and --cid, warning when telemetry metadata is omitted."""
     tri_scores = _parse_tri(args.tri)
     if args.tri and not tri_scores:
@@ -247,9 +254,9 @@ def _resolve_retro_inputs(args: argparse.Namespace) -> tuple[dict[str, Any], int
     raw_retries, raw_steps = getattr(args, "retries", None), getattr(args, "steps", None)
     retries = raw_retries if isinstance(raw_retries, int) and not isinstance(raw_retries, bool) else None
     steps = raw_steps if isinstance(raw_steps, int) and not isinstance(raw_steps, bool) else None
-    steps, retries, cid = _resolve_cid_telemetry(args, steps, retries)
+    steps, retries, cid = _resolve_cid_telemetry(args, steps, retries, root=root, slug=slug, milestone=milestone)
     if steps is None or retries is None:
-        print("[plan_engine] Warning: --steps/--retries unresolved (pass --cid <id> or explicit --steps/--retries for rubric validation).")
+        print("[plan_engine] Warning: --steps/--retries unresolved (no active session CID matched this workspace; run `diagnose.py transcript-audit --latest 1 --workspace .` and pass --cid <id> or explicit --steps <N> --retries <R>).")
     return tri_scores, retries, steps, cid
 
 
@@ -275,7 +282,8 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     milestone_idx = args.milestone if args.milestone is not None else ps.get("last_advanced_milestone", ps["active_milestone_index"])
     if getattr(args, "refuted_by", None):
         return _refute_milestone(root, ps, milestone_idx, args)
-    tri_scores, retries, steps, cid = _resolve_retro_inputs(args)
+    raw_cid = getattr(args, "cid", None)
+    tri_scores, retries, steps, cid = _resolve_retro_inputs(args, root=root, slug=ps["slug"], milestone=milestone_idx)
     grade = _cap_grade_by_rubric((args.grade or "A").upper(), retries, steps)
     tri_scores = _cap_tri_by_grade(tri_scores, grade)
     entry = _build_retrospective_entry(milestone_idx, tri_scores, grade, retries, steps, args)
@@ -293,7 +301,8 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
         ws = load_json(fdir / "state.json", {})
         _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
         save_json(fdir / "state.json", ws)
-    from plan_sessions import record_session; record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid)  # noqa: E702
+    from plan_sessions import current_session, record_session
+    record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid, inferred=bool(cid and not raw_cid and cid != current_session()[1]))
     from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
     if ps.get("status") == "completed":
@@ -303,42 +312,5 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_lookup(root: Path, args: argparse.Namespace) -> int:
-    """Surface past decisions, milestones, commits, and retrospectives."""
-    q = args.query.lower().strip()
-    fdir = get_frontier_dir(root)
-    ws = load_json(fdir / "state.json", {})
-    results: list[dict[str, Any]] = []
-
-    for item in ws.get("plan_history", []):
-        if q in item.get("slug", "").lower() or q in item.get("title", "").lower():
-            results.append({"type": "plan", "item": item})
-
-    for pdir in (fdir / "plans").glob("*"):
-        st = load_json(pdir / "state.json", {})
-        if not st:
-            continue
-        for m in st.get("milestones", []):
-            if q in m.get("title", "").lower() or q in m.get("commit_sha", "").lower():
-                results.append({"type": "milestone", "plan": st.get("slug"), "milestone": m})
-        for r in load_json(pdir / "retrospectives.json", []):
-            learns = " ".join(r.get("learn_candidates", [])).lower()
-            escs = " ".join(r.get("root_causes_escalated", [])).lower()
-            if q in learns or q in escs:
-                results.append({"type": "retrospective", "plan": st.get("slug"), "retro": r})
-
-    if not results:
-        print(f"[plan_engine] No historical decisions or plans matched query '{args.query}'.")
-        return 0
-
-    print(f"[plan_engine] Lookup results for '{args.query}' ({len(results)} matches):")
-    for r in results:
-        if r["type"] == "plan":
-            print(f"  [PLAN] {r['item'].get('title')} ({r['item'].get('slug')}) - {r['item'].get('status')}")
-        elif r["type"] == "milestone":
-            m = r["milestone"]
-            print(f"  [MILESTONE] Plan: {r['plan']} -> M{m.get('index')}: {m.get('title')} (sha: {m.get('commit_sha')})")
-        elif r["type"] == "retrospective":
-            print(f"  [RETRO] Plan: {r['plan']} M{r['retro'].get('milestone_index')}: Learn={r['retro'].get('learn_candidates')}")
-    return 0
+from plan_lookup import cmd_lookup  # noqa: E402,F401
 

@@ -17,8 +17,13 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_learn_fold import fold_learning_proposals
+from plan_proposals import collect_retro_proposals
 from plan_rollup import sync_and_rollup_plan
-from plan_transcripts import _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid, vendor_audit  # noqa: F401
+from plan_transcripts import (  # noqa: F401
+    _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid,
+    find_foreign_cids, norm_transcript_text, pick_timestamp_cid, session_ledger_cid,
+    text_has_abs_paths, vendor_audit,
+)
 from plan_retro_integrity import _IGNORED_ESCALATIONS, _GRADE_ORDER, _clean_items, _grade_cap, _unresolved, _unresolved_skill_items, _worse, check_retro_integrity  # noqa: F401
 from plan_retro_signals import went_wrong_summary
 from plan_state import bootstrap_plan, get_frontier_dir, load_json, reconcile_pending_commits, resolve_plan_path, save_json
@@ -35,38 +40,46 @@ def _parse_iso(ts: str) -> datetime | None:
 
 
 def _index_conversation(cid: str, log_path: Path, ta: Any) -> dict[str, Any]:
-    """Extract timestamp bounds and command text from one transcript for backfill matching."""
+    """Extract timestamp bounds, commands, and normalized path text from one transcript."""
     first_dt = last_dt = None
-    retro_cmds, all_cmds = [], []
+    retro_cmds, all_cmds, path_texts = [], [], []
     for step in ta._iter_steps(log_path):
         if dt := _parse_iso(str(step.get("created_at") or "")):
             first_dt, last_dt = (first_dt or dt), dt
         for tc in (step.get("tool_calls") or []) if step.get("type") == "PLANNER_RESPONSE" else ():
+            txt = str(tc.get("args") or "")
             if tc.get("name") == "run_command":
-                txt = str(tc.get("args") or "")
                 all_cmds.append(txt)
                 if "retrospective" in txt:
                     retro_cmds.append(txt)
-    return {"cid": cid, "first": first_dt, "last": last_dt, "retro": "\n".join(retro_cmds), "cmds": "\n".join(all_cmds)}
+            if tc.get("name") in ("run_command", "read_file", "edit_file", "write_file"):
+                path_texts.append(txt)
+    text_low = norm_transcript_text("\n".join(path_texts))
+    return {
+        "cid": cid, "first": first_dt, "last": last_dt,
+        "retro": "\n".join(retro_cmds), "cmds": "\n".join(all_cmds),
+        "text_low": text_low, "has_abs_paths": text_has_abs_paths(text_low),
+    }
 
 
-def _match_entry_cid(e: dict[str, Any], idx_rows: list[dict[str, Any]], cids: list[str] | None, pos: int) -> str | None:
-    """Resolve matching conversation ID by explicit/prefix cid, learn text, timestamp, or position."""
+def _match_entry_cid(
+    e: dict[str, Any], idx_rows: list[dict[str, Any]], cids: list[str] | None, pos: int,
+    slug: str = "", root: Path | None = None,
+) -> str | None:
+    """Resolve matching CID by explicit cid, sessions.jsonl, learn text, workspace-scoped timestamp, or position."""
     if raw_cid := str(e.get("cid") or "").strip():
         low = raw_cid.lower()
         hits = [r["cid"] for r in idx_rows if r["cid"].lower().startswith(low)]
         return hits[0] if len(hits) == 1 else raw_cid
+    if led_cid := session_ledger_cid(root, slug, e.get("milestone_index")):
+        return led_cid
     lc = str((e.get("learn_candidates") or [""])[0]).strip()[:40]
     for field in ("retro", "cmds") if len(lc) >= 8 else ():
         if hits := [r["cid"] for r in idx_rows if lc in r[field]]:
             return hits[0]
     if dt := _parse_iso(str(e.get("timestamp") or "")):
-        scored = [
-            (0.0 if r["first"] <= dt <= r["last"] else min(abs((dt - r["first"]).total_seconds()), abs((dt - r["last"]).total_seconds())), r["cid"])
-            for r in idx_rows if r["first"] and r["last"]
-        ]
-        if valid := [s for s in scored if s[0] <= 600.0]:
-            return min(valid)[1]
+        if matched := pick_timestamp_cid(dt, idx_rows, slug=slug, root=root):
+            return matched
     return cids[pos] if cids and pos < len(cids) else None
 
 
@@ -140,7 +153,7 @@ def backfill_retrospectives(root: Path, ps: dict[str, Any], cids: list[str] | No
                     dirs = [brain / _resolve_one_cid(brain, c) for c in cids] if cids else (list(brain.iterdir()) if brain.is_dir() else [])
                     idx_rows = [_index_conversation(d.name, d / rel, ta) for d in dirs if (d / rel).is_file()]
                 if idx_rows:
-                    if cid := _match_entry_cid(e, idx_rows, cids, pos):
+                    if cid := _match_entry_cid(e, idx_rows, cids, pos, slug=slug, root=root):
                         row = cache.setdefault(cid, ta.audit_conversation(brain, cid))
                     pos += 1
             elif raw_cid and last_pos_for_cid.get(raw_cid.lower()) == idx_i:
@@ -231,14 +244,17 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
     merge_debug_retro_items(root, learns, skill_learns, escalations, cids=_dedupe_cids([*entry_cids, *active_fcids]))
     _merge_runtime_diagnostics(root, escalations, tool_gaps)
     learns, skill_learns = triage_plan_candidates(root, learns, skill_learns)
+    tool_gaps = dedupe_near_identical(tool_gaps)
     completed_count = sum(1 for m in ps["milestones"] if m["status"] == "completed") if not ps.get("child_plans") else 0
+    foreign_cids = find_foreign_cids(root, ps["slug"], entry_cids, brain_dir) if entry_cids else set()
     return {
         "slug": ps["slug"], "title": ps["title"], "status": ps["status"],
         "milestones": [{"index": m["index"], "title": m["title"], "status": m["status"], "sha": m.get("commit_sha")} for m in ps["milestones"]],
         "children": [c.get("slug") for c in (ps.get("child_plans") or {}).values()],
-        "retro_entries": len(entries), "backfilled_entries": backfilled, "integrity_issues": check_retro_integrity(entries, completed_count, ps["slug"]),
+        "retro_entries": len(entries), "backfilled_entries": backfilled,
+        "integrity_issues": check_retro_integrity(entries, completed_count, ps["slug"], foreign_cids=foreign_cids),
         "went_well": went_well, "went_wrong": went_wrong_summary(entries), "learn_candidates": learns, "skill_learn_candidates": skill_learns,
-        "tool_gaps": tool_gaps, "escalations": escalations,
+        "tool_gaps": tool_gaps, "proposals": collect_retro_proposals(entries), "escalations": escalations,
         "latest_retro_at": max((str(e.get("timestamp") or "") for e in entries), default=""),
         "cids": _dedupe_cids([*entry_cids, *active_fcids]), "transcripts": rows, "transcripts_unavailable": rows is None,
         "next_step": "Run `diagnose.py scan` on touched packages, or invoke `/learn` to promote project/skill candidates.",
@@ -246,7 +262,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
 
 from spike_engine import summary_lines  # noqa: E402
 from plan_scaffold import (  # noqa: E402, F401
-    _build_workspace_digest_core, _write_scaffold_file, format_digest, format_workspace_digest,
+    _build_workspace_digest_core, _write_scaffold_file, dedupe_near_identical, format_digest, format_workspace_digest,
     merge_debug_retro_items, promote_transcript_findings, record_followup_cid,
     refresh_stale_retro_entry, triage_plan_candidates, write_learning_scaffold,
     write_workspace_scaffold,

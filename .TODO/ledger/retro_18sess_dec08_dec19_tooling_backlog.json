@@ -1,0 +1,86 @@
+{
+  "retrospectives": {
+    "retro_18sess_dec08_dec19_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 53,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "diagnose_tests": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "All 6 Milestone 1 tasks completed cleanly in one pass; diagnose.py audit caught the 42-line append_row_notes overrun immediately and extracting _append_thrash_flags brought it cleanly under budget; 62/62 tests and plan_engine verify passed."
+      ],
+      "went_wrong": [
+        "Initial plan_engine verify ran from parent workspace root instead of skills/ root; ruff/mypy not installed in system python3.14. | Better: Always run plan_engine verify/advance from skills/ when plan lives in skills/.TODO/."
+      ]
+    },
+    "retro_18sess_dec08_dec19_tooling_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When working on skills plans from the parent config directory, pass --root skills (or cd skills) so plan_engine targets the skills git repo."
+      ],
+      "milestone_index": 2,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 108,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_checks.py prints 'about 10 s' for ci --checks, which actually took 2m16s during advance on this repo."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 4,
+        "token_efficiency": 3,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "All 5 Milestone 2 tasks landed cleanly with 0 retries, 48/48 targeted tests and 96/96 legacy plan tests passing, and Checks passed on advance."
+      ],
+      "went_wrong": [
+        "Initial edit pushed print_advance_summary in plan_cli_helpers.py to 44 lines (over the 40-line function budget), requiring a follow-up extract; ran discover/status from parent config/ dir before switching --root to skills/. | Better: Check function line count before editing near-ceiling helpers and run plan_engine with --root skills when active workspace is the parent config dir."
+      ]
+    },
+    "retro_18sess_dec08_dec19_tooling_backlog#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Check token_baseline.json headroom and test_skill_evals.py regex rules before editing SKILL.md or reference docs; always add explicit _RULES tuples alongside new evals.json entries."
+      ],
+      "milestone_index": 3,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Document the realistic ~14-18 min runtime for full ci --fast on skills monorepo and fix plan_checks.py 'about 10 s' message for ci --checks (took 2m41s)."
+      ],
+      "steps": 104,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_checks.py prints 'about 10 s' for ci --checks which took 2m41s; default verify timeout 180s/600s is too low for full 138-file system-diagnostics/tests inside ci --fast."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Checked test_token_baseline.py and test_skill_evals.py before editing; tightened app-debugger/SKILL.md (-1 byte); logged all 7 retro-history correctives; fixed pre-existing Eval 38 rules; full ci --fast passed 1959 tests across all 11 checks."
+      ],
+      "went_wrong": [
+        "Initial plan_engine.py verify timed out at 600s because system-diagnostics/tests took 829s alongside another Python process; also discovered pre-existing Eval 38 generic-fallback failure from commit a09297b. | Better: Use --timeout 1200 for full skills ci --fast verifications when system-diagnostics/tests runs all 138 files on macOS, and always verify test_skill_evals.py when adding evals.json entries."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_18sess_dec08_dec19_tooling_backlog"
+}

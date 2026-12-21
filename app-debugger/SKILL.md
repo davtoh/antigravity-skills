@@ -66,7 +66,7 @@ Establish a failing baseline with `run_diagnose.py` before editing *(full comman
 
 ### Step 3: Symptom-to-Root-Cause Matrix
 
-Verify every target path exists (`os.path.isfile` / `Test-Path`) before filling the matrix. If ending at Step 3 without edits (RCA-only, `>= 30` steps, or RCA saved to `.TODO/`/`.diagnostics/`), run `debug-retro --status unconfirmed --cid <cid>` and emit `### Continuous Learning & Introspective Options` before ending the turn.
+Verify every target path exists before filling the matrix. On any RCA-only exit, `>= 20` steps, or RCA saved to `.TODO/`/`.diagnostics/`, run `run_diagnose.py debug-retro --status unconfirmed --cid <cid>` and emit `### Continuous Learning & Introspective Options`.
 
 | # | Observed Symptom | Failing Evidence / Traceback | Root Cause Analysis | Target File & Line | Verification Check |
 |---|---|---|---|---|---|
@@ -82,8 +82,8 @@ Verify every target path exists (`os.path.isfile` / `Test-Path`) before filling 
    - **Pending User-Verification Gate**: For interactive UI/live-browser/hardware bugs (or retry $\ge 1$, exempting pure deterministic backend/unit-test bugs), report `"Patch Applied — Ready for Live Verification"` with a 1-line check recipe, suppress `Introspective Options` until confirmed, and confirm via `--live` or 1-click `ask_question` before running `diagnose.py changelog add` or claiming `"FIXED"`.
 3. **Observations Lifecycle**: Once a fix is `VERIFIED`, close addressed items via `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha>` (triage first with `--root-cause`); never resolve on an unverified patch. Agents may log unresolved follow-ups with `--source agent --cid <cid>` (`observations confirm` remains human-only).
 4. **Axiom 9 Reporting, `debug-retro` & Continuous Learning**:
-   - Report each tier honestly (`VERIFIED`, `PARTIALLY_VERIFIED (Synthetic Only)`, or `UNVERIFIED`). Run `diagnose.py scan --path <modified_files>` and `diagnose.py commit-hint` (paste `Suggested Commit` verbatim; detail in [`environment-and-reporting.md`](./references/environment-and-reporting.md)).
-   - For non-trivial sessions (`>= 20` steps, `>= 1` retry, or Mac/cross-platform RCA), execute in exact order: (1) `run_diagnose.py debug-retro --symptom ... --cause ... --status <verified|unconfirmed> --cid <cid> --baseline-commit <sha>` (`--plan <slug>` persists `followup_cids`, backfills `LEARNING_SCAFFOLD.md`, updates `DEBUG_RETRO.md` & `LEARN_QUEUE.md`, prints `--- Turn-End Echo ---`), then (2) `diagnose.py transcript-audit --latest 1 --workspace .` (never run `transcript-audit` before `debug-retro`), and echo `### Continuous Learning & Introspective Options` (`transcript-audit`, `plan_engine.py digest`, `/learn`).
+   - Report each tier (`VERIFIED`, `PARTIALLY_VERIFIED (Synthetic Only)`, `UNVERIFIED`); after edits, run `diagnose.py scan --path <files>` and `diagnose.py commit-hint` (paste `Suggested Commit`; [`environment-and-reporting.md`](./references/environment-and-reporting.md)).
+   - **Mandatory closeout** (every `/app-debugger` fix, `>= 20` steps, RCA-only, `>= 1` retry, cross-platform RCA), in order: (1) `run_diagnose.py debug-retro --symptom ... --cause ... --status <verified|unconfirmed> --cid <cid> --baseline-commit <sha>` (`--plan <slug>` logs `followup_cids`, `LEARNING_SCAFFOLD.md`, `DEBUG_RETRO.md`, `LEARN_QUEUE.md`, `--- Turn-End Echo ---`), (2) `diagnose.py commit-hint` (warns without recent `DEBUG_RETRO.md`), (3) `diagnose.py transcript-audit --latest 1 --workspace .` (never run `transcript-audit` or `commit-hint` before `debug-retro`), then `### Continuous Learning & Introspective Options` (`transcript-audit`, `plan_engine.py digest`, `/learn`).
    - Promote reusable CDP scripts into Chrome-gated `tests/test_*_e2e*.py` tests or `run_diagnose.py probe save` rather than leaving them in `scratch/`.
 
 ---

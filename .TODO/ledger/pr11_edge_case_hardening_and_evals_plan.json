@@ -1,0 +1,27 @@
+{
+  "retrospectives": {
+    "pr11_edge_case_hardening_and_evals_plan#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 111,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Milestone 4 evals parity + hud_picker.js SILENT_BARE_EXCEPT resolved with zero active scan defects"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "pr11_edge_case_hardening_and_evals_plan"
+}

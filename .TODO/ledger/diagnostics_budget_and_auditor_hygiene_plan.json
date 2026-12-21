@@ -1,0 +1,52 @@
+{
+  "retrospectives": {
+    "diagnostics_budget_and_auditor_hygiene_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 64,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Aligned static_auditor physical line budgets, extracted observation_queries.py, trimmed surface_scanners.py, removed unused mini_ci import; all system-diagnostics/scripts under 350L and tests green."
+      ]
+    },
+    "diagnostics_budget_and_auditor_hygiene_plan#2": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Preserve first-seen path casing when normalizing Windows paths for parallel edit counters; derive Claude bg_launch from tool_use run_in_background instead of result substring heuristics"
+      ],
+      "milestone_index": 2,
+      "retries": 3,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Run plan_engine.py verify from the plan git root (skills/) when the workspace root is a parent directory"
+      ],
+      "steps": 72,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean single-pass implementation across transcript_auditor, transcript_claude, and observation_cli; 560 system-diagnostics tests passed"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "diagnostics_budget_and_auditor_hygiene_plan"
+}

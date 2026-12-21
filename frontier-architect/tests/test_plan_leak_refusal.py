@@ -38,8 +38,8 @@ class LeakRefusal(unittest.TestCase):
         _git(self.root, "init", "-q")
         scripts = self.root / "system-diagnostics" / "scripts"
         scripts.mkdir(parents=True)
-        for name in ("leak_scan.py", "leak_guard.py"):
-            shutil.copy(DIAG / name, scripts / name)
+        for path in DIAG.glob("leak_*.py"):
+            shutil.copy(path, scripts / path.name)
         (self.root / ".gitignore").write_text("system-diagnostics/\n", encoding="utf-8")
         self.ctx = {"root": self.root}
         patcher = mock.patch.dict(os.environ, {"FRONTIER_PRIVATE_TERMS": TERM})
@@ -71,6 +71,12 @@ class LeakRefusal(unittest.TestCase):
         self.assertIn("REFUSED", out.getvalue())
         self.assertNotIn("PASTE VERBATIM", out.getvalue())
         self.assertNotIn(TERM, out.getvalue())
+
+    def test_scanner_crash_reports_tool_error_not_client_data_hit(self) -> None:
+        (self.root / "system-diagnostics" / "scripts" / "leak_identity.py").unlink()
+        refusal = plan_commit_hint.leak_refusal(BLOCK.format(word="neutral"), self.ctx)
+        self.assertIn("tool error", refusal)
+        self.assertNotIn("client data must not reach a commit", refusal)
 
 
 if __name__ == "__main__":

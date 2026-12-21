@@ -85,6 +85,17 @@ class TestFullRunRecord(RepoCase):
         res = subprocess.run([sys.executable, str(SCRIPTS_DIR / "mini_ci_record.py"), "--root", str(self.root)], capture_output=True, text=True)
         self.assertEqual((res.returncode, res.stdout.strip()), (0, "passed"))
 
+    def test_record_syncs_exit_zero_atomically_over_corrupt_file(self) -> None:
+        rec_path = self.root / rec.RECORD
+        rec_path.parent.mkdir(parents=True, exist_ok=True)
+        rec_path.write_text("{corrupt", encoding="utf-8")
+        with mock.patch.object(rec, "code_state", return_value="abc123"), redirect_stdout(io.StringIO()):
+            rec.record(self.root, "abc123", 0)
+            data = json.loads(rec_path.read_text(encoding="utf-8"))
+            self.assertEqual((data["exit_code"], data["state"]), (0, "abc123"))
+            self.assertEqual(rec.status(self.root), "passed")
+            self.assertEqual(list(rec_path.parent.glob("*.tmp")), [])
+
 
 class TestChromeVersion(unittest.TestCase):
     """Version lookup with a fake executable: no real browser is started."""

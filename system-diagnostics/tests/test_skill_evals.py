@@ -131,6 +131,19 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("leak-scan with --staged",), (r"leak-scan", r"--staged", r"--range", r"--messages"), "leak-scan scopes"),
     (("commit:<sha> with a rule id",), (r"file:line", r"commit:<sha>", r"G<n>", r"never the private term"), "leak-scan hit format"),
     (("frontier_private_terms and",), (r"FRONTIER_PRIVATE_TERMS", r"private_terms\.txt", r"!term"), "leak-scan private list"),
+    (("ci --root . --checks --base",), (r"--checks", r"--base", r"stacked PR"), "ci --checks --base stacked PR"),
+    (("ci --root . --fast",), (r"--fast", r"ci_full\.json"), "ci --fast records ci_full.json"),
+    (("leak-scan --pending",), (r"--pending", r"GIT_AUTHOR_\*", r"GIT_COMMITTER_\*"), "leak-scan --pending identity env"),
+    (("--rewrite-kit .diagnostics/scrub",), (r"--rewrite-kit", r"--branches", r"current branch"), "leak-scan --rewrite-kit without --branches"),
+    (("leak-scan --check-kit",), (r"--check-kit", r"commit counts", r"tip tree", r"git am"), "leak-scan --check-kit verification"),
+    (("github old-sha caveat",), (r"author/committer identities", r"never printed", r"old-SHA caveat"), "leak-scan identities and old-SHA caveat"),
+    (("observations verify-connector",), (r"verify-connector", r"stores nothing"), "observations verify-connector"),
+    (("observations request-capture",), (r"request-capture", r"no_evict", r"409 shot_cap"), "observations request-capture shot_cap"),
+    (("observations capture",), (r"capture", r"DevToolsActivePort", r"--debug-port"), "observations capture tier-4 CDP"),
+    (("perf sample-stacks",), (r"perf sample-stacks", r"sys\._current_frames\(\)", r"hot call chains"), "perf sample-stacks"),
+    (("perf db-audit",), (r"perf db-audit --db", r"EXPLAIN QUERY PLAN", r"SELECT.*WITH"), "perf db-audit"),
+    (("observations attach-perf",), (r"observations attach-perf", r"perf_snapshot", r"redacted", r"capped at 8 KiB"), "observations attach-perf"),
+    (("hud_perf.js",), (r"hud_perf\.js", r"opt-in", r"zero .* overhead while off", r"GET /api/diagnostics/perf"), "hud_perf.js Perf Monitor"),
 ]
 
 

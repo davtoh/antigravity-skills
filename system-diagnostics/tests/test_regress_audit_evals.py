@@ -50,5 +50,33 @@ class TestEvalParity(RepoCase):
         self.assertEqual(rc.new_cli_modes(self.root, base, head, ["s"]), {"s": ["fresh-mode"]})
 
 
+    def test_eval_parity_uses_word_boundary_matching(self) -> None:
+        running = {**CASE, "prompt": "verify running behavior"}
+        self.assertEqual(self.run_parity(evals(CASE), evals(running), modes={"s": ["run"]}), {"uncovered-mode"})
+        explicit = {**CASE, "prompt": "invoke the run mode"}
+        self.assertEqual(self.run_parity(evals(CASE), evals(explicit), modes={"s": ["run"]}), set())
+
+    def test_multiline_for_tuple_and_action_choices_discovered(self) -> None:
+        src = (
+            'for name, help_text in (\n'
+            '    ("alpha-cmd", "first"),\n'
+            '    ("beta-cmd", "second"),\n'
+            '):\n'
+            '    sub.add_parser(name, help=help_text)\n'
+            'p.add_argument("action", choices=("gamma-act", "delta-act"))\n'
+        )
+        found = {name for name, _line in rc._names_in(src)}
+        self.assertTrue({"alpha-cmd", "beta-cmd", "gamma-act", "delta-act"}.issubset(found))
+
+    def test_non_parser_for_tuple_is_ignored(self) -> None:
+        src = (
+            'sub.add_parser("real-cmd")\n'
+            'for key in ("created_source", "created_cid"):\n'
+            '    print(key)\n'
+        )
+        found = {name for name, _line in rc._names_in(src)}
+        self.assertEqual(found, {"real-cmd"})
+
+
 if __name__ == "__main__":
     unittest.main()

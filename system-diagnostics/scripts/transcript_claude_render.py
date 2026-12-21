@@ -5,6 +5,7 @@ from typing import Any
 
 import transcript_auditor as ta
 from transcript_checks import append_row_notes
+from transcript_proposals import append_proposal_notes
 
 
 def _tokens_cell(row: dict[str, Any]) -> str:
@@ -28,6 +29,7 @@ def format_rows(rows: list[dict[str, Any]]) -> str:
         out.append(f"| {cid8} | {r.get('vendor', 'gemini')} | {r['steps']} | {r['total_failures']} | {len(r['subagents'])} "
                    f"| {r['reads_after_subagent']} | {r['suggested_grade_cap']} | {_tokens_cell(r)} |")
         append_row_notes(r, cid8, notes)
+        append_proposal_notes(r, cid8, notes)
         if r.get("masked_failures"):
             notes.append(f"- NOTE {cid8}: fails is a floor; {r['masked_failures']} piped (| head/tail) command(s) hid a failing exit code")
             notes += [f"  - masked: {m}" for m in r.get("masked_samples") or []]

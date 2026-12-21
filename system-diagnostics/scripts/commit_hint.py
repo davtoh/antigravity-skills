@@ -15,8 +15,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import leak_identity
 import leak_scan
-from commit_hint_gate import gate_notes, regress_result
+from commit_hint_gate import debug_retro_warning, gate_notes, regress_result
 from push_status import push_status, render
 
 _MAX_TITLE = 60
@@ -170,7 +171,12 @@ def leak_refusal(root: Path, message: str, as_json: bool) -> int:
     print(f"[commit-hint] REFUSED: {reason}; no commit message printed.")
     for hit in hits:
         print(f"  {hit.render()}")
-    print("  Replace them with neutral placeholders (<host app>, /app/page, example.test), then re-run commit-hint.")
+    if error:
+        print("  Fix the leak-scan error above, then re-run commit-hint.")
+    else:
+        print("  Replace them with neutral placeholders (<host app>, /app/page, example.test), then re-run commit-hint.")
+    if any(h.where in leak_identity.PENDING_WHERES for h in hits):
+        print(f"  The next commit would carry a private identity. Fix: {leak_identity.FIX}")
     return 3
 
 
@@ -184,6 +190,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--message-only", action="store_true", help="Print only the commit message text (no git command wrapper)")
     p.add_argument("--copy", action="store_true", help="Copy only the commit message text to the OS clipboard (never the git command wrapper)")
     p.add_argument("--no-regress", action="store_true", help="Skip the regress-audit gate tag")
+    p.add_argument("--debug", action="store_true", help="Flag this session as debugging for debug-retro closeout reminder")
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
@@ -196,7 +203,8 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
     root = Path(args.root).resolve()
-    if not args.title and not infer_title(root, _plan_ref(changes, args.plan, root)):
+    plan_ref = _plan_ref(changes, args.plan, root)
+    if not args.title and not infer_title(root, plan_ref):
         print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
         return 2
     message = build_message(changes, args.plan, args.title, args.verify, root, getattr(args, "why", None))
@@ -204,15 +212,17 @@ def cmd_commit_hint(args: argparse.Namespace) -> int:
         return refused
     hint = message if getattr(args, "message_only", False) else build_hint(message)
     tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
+    dbg_warn = debug_retro_warning(root, subject=message.splitlines()[0], plan_ref=plan_ref, explicit_debug=getattr(args, "debug", False))
     github = push_status(root)
     if args.json:
-        print(json.dumps({"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag, "regress_findings": findings, "github_ci": github}, indent=2))
+        payload = {"files": [p for _, p in changes], "subject": message.splitlines()[0], "message": message, "suggested_commit": _heredoc(message), "regress_audit": tag, "regress_findings": findings, "github_ci": github, **({"debug_retro_warning": dbg_warn} if dbg_warn else {})}
+        print(json.dumps(payload, indent=2))
     else:
         print(hint)
         if not args.verify:
             print("# Verification above is inferred, not run: run it, or pass --verify '<cmd>'.", file=sys.stderr)
-        print("# " + next_step(_plan_ref(changes, args.plan, root)), file=sys.stderr)
-        notes = (gate_notes(root, tag, findings) if tag else []) + [f"# {line}" for line in render(github)]
+        print("# " + next_step(plan_ref), file=sys.stderr)
+        notes = (gate_notes(root, tag, findings) if tag else []) + ([f"# {dbg_warn}"] if dbg_warn else []) + [f"# {line}" for line in render(github)]
         for note in notes:
             print(note, file=sys.stderr)
     if getattr(args, "copy", False):

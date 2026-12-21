@@ -132,6 +132,17 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("retro-history record", "--metrics"), (r"retro-history record", r"--metrics"), "retro-history record --metrics"),
     (("retro-history corrective",), (r"retro-history corrective", r"monitoring", r"\.frontier/retro_issues\.json"), "retro-history corrective lifecycle"),
     (("retro-history close", "clean_streak >= 2"), (r"retro-history close", r"clean_streak >= 2", r"regressed"), "retro-history closure and regression tracking"),
+    (("plan-doctor --check",), (r"plan-doctor", r"--check"), "plan-doctor --check drift detection"),
+    (("unreachable-sha",), (r"plan-doctor", r"unreachable-sha", r"--undo"), "plan-doctor --fix unreachable-sha with --undo"),
+    (("plan_engine.py reconcile",), (r"reconcile", r"--apply", r"--json"), "plan_engine reconcile --apply/--json"),
+    (("defaults plan-doctor to dry-run",), (r"plan-doctor", r"dry run by default"), "plan-doctor dry-run default"),
+    (("frontier_obs_store",), (r"FRONTIER_OBS_STORE", r"observation_store", r"comment"), "FRONTIER_OBS_STORE / observation_store precedence"),
+    (("observation store not read",), (r"OBSERVATION STORE NOT READ", r"never falls? back"), "OBSERVATION STORE NOT READ no fallback"),
+    (("--path <store>",), (r"--path <store>", r"resolve"), "advance emits --path <store>"),
+    (("never commits the link file",), (r"observation_store", r"never commit"), "observation_store never committed"),
+    (("compile-pending --repos",), (r"compile-pending", r"--repos", r"unpushed commits", r"pending counts"), "compile-pending --repos multi-repo summary"),
+    (("--exclude-defect",), (r"compile-pending", r"--exclude-defect"), "compile-pending --exclude-defect filtering"),
+    (("summary-only", "cross-machine handoff"), (r"dry-run by default", r"summary-only", r"Cross-Machine & Multi-Repo Handoff"), "compile-pending dry-run/summary-only and Part 5 handoff"),
 ]
 
 

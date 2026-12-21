@@ -1,0 +1,29 @@
+{
+  "retrospectives": {
+    "observation_hud_ux_v1_1_plan#1": {
+      "hypotheses_tested": 5,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "retries": 4,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Plan Milestone verification headings should use ### Verification rather than ### Milestone 1 Verification so plan_engine does not emit a duplicate milestone warning"
+      ],
+      "steps": 105,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Extracted observation_fields.py (150L) keeping observation_store.py at 311L (<350L); all 451 system-diagnostics tests passed"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "observation_hud_ux_v1_1_plan"
+}

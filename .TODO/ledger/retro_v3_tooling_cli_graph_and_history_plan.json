@@ -1,0 +1,54 @@
+{
+  "retrospectives": {
+    "retro_v3_tooling_cli_graph_and_history_plan#1": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "Snapshot and restore active_plan_slug/active_plan in _build_workspace_digest_core so digest --all never hijacks the workspace active plan"
+      ],
+      "milestone_index": 1,
+      "retries": 5,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: repeated file reads (>=3x): plan_state.py (3x), plan_scaffold.py (3x), plan_digest.py (3x)"
+      ],
+      "steps": 179,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Completed Milestone 1 SSOT fixes (traces show/--id, default status skipping 0/0 plans, LEARN_QUEUE rollup preserving active_plan) and wrote lsp_mcp_tier2_spike_spec.md"
+      ]
+    },
+    "retro_v3_tooling_cli_graph_and_history_plan#4": {
+      "hypotheses_tested": 5,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "retries": 4,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Always run retro-history trend at start of retrospective"
+      ],
+      "steps": 178,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Tier 1 arch_graph upgrade resolved OverlayControlBar in 2.3ms"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_v3_tooling_cli_graph_and_history_plan"
+}

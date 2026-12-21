@@ -1,0 +1,52 @@
+{
+  "retrospectives": {
+    "debug_hud_session6_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Every hud_*.js asset has a strict <= 300 line ceiling enforced by test_observation_hud.py::test_bundle_order_and_size; place new trace/storage helpers in hud_recorder.js or hud_followup.js"
+      ],
+      "milestone_index": 1,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 83,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Preserved H.finished legacy compatibility while adding append-only H.pendingTraces[] and kept all hud_*.js files under the strict 300-line bundle ceiling"
+      ]
+    },
+    "debug_hud_session6_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Clear composer inputs inside H.logObservation success before H.updateUi runs so auto-save hooks never re-persist cleared text"
+      ],
+      "milestone_index": 2,
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 63,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "All 744 system-diagnostics tests including round-trip simulated reload tests passed on the first run with zero audit defects"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "debug_hud_session6_backlog"
+}

@@ -130,6 +130,12 @@ def scan_line(line: str, ruleset: RuleSet) -> list[Rule]:
     return found
 
 
+def find_matches(line: str, ruleset: RuleSet) -> list[tuple[Rule, str]]:
+    """``(rule, matched text)`` for each hit on ``line`` that no allow entry covers (for building a scrub list)."""
+    return [(rule, m.group(0)) for rule in ruleset.rules for m in rule.pattern.finditer(line)
+            if m.group(0) and not _allowed(m.span(), line, ruleset.allows)]
+
+
 def mask(text: str, ruleset: RuleSet) -> str:
     """``text`` with every private-term match replaced by ``***`` (a location such as a file path must not echo one)."""
     for rule in ruleset.rules:
