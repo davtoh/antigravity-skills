@@ -30,7 +30,7 @@
         "related_ids": {"type": "array", "maxItems": 30, "items": {"type": "string", "pattern": "^OBS-\\d+$"}},
         "message": {"type": "string", "maxLength": 4000},
         "recording_id": {"type": "string"},
-        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
+        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}, "types": {"type": "array", "items": {"enum": ["click", "network", "console", "nav"]}, "description": "Record types chosen in the HUD (OBS-020)."}, "console_levels": {"type": "array", "items": {"enum": ["error", "warn", "log"]}}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}},
         "traces": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/trace_ref"}},
         "screenshots": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/screenshot"}, "description": "Server-written only (POST .../screenshot, removed by DELETE .../screenshot/{n}); read-only for clients."},
@@ -73,13 +73,13 @@
     },
     "timeline_event": {
       "type": "object", "required": ["t", "type"],
-      "properties": {"t": {"type": "number"}, "type": {"enum": ["click", "input", "nav", "fetch", "console", "error"]}, "target": {"type": "string"}, "status": {"type": "number"}, "ms": {"type": "number"}}
+      "properties": {"t": {"type": "number"}, "type": {"enum": ["click", "input", "nav", "fetch", "console", "error"]}, "target": {"type": "string"}, "status": {"type": "number"}, "ms": {"type": "number"}, "method": {"type": "string", "description": "fetch only (OBS-020)."}, "reason": {"enum": ["abort", "timeout", "network"], "description": "fetch with status 0 only (OBS-020)."}, "level": {"enum": ["error", "warn", "log"], "description": "console only (OBS-020)."}}
     },
     "trace_ref": {
       "type": "object", "required": ["recording_id"],
       "properties": {
         "recording_id": {"type": "string", "minLength": 1},
-        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}}},
+        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}, "types": {"type": "array", "items": {"enum": ["click", "network", "console", "nav"]}, "description": "Record types chosen in the HUD (OBS-020)."}, "console_levels": {"type": "array", "items": {"enum": ["error", "warn", "log"]}}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}}
       }
     },

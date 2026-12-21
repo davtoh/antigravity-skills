@@ -12,7 +12,7 @@ import observation_identity
 import observation_perf
 import observation_revisions
 from observation_traces import (  # noqa: F401
-    MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace,
+    MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace, trim_timeline,
 )
 
 MAX_ELEMENTS = 20
@@ -238,7 +238,7 @@ def apply_patch_fields(
     if "timeline" in clean:
         if not isinstance(clean["timeline"], list):
             raise ValueError("timeline must be an array")
-        entry["timeline"] = list(clean["timeline"])[-max_timeline:]
+        entry["timeline"] = trim_timeline(clean["timeline"], max_timeline)
     _sync_traces_from_legacy(entry, clean, prev_rid, max_timeline)
     apply_trace_ops(entry, clean, max_timeline)
     if "perf_snapshot" in clean:

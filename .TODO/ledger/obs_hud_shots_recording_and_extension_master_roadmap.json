@@ -30,6 +30,33 @@
         "the verifier hit the default 180 s timeout and needed --timeout 600; advance's suggested commit listed only the staged ledger file, not the 13 changed files | Better: give plan verify a timeout sized to this suite; make advance list unstaged milestone files",
         "First diagnosis of 'Failed to load observations' blamed the token without reading the drawer's reject path; the verifier hit its 180 s default (suite now about 240 s) | Better: Read the code path that prints a symptom before naming a cause; give the HUD verifier a longer timeout"
       ]
+    },
+    "obs_hud_shots_recording_and_extension_master_roadmap#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "A per-type limit must only bite when the shared cap is full, or a single-type session loses slots"
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 3,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 96,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_engine verify default 180 s timeout is shorter than the 240-320 s observation suite"
+      ],
+      "tool_reliability_scores": {
+        "diagnose audit": 5,
+        "plan_engine": 4,
+        "reviewer subagent": 5
+      },
+      "went_well": [
+        "approval asked first; fresh reviewer caught a 42 s quadratic trim and a console throw before commit"
+      ],
+      "went_wrong": [
+        "first design capped each type even when the trace was not full (15 clicks only); the default 180 s verifier timeout hid failures behind a trailing echo exit 0 | Better: check the existing cap test before changing a limit; read verifier exit codes, not the wrapper's"
+      ]
     }
   },
   "schema": 2,

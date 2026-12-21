@@ -21,7 +21,7 @@ PROBE = """(async () => { const H = window.__FRONTIER_HUD__, p = H.panelEl, post
   H.rawFetch = (url, opts) => { posts.push((opts.method || 'GET') + ' ' + url); return Promise.resolve({ status: 200, json: () => Promise.resolve({ observations: [] }) }); };
   const toggle = p.querySelector('[data-a=toggle]'), labels = [toggle.textContent];
   toggle.click(); labels.push(toggle.textContent, toggle.title);
-  const row = [...p.querySelector('[data-a=pick]').parentElement.children].map(b => b.getAttribute('data-a'));
+  const row = [...p.querySelector('[data-a=pick]').parentElement.children].map(b => b.getAttribute('data-a') || (b.hasAttribute('data-rec-menu') ? 'rec-menu' : null));
   p.querySelector('[data-a=att-full]').click();
   for (let i = 0; i < 100 && !H.pendingShots.length; i++) await new Promise(r => setTimeout(r, 50));
   const first = { pending: H.pendingShots.length, chips: p.querySelectorAll('[data-a=pending-shots] [data-a=pending-shot]').length, status: p.querySelector('[data-a=status]').textContent,
@@ -35,7 +35,7 @@ PROBE = """(async () => { const H = window.__FRONTIER_HUD__, p = H.panelEl, post
   saved.querySelector('[data-da=remove-shot]').click(); await wait();
   p.querySelector('[data-a=log]').click(); await wait();
   const parked = { seven, deletes: posts.filter(s => /^DELETE/.test(s)).length, msg: msg.value, pending: H.pendingShots.length, editing: H.editingId };
-  return { parked, labels, row, full, menus: p.querySelectorAll('[data-a=card] details.fh-menu').length, history: !!p.querySelector('[data-a=drawer]'), ...first }; })()"""
+  return { parked, labels, row, full, menus: p.querySelectorAll('[data-a=card] details.fh-menu:not([data-rec-menu])').length, history: !!p.querySelector('[data-a=drawer]'), ...first }; })()"""
 
 
 @unittest.skipUnless(_chrome_available(), "Chrome/Chromium not available")
@@ -75,7 +75,8 @@ class HudAttachDom(unittest.TestCase):
         return (await ev(PROBE))["result"].get("value")
 
     def test_dialog_row_is_flat_and_history_is_gone(self):
-        self.assertEqual(self.out["row"], ["pick", "rec", "att-cap", "att-full"], self.out)
+        # The only menu in the dialog row is the approved Record options menu (OBS-020); no Attach menu there (D6).
+        self.assertEqual(self.out["row"], ["pick", "rec", "rec-menu", "att-cap", "att-full"], self.out)
         self.assertEqual((self.out["menus"], self.out["history"]), (0, False), self.out)
 
     def test_toggle_says_close_while_the_dialog_is_open(self):

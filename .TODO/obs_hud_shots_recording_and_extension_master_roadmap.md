@@ -35,9 +35,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **Approval**: show the user where the Clicks / Network / Console / Navigation choices sit before Record starts (new control type needs approval).
-- [ ] **system-diagnostics/assets/hud_recorder.js** (and a new module if it passes 300 lines): per-type toggles and a limit per type so a chatty page cannot push a click out of the timeline; one ordered timeline kept; optional console warn/log; network adds method and failure reason, never bodies.
-- [ ] **system-diagnostics/scripts/observation_traces.py** and **references/observation-connector-contract.md**: additive event fields and the per-type limits; old traces still load.
+- [x] **Approval**: show the user where the Clicks / Network / Console / Navigation choices sit before Record starts (new control type needs approval).
+- [x] **system-diagnostics/assets/hud_recorder.js** (and a new module if it passes 300 lines): per-type toggles and a limit per type so a chatty page cannot push a click out of the timeline; one ordered timeline kept; optional console warn/log; network adds method and failure reason, never bodies.
+- [x] **system-diagnostics/scripts/observation_traces.py** and **references/observation-connector-contract.md**: additive event fields and the per-type limits; old traces still load.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

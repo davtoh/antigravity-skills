@@ -1,5 +1,12 @@
 /* Frontier debug HUD, part 3 of 4: Record / Stop, request tagging, timeline. */
-var rec = { on: false, origFetch: null, origOpen: null, origSend: null, origErr: null, origPush: null, origReplace: null };
+var rec = { on: false, origFetch: null, origOpen: null, origSend: null, origErr: null, origWarn: null, origLog: null, origPush: null, origReplace: null };
+/* OBS-020: network events add `method` and, when the request never got an answer, `reason` (abort / timeout / network); never bodies. */
+function failReason(err) { var n = err && err.name; return n === 'AbortError' ? 'abort' : (n === 'TimeoutError' ? 'timeout' : 'network'); }
+function netExtra(method, status, started, reason) {
+  var x = { method: String(method || 'GET').toUpperCase().slice(0, 10), status: status, ms: Date.now() - started };
+  if (!status && reason) x.reason = reason;
+  return x;
+}
 
 function clickLog(e) {
   var el = (e.composedPath && e.composedPath()[0]) || e.target;
@@ -11,32 +18,53 @@ function wrapFetch() {
   rec.origFetch = win.fetch;
   H.rawFetch = rec.origFetch;
   win.fetch = function (input, init) {
-    var url = (input && input.url) || input, started = Date.now(), headers, opts = init || {};
+    var url = (input && input.url) || input, started = Date.now(), headers, opts = init || {}, method = opts.method || (input && input.method) || 'GET';
     if (String(url).indexOf(H.endpoint) !== 0 && String(url).indexOf(H.baseEndpoint + '/observations') !== 0 && H.recordingId && H.sameOrigin(url)) {
       headers = new win.Headers(opts.headers || (input && input.headers) || undefined);
       headers.set('X-Debug-Recording-Id', H.recordingId);
       opts = Object.assign({}, opts, { headers: headers });
     }
     return rec.origFetch.call(win, input, opts).then(function (r) {
-      H.log('fetch', H.urlTarget(url), { status: r.status, ms: Date.now() - started }); return r;
-    }, function (err) { H.log('fetch', H.urlTarget(url), { status: 0, ms: Date.now() - started }); throw err; });
+      H.log('fetch', H.urlTarget(url), netExtra(method, r.status, started)); return r;
+    }, function (err) { H.log('fetch', H.urlTarget(url), netExtra(method, 0, started, failReason(err))); throw err; });
   };
 }
 function wrapXhr() {
   var proto = win.XMLHttpRequest && win.XMLHttpRequest.prototype;
   if (!proto) return;
   rec.origOpen = proto.open; rec.origSend = proto.send;
-  proto.open = function () { this.__fhud_url = arguments[1]; return rec.origOpen.apply(this, arguments); };
+  proto.open = function () { this.__fhud_method = arguments[0]; this.__fhud_url = arguments[1]; return rec.origOpen.apply(this, arguments); };
   proto.send = function () {
-    var x = this, started = Date.now();
+    var x = this, started = Date.now(), why = 'network';
     if (x.__fhud_url && H.sameOrigin(x.__fhud_url)) { try { x.setRequestHeader('X-Debug-Recording-Id', H.recordingId); } catch (e) { /* ignore */ } }
-    if (x.__fhud_url) x.addEventListener('loadend', function () { H.log('fetch', H.urlTarget(x.__fhud_url), { status: x.status, ms: Date.now() - started }); });
+    if (x.__fhud_url) {
+      x.addEventListener('abort', function () { why = 'abort'; });
+      x.addEventListener('timeout', function () { why = 'timeout'; });
+      x.addEventListener('loadend', function () { H.log('fetch', H.urlTarget(x.__fhud_url), netExtra(x.__fhud_method || '?', x.status, started, why)); });
+    }
     return rec.origSend.apply(this, arguments);
   };
 }
+function argText(a) { try { return typeof a === 'string' ? a : String(a); } catch (e) { return '[' + typeof a + ']'; } }
+// Never throws into the page: a Symbol or a null-prototype object cannot be joined, so each argument is turned to text on its own.
+function consoleTap(level, orig) {
+  return function () {
+    try { H.log('console', Array.prototype.map.call(arguments, argText).join(' ').slice(0, 200), { level: level }); } catch (e) { /* the page's call still runs */ }
+    return orig.apply(win.console, arguments);
+  };
+}
+// console.error always (dropped by the timeline when Console is off); warn and log only when "also warn / log" is on, so a page pays nothing for them otherwise.
 function wrapConsole() {
-  rec.origErr = win.console.error;
-  win.console.error = function () { H.log('console', Array.prototype.slice.call(arguments).join(' ').slice(0, 200)); return rec.origErr.apply(win.console, arguments); };
+  var verbose = H.recSnap && H.recSnap.console && H.recSnap.verbose;
+  rec.origErr = win.console.error; rec.origWarn = verbose ? win.console.warn : null; rec.origLog = verbose ? win.console.log : null;
+  win.console.error = consoleTap('error', rec.origErr);
+  if (rec.origWarn) win.console.warn = consoleTap('warn', rec.origWarn);
+  if (rec.origLog) win.console.log = consoleTap('log', rec.origLog);
+}
+function unwrapConsole() {
+  win.console.error = rec.origErr;
+  if (rec.origWarn) win.console.warn = rec.origWarn;
+  if (rec.origLog) win.console.log = rec.origLog;
 }
 function wrapHistory() {
   var h = win.history;
@@ -69,7 +97,7 @@ H.stop = function () {
   H.finished = done;
   H.roots.forEach(function (r) { r.removeEventListener('click', clickLog, true); });
   win.removeEventListener('error', errLog); win.removeEventListener('popstate', navLog); win.removeEventListener('hashchange', navLog);
-  win.fetch = rec.origFetch; win.console.error = rec.origErr;
+  win.fetch = rec.origFetch; unwrapConsole();
   win.history.pushState = rec.origPush; win.history.replaceState = rec.origReplace;
   if (win.XMLHttpRequest) { win.XMLHttpRequest.prototype.open = rec.origOpen; win.XMLHttpRequest.prototype.send = rec.origSend; }
   var id = H.recordingId;

@@ -83,8 +83,8 @@ H.log = function (type, target, extra) {
   var ev = { t: Date.now() - (H.t0 || Date.now()), type: type, target: String(target || '').slice(0, 200) }, k;
   for (k in (extra || {})) ev[k] = extra[k];
   if (H.recordingId) {
-    H.timeline.push(ev);
-    if (H.timeline.length > 50) H.timeline.shift();
+    if (H.pushTimeline) { if (!H.pushTimeline(ev)) return; } /* OBS-020 per-type limits, hud_record_opts.js */
+    else { H.timeline.push(ev); if (H.timeline.length > 50) H.timeline.shift(); }
     if (H.updateUi) H.updateUi();
   }
 };
