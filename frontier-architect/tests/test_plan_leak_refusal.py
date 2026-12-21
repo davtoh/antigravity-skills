@@ -23,7 +23,7 @@ import plan_commit_hint  # noqa: E402
 
 DIAG = SCRIPTS_DIR.parents[1] / "system-diagnostics" / "scripts"
 TERM = "zorblax"
-BLOCK = "git commit -F - <<'EOF'\nfeat(x): [M1/2] add {word} page\n\nVerification: ok\nEOF"
+BLOCK = "feat(x): [M1/2] add {word} page\n\nVerification: ok"
 
 
 def _git(root: Path, *args: str) -> None:
@@ -58,7 +58,7 @@ class LeakRefusal(unittest.TestCase):
 
     def test_clean_block_non_commit_hint_and_repo_without_the_tool_pass(self) -> None:
         self.assertEqual(plan_commit_hint.leak_refusal(BLOCK.format(word="neutral"), self.ctx), "")
-        self.assertEqual(plan_commit_hint.leak_refusal(f"already committed {TERM}", self.ctx), "")
+        self.assertEqual(plan_commit_hint.leak_refusal(f"(Already committed as {TERM})", self.ctx), "")
         self.assertEqual(plan_commit_hint.leak_refusal(BLOCK.format(word=TERM), {}), "")
 
     def test_advance_summary_prints_the_refusal_instead_of_the_block(self) -> None:
@@ -69,7 +69,7 @@ class LeakRefusal(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             plan_cli_helpers.print_advance_summary(ps, 1, None, hint, True, 1, commit_ctx={**self.ctx, "verify": "ok"})
         self.assertIn("REFUSED", out.getvalue())
-        self.assertNotIn("PASTE VERBATIM", out.getvalue())
+        self.assertNotIn("commit: commit-hint --commit", out.getvalue())
         self.assertNotIn(TERM, out.getvalue())
 
     def test_scanner_crash_reports_tool_error_not_client_data_hit(self) -> None:

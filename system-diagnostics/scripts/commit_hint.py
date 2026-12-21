@@ -189,17 +189,19 @@ def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
     plan_ref = _plan_ref(changes, args.plan, root)
-    if not args.title and not infer_title(root, plan_ref):
+    explicit = any(getattr(args, k, None) for k in ("title", "why", "plan", "verify"))
+    reused = "" if explicit else commit_apply.plan_message(root)
+    if not reused and not args.title and not infer_title(root, plan_ref):
         print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
         return 2
-    verify = args.verify or recorded_verify(root)
-    message = build_message(changes, args.plan, args.title, verify, root, getattr(args, "why", None))
+    verify = "" if reused else args.verify or recorded_verify(root)
+    message = reused or build_message(changes, args.plan, args.title, verify, root, getattr(args, "why", None))
     if refused := leak_refusal(root, message, getattr(args, "json", False)):
         return refused
-    paths = [p for _, p in changes]
-    record = {"id": commit_apply.fingerprint(root, message, paths, staged), "message": message, "paths": paths, "staged": staged}
+    record = commit_apply.make_record(root, message, changes, staged, commit_apply.PLAN_SOURCE if reused else "")
     commit_apply.save(root, record)
-    return {"changes": changes, "plan_ref": plan_ref, "record": record, "verified": bool(verify)}
+    verified = bool(verify) or (bool(reused) and f"Verification: {_NOT_RUN}" not in reused)
+    return {"changes": changes, "plan_ref": plan_ref, "record": record, "verified": verified}
 
 
 def _notes(root: Path, args: argparse.Namespace, ctx: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
@@ -250,7 +252,12 @@ def _present(root: Path, args: argparse.Namespace, ctx: dict[str, Any]) -> int:
 
 
 def _carried(stored: dict[str, Any], args: argparse.Namespace) -> argparse.Namespace:
-    """Arguments for the fresh hint after a stale id: the approved title and reason; a verification run is not carried."""
+    """Arguments for the fresh hint after a stale id: the approved title and reason; a verification run is not carried.
+
+    A ``plan_engine`` message carries nothing: ``_draft`` reuses it whole while HEAD has not moved.
+    """
+    if stored.get("source") == commit_apply.PLAN_SOURCE:
+        return argparse.Namespace(**{**vars(args), "commit": None, "json": False})
     lines = str(stored.get("message") or "").split("\n")
     title = re.sub(r"^[^:]*:\s*(\[[^\]]*\]\s*)?", "", lines[0], count=1) if lines[0] else None
     why = "\n".join(ln for ln in lines[2:] if not ln.startswith("Verification:")).strip() or None

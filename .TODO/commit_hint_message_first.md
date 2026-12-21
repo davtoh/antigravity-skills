@@ -28,10 +28,10 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/scripts/plan_commit_hint.py**: `render_heredoc` becomes `render_message`; save the advance message with its id and paths to `.frontier/last_commit.json`, so `commit-hint --commit <id>` reuses it (with the `Plan-Milestone` trailer) instead of rebuilding.
-- [ ] **frontier-architect/scripts/plan_cli_output.py** (new, moved out of `plan_cli_helpers.py`): `_print_commit_block` prints the agent layout, never "PASTE VERBATIM"; `plan_cli_helpers.py` imports it and shrinks.
-- [ ] **frontier-architect/scripts/plan_missing.py**: same layout for the `init` suggestion.
-- [ ] **frontier-architect/tests/** (`test_plan_engine.py`, `test_plan_drift.py`, `test_plan_missing.py`, `test_plan_leak_refusal.py`, `test_plan_milestone_verify.py`): assert the new layout, the stored id, and reuse by `--commit`.
+- [x] **frontier-architect/scripts/plan_commit_hint.py**: `render_heredoc` becomes `render_message`; save the advance message with its id and paths to `.frontier/last_commit.json`, so `commit-hint --commit <id>` reuses it (with the `Plan-Milestone` trailer) instead of rebuilding.
+- [x] **frontier-architect/scripts/plan_cli_output.py** (new, moved out of `plan_cli_helpers.py`): `_print_commit_block` prints the agent layout, never "PASTE VERBATIM"; `plan_cli_helpers.py` imports it and shrinks.
+- [x] **frontier-architect/scripts/plan_missing.py**: same layout for the `init` suggestion.
+- [x] **frontier-architect/tests/** (`test_plan_engine.py`, `test_plan_drift.py`, `test_plan_missing.py`, `test_plan_leak_refusal.py`, `test_plan_milestone_verify.py`): assert the new layout, the stored id, and reuse by `--commit`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_*.py"`
 

@@ -52,9 +52,10 @@ class TestMissingPlan(unittest.TestCase):
 
     def test_init_hint_registers_without_claiming_a_milestone(self) -> None:
         hint = pm.init_commit_hint({"slug": "my_plan", "title": "My Plan: Fix (it)"})
-        self.assertIn("docs(my_plan): register my plan fix", hint.splitlines()[1])
-        self.assertIn("git commit -F - <<'EOF'", hint)
+        self.assertEqual("docs(my_plan): register my plan fix", hint.splitlines()[1])
+        self.assertNotIn("<<'EOF'", hint)
         self.assertNotIn("Plan-Milestone", hint)
+        self.assertIn("No commit id", hint)  # no root given: nothing to fingerprint
 
 
 if __name__ == "__main__":

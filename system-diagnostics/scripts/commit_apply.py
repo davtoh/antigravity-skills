@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One commit path for ``commit-hint --commit <id>`` (and later ``plan_engine advance``): what to commit, its id, the commit.
+"""One commit path for ``commit-hint --commit <id>`` and ``plan_engine advance``/``init``: what to commit, its id, the commit.
 
 * ``change_set`` decides the files: the staged set, or every change when nothing is staged.
 * ``fingerprint`` is the id a person approves: the message, the paths and their content. Any edit changes it.
@@ -19,6 +19,7 @@ import leak_scan
 TITLE_PLACEHOLDER = "<imperative description: pass --title>"
 IGNORED = (".diagnostics/", ".frontier/", ".refactor/", "__pycache__/")
 STORE = Path(".frontier") / "last_commit.json"
+PLAN_SOURCE = "plan_engine"
 _IN_PROGRESS = {"MERGE_HEAD": "a merge", "CHERRY_PICK_HEAD": "a cherry-pick", "REVERT_HEAD": "a revert",
                 "rebase-merge": "a rebase", "rebase-apply": "a rebase"}
 
@@ -76,6 +77,13 @@ def fingerprint(root: Path, message: str, paths: list[str], staged: bool) -> str
     return hashlib.sha256(payload.encode("utf-8", "replace")).hexdigest()[:12]
 
 
+def make_record(root: Path, message: str, changes: list[tuple[str, str]], staged: bool, source: str = "") -> dict[str, Any]:
+    """What ``save`` keeps: id, message, paths, staged; a ``plan_engine`` message also keeps its source and HEAD."""
+    paths = [p for _, p in changes]
+    rec = {"id": fingerprint(root, message, paths, staged), "message": message, "paths": paths, "staged": staged}
+    return {**rec, "source": source, "head": head(root)} if source else rec
+
+
 def save(root: Path, record: dict[str, Any]) -> None:
     """Keep the last hint, so ``--commit <id>`` commits the text the person saw (local, never committed)."""
     path = root / STORE
@@ -89,6 +97,23 @@ def load(root: Path) -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def head(root: Path) -> str:
+    """Full SHA of HEAD ('' before the first commit or outside git)."""
+    res = _git(root, "rev-parse", "-q", "--verify", "HEAD")
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def plan_message(root: Path) -> str:
+    """The message ``plan_engine advance``/``init`` saved, while nothing was committed since ('' otherwise).
+
+    A milestone's commit also carries the retrospective written after ``advance``, so its id goes stale on purpose;
+    ``commit-hint`` then keeps this message (``Plan-Milestone`` included) and only prints a fresh id.
+    """
+    stored = load(root)
+    message = str(stored.get("message") or "")
+    return message if stored.get("source") == PLAN_SOURCE and stored.get("head") == head(root) else ""
 
 
 def in_progress(root: Path) -> str:

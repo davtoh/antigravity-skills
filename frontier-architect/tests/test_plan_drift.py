@@ -41,7 +41,7 @@ class TestSuggestedCommit(unittest.TestCase):
     def test_with_trailers_only_decorates_real_commit_hints(self) -> None:
         ps = {"slug": "s", "plan_path": ".TODO/s.md", "total_milestones": 2}
         decorated = plan_commit_hint.with_trailers('git commit -m "feat(s): x"', ps, 2)
-        self.assertIn("\nPlan-Milestone: s#2\n", decorated)
+        self.assertTrue(decorated.endswith("\nPlan-Milestone: s#2"))
         for plain in ("(Already committed as abc123)", "(None - Milestone was verification/audit only; no application code changes)"):
             self.assertEqual(plan_commit_hint.with_trailers(plain, ps, 2), plain)
 
@@ -60,19 +60,19 @@ class TestSuggestedCommit(unittest.TestCase):
         self.assertEqual(plan_commit_hint.build_commit_suggestion(ps, 2),
                          'git commit -m "feat(regress-audit-tools-and-planning4-backlog): [M2/3] fix discovery"')
 
-    def test_heredoc_is_one_unindented_paste_unit_without_placeholders_or_coauthor(self) -> None:
+    def test_message_is_commit_text_only_without_shell_wrapper_or_coauthor(self) -> None:
         ps = {"slug": "s", "plan_path": ".TODO/s.md", "total_milestones": 2}
         ps["milestones"] = [{"index": 2, "title": "Do it", "tasks": [{"text": "**a/b.py**: add `x`"}]}]
         ctx = plan_commit_hint.milestone_commit_context({"command": "python -m unittest", "exit_code": 0}, "Why it changed.")
         out = plan_commit_hint.with_trailers('git commit -m "feat(s): do it"', ps, 2, ctx)
-        self.assertEqual(out.splitlines()[0], "git commit -F - <<'EOF'")
-        self.assertEqual(out.splitlines()[-1], "EOF")
+        self.assertEqual(out, "feat(s): do it\n\nWhy it changed.\n\nVerification: python -m unittest (exit 0)\nPlan-Milestone: s#2")
         self.assertNotIn("a/b.py", out)  # task text stays in the plan
-        self.assertIn("\n\nWhy it changed.\n\n", out)
-        self.assertEqual(plan_commit_hint.with_subject_first(out), "feat(s): do it\n\n" + out)
-        self.assertEqual(plan_commit_hint.with_subject_first("(Already committed as abc)"), "(Already committed as abc)")
-        self.assertIn("\nVerification: python -m unittest (exit 0)\n", out)
-        self.assertFalse(any(ln.startswith(" ") for ln in out.splitlines()))
+        for wrapper in ("git commit", "<<'EOF'", "Co-Authored-By"):
+            self.assertNotIn(wrapper, out)
+        self.assertTrue(plan_commit_hint.is_message(out))
+        for note in ("(Already committed as abc)", "REFUSED (leak)", ""):
+            self.assertFalse(plan_commit_hint.is_message(note))
+        self.assertEqual(plan_commit_hint.render_message("docs(p): register p", "", []), "docs(p): register p")
         for bad in ("<", "Co-Authored-By", "Commit body"):
             self.assertNotIn(bad, out.replace("<<'EOF'", ""))
 
