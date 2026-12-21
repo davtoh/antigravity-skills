@@ -74,6 +74,8 @@ function handleDrawerAction(d, act, id, btn) {
     return;
   }
   if (act === 'select' && id) {
+    var prevSel = drawerState.selectedId; /* OBS-031: closing a card drops its marked shots, unless the dialog is editing it */
+    if (prevSel && prevSel !== H.editingId && H.clearRemovals) H.clearRemovals(prevSel);
     drawerState.selectedId = drawerState.selectedId === id ? null : id;
     drawerState.confirmDeleteId = null;
     H.drawerUi.renderList(d, drawerState);
@@ -85,11 +87,15 @@ function handleDrawerAction(d, act, id, btn) {
     var kEl = card.querySelector('[data-da=kind]'), mEl = card.querySelector('[data-da=msg]'), mVal = mEl ? mEl.value : '';
     var mLen = String(mVal).replace(/^\s+|\s+$/g, '').length;
     if (mLen > H.MAX_MESSAGE) { setStatus(d, 'Message is ' + mLen + '/' + H.MAX_MESSAGE + ' chars: shorten it before saving (nothing was truncated)'); return; }
-    H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mVal }).then(function (res) {
-      if (!ok(res)) { setStatus(d, failText(res, 'Save')); return; }
-      if (H.clearDrawerDraft) H.clearDrawerDraft(id); else delete drawerState.drafts[id];
-      setStatus(d, 'Updated ' + id);
-      H.refreshDrawer(true);
+    /* OBS-031: marked shots are deleted first; one that fails stays stored and is named, and the kind and message still save. */
+    H.applyRemovals(id).then(function (rm) {
+      var note = rm.text ? '. ' + rm.text : '';
+      return H.patchObservation(id, { kind: kEl ? kEl.value : 'note', message: mVal }).then(function (res) {
+        if (!ok(res)) { if (rm.deleted.length) H.refreshDrawer(true); else H.drawerUi.renderList(d, drawerState); setStatus(d, failText(res, 'Save') + note); return; }
+        if (H.clearDrawerDraft) H.clearDrawerDraft(id); else delete drawerState.drafts[id];
+        setStatus(d, 'Updated ' + id + note);
+        H.refreshDrawer(true);
+      });
     });
   } else if (act === 'open' && item) {
     var dr = drawerState.drafts[id];
@@ -114,7 +120,8 @@ function handleDrawerAction(d, act, id, btn) {
       H.pick();
     }
   } else if (act === 'capture' || act === 'capture-full') { H.captureAction(item, act === 'capture-full', function (t, again) { setStatus(d, t); if (again) H.refreshDrawer(true); });
-  } else if (act === 'remove-shot') { H.removeShotAction(id, btn.getAttribute('data-n'), function (t, again) { setStatus(d, t); if (again) H.refreshDrawer(true); });
+  } else if (act === 'remove-shot' || act === 'undo-shot') {
+    (act === 'remove-shot' ? H.removeShotAction : H.undoShotAction)(id, btn.getAttribute('data-n'), function (t) { H.drawerUi.renderList(d, drawerState); setStatus(d, t); });
   } else if (act === 'remove-el' && item) {
     var idx = parseInt(btn.getAttribute('data-idx'), 10), curEls = H.drawerUi.elementsFor(item).slice();
     if (idx >= 0 && idx < curEls.length) curEls.splice(idx, 1);
@@ -169,6 +176,7 @@ function handleDrawerAction(d, act, id, btn) {
     H.drawerUi.renderList(d, drawerState);
   } else if (act === 'delete-confirm') {
     drawerState.confirmDeleteId = null;
+    if (H.clearRemovals) H.clearRemovals(id);
     H.deleteObservation(id).then(function () {
       if (H.clearDrawerDraft) H.clearDrawerDraft(id); else delete drawerState.drafts[id];
       if (drawerState.selectedId === id) drawerState.selectedId = null;

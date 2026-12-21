@@ -188,13 +188,7 @@ H.deleteShot = function (id, n) {
     return r;
   });
 };
-// Drawer x on a shot chip: say(text, refresh) reports the outcome; a failed delete keeps the thumbnail and the list.
-H.removeShotAction = function (id, n, say) {
-  H.deleteShot(id, n).then(function (r) {
-    var good = !!(r && r.http === 200);
-    say(good ? 'Deleted shot ' + n + ' from ' + id : 'Delete shot failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error'), good);
-  });
-};
+// The x on a shot chip only marks it (H.removeShotAction in hud_shot_stage.js); Save sends deleteShot (OBS-031).
 var CAP_PICK_FIRST = 'Pick an element first: Attach > Pick element (or Pick in the dialog), then Attach > Capture picked (or Full page)';
 function capPicked(item) {
   return (item && item.elements && item.elements.length) ? item.elements : ((item && item.selector) ? [{ selector: item.selector }] : []);

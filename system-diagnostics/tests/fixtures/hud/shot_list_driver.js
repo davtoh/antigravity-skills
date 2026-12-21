@@ -1,4 +1,4 @@
-/* Node VM driver for OBS-007 (UI half): every capture adds a shot (per-shot thumbnails), the drawer lists each shot, and its x calls DELETE. */
+/* Node VM driver for OBS-007 (UI half): every capture adds a shot (per-shot thumbnails), the drawer lists each shot, its x only marks (OBS-031), and deleteShot calls DELETE. */
 const vm = require('vm'), fs = require('fs');
 const bundle = fs.readFileSync(process.argv[2], 'utf8');
 function makeEl(tag) {
@@ -48,19 +48,20 @@ H.captureObservation({ id: 'OBS-001' }, true).then(() => H.captureObservation({ 
   out.closed = { chips: count(closed, 'data-da="shot-chip"'), xs: count(closed, 'data-da="remove-shot"') };
   out.none = H.drawerUi.renderShots({ id: 'OBS-002' }, true);
   calls.length = 0;
-  clickX(1);
+  clickX(1); /* OBS-031: the x only marks; Save sends deleteShot (test_observation_hud_shot_remove.py) */
   return settle();
 }).then(() => {
+  out.xCalls = calls.filter(c => c.indexOf('DELETE') === 0);
+  return H.deleteShot('OBS-001', 1);
+}).then(r => {
   out.deleteCalls = calls.filter(c => c.indexOf('DELETE') === 0);
   out.thumbsAfterDelete = Object.keys(H.capThumbs['OBS-001']);
-  out.deleteSays = status.textContent;
+  out.deleteHttp = r.http;
   deleteStatus = 404; calls.length = 0;
-  clickX(2);
-  return settle();
-}).then(() => {
-  out.failSays = status.textContent;
+  return H.deleteShot('OBS-001', 2);
+}).then(r => {
+  out.failSays = r.http + ': ' + r.message;
   out.thumbsAfterFail = Object.keys(H.capThumbs['OBS-001']);
-  out.failRefreshed = calls.some(c => c.indexOf('GET') === 0);
   console.log(JSON.stringify(out));
   process.exit(0);
 });

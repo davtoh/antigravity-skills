@@ -43,6 +43,7 @@ function syncDraft(drawer, card) {
   if (dirty) drawerState.drafts[id] = { kind: k, message: m };
   else delete drawerState.drafts[id];
   if (H.saveDrawerDrafts) H.saveDrawerDrafts(drawerState.drafts);
+  if (H.removedShots && H.removedShots(id).length) dirty = true; /* OBS-031: marked shots are unsaved too */
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
 }
 H.refreshCounts = function () {

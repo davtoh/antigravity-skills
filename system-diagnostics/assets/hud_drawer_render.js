@@ -135,16 +135,16 @@ H.drawerUi = {
   },
   /* OBS-007: one chip per shot (tier badge, thumbnail when captured in this tab, x to delete when the card is open). */
   renderShots: function (it, open) {
-    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, help, h = '';
+    var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, help, gone, h = '';
     if (!shots.length) return '';
     h += '<div class="fh-chips" data-da="shots">';
     for (i = 0; i < shots.length; i++) {
-      s = shots[i]; n = H.htmlEsc(String(s.n)); help = H.htmlEsc(H.drawerUi.shotHelp(s));
-      h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '" title="' + help + '">' +
+      s = shots[i]; n = H.htmlEsc(String(s.n)); help = H.htmlEsc(H.drawerUi.shotHelp(s)); gone = open && H.isShotRemoved && H.isShotRemoved(it.id, s.n); /* OBS-031: marked, deleted on Save */
+      h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '"' + (gone ? ' data-removed="true"' : '') + ' title="' + help + '">' +
         '<span class="fh-chip" data-da="shot-tier" tabindex="0" role="note" aria-label="' + help + '" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
         (thumbs[s.n] ? '<img data-da="shot-thumb" alt="Shot ' + n + '" src="' + H.htmlEsc(thumbs[s.n]) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
-        '<span class="fh-chip-label">Shot ' + n + (s.path ? '' : ' (no image)') + '</span>' +
-        (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="remove-shot" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="Delete shot ' + n + '">x</button>' : '') + '</span><span class="fh-shot-help" data-da="shot-help" aria-hidden="true">' + help + '</span>';
+        '<span class="fh-chip-label"' + (gone ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>Shot ' + n + (s.path ? '' : ' (no image)') + (gone ? ' (deleted on Save)' : '') + '</span>' +
+        (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="' + (gone ? 'undo-shot' : 'remove-shot') + '" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="' + (gone ? 'Keep shot ' + n : 'Delete shot ' + n + ' when you Save') + '">' + (gone ? 'Undo' : 'x') + '</button>' : '') + '</span><span class="fh-shot-help" data-da="shot-help" aria-hidden="true">' + help + '</span>';
     }
     return h + '</div>';
   },
@@ -234,7 +234,7 @@ H.drawerUi = {
   renderCard: function (it, state) {
     var open = state.selectedId === it.id, idEsc = H.htmlEsc(it.id);
     var draft = state.drafts[it.id], curKind = draft ? draft.kind : it.kind, curMsg = draft ? draft.message : it.message;
-    var dirty = !!(draft && (draft.kind !== it.kind || draft.message !== it.message));
+    var dirty = !!(draft && (draft.kind !== it.kind || draft.message !== it.message)) || !!(H.removedShots && H.removedShots(it.id).length);
     var closed = it.status === 'dismissed' || it.status === 'resolved' || it.status === 'confirmed';
     var h = '<div class="fh-item" data-obs-id="' + idEsc + '"' + (dirty ? ' data-dirty="true"' : '') + '>';
     h += '<div class="fh-item-head" data-da="select" data-id="' + idEsc + '">';

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OBS-007 (UI half): the drawer lists every shot and its x deletes one (runs the bundle in a Node VM; skips without `node`)."""
+"""OBS-007 (UI half): the drawer lists every shot; its x marks one and deleteShot removes it on Save (runs the bundle in a Node VM; skips without `node`)."""
 
 import json
 import shutil
@@ -41,15 +41,17 @@ class TestDrawerShotList(unittest.TestCase):
     def test_no_shots_renders_nothing(self):
         self.assertEqual(self.out["none"], "")
 
-    def test_x_calls_the_delete_route_and_drops_that_thumbnail(self):
+    def test_x_sends_nothing_until_save(self):
+        self.assertEqual(self.out["xCalls"], [])
+
+    def test_delete_shot_calls_the_route_and_drops_that_thumbnail(self):
         self.assertEqual(self.out["deleteCalls"], ["DELETE /api/diagnostics/observations/OBS-001/screenshot/1"])
         self.assertEqual(self.out["thumbsAfterDelete"], ["2"])
-        self.assertEqual(self.out["deleteSays"], "Deleted shot 1 from OBS-001")
+        self.assertEqual(self.out["deleteHttp"], 200)
 
-    def test_failed_delete_says_why_and_keeps_the_thumbnail(self):
-        self.assertEqual(self.out["failSays"], "Delete shot failed (404): no such screenshot")
+    def test_failed_delete_shot_says_why_and_keeps_the_thumbnail(self):
+        self.assertEqual(self.out["failSays"], "404: no such screenshot")
         self.assertEqual(self.out["thumbsAfterFail"], ["2"])
-        self.assertFalse(self.out["failRefreshed"])
 
 
 if __name__ == "__main__":

@@ -24,12 +24,12 @@ Parent: `obs_hud_shots_recording_and_extension_master_roadmap`, Milestone 1. Dec
 
 ## Milestone 1: Delete on Save (OBS-031)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_shot_remove.py** (new): the four removal rows and the failed-DELETE row above, drawer card and dialog.
-- [ ] **system-diagnostics/assets/hud_shot_stage.js** (new): the `removed` set per observation, mark, undo, clear, and `applyRemovals(id)` that sends the DELETEs and reports failures.
-- [ ] **system-diagnostics/assets/hud_capture.js**: `removeShotAction` marks instead of deleting.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js** and **hud_drawer_actions.js**: struck-through chip with Undo; Save applies removals, discard clears them.
-- [ ] **system-diagnostics/assets/hud_attach.js** and **hud_core.js**: same for the dialog's saved-shots row; Cancel edit clears, Log/Save applies.
-- [ ] **system-diagnostics/scripts/observation_assets.py**: register the new module.
+- [x] **system-diagnostics/tests/test_observation_hud_shot_remove.py** (new): the four removal rows and the failed-DELETE row above, drawer card and dialog.
+- [x] **system-diagnostics/assets/hud_shot_stage.js** (new): the `removed` set per observation, mark, undo, clear, and `applyRemovals(id)` that sends the DELETEs and reports failures.
+- [x] **system-diagnostics/assets/hud_capture.js**: `removeShotAction` marks instead of deleting.
+- [x] **system-diagnostics/assets/hud_drawer_render.js** and **hud_drawer_actions.js**: struck-through chip with Undo; Save applies removals, discard clears them.
+- [x] **system-diagnostics/assets/hud_attach.js** and **hud_core.js**: same for the dialog's saved-shots row; Cancel edit clears, Log/Save applies.
+- [x] **system-diagnostics/scripts/observation_assets.py**: register the new module.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_hud*.py"`
 

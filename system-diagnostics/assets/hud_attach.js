@@ -201,7 +201,7 @@ H.logAndLink = function () {
   }, function () { return null; });
 };
 var attBaseCancel = H.cancelEdit;
-H.cancelEdit = function () { H.attGen++; attBaseCancel(); H.renderSavedShots(); H.renderPendingShots(); };
+H.cancelEdit = function () { H.attGen++; if (H.clearRemovals) H.clearRemovals(H.editingId); attBaseCancel(); H.renderSavedShots(); H.renderPendingShots(); };
 // Close every open Attach menu except one holding `keep`; returns the first one closed.
 function closeMenus(p, keep) {
   var open = p.querySelectorAll('details.fh-menu[open]'), first = null, i;
@@ -232,8 +232,8 @@ function attWire(p) {
       H.upShots[upId].splice(parseInt(btn.getAttribute('data-idx'), 10), 1); H.renderUpShots(upId);
     }
     // The drawer sits inside the panel and handles its own x, so only take clicks from the dialog's row.
-    else if (btn.getAttribute('data-da') === 'remove-shot' && btn.closest('[data-a="saved-shots"]')) {
-      H.removeShotAction(btn.getAttribute('data-id'), btn.getAttribute('data-n'), function (text, good) { attSay(text, !good); if (good) H.refreshSavedShots(); });
+    else if (/^(remove|undo)-shot$/.test(btn.getAttribute('data-da') || '') && btn.closest('[data-a="saved-shots"]')) { /* OBS-031: marks only; Save deletes */
+      (btn.getAttribute('data-da') === 'remove-shot' ? H.removeShotAction : H.undoShotAction)(btn.getAttribute('data-id'), btn.getAttribute('data-n'), function (text) { H.renderSavedShots(); attSay(text); });
     }
   });
 }

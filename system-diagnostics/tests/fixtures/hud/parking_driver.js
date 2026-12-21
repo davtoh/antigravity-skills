@@ -108,9 +108,10 @@ async function draftCard(s) {
   s.H.openInComposer(Object.assign({ elements: [{ selector: '#a' }, { selector: '#b' }], screenshots: stored }, A));
   out.seven = { elements: count(s.nodes.chips.innerHTML, 'Target: '), shots: shotCount(), xs: count(saved(), 'data-da="remove-shot"'), tier2: count(saved(), '>T2<') };
   s.calls.length = 0; s.click({ 'data-da': 'remove-shot', 'data-id': 'OBS-001', 'data-n': '3' }); await flush();
-  out.drawerX = s.calls.slice();
+  out.drawerX = { calls: s.calls.slice(), marked: s.H.removedShots('OBS-001') };
   s.click({ 'data-da': 'remove-shot', 'data-id': 'OBS-001', 'data-n': '3', row: 'saved-shots' }); await flush();
-  out.removed = { calls: s.calls.slice(), shots: shotCount(), says: s.says() };
+  out.removed = { calls: s.calls.slice(), shots: shotCount(), struck: count(saved(), 'data-removed="true"'), says: s.says() };
+  s.click({ 'data-da': 'undo-shot', 'data-id': 'OBS-001', 'data-n': '3', row: 'saved-shots' }); await flush(); /* OBS-031: Save deletes, so keep it */
   await s.H.dialogCapture(true); await flush(); out.captured = shotCount();
   s = boot(st, server); await flush(); out.shotsAfterReload = shotCount();
   s.H.cancelEdit(); out.shotsAfterCancel = saved();
