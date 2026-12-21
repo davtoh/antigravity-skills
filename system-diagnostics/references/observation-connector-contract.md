@@ -83,7 +83,7 @@ A `conflicts` item has `id` (local), `source_id`, `version` and the two sides (`
 2. Set `window.__FRONTIER_OBS_TOKEN__ = "<value>"` before loading `hud.js`. The HUD sends it on every store request, and on `401` it says how to fix the snippet.
 3. For the CLI, set env `FRONTIER_OBS_TOKEN` (preferred, stays out of shell history) or pass `--token` to `observations pull` and `observations verify-connector`.
 
-A cross-origin server must also list `X-Frontier-Obs-Token` in `Access-Control-Allow-Headers` and answer the `OPTIONS` preflight itself, because a preflight never carries the token. No response contains the token; compare it in constant time.
+A cross-origin server must also answer the `OPTIONS` preflight itself, because a preflight never carries the token, and list every header the HUD sends in `Access-Control-Allow-Headers`: `observation_routes.CORS_ALLOW_HEADERS` (`Content-Type`, `X-Debug-Recording-Id`, `X-Diagnostics-Client`, `X-Frontier-Obs-Token`). Build the list from that constant: a missing header fails the preflight, and the drawer then says "no answer from ... (Failed to fetch)". No response contains the token; compare it in constant time.
 
 Limit: scripts on the page where you load the HUD can read `window.__FRONTIER_OBS_TOKEN__`. The token keeps out every other page, not the page you are debugging.
 

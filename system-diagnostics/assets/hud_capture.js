@@ -165,8 +165,14 @@ function capOnce(target, opts) {
 // its failures are deterministic and a second pass doubles the main-thread cost.
 // Taint failures (a tier2 entry) and tier 3 candidates (fetch_url) are deterministic and go straight to the placeholder.
 var CAP_RETRY_MS = 150;
+// OBS-028: a part of an SVG (a <path>) cloned without its <svg> has no viewport and draws nothing: shoot the outermost <svg>.
+function capSvgRoot(el) {
+  while (el && el.ownerSVGElement) el = el.ownerSVGElement;
+  return el;
+}
 H.capture = function (target, opts) {
   opts = opts || {};
+  target = capSvgRoot(target);
   return capOnce(target, opts).then(function (r) {
     var taint = r.failures.some(function (f) { return f.indexOf('tier2:') === 0; });
     if (r.tier !== 5 || r.fetch_url || taint || opts.full || !target) return r;

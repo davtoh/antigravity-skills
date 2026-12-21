@@ -46,7 +46,7 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Eye-icon wrap, then check on the host app (OBS-033, OBS-028)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_diff.py**: Chrome-gated fixture row for the icon-and-label button; fix in `hud_capture_diff.js` or `hud_capture_steps.js` only if the fixture fails.
-- [ ] **Live check on the host app (user present)**: first copy reference shots out of the store; check the HUD is loaded (sidecar listening plus a fresh shot); then remove-and-cancel, capture picked twice, a picked text span over an ancestor background (OBS-028), and the "Hidden from students" button against tier 4 (OBS-033). Resolve what passed with `diagnose.py observations resolve`.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_diff.py**: Chrome-gated fixture row for the icon-and-label button; fix in `hud_capture_diff.js` or `hud_capture_steps.js` only if the fixture fails.
+- [x] **Live check on the host app (user present)**: first copy reference shots out of the store; check the HUD is loaded (sidecar listening plus a fresh shot); then remove-and-cancel, capture picked twice, a picked text span over an ancestor background (OBS-028), and the "Hidden from students" button against tier 4 (OBS-033). Resolve what passed with `diagnose.py observations resolve`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`

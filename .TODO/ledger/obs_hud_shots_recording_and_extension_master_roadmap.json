@@ -2,24 +2,33 @@
   "retrospectives": {
     "obs_hud_shots_recording_and_extension_master_roadmap#1": {
       "child_slug": "step_1_safe_shots_and_honest_capture",
-      "hypotheses_tested": 1,
-      "learn_candidates": [],
+      "hypotheses_tested": 5,
+      "learn_candidates": [
+        "A cross-origin store needs every HUD request header in Access-Control-Allow-Headers; a missing one shows only as Failed to fetch"
+      ],
       "milestone_index": 1,
       "refuted_by": [],
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 63,
+      "steps": 227,
       "token_efficiency_grade": "B",
-      "tool_gaps": [],
+      "tool_gaps": [
+        "advance suggested commit counts only staged files",
+        "HUD request headers and sidecar CORS allow list had no shared source (now observation_routes.CORS_ALLOW_HEADERS)"
+      ],
       "tool_reliability_scores": {
         "overall": 5
       },
       "went_well": [
-        "staging module kept every HUD asset under 300 lines; the Chrome DOM test confirmed the dialog path end to end"
+        "staging module kept every HUD asset under 300 lines; the Chrome DOM test confirmed the dialog path end to end",
+        "the Node VM driver reproduced every capture row without Chrome; the independent reviewer found the trim and 500-char cap mismatch, fixed with a test",
+        "Fixture-first proved OBS-033 does not reproduce in headless Chrome; the live check found two real capture-path bugs, each fixed with a test that fails on the old code"
       ],
       "went_wrong": [
-        "the first version left struck chips after a failed save and hid the Save failed text; the independent reviewer caught both | Better: write the failed-PATCH row up front whenever a change chains requests"
+        "the first version left struck chips after a failed save and hid the Save failed text; the independent reviewer caught both | Better: write the failed-PATCH row up front whenever a change chains requests",
+        "the verifier hit the default 180 s timeout and needed --timeout 600; advance's suggested commit listed only the staged ledger file, not the 13 changed files | Better: give plan verify a timeout sized to this suite; make advance list unstaged milestone files",
+        "First diagnosis of 'Failed to load observations' blamed the token without reading the drawer's reject path; the verifier hit its 180 s default (suite now about 240 s) | Better: Read the code path that prints a symptom before naming a cause; give the HUD verifier a longer timeout"
       ]
     }
   },

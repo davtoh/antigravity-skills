@@ -27,7 +27,7 @@ Related plan: `obs_hud_trust_and_agent_capture_master_roadmap` (completed; its M
 
 ## Milestone 1: Safe shots and honest capture (OBS-031, OBS-032, OBS-025, OBS-033, OBS-028)
 
-- [ ] **.TODO/step_1_safe_shots_and_honest_capture.md**: complete the child plan (delete on Save, capture only new picks, drop the leftover button, reproduce the eye-icon wrap, live check with the user present).
+- [x] **.TODO/step_1_safe_shots_and_honest_capture.md**: complete the child plan (delete on Save, capture only new picks, drop the leftover button, reproduce the eye-icon wrap, live check with the user present).
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

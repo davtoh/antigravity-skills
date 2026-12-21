@@ -47,6 +47,17 @@ FREEZE = f"""(async () => {{ const long = []; const po = new PerformanceObserver
   for (const e of long.sort((a, b) => a.startTime - b.startTime)) {{
     if (e.startTime - end >= 5) from = e.startTime; end = Math.max(end, e.startTime + e.duration); longest = Math.max(longest, end - from); }}
   return {{ longest, xml: window.__xml.length, tier: r.tier, visible: document.visibilityState }}; }})()"""
+# OBS-033: icon then label in an inline-flex button, widths with a fraction of a pixel. Did not reproduce here (2026-12-21).
+ICON_BUTTON = ("<button style='display:inline-flex;align-items:center;gap:6px;padding:4px 8px;background:#fff;color:#000;border:0;"
+               "font:{}px sans-serif;letter-spacing:{}px'><svg width=12 height=12><rect width=12 height=12 /></svg>"
+               "<span>Hidden from students</span></button>")
+LABEL = f"""Promise.all([...bad.querySelectorAll('button')].map(b => {HUD}.capture(b, {{}}).then(r => {{
+  const br = b.getBoundingClientRect(), sr = b.querySelector('span').getBoundingClientRect();
+  return {{ tier: r.tier, png: r.png, right: sr.right - br.left, bottom: sr.bottom - br.top }}; }})))"""
+# OBS-028: a white icon path picked on its own, over a dark ancestor background.
+SVG_PART = ("<div style='background:#222;padding:10px'><svg width=40 height=40 viewBox='0 0 24 24' style='fill:#fff'>"
+            "<path id=part d='M4 4h16v16H4z' /></svg></div>")
+PART = f"""{HUD}.capture(document.getElementById('part'), {{}}).then(r => ({{ tier: r.tier, tag: r.tag, png: r.png }}))"""
 MANY = """bad.innerHTML = `<section style="display:flex;padding:4px"><div><h4>Course</h4><p>Unit <b>one</b> text</p><a href="#">Open</a></div>
   <div><button>Go</button><ul><li>one</li><li>two</li></ul></div></section>`.repeat(500); 0"""
 
@@ -79,6 +90,26 @@ class HudCaptureDiff(HudPageMixin, unittest.TestCase):
         left = self._run("window.getComputedStyle = () => { throw new Error('boom'); }; 0",
                          f"{HUD}.capture(null, {{ full: true }}).then(r => [r.tier, document.querySelectorAll('iframe').length])")[1]
         self.assertEqual(left, [5, 0])
+
+    def test_icon_and_label_button_keeps_the_label_on_one_line(self):
+        markup = "".join(ICON_BUTTON.format(fs, ls) for fs in (12.3, 13.33, 14.3, 15.55, 17.9) for ls in (0, 0.37))
+        for mode in ("diff", "every style"):
+            shots = self._run(f"bad.innerHTML = {json.dumps(markup)}; 0", *([BLOCK_IFRAME] if mode != "diff" else []), LABEL)[-1]
+            for i, shot in enumerate(shots):
+                with self.subTest(mode=mode, button=i):
+                    _, _, rows = decode_gray(base64.b64decode(shot["png"].split(",", 1)[1]))
+                    dark = [(x, y) for y, row in enumerate(rows) for x, v in enumerate(row) if v < 128]
+                    self.assertEqual(shot["tier"], 1)
+                    self.assertGreater(max(x for x, _ in dark), shot["right"] - 4, "label wrapped: its end moved left")
+                    self.assertLessEqual(max(y for _, y in dark), shot["bottom"], "label wrapped: a second line")
+
+    def test_picked_svg_part_shoots_its_svg(self):
+        shot = self._run(f"bad.innerHTML = {json.dumps(SVG_PART)}; 0", PART)[1]
+        self.assertEqual((shot["tier"], shot["tag"]), (1, "svg"))
+        w, h, rows = decode_gray(base64.b64decode(shot["png"].split(",", 1)[1]))
+        self.assertEqual((w, h), (40, 40))
+        self.assertGreater(rows[20][20], 235, "icon not drawn")  # the white square covers 4..20 of 24
+        self.assertLess(rows[1][1], 60, "ancestor background not painted")
 
     def test_longest_block_is_much_shorter(self):
         small, _, full = self._run(MANY, WATCH_XML, FREEZE, BLOCK_IFRAME, FREEZE)[2:]

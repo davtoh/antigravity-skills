@@ -22,6 +22,9 @@ CONTRACT_VERSION = 1
 ENABLE_ENV = "FRONTIER_DEBUG_OBSERVATIONS"
 BASE_PATH = "/api/diagnostics"
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+# Request headers the HUD sends to the store. A cross-origin sidecar lists these in Access-Control-Allow-Headers: a header
+# missing there fails the preflight, and every store request then fails in the browser with only "Failed to fetch".
+CORS_ALLOW_HEADERS = ("Content-Type", "X-Debug-Recording-Id", "X-Diagnostics-Client", observation_token.HEADER)
 ERROR_CODES = (
     "invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type",
     "unauthorized",

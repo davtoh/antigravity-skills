@@ -49,6 +49,32 @@
       "went_wrong": [
         "the verifier hit the default 180 s timeout and needed --timeout 600; advance's suggested commit listed only the staged ledger file, not the 13 changed files | Better: give plan verify a timeout sized to this suite; make advance list unstaged milestone files"
       ]
+    },
+    "step_1_safe_shots_and_honest_capture#3": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "A cross-origin store needs every HUD request header in Access-Control-Allow-Headers; a missing one shows only as Failed to fetch"
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 93,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "HUD request headers and sidecar CORS allow list had no shared source (now observation_routes.CORS_ALLOW_HEADERS)"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Fixture-first proved OBS-033 does not reproduce in headless Chrome; the live check found two real capture-path bugs, each fixed with a test that fails on the old code"
+      ],
+      "went_wrong": [
+        "First diagnosis of 'Failed to load observations' blamed the token without reading the drawer's reject path; the verifier hit its 180 s default (suite now about 240 s) | Better: Read the code path that prints a symptom before naming a cause; give the HUD verifier a longer timeout"
+      ]
     }
   },
   "schema": 2,
