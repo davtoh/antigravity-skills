@@ -75,7 +75,7 @@ function capPaint(svg, w, h, scale) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
   });
 }
-// fonts: @font-face CSS; back: markup painted behind the clone (both from hud_capture_look.js).
+// fonts: @font-face CSS (hud_capture_look.js) and pseudo-element rules (hud_capture_pseudo.js); back: markup painted behind the clone.
 function capSvg(clone, w, h, fonts, back) {
   // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
   var xml = new win.XMLSerializer().serializeToString(clone);
@@ -91,9 +91,9 @@ function capSubtree(root, rect, full, opts, allowCors, acc) {
     if (!full) back = capBackdrop(root, rect, w, h, acc);
     clone = root.cloneNode(true); pairs = capPairs(root, clone);
     step('inline', 0);
-    return capInlineAll(pairs, function (pct) { step('inline', pct); });
+    return capInlineAll(pairs, function (pct) { step('inline', pct); }, acc);
   }).then(function () { return Promise.all([capFonts(acc), capSwap(pairs, dpr, allowCors, acc)]); }).then(function (got) {
-    fonts = got[0];
+    fonts = got[0] + '\n' + capPseudoSheet(acc);
     step('serialize');
     return capPainted();
   }).then(function () {

@@ -1,0 +1,27 @@
+{
+  "retrospectives": {
+    "obs_hud_faithful_shots_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 18,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Tests failed first for the right reasons and exposed two more bugs: a linked content:none was ignored, and quotes turned off on q came back"
+      ],
+      "went_wrong": [
+        "The first version was 26 percent slower on a page full of pseudo-elements, over the plan limit; a first timing run without alternation was only noise | Better: Compare old and new bundles in alternating runs from the start"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_faithful_shots_plan"
+}

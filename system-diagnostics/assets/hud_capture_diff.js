@@ -65,8 +65,9 @@ function capInline(pair, defaults) {
   pair.dst.setAttribute('style', t + capBarSize(src, cs)); // later declarations win
 }
 /* A <style> in the clone would apply again wherever a style was left out, without the linked sheets that override it on the page.
-   Keep only what inline styles cannot say: pseudo-elements, custom properties (pseudo-elements may use them) and at-rules. */
-var CAP_PSEUDO = /::|:(before|after|first-line|first-letter)\b/i;
+   Keep only what inline styles cannot say: pseudo-elements, custom properties (pseudo-elements may use them) and at-rules.
+   Not ::before and ::after: hud_capture_pseudo.js writes those as the page paints them. */
+var CAP_PSEUDO = /::|:(first-line|first-letter)\b/i, CAP_BOX_PSEUDO = /:(before|after)\s*$/i;
 function capSplitSelectors(text) {
   var out = [], depth = 0, from = 0, i, c;
   for (i = 0; i < text.length; i++) {
@@ -86,7 +87,7 @@ function capSheetRule(rule) {
     p = rule.style[i];
     if (p.indexOf('--') === 0) vars += p + ':' + rule.style.getPropertyValue(p) + (rule.style.getPropertyPriority(p) ? '!important;' : ';');
   }
-  pseudo = capSplitSelectors(rule.selectorText).filter(function (s) { return CAP_PSEUDO.test(s); }).join(',');
+  pseudo = capSplitSelectors(rule.selectorText).filter(function (s) { return CAP_PSEUDO.test(s) && !CAP_BOX_PSEUDO.test(s); }).join(',');
   return (vars || kids ? rule.selectorText + '{' + vars + kids + '}' : '') + (pseudo ? pseudo + '{' + rule.style.cssText + '}' : '');
 }
 function capSheetRules(rules) { return Array.prototype.map.call(rules, capSheetRule).join('\n'); }

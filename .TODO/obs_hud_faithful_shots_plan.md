@@ -47,9 +47,9 @@ Goal: a shot shows what the user saw or says what is missing, its preview surviv
 
 ## Milestone 1: Shots show what is on the page (OBS-045, OBS-048)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_pseudo.py** (new): Chrome-gated tests for the pseudo-element and highlight rows; they must fail before the fix.
-- [ ] **system-diagnostics/assets/hud_capture_pseudo.js** (new) and **system-diagnostics/scripts/observation_assets.py**: build the pseudo-element rules and register the module before `hud_capture_steps.js`.
-- [ ] **system-diagnostics/assets/hud_capture_steps.js** and **hud_capture.js**: call it for each pair, add its CSS to the SVG, and drop `#__frontier_hud_box__` from the clone. Record the 10,000-node timing in the commit reason.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_pseudo.py** (new): Chrome-gated tests for the pseudo-element and highlight rows; they must fail before the fix.
+- [x] **system-diagnostics/assets/hud_capture_pseudo.js** (new) and **system-diagnostics/scripts/observation_assets.py**: build the pseudo-element rules and register the module before `hud_capture_steps.js`.
+- [x] **system-diagnostics/assets/hud_capture_steps.js** and **hud_capture.js**: call it for each pair, add its CSS to the SVG, and drop `#__frontier_hud_box__` from the clone. Record the 10,000-node timing in the commit reason.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_hud_capture*.py"`
 

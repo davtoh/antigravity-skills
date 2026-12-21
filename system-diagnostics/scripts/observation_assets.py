@@ -25,6 +25,7 @@ HUD_FILES = (
     "hud_capture_forms.js",
     "hud_capture_diff.js",
     "hud_capture_look.js",
+    "hud_capture_pseudo.js",  # OBS-045: ::before and ::after, painted from their computed styles
     "hud_capture_steps.js",
     "hud_capture_pick.js",  # OBS-032: which picks Capture picked shoots (skips those that already have a shot)
     "hud_capture.js",
