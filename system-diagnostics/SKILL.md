@@ -31,7 +31,7 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect` | Polyglot defect catalog (`.diagnostics/defect_catalog.json`) with Dual-Key IDs; Track A red test (`--branch`) or Track B brief (`--elevate`) |
 | `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
 | `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
-| `commit-hint`, `expose`, `debug-retro` | Read-only `Suggested Commit` block; PATH shims; post-debug retrospective |
+| `commit-hint`, `expose`, `debug-retro` | Commit message + `--commit <id>` after consent; PATH shims; post-debug retrospective |
 | `runs` | Tracked background/long runs (`list`, `status <id>`, `tail <id> --lines N`) from `.diagnostics/runs/<id>/state.json` |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
 | `observations` / `brief` / `audit-brief` | HUD observation connector (`install` auto-detects Django/FastAPI/Flask/generic; `verify-connector`; `capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |

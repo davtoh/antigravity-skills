@@ -39,9 +39,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/scripts/** (the `ci --checks` record checks): flag a commit not yet pushed whose message contains `git commit -F` or `<<'EOF'`; `commit-hint` and `advance` print the same finding.
-- [ ] **AGENTS.md** §5, **frontier-architect/references/phase-protocols.md**, **frontier-architect/references/claude-adapter.md**, **frontier-architect/references/retrospective-recipe.md**, **frontier-architect/references/regress-audit-recipe.md**, **system-diagnostics/references/cli-reference.md**, **system-diagnostics/references/run-state-and-guards.md**: the agent contract. Show the message in a `text` block and the `files:` line, ask "Commit these N files with this message?", on yes run `commit-hint --commit <id>` (Claude adds `--trailer "Co-Authored-By: ..."`), on no stop. Never print `git add` advice or rewrite the message.
-- [ ] **frontier-architect/evals/commit-hint-echo-pressure/** and **system-diagnostics/tests/test_skill_evals.py**: graders check the `text` block, the question and no heredoc.
+- [x] **system-diagnostics/scripts/** (the `ci --checks` record checks): flag a commit not yet pushed whose message contains `git commit -F` or `<<'EOF'`; `commit-hint` and `advance` print the same finding.
+- [x] **AGENTS.md** §5, **frontier-architect/references/phase-protocols.md**, **frontier-architect/references/claude-adapter.md**, **frontier-architect/references/retrospective-recipe.md**, **frontier-architect/references/regress-audit-recipe.md**, **system-diagnostics/references/cli-reference.md**, **system-diagnostics/references/run-state-and-guards.md**: the agent contract. Show the message in a `text` block and the `files:` line, ask "Commit these N files with this message?", on yes run `commit-hint --commit <id>` (Claude adds `--trailer "Co-Authored-By: ..."`), on no stop. Never print `git add` advice or rewrite the message.
+- [x] **frontier-architect/evals/commit-hint-echo-pressure/** and **system-diagnostics/tests/test_skill_evals.py**: graders check the `text` block, the question and no heredoc.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

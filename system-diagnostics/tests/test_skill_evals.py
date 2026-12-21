@@ -29,8 +29,9 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("audit --only",), (r"audit --only smells\|ruff\|mypy", r"--stage-timeout"), "audit --only / --stage-timeout"),
     (("diagnose_quiet=1",), (r"DIAGNOSE_QUIET=1", r"no `--quiet` flag"), "DIAGNOSE_QUIET quiet runs"),
     (("zero-argument commit-hint",), (r"commit-hint", r"zero arguments"), "zero-arg commit-hint"),
-    (("git commit -f -",), (r"git commit -F - <<'EOF'",), "commit-hint heredoc"),
-    (("commit-hint is read-only",), (r"commit-hint", r"never stages or commits"), "commit-hint read-only"),
+    (("files line and the commit id line",), (r"files: N", r"commit: commit-hint --commit <id>", r"No heredoc"), "commit-hint agent layout"),
+    (("commits only after consent",), (r"Commits only through `--commit <id>`", r"after consent"), "commit-hint --commit after consent"),
+    (("heredoc-in-message guard",), (r"heredoc-in-message", r"unpushed commit"), "commit-message wrapper guard"),
     (("3-tier", "diagnose.py all"), (r"diagnose\.py\s+all|3-tier",), "Unified 3-tier / diagnose.py all"),
     (("axiom 9", "honest verification"), (r"axiom\s*9|honest verification|verified|unverified|skipped",), "Axiom 9 reporting"),
     (("auto-probe", "auto-detect"), (r"auto-probe|auto-detect|ports?|8000|3000",), "Auto-probing"),
@@ -252,6 +253,13 @@ class TestSystemDiagnosticsEvals(unittest.TestCase):
         self.assertNotIn("file:" + "///", self.skill_text, "Forbidden file URI in SKILL.md")
         self.assertNotIn("C:\\" + "Users\\", self.skill_text, "Forbidden local absolute path in SKILL.md")
         self.assertNotIn("/" + "home/", self.skill_text, "Forbidden local absolute path in SKILL.md")
+
+    def test_commit_hint_docs_never_teach_the_heredoc(self):
+        """The commit contract has no paste step: no doc tells an agent to paste a `git commit -F` heredoc."""
+        for bad in (r"paste-ready `git commit -F", r"paste its heredoc", r"Suggested Commit` generator"):
+            self.assertIsNone(re.search(bad, self.skill_text, re.I), bad)
+        positive = "Prints the message with its files line and the commit id line, no heredoc wrapper"
+        self.assertFalse(evaluate_expectation("prints one git commit -F - <<'EOF' heredoc", positive)[0])
 
 
 if __name__ == "__main__":

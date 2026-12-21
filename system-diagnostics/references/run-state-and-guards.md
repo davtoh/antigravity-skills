@@ -1,6 +1,6 @@
 # Tracked Runs, Stage-Scoped Audits, Commit Hints & Session 5 Guards
 
-Read this when a long `diagnose.py` command was cut off, when you need one audit stage, when you want a paste-ready commit message, or when `scan` / `surface --verify` reports `ROUTER_BARE_DI_LOOKUP` or `HIDDEN_ATTR_SPECIFICITY_OVERRIDE`.
+Read this when a long `diagnose.py` command was cut off, when you need one audit stage, when you want a commit message and a consented commit, or when `scan` / `surface --verify` reports `ROUTER_BARE_DI_LOOKUP` or `HIDDEN_ATTR_SPECIFICITY_OVERRIDE`.
 
 ## Tracked runs (`diagnose.py runs {list,status,tail}`)
 
@@ -15,9 +15,10 @@ Read this when a long `diagnose.py` command was cut off, when you need one audit
 ## Zero-input commit hint (`diagnose.py commit-hint`)
 
 - Works with zero arguments: title and `Verification:` are inferred from the plan or the diff.
-- Prints the short message on its own line, then one paste-ready `git commit -F - <<'EOF'` heredoc (`--message-only`, `--copy`, `--json`, optional `--title`/`--why`/`--verify`/`--plan`). No file list: git records it.
-- Plan choice: the only changed `.TODO/*.md` plan; the active plan when several changed; otherwise none. Deleted files, `.TODO/archive/` and `learning_proposal*` never count. It never writes `Plan-Milestone`; only `plan_engine.py advance` does.
-- Read-only: commit-hint never stages or commits.
+- Prints the message, then `files: N (k new: ...)` and `commit: commit-hint --commit <id>` (agent layout), or a `[y/e/N]` prompt at a terminal. No heredoc (`--message-only`, `--copy`, `--json`, optional `--title`/`--why`/`--verify`/`--plan`).
+- Plan choice: the only changed `.TODO/*.md` plan; the active plan when several changed; otherwise none. Deleted files, `.TODO/archive/` and `learning_proposal*` never count. It never writes `Plan-Milestone` itself; `--commit` adds it only when reusing the message `plan_engine.py advance` stored.
+- Commits only through `--commit <id>` (or `y` at the prompt), after consent; the id binds the message, the paths and their contents. Agents: `AGENTS.md` §5.
+- Guard: `regress-audit` (so `ci --checks`, `commit-hint`, `advance`) reports `heredoc-in-message` for an unpushed commit whose message holds `git commit -F` or `<<'EOF'`; pushed commits are never flagged (`commit_message_guard.py`).
 
 ## Session 5 static guards
 

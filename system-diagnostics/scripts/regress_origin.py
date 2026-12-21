@@ -61,10 +61,13 @@ def describe(root: Path, sha: str) -> dict[str, str] | None:
 
 
 def add_origins(root: Path, resolved: dict[str, Any], findings: list[dict[str, Any]]) -> None:
-    """Set ``introduced_by`` on every finding; ``None`` when it cannot be traced (test results, unreadable history)."""
+    """Set ``introduced_by`` on every finding; ``None`` when it cannot be traced (test results, unreadable history).
+    A finding that names its commit already (``commit-message``) keeps it."""
     base, head = resolved["base_sha"], resolved["head_sha"]
     ids_at = lru_cache(maxsize=None)(lambda *key: _ids_at(root, base, *key))
     for f in findings:
+        if f.get("introduced_by"):
+            continue
         f["introduced_by"] = None
         if f["check"] == "tests":
             continue

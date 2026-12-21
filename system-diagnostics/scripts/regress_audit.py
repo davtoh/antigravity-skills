@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import commit_message_guard
 import mini_ci_checks
 import mini_ci_detect
 import regress_checks as checks
@@ -138,6 +139,7 @@ def build_report(root: Path, resolved: dict[str, Any], args: argparse.Namespace)
     budget_rows, budget_found = checks.budget_delta(root, base, head, changed)
     command, tests, test_found = _test_section(root, resolved, args)
     findings = test_found + [f for f in skill_checks if f.get("status") != "N/A"] + budget_found
+    findings += commit_message_guard.wrapper_findings(root, base, head)
     origin.add_origins(root, resolved, findings)
     return {
         "refs": resolved, "profile": prof, "changed_units": units, "dirty_tree": wt.is_dirty(root),
