@@ -35,12 +35,12 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Capture only new picks, drop the leftover button (OBS-032, OBS-025)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_capture.py** and **test_observation_screenshots.py**: the capture rows above; the selector round-trips through the store; old shots load.
-- [ ] **system-diagnostics/scripts/observation_screenshots.py**: store an optional `selector` per shot (length-capped, never required).
-- [ ] **system-diagnostics/assets/hud_capture.js**: `capResolve` skips selectors that already have a shot and returns how many it skipped; uploads send the selector.
-- [ ] **system-diagnostics/assets/hud_attach.js**: the status says how many it will shoot and how many were skipped.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js** and **tests/test_observation_hud_ux.py**: remove the standalone Attach Trace button; assert no `data-da="attach-trace"` outside the Attach menu.
-- [ ] **system-diagnostics/references/observation-connector-contract.md**: additive `selector` field on shots.
+- [x] **system-diagnostics/tests/test_observation_hud_capture.py** and **test_observation_screenshots.py**: the capture rows above; the selector round-trips through the store; old shots load.
+- [x] **system-diagnostics/scripts/observation_screenshots.py**: store an optional `selector` per shot (length-capped, never required).
+- [x] **system-diagnostics/assets/hud_capture.js**: `capResolve` skips selectors that already have a shot and returns how many it skipped; uploads send the selector.
+- [x] **system-diagnostics/assets/hud_attach.js**: the status says how many it will shoot and how many were skipped.
+- [x] **system-diagnostics/assets/hud_drawer_render.js** and **tests/test_observation_hud_ux.py**: remove the standalone Attach Trace button; assert no `data-da="attach-trace"` outside the Attach menu.
+- [x] **system-diagnostics/references/observation-connector-contract.md**: additive `selector` field on shots.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

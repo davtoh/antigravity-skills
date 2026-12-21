@@ -262,8 +262,7 @@ H.drawerUi = {
       h += '<div class="fh-row">';
       h += '<button type="button" class="fh-btn' + (dirty ? ' active' : '') + '" data-da="save" data-id="' + idEsc + '" title="Save the kind and message edited here">' + (dirty ? 'Save *' : 'Save') + '</button>';
       h += '<button type="button" class="fh-btn" data-da="open" data-id="' + idEsc + '" title="Edit ' + idEsc + ' in the Debug Observation dialog">Open</button>';
-      h += H.cardAttachMenu(it.id);
-      h += '<button type="button" class="fh-btn" data-da="attach-trace" data-id="' + idEsc + '" title="Attach what you recorded with Record in the dialog">Attach Trace</button>';
+      h += H.cardAttachMenu(it.id); /* Attach > Trace is the only trace button (OBS-025) */
       if (H.perfAttachBtnHtml) h += H.perfAttachBtnHtml(idEsc);
       h += closed
         ? '<button type="button" class="fh-btn" data-da="reopen" data-id="' + idEsc + '" title="Put it back in the open list">Reopen</button>'

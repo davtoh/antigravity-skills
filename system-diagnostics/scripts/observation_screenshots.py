@@ -24,6 +24,7 @@ MAX_BODY_BYTES = 8 * 1024 * 1024  # base64 inflates by 4/3, plus the JSON envelo
 MAX_SCREENSHOTS = 5
 MAX_FAILURES = 10
 MAX_TEXT = 200
+MAX_SELECTOR = 500
 SHOT_DIR = "screenshots"
 _ID_RE = re.compile(r"^OBS-\d+$")
 Result = tuple[int, dict[str, Any]]
@@ -74,7 +75,7 @@ def _num(value: Any, default: float = 0) -> float:
 
 
 def _meta(payload: dict[str, Any]) -> dict[str, Any]:
-    """Clean, bounded metadata (`tier`, `size`, `dpr`, `failures`, plus rect/tag/capture_failed)."""
+    """Clean, bounded metadata (`tier`, `size`, `dpr`, `failures`, plus rect/tag/capture_failed/selector)."""
     tier = payload.get("tier")
     size = payload.get("size") if isinstance(payload.get("size"), dict) else None
     rect = payload.get("rect") if isinstance(payload.get("rect"), dict) else None
@@ -89,6 +90,10 @@ def _meta(payload: dict[str, Any]) -> dict[str, Any]:
     }
     if payload.get("capture_failed"):
         meta["capture_failed"] = str(payload["capture_failed"])[:MAX_TEXT]
+    selector = payload.get("selector")
+    if isinstance(selector, str) and selector.strip():
+        # OBS-032: the element the shot was taken from, so Capture picked can skip it next time; optional, old shots have none.
+        meta["selector"] = selector.strip()[:MAX_SELECTOR]
     return meta
 
 

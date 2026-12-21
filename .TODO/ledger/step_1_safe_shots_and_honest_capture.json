@@ -24,6 +24,31 @@
       "went_wrong": [
         "the first version left struck chips after a failed save and hid the Save failed text; the independent reviewer caught both | Better: write the failed-PATCH row up front whenever a change chains requests"
       ]
+    },
+    "step_1_safe_shots_and_honest_capture#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 71,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "advance suggested commit counts only staged files"
+      ],
+      "tool_reliability_scores": {
+        "audit": 5,
+        "node_driver": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "the Node VM driver reproduced every capture row without Chrome; the independent reviewer found the trim and 500-char cap mismatch, fixed with a test"
+      ],
+      "went_wrong": [
+        "the verifier hit the default 180 s timeout and needed --timeout 600; advance's suggested commit listed only the staged ledger file, not the 13 changed files | Better: give plan verify a timeout sized to this suite; make advance list unstaged milestone files"
+      ]
     }
   },
   "schema": 2,

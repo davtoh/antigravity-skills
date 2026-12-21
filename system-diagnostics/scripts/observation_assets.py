@@ -24,6 +24,7 @@ HUD_FILES = (
     "hud_capture_diff.js",
     "hud_capture_look.js",
     "hud_capture_steps.js",
+    "hud_capture_pick.js",  # OBS-032: which picks Capture picked shoots (skips those that already have a shot)
     "hud_capture.js",
     "hud_attach.js",
     "hud_links.js",

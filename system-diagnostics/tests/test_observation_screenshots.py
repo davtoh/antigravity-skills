@@ -107,6 +107,20 @@ class TestScreenshotRoute(_ShotCase):
         self.assertEqual([s["n"] for s in shots], [1, 2, 3, 4, 5])
         self.assertTrue(all((self.ws / s["path"]).exists() for s in shots))
 
+    def test_selector_round_trips_capped_and_optional(self):
+        """OBS-032: the shot keeps the selector it was taken from; old shots (none sent) load without one."""
+        self.post({"png": b64(PNG), "tier": 1, "selector": "  #save-button  "})
+        self.post({"png": b64(PNG), "tier": 1, "selector": "x" * (SS.MAX_SELECTOR + 50)})
+        self.post({"png": b64(PNG), "tier": 1})
+        self.post({"tier": 5, "selector": 42})
+        shots = S.get_observation(self.ws, self.obs["id"])["screenshots"]
+        self.assertEqual(shots[0]["selector"], "#save-button")
+        self.assertEqual(len(shots[1]["selector"]), SS.MAX_SELECTOR)
+        self.assertNotIn("selector", shots[2])
+        self.assertNotIn("selector", shots[3])
+        st, _, body = R.handle("GET", f"/observations/{self.obs['id']}", "", {}, "127.0.0.1", b"", self.ws, ENV)
+        self.assertEqual((st, json.loads(body)["screenshots"][0]["selector"]), (200, "#save-button"))
+
     def test_v1_readers_unaffected_and_export_carries_summary(self):
         self.post({"png": b64(PNG), "tier": 1})
         st, _, body = R.handle("GET", "/observations", "", {}, "127.0.0.1", b"", self.ws, ENV)
