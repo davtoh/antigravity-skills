@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from _regress_fixtures import RepoCase, commit, git, needs_git, write
+import regress_audit
 import regress_worktree as wt
 
 PASS_TEST = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.assertTrue(True)\n"
@@ -46,6 +47,13 @@ class TestWorktree(RepoCase):
         out = wt.run_tests(self.root, [sys.executable, "-m", "unittest", "-v"], self.root / "t.log", 60)
         self.assertEqual((out["status"], out["counts"]["passed"]), ("pass", 1))
         self.assertTrue(Path(out["log"]).is_file())
+
+    def test_failing_run_names_its_tests_and_a_passing_one_names_none(self) -> None:
+        write(self.root, "test_x.py", PASS_TEST + "    def test_b(self): self.fail('no')\n    def test_c(self): raise ValueError\n")
+        out = wt.run_tests(self.root, [sys.executable, "-m", "unittest"], self.root / "t.log", 60)
+        self.assertEqual(out["failed_tests"], ["test_x.T.test_b", "test_x.T.test_c"])
+        write(self.root, "test_x.py", PASS_TEST + "# passes again\n")
+        self.assertEqual(wt.run_tests(self.root, [sys.executable, "-m", "unittest"], self.root / "t.log", 60)["failed_tests"], [])
 
     def test_run_does_not_use_pipes(self) -> None:
         write(self.root, "a.txt", "1")
@@ -92,6 +100,21 @@ class TestDelta(unittest.TestCase):
             "Ran 5 tests in 0.1s\n\nOK\n"
         )
         self.assertEqual(wt.parse_counts(multi), {"passed": 37, "failed": 2, "skipped": 1})
+
+    def test_failed_names_in_older_unittest_and_pytest_output(self) -> None:
+        old = "=" * 70 + "\nFAIL: test_a (test_x.T)\n" + "-" * 70 + "\n"
+        self.assertEqual(wt.failed_tests(old), ["test_x.T.test_a"])
+        self.assertEqual(wt.failed_tests("FAILED tests/test_x.py::T::test_a - assert 1\n1 failed in 0.1s\n"), ["tests/test_x.py::T::test_a"])
+        self.assertEqual(wt.failed_tests("ERROR: could not connect\nOK\n"), [])
+
+    def test_finding_names_new_failures_and_keeps_its_id(self) -> None:
+        def found(names: list[str]) -> dict:
+            result = {"delta": "new failure", "weakened": False, "base": {}, "head": {"failed_tests": names}}
+            return regress_audit._test_findings(result, "abc")[0]
+        few, many = found(["m.T.a"]), found([f"m.T.t{i}" for i in range(7)])
+        self.assertTrue(few["detail"].endswith("fail at head: m.T.a"))
+        self.assertTrue(many["detail"].endswith("m.T.t4 and 2 more"))
+        self.assertEqual({few["id"], many["id"], found([])["id"]}, {"RA-NEW-FAILURE-d58643"})
 
     def test_relocated_tests_do_not_flag_weakened(self) -> None:
         d = wt.compute_delta({"a.py::t1", "a.py::t2"}, {"a.py::t1", "b.py::t2"}, self.run_of("pass"), self.run_of("pass"))

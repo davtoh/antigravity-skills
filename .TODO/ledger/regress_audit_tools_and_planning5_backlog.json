@@ -22,6 +22,25 @@
       "went_wrong": [
         "The first two reruns did not match the engine's environment | Better: Keep failing test names in the regress-audit report"
       ]
+    },
+    "regress_audit_tools_and_planning5_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 50,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "regress-audit": 5
+      },
+      "went_well": [
+        "The saved failing log served as a real fixture"
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,

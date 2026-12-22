@@ -14,8 +14,8 @@ Also: run it once with `DIAGNOSE_REGRESS_CHILD=1` set, and the shot viewer test 
 
 ## Milestone 2: Make `regress-audit` say what failed
 
-- [ ] **system-diagnostics/scripts/regress_audit.py**, **regress_worktree.py**: put the failing test names in the JSON and the finding. Today the log is deleted, so finding them took a second full run.
-- [ ] **system-diagnostics/tests/test_regress_audit_runs.py**: cover names from a failing suite and an empty list from a passing one.
+- [x] **system-diagnostics/scripts/regress_audit.py**, **regress_worktree.py**: put the failing test names in the JSON and the finding. Today the log is deleted, so finding them took a second full run.
+- [x] **system-diagnostics/tests/test_regress_audit_runs.py**: cover names from a failing suite and an empty list from a passing one.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_regress_audit*.py"`
 

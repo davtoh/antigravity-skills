@@ -16,6 +16,8 @@ from regress_refs import git
 
 _PY_TEST = re.compile(r"^\s*(?:async\s+)?def (test\w*)\(", re.M)
 _JS_TEST = re.compile(r"""^\s*(?:it|test)\(\s*['"`]([^'"`]+)""", re.M)
+_UNITTEST_FAILED = re.compile(r"^={70}\n(?:FAIL|ERROR): (\S+)(?: \(([\w.]+)\))?", re.M)
+_PYTEST_FAILED = re.compile(r"^(?:FAILED|ERROR) (\S+::\S+)", re.M)
 _TEST_FILE = re.compile(r"(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*\.(test|spec)\.[jt]sx?)$")
 
 
@@ -63,6 +65,15 @@ def parse_counts(log: str) -> dict[str, int]:
     return counts
 
 
+def failed_tests(log: str) -> list[str]:
+    """Names of failing tests in unittest or pytest output, sorted; empty when neither format is recognised."""
+    names = set(_PYTEST_FAILED.findall(log))
+    for name, where in _UNITTEST_FAILED.findall(log):
+        # Python 3.11+ prints `test_a (mod.Case.test_a)`, 3.10 prints `test_a (mod.Case)`.
+        names.add(where if where.endswith(f".{name}") else f"{where}.{name}" if where else name)
+    return sorted(names)
+
+
 def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int, env: dict[str, str] | None = None) -> dict[str, Any]:
     """Run ``command`` in ``cwd`` with stdout+stderr redirected to ``log_path`` (never a pipe)."""
     if not command:
@@ -79,7 +90,7 @@ def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int
         log_path.write_text(f"cannot run {command[0]}: {exc}\n", encoding="utf-8")
         status, code = "fail", 127
     text = log_path.read_text(encoding="utf-8", errors="replace")
-    return {"status": status, "exit": code, "counts": parse_counts(text), "log": str(log_path)}
+    return {"status": status, "exit": code, "counts": parse_counts(text), "failed_tests": failed_tests(text), "log": str(log_path)}
 
 
 def classify_delta(base: dict[str, Any], head: dict[str, Any]) -> str:
