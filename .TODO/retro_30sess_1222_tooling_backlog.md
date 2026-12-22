@@ -4,7 +4,7 @@ Source: `.TODO/learning_proposal_retro_30sess_1222.md` (decisions D1 to D4; "mat
 
 Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnostic fixes live in `system-diagnostics/scripts/`. No script over 350 lines and no function over 40; extract a module before growing one that is close. Write every generated file with `encoding="utf-8", newline="\n"`. No client data in files, fixtures or messages. Reproduce each bug with a failing test before fixing it.
 
-Order: Milestone 1 here, then Milestones 1 and 2 of `plan_layout_and_marking_plan`, then Milestones 2 to 5 here.
+Order: Milestone 1 here, then Milestones 1 and 2 of `plan_layout_and_marking_plan`, then Milestone 2 here, then Milestone 6 (it makes the rest quicker to verify), then Milestones 3 to 5.
 
 ## Milestone 1: leak-scan sees merge commits, and the Windows timing test is stable (matrix 1, 5)
 
@@ -56,6 +56,8 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 - [ ] **system-diagnostics/scripts/static_auditor.py**: a pass without `ruff` or `mypy` says "PASS (lint and types not run)" in the summary line, not only in the log.
 - [ ] **system-diagnostics/scripts/transcript_cues.py**: recognise the missed complaints listed in matrix 18, with neutral wording in the fixtures.
 - [ ] **system-diagnostics/scripts/transcript_proposals.py**: "Went well" and "Went wrong" notes are not unadopted proposals.
+- [ ] **frontier-architect/references/retrospective-recipe.md** rule 7: suggest `regress-audit` only when skill code (`*/scripts/`, `*/assets/`, `*/SKILL.md`) changed since the last full `regress-audit` of this branch, not whenever the branch differs from `main`. If the last audit is not recorded anywhere, have `regress-audit` record the commit it audited; if that commit was rewritten, compare by content. Wording-only changes in `references/` and plan files do not count. Stay within the token baseline.
+- [ ] **frontier-architect/references/retrospective-recipe.md**: a retrospective ends with one next step and its reason. When a plan was registered, that step is `continue <slug>`; a needed `regress-audit` is named as "before the PR", not as a second `Next:` line. Update `test_retrospective_recipes.py` to match.
 - [ ] **system-diagnostics/scripts/signature_drift_rules.py**: a call to a function parameter is not a call to a module function of the same name (DEFECT-001).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
@@ -71,3 +73,20 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 - [ ] **live check with the user**: reload the extension on a real page and confirm the message and the steps.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_extension*.py"`
+
+## Milestone 6: every verifier is fast, with a time target (user request, 2026-12-22)
+
+*Deferred to Next Turn / Milestone.* Needs the parallel runner of Milestone 2.
+
+Goal: `ci --fast` from about 6 minutes to 2 minutes or less on the user's Mac, with the same tests and the same findings. Also in scope: `ci --checks`, `plan_engine.py verify`, `advance`, `commit-hint`, `regress-audit`, `audit`, `scan`, and the GitHub jobs (on Windows the main suite alone took 640 s). A run split by hand did 2,216 tests in 99 s (session 8e8b39c9), so the goal is realistic.
+
+- [ ] **repo**: measure before changing anything. Three runs of each command above, median time, time per stage, and the 20 slowest test files and tests. Write the table into this plan and show it to the user; work on the largest costs first.
+- [ ] **system-diagnostics/tests/**: remove waste in the slowest tests: one Chrome per test class instead of one per test where isolation allows it, waiting for a condition instead of a fixed sleep, shared read-only fixtures instead of a new git repository per test. No test is deleted, skipped or weakened to save time.
+- [ ] **system-diagnostics/scripts/** and **frontier-architect/scripts/**: remove repeated work inside one command (the same git call, file scan or parse done by several checks, one Python start per check). Run independent checks side by side.
+- [ ] **system-diagnostics/scripts/mini_ci_record.py**: when the code, the Python version and the Chrome version match the last full pass, say so and name that run instead of repeating it; `--force` always runs. Never reuse a failed, partial or flaky run.
+- [ ] **.github/workflows/ci.yml**: use the same parallel runner; keep the local and GitHub steps equal.
+- [ ] **system-diagnostics/tests/**: the number of tests run before and after is the same, and a deliberately broken test in each suite still fails the run.
+- [ ] **AGENTS.md** §4: update the times with the measured ones. Each run prints its total time, and warns when it is over the target; it does not fail for being slow.
+- [ ] **repo**: five full runs in a row with no flaky test, and the before and after table in this plan. If 2 minutes is not reached, report what remains and its cost.
+
+Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
