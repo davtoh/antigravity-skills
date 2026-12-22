@@ -45,10 +45,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Shot viewer with copy and new tab (OBS-049)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_shot_viewer.py** (new), **system-diagnostics/tests/test_observation_extension_e2e.py** and **system-diagnostics/tests/test_observation_screenshots.py**: the viewer rows in Chrome and through the extension, and `file` in the GET answer; they must fail before the change.
-- [ ] **system-diagnostics/scripts/observation_screenshots.py** and **system-diagnostics/references/observation-connector-contract.md**: add `file` to the GET answer.
-- [ ] **system-diagnostics/assets/hud_shot_viewer.js** (new), **system-diagnostics/assets/hud_styles.js** and **system-diagnostics/scripts/observation_assets.py**: the dialog, its keys and the three actions.
-- [ ] **Live check on the host app (user present)**: viewer from the drawer and from the edit dialog, arrows, Escape, copy path, copy image, new tab.
+- [x] **system-diagnostics/tests/test_observation_hud_shot_viewer.py** (new), **system-diagnostics/tests/test_observation_extension_e2e.py** and **system-diagnostics/tests/test_observation_screenshots.py**: the viewer rows in Chrome and through the extension, and `file` in the GET answer; they must fail before the change.
+- [x] **system-diagnostics/scripts/observation_screenshots.py** and **system-diagnostics/references/observation-connector-contract.md**: add `file` to the GET answer.
+- [x] **system-diagnostics/assets/hud_shot_viewer.js** (new), **system-diagnostics/assets/hud_styles.js** and **system-diagnostics/scripts/observation_assets.py**: the dialog, its keys and the three actions.
+- [x] **Live check on the host app (user present)**: viewer from the drawer and from the edit dialog, arrows, Escape, copy path, copy image, new tab.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_[ehs]*.py"`
 

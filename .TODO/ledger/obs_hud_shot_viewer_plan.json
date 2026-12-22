@@ -22,6 +22,31 @@
       "went_wrong": [
         "Better: Run the slow HUD suites in parallel parts"
       ]
+    },
+    "obs_hud_shot_viewer_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Reloading the unpacked extension clears its on-tabs and activeTab access: reload the page, then click the toolbar icon"
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 32,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "The extension shows nothing when a reload made it forget its tabs, and its printed install steps omit the click"
+      ],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Tests failed first for the right reasons; the viewer passed on a strict page through the extension and live on the host app"
+      ],
+      "went_wrong": [
+        "The live-check steps left out the toolbar click after an extension reload, so the HUD silently did not load; the verifier hit the 180 s default limit once | Better: Give the click in every extension live check, and run this plan's verifier with --timeout 600"
+      ]
     }
   },
   "schema": 2,

@@ -67,44 +67,6 @@ class ExtensionHudTests(fixture.ExtensionCase):
         said = self.hud(page, "return H.listObservations().then(() => 'sent', e => [e.message, e.fromExtension]);")
         self.assertEqual(said, ["The store address changed: reload this page", True])
 
-    def test_shot_keeps_the_web_font_of_the_page(self):
-        """OBS-046: the font file is the page's, not the store's, so it must not go through the relay."""
-        PageHandler.font = FONT
-        page, _ = self.open_with_hud("/font-page")
-        shown = self.browser.js(page, "document.fonts.ready.then(() => [words.offsetHeight, [...document.fonts].filter(f => f.status === 'loaded').length])")
-        self.assertEqual(shown, [120, 1], "the page itself must show one line in the web font")
-        shot = self.hud(page, "return H.capture(document.getElementById('words'), {});")
-        self.assertEqual((shot["tier"], shot["failures"]), (1, []))
-        self.assertEqual(_lines(_rows(shot)), 1, "text wrapped: the web font was not used")
-
-    def reload(self, page, tab):
-        self.browser.js(page, "window.beforeReload = true")
-        self.browser.send("Page.reload", session=page)
-        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
-        wait_for(lambda: self.badge(tab)[0] == "on")
-
-    def test_previews_come_back_after_a_reload(self):
-        """OBS-037: in the drawer card and in the dialog, byte for byte, without losing what is being typed."""
-        page, tab = self.open_with_hud()
-        made = self.hud(page, "const r = await H.logObservation('note', 'preview me'); const it = {id: r.id};"
-                              " const up = await H.captureObservation(it, true); return [r.id, up.http, H.capThumbs[r.id][1]];")
-        obs_id, http, sent = made
-        self.assertEqual(http, 201)
-        self.reload(page, tab)
-        card = f"H.drawerEl.querySelector('[data-obs-id={obs_id}]')"
-        wait_thumb = ("const thumb = async root => { for (let i = 0; i < 100; i++) { const t = root().querySelectorAll('[data-da=shot-thumb]');"
-                      " if (t.length && t[0].naturalWidth) return [t.length, t[0].src]; await new Promise(r => setTimeout(r, 50)); } return 'no preview'; };")
-        shown = self.hud(page, f"{wait_thumb} const before = Object.keys(H.capThumbs).length; H.drawerEl.hidden = false; await H.refreshDrawer();"
-                               f" {card}.querySelector('[data-da=select]').click(); const msg = {card}.querySelector('[data-da=msg]'); msg.value = 'typing';"
-                               f" const got = await thumb(() => {card}); return [before, got, {card}.querySelector('[data-da=msg]') === msg && msg.value];")
-        self.assertEqual(shown, [0, [1, sent], "typing"])
-        stored = Path(self.ws / store.get_observation(self.ws, obs_id)["screenshots"][0]["path"]).read_bytes()
-        self.assertEqual(base64.b64decode(shown[1][1].split(",", 1)[1]), stored)
-        self.reload(page, tab)
-        dialog = self.hud(page, f"{wait_thumb} H.openInComposer(await H.getObservation('{obs_id}'));"
-                                " return thumb(() => H.panelEl.querySelector('[data-a=saved-shots]'));")
-        self.assertEqual(dialog, [1, sent])
-
     def test_reload_keeps_it_on_and_a_second_click_hides_it(self):
         page, tab = self.open_with_hud()
         self.browser.send("Page.reload", session=page)
@@ -163,6 +125,68 @@ class ExtensionHudTests(fixture.ExtensionCase):
             said = self.browser.js(options, fill.format(json.dumps(address), json.dumps(token)))
             self.assertIn(expected, said)
         self.assertEqual(self.sw("FHUD.load().then(s => s.store)"), self.store_url)
+
+
+class ExtensionShotTests(fixture.ExtensionCase):
+    """Shots on a strict page: the page's own font, previews after a reload and the viewer."""
+
+    def test_shot_keeps_the_web_font_of_the_page(self):
+        """OBS-046: the font file is the page's, not the store's, so it must not go through the relay."""
+        PageHandler.font = FONT
+        page, _ = self.open_with_hud("/font-page")
+        shown = self.browser.js(page, "document.fonts.ready.then(() => [words.offsetHeight, [...document.fonts].filter(f => f.status === 'loaded').length])")
+        self.assertEqual(shown, [120, 1], "the page itself must show one line in the web font")
+        shot = self.hud(page, "return H.capture(document.getElementById('words'), {});")
+        self.assertEqual((shot["tier"], shot["failures"]), (1, []))
+        self.assertEqual(_lines(_rows(shot)), 1, "text wrapped: the web font was not used")
+
+    def reload(self, page, tab):
+        self.browser.js(page, "window.beforeReload = true")
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
+        wait_for(lambda: self.badge(tab)[0] == "on")
+
+    def test_previews_come_back_after_a_reload(self):
+        """OBS-037: in the drawer card and in the dialog, byte for byte, without losing what is being typed."""
+        page, tab = self.open_with_hud()
+        made = self.hud(page, "const r = await H.logObservation('note', 'preview me'); const it = {id: r.id};"
+                              " const up = await H.captureObservation(it, true); return [r.id, up.http, H.capThumbs[r.id][1]];")
+        obs_id, http, sent = made
+        self.assertEqual(http, 201)
+        self.reload(page, tab)
+        card = f"H.drawerEl.querySelector('[data-obs-id={obs_id}]')"
+        wait_thumb = ("const thumb = async root => { for (let i = 0; i < 100; i++) { const t = root().querySelectorAll('[data-da=shot-thumb]');"
+                      " if (t.length && t[0].naturalWidth) return [t.length, t[0].src]; await new Promise(r => setTimeout(r, 50)); } return 'no preview'; };")
+        shown = self.hud(page, f"{wait_thumb} const before = Object.keys(H.capThumbs).length; H.drawerEl.hidden = false; await H.refreshDrawer();"
+                               f" {card}.querySelector('[data-da=select]').click(); const msg = {card}.querySelector('[data-da=msg]'); msg.value = 'typing';"
+                               f" const got = await thumb(() => {card}); return [before, got, {card}.querySelector('[data-da=msg]') === msg && msg.value];")
+        self.assertEqual(shown, [0, [1, sent], "typing"])
+        stored = Path(self.ws / store.get_observation(self.ws, obs_id)["screenshots"][0]["path"]).read_bytes()
+        self.assertEqual(base64.b64decode(shown[1][1].split(",", 1)[1]), stored)
+        self.reload(page, tab)
+        dialog = self.hud(page, f"{wait_thumb} H.openInComposer(await H.getObservation('{obs_id}'));"
+                                " return thumb(() => H.panelEl.querySelector('[data-a=saved-shots]'));")
+        self.assertEqual(dialog, [1, sent])
+
+    def test_shot_viewer_works_on_a_strict_page(self):
+        """OBS-049: Trusted Types and `default-src 'none'`. The clipboard is replaced, so the real one keeps its content."""
+        page, _ = self.open_with_hud()
+        obs_id = self.hud(page, "const r = await H.logObservation('note', 'view me'); await H.captureObservation({id: r.id}, true); return r.id;")
+        seen = self.hud(page, "window.clip = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async t => { clip.push(t); }}});"
+                              f" H.drawerState.selectedId = '{obs_id}'; H.drawerEl.hidden = false; await H.refreshDrawer();"
+                              " H.drawerEl.querySelector('[data-da=shot-open]').click(); const v = s => H.panelEl.querySelector('.fh-view [data-v=' + s + ']');"
+                              " for (let i = 0; i < 100 && !(v('img').naturalWidth && !v('path').matches('[aria-disabled=true]')); i++) await new Promise(r => setTimeout(r, 50));"
+                              " v('path').click(); await new Promise(r => setTimeout(r, 50)); const b = v('tab').getBoundingClientRect();"
+                              " return [v('img').naturalWidth > 0, clip, b.x + b.width / 2, b.y + b.height / 2];")
+        stored = (self.ws / store.get_observation(self.ws, obs_id)["screenshots"][0]["path"]).resolve()
+        self.assertEqual(seen[:2], [True, [str(stored)]])
+        for kind in ("mousePressed", "mouseReleased"):
+            self.browser.send("Input.dispatchMouseEvent", {"type": kind, "x": seen[2], "y": seen[3], "button": "left", "clickCount": 1}, page)
+        said = "return H.panelEl.querySelector('.fh-view [data-v=say]').textContent;"
+        self.assertEqual(wait_for(lambda: self.hud(page, said)), "Opened in a new tab")
+        tab = self.browser.target("page", "blob:" + self.site)
+        self.addCleanup(self.browser.send, "Page.close", None, tab)
+        self.assertTrue(wait_for(lambda: self.browser.js(tab, "document.images.length && document.images[0].naturalWidth > 0")), "the new tab shows no picture")
 
 
 if __name__ == "__main__":

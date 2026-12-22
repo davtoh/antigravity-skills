@@ -192,7 +192,8 @@ def read(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
         data = target.read_bytes()
     except OSError:
         raise KeyError(f"{id_or_fp} screenshot {n} has no file")
-    return {"id": entry["id"], "n": n, "type": mime, "data": base64.b64encode(data).decode("ascii")}
+    # `file` (OBS-049, Copy path) is absolute, so it holds the user's folder names: only here, never in a list, an export or the catalog.
+    return {"id": entry["id"], "n": n, "type": mime, "data": base64.b64encode(data).decode("ascii"), "file": str(target)}
 
 
 def shot_route(method: str, workspace: Path, rest: str) -> Result | None:

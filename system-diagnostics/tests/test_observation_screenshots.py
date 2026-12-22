@@ -203,6 +203,17 @@ class TestScreenshotRead(_ShotCase):
             self.assertEqual(base64.b64decode(res["data"], validate=True), PNG + b"\x80\xff\r\n")
             self.assertEqual((hdrs["Content-Type"], hdrs["Cache-Control"]), ("application/json", "no-store"))
 
+    def test_file_is_the_absolute_path_and_only_in_this_answer(self):
+        """OBS-049: Copy path needs it; it holds the user's folder names, so lists and exports must not carry it."""
+        _, made, _ = self.post({"png": b64(PNG)})
+        stored = (self.ws / made["path"]).resolve()
+        self.assertEqual(self.read(1)[1]["file"], str(stored))
+        for path in ("/observations", f"/observations/{self.obs['id']}"):
+            body = R.handle("GET", path, "", {}, "127.0.0.1", b"", self.ws, ENV)[2]
+            self.assertNotIn("file", json.loads(body).get("screenshots", [{}])[0], path)
+            self.assertNotIn(json.dumps(str(stored)).encode(), body, path)
+        self.assertNotIn("file", made)
+
     def test_type_follows_the_stored_extension(self):
         self.post({"png": b64(PNG)})
         folder = self.ws / ".diagnostics" / "screenshots"

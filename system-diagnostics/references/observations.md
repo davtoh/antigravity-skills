@@ -92,6 +92,8 @@ Each shot keeps the `selector` it was taken from. Capture picked (drawer) and Sh
 
 Tier 3 security (a web page chooses the URL, so the sidecar treats it as hostile): the host is resolved once and **every** address must be globally routable (loopback, private, link-local and cloud-metadata ranges are refused with `403 forbidden_target`); the connection is pinned to that address (no DNS rebinding); redirects are re-validated per hop; SVG and anything that is not image bytes is refused; the image is stored, never echoed back. Because loopback is refused, a locally served app image never uses tier 3 (it is same-origin, so tier 1 or 2 already handles it).
 
+A click on a shot's preview or its "Shot N" label, in a drawer card or in the edit dialog, opens the picture large. Left and right arrows walk the shots that have a picture; Escape, the x or a click outside the picture closes it. **Copy path** copies the full path of the file. **Copy image** shows only for a PNG on a secure page (https or localhost), because browsers copy nothing else. **Open in new tab** needs pop-ups allowed for the page.
+
 Privacy: screenshots contain whatever the captured element showed (names, grades, personal data). They stay on the machine under `.diagnostics/`; `observations pull` has no screenshot handling and copies no image files.
 
 Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.

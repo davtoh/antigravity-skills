@@ -143,7 +143,7 @@ H.drawerUi = {
       h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '"' + (gone ? ' data-removed="true"' : '') + ' title="' + help + '">' +
         '<span class="fh-chip" data-da="shot-tier" tabindex="0" role="note" aria-label="' + help + '" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
         (thumbs[s.n] ? H.thumbHtml(s.n, thumbs[s.n]) : '') +
-        '<span class="fh-chip-label"' + (gone ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>Shot ' + n + (s.path ? '' : ' (no image)') + (gone ? ' (deleted on Save)' : '') + '</span>' +
+        '<span class="fh-chip-label"' + (s.path ? ' data-da="shot-open" role="button" tabindex="0" aria-label="View shot ' + n + '"' : '') + (gone ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>Shot ' + n + (s.path ? '' : ' (no image)') + (gone ? ' (deleted on Save)' : '') + '</span>' +
         (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="' + (gone ? 'undo-shot' : 'remove-shot') + '" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="' + (gone ? 'Keep shot ' + n : 'Delete shot ' + n + ' when you Save') + '">' + (gone ? 'Undo' : 'x') + '</button>' : '') + '</span><span class="fh-shot-help" data-da="shot-help" aria-hidden="true">' + help + '</span>';
     }
     return h + '</div>';

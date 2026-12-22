@@ -34,6 +34,7 @@ HUD_FILES = (
     "hud_links.js",
     "hud_parking.js",
     "hud_shot_stage.js",  # OBS-031 Delete on Save: wraps the dialog Save after parking, so its failure note is shown last
+    "hud_shot_viewer.js",  # OBS-049: a click on a shot opens it large; wraps H.buildPanel, H.deleteShot and H.deleteObservation
     "hud_drawer_actions.js",
     "hud_requests.js",  # agent-requested captures (OBS-017): wraps H.buildPanel, polls /capture-requests
     "hud_perf.js",  # opt-in Perf Monitor (OBS-166): zero overhead while disabled
