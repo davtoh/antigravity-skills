@@ -110,14 +110,14 @@ def _milestone_overload_warning(slug: str, milestones: list[dict[str, Any]]) -> 
     return "\n".join(w for w in (task_warn, scope_warn) if w) or None
 
 
-def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: str | None) -> str | None:
-    """Recommend Master Plan hierarchy when a flat roadmap spans >=4 milestones or >=3 subsystems."""
+def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: str | None, backlog: bool = False) -> str | None:
+    """Recommend Master Plan hierarchy when a flat roadmap spans >=4 milestones or >=3 subsystems (never for a backlog)."""
     milestones = parsed.get("milestones", [])
     if not milestones:
         return (
             f"[plan_engine] BACKLOG WARNING: '{ps['slug']}' has 0 milestones, so verify/advance cannot mark it done and no "
-            "Suggested Commit is emitted.\n  Run 'init <path> --backlog --verify \"<cmd>\"' to wrap it, or add "
-            "'## Milestone 1' tasks and a verifier by hand. Never hand-write [x] status blocks."
+            "Suggested Commit is emitted.\n  Run 'init <path> --backlog --verify \"<cmd>\"' to make one milestone per '- [ ]' item, "
+            "or add '## Milestone 1' tasks and a verifier by hand. Never hand-write [x] status blocks."
         )
     empty_m = [f"M{m['index']}" for m in milestones if not m.get("tasks")]
     zero_warn = f"[plan_engine] ZERO-TASK WARNING: '{ps['slug']}' milestone(s) {', '.join(empty_m)} parsed 0 tasks — check heading levels or task bullets." if empty_m else None
@@ -135,7 +135,8 @@ def assess_plan_scope(parsed: dict[str, Any], ps: dict[str, Any], parent_arg: st
             )
         return zero_warn or (None if is_master else _milestone_overload_warning(ps["slug"], milestones))
     dirs = {path.split("/", 1)[0] for path in unique_files}
-    if len(milestones) >= 4 or (len(dirs) >= 3 and total_tasks >= 10):
+    is_backlog = backlog or "backlog" in ps.get("slug", "")  # its milestones are separate items, not steps of one design
+    if not is_backlog and (len(milestones) >= 4 or (len(dirs) >= 3 and total_tasks >= 10)):
         return (
             f"[plan_engine] SCOPE RECOMMENDATION (MASTER PLAN): '{ps['slug']}' has {len(milestones)} milestones, "
             f"{total_tasks} tasks, and {len(dirs)} subsystem prefixes ({', '.join(sorted(dirs)[:4]) or 'multi-area'}).\n"

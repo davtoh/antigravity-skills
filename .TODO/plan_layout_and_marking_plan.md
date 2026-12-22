@@ -22,9 +22,9 @@ Order: Milestones 1 and 2 run right after Milestone 1 of `retro_30sess_1222_tool
 
 *Active Execution Target.*
 
-- [ ] **frontier-architect/scripts/plan_backlog.py**: `wrap_backlog` turns each top-level `- [ ]` item into its own `## Milestone N: <item summary>` with the `--verify` command as its verifier; never append a catch-all milestone; nested lines stay with their item; context prose above stays in place; already ticked items are kept as done.
-- [ ] **frontier-architect/tests/test_plan_backlog.py**: a 5-item fixture yields 5 milestones; `advance --milestone 2` ticks only item 2; a file with CRLF line endings works and is written back with LF.
-- [ ] **AGENTS.md** Rule 11 and **frontier-architect/references/plan-contracts.md**: a backlog has one milestone per item and is exempt from the >= 4 milestones master-roadmap rule.
+- [x] **frontier-architect/scripts/plan_backlog.py**: `wrap_backlog` turns each top-level `- [ ]` item into its own `## Milestone N: <item summary>` with the `--verify` command as its verifier; never append a catch-all milestone; nested lines stay with their item; context prose above stays in place; already ticked items are kept as done.
+- [x] **frontier-architect/tests/test_plan_backlog.py**: a 5-item fixture yields 5 milestones; `advance --milestone 2` ticks only item 2; a file with CRLF line endings works and is written back with LF.
+- [x] **AGENTS.md** Rule 11 and **frontier-architect/references/plan-contracts.md**: a backlog has one milestone per item and is exempt from the >= 4 milestones master-roadmap rule.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_backlog.py"`
 

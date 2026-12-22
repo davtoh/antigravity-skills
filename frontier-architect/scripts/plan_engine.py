@@ -103,7 +103,7 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     print_child_init_gate(ps)
     raw_text = target.read_text(encoding="utf-8")
     parsed = parse_plan_markdown(raw_text)
-    if scope_msg := assess_plan_scope(parsed, ps, parent_arg):
+    if scope_msg := assess_plan_scope(parsed, ps, parent_arg, getattr(args, "backlog", False)):
         print(scope_msg)
     if dupes := _find_duplicate_milestones(raw_text):
         print(f"[plan_engine] DUPLICATE MILESTONE WARNING: Milestone(s) {dupes} declared multiple times in {ps['plan_path']}.")

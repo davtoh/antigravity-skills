@@ -1,0 +1,27 @@
+{
+  "retrospectives": {
+    "plan_layout_and_marking_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 32,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Failing tests first, and a run on a copy of a real 13-item backlog, which showed a title that lost its asterisk"
+      ],
+      "went_wrong": [
+        "The test file was first changed with a script instead of the edit tools | Better: Use Write or Edit for every tracked file from the first change"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "plan_layout_and_marking_plan"
+}
