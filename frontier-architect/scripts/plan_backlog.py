@@ -23,7 +23,7 @@ _TITLE_CHARS = 72
 def add_backlog_args(p_init: argparse.ArgumentParser) -> None:
     """Register ``--backlog`` and ``--verify`` on the ``init`` subparser."""
     p_init.add_argument("--backlog", action="store_true", help="Turn each top-level '- [ ]' item of a 0-milestone backlog file into its own milestone")
-    p_init.add_argument("--verify", "--verify-cmd", "--cmd", "--test-cmd", dest="verify", default=None, help="Verifier command for --backlog (e.g. 'python -m unittest ...')")
+    p_init.add_argument("--verify", "--verify-cmd", "--cmd", "--test-cmd", dest="verify", default=None, help="Verifier command for --backlog (e.g. 'pytest tests/'; bare python/python3 is refused)")
 
 
 def init_backlog(args: argparse.Namespace, target: Path, root: Path) -> bool:
@@ -96,7 +96,7 @@ def wrap_backlog(target: Path, root: Path, verifier: str | None) -> str | None:
     if parse_plan_markdown(text)["milestones"]:
         return None
     if not verifier or not _is_valid_verifier(verifier):
-        return "[plan_engine] --backlog needs --verify '<runnable command>' (e.g. 'python -m unittest discover -s tests')."
+        return "[plan_engine] --backlog needs --verify '<runnable command>' (e.g. 'pytest tests/')."
     prose, items = _split_items(text.splitlines())
     if not items:
         return (f"[plan_engine] --backlog found no top-level '- [ ]' item in {target.name}, so there is nothing to turn into "

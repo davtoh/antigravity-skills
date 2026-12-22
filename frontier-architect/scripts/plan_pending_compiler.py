@@ -200,7 +200,9 @@ def _pick_verifier(root: Path) -> str:
         return "sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_engine.py reconcile"
     if (root / "scripts" / "plan_engine.py").is_file():
         return "sh scripts/py.sh scripts/plan_engine.py reconcile"
-    return "python -m unittest discover"
+    if (root / ".venv" / "bin" / "python").is_file():
+        return ".venv/bin/python -m unittest discover"
+    return "pytest"  # ``init`` refuses a bare python verifier
 
 
 def render_pending_plan(root: Path, state: dict[str, Any], slug: str, date_str: str | None = None) -> str:

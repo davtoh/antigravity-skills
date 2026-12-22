@@ -112,7 +112,7 @@ class TestInitMilestoneSizeWarning(unittest.TestCase):
     def _init_plan(self, root: Path, name: str, heading: str, tasks: list[str]) -> str:
         path = root / ".TODO" / f"{name}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"# {name}\n\n## Milestone 1: {heading}\n" + "\n".join(tasks) + "\n", encoding="utf-8")
+        path.write_text(f"# {name}\n\nTests: `pytest tests/`\n\n## Milestone 1: {heading}\n" + "\n".join(tasks) + "\n", encoding="utf-8")
         buf = io.StringIO()
         with redirect_stdout(buf):
             self.assertEqual(plan_engine.main(["init", str(path)], root=root), 0)

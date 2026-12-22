@@ -67,7 +67,7 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
             subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
             base_sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n### Milestone 1: Core *(Deferred to Future Turn)*\n- [ ] **app.py**: update\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\nTests: `pytest tests/`\n\n### Milestone 1: Core *(Deferred to Future Turn)*\n- [ ] **app.py**: update\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             (root / "app.py").write_bytes(b"v = 2\n")
             self.assertEqual(plan_engine.main(["advance", "demo", "--milestone", "1"], root=root), 0)
@@ -95,7 +95,7 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
             subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
             base_sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] a\n\n## Milestone 2: M2\n- [ ] b\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: M1\n- [ ] a\n\n## Milestone 2: M2\n- [ ] b\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             self.assertEqual(plan_engine.main(["advance", "demo", "--milestone", "1"], root=root), 0)
             st_clean = json.loads((root / ".frontier" / "plans" / "demo" / "state.json").read_text(encoding="utf-8"))
@@ -183,7 +183,7 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             cmd = f'"{sys.executable}" -c "import time; print(\'1 passed\'); time.sleep(5)"'
             args = argparse.Namespace(plan="demo", command=cmd, timeout=0.3)
@@ -197,7 +197,7 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             args = argparse.Namespace(plan="demo", command="pytest", timeout=0)
             with patch("subprocess.Popen") as mock_popen:
@@ -214,7 +214,7 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
             root = Path(tmpdir)
             (root / "AGENTS.md").write_text("- Always preserve has_target_custom=False when injecting built-in rules in resolve_target_filters.\n", encoding="utf-8")
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             plan_engine.main(["advance", "demo", "--milestone", "1"], root=root)
             plan_engine.main(["retrospective", "demo", "--milestone", "1", "--grade", "A", "--steps", "20", "--retries", "0", "--cid", "11111111", "--learn", "Preserve has_target_custom=False in resolve_target_filters when injecting built-in rules", "--skill-learn", "Transcript audit: repeated file reads (>=3x): a.py (3x)"], root=root)
@@ -235,7 +235,7 @@ class TestPlanVerifyAndScaffold(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             plan_engine.main(["advance", "demo", "--milestone", "1"], root=root)
             plan_engine.main(["retrospective", "demo", "--milestone", "1", "--grade", "A", "--cid", "11111111"], root=root)

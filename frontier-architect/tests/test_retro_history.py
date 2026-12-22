@@ -101,7 +101,7 @@ class TestRetroHistory(unittest.TestCase):
         self.assertEqual(p.parse_args(["retrospective", "demo", "--evidence", "clean run"]).notes, "clean run")
         self.assertEqual(p.parse_args(["retrospective", "demo", "--worked", "helper split"]).went_well, "helper split")
         (self.root / ".TODO").mkdir()
-        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
+        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
         plan_engine.main(["init", ".TODO/demo.md"], root=self.root)
         diag = self.root / ".diagnostics"
         (diag / "runs" / "r1").mkdir(parents=True)
@@ -123,9 +123,9 @@ class TestRetroHistory(unittest.TestCase):
         self.assertEqual(p.parse_args(["init", "x.md", "--backlog", "--verify-cmd", "pytest"]).verify, "pytest")
 
         (self.root / ".TODO").mkdir()
-        (self.root / ".TODO" / "master.md").write_text("# Master\n\n## Milestone 1: A\n- [ ] **a.py**: x\n", encoding="utf-8")
+        (self.root / ".TODO" / "master.md").write_text("# Master\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: x\n", encoding="utf-8")
         (self.root / ".TODO" / "step_1_child.md").write_text(
-            "# Child\n\n## Milestone 1: M1\n- [ ] **a.py**: x\n\n## Milestone 2: M2\n- [ ] **b.py**: y\n", encoding="utf-8"
+            "# Child\n\nTests: `pytest tests/`\n\n## Milestone 1: M1\n- [ ] **a.py**: x\n\n## Milestone 2: M2\n- [ ] **b.py**: y\n", encoding="utf-8"
         )
         plan_engine.main(["init", ".TODO/master.md"], root=self.root)
         buf = io.StringIO()

@@ -147,7 +147,7 @@ def render_plan(s: dict[str, Any]) -> str:
         f"## Milestone 1: Productionize `{s['slug']}`\n"
         f"- [ ] **TBD/path**: Implement the validated assumption: {s['sra']}\n"
         f"- [ ] **TBD/tests**: Add tests asserting the SPIKE pass threshold ({s['pass_threshold']})\n\n"
-        f"**Verifier (Milestone 1):** TBD (OS-agnostic command)\n"
+        f"Verifier: TBD (OS-agnostic command in backticks)\n"
     )
 
 

@@ -43,10 +43,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/references/plan-contracts.md**: short "Plan anatomy" section at the top: prose context, then `## Milestone N` with 1 to 6 checkboxes naming files, one `py.sh` verifier per milestone, an `**Approval**` box first for "ask first" items.
-- [ ] **frontier-architect/scripts/plan_lint.py**: new module, called by `init`. ERROR on checkboxes outside any milestone, a milestone without a runnable verifier, or bare `python`/`python3` in a verifier: `init` exits 1 and registers nothing. WARN on more than 6 checkboxes or "ask first" text without an Approval box. Each message names the line.
-- [ ] **frontier-architect/scripts/** (small helper module): `advance` refuses with exit 1 while the milestone has an unticked `**Approval**` box, and says how to record the answer.
-- [ ] **frontier-architect/tests/test_plan_lint.py**: one fixture per error and warning, a clean plan, and the Approval refusal with and without the tick. The plans now in `.TODO/` give no errors.
+- [x] **frontier-architect/references/plan-contracts.md**: short "Plan anatomy" section at the top: prose context, then `## Milestone N` with 1 to 6 checkboxes naming files, one `py.sh` verifier per milestone, an `**Approval**` box first for "ask first" items.
+- [x] **frontier-architect/scripts/plan_lint.py**: new module, called by `init`. ERROR on checkboxes outside any milestone, a milestone without a runnable verifier, or bare `python`/`python3` in a verifier: `init` exits 1 and registers nothing. WARN on more than 6 checkboxes or "ask first" text without an Approval box. Each message names the line.
+- [x] **frontier-architect/scripts/** (small helper module): `advance` refuses with exit 1 while the milestone has an unticked `**Approval**` box, and says how to record the answer.
+- [x] **frontier-architect/tests/test_plan_lint.py**: one fixture per error and warning, a clean plan, and the Approval refusal with and without the tick. The plans now in `.TODO/` give no errors.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_*.py"`
 

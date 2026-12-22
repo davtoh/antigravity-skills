@@ -133,7 +133,7 @@ class TestPlanEngineFixes(unittest.TestCase):
             root = Path(tmp)
             plan_p = root / ".TODO" / "single_m_plan.md"
             plan_p.parent.mkdir(parents=True, exist_ok=True)
-            plan_p.write_text("# Single\n\n## Milestone 1: Do work\n- [ ] **a.py**: task\n", encoding="utf-8")
+            plan_p.write_text("# Single\n\nTests: `pytest tests/`\n\n## Milestone 1: Do work\n- [ ] **a.py**: task\n", encoding="utf-8")
             parser = plan_engine.build_parser()
             self.assertEqual(plan_engine.cmd_init(root, parser.parse_args(["init", str(plan_p)])), 0)
             buf = io.StringIO()
@@ -150,7 +150,7 @@ class TestPlanEngineFixes(unittest.TestCase):
             root = Path(tmp)
             plan_p = root / ".TODO" / "retro_warn_plan.md"
             plan_p.parent.mkdir(parents=True, exist_ok=True)
-            plan_p.write_text("# Warn\n\n## Milestone 1: Do work\n- [x] **a.py**: task\n", encoding="utf-8")
+            plan_p.write_text("# Warn\n\nTests: `pytest tests/`\n\n## Milestone 1: Do work\n- [x] **a.py**: task\n", encoding="utf-8")
             parser = plan_engine.build_parser()
             self.assertEqual(plan_engine.cmd_init(root, parser.parse_args(["init", str(plan_p)])), 0)
             buf = io.StringIO()
@@ -218,7 +218,7 @@ class TestPlanEngineFixes(unittest.TestCase):
 
         md = (
             "# Step 4 Plan\n\n"
-            "## Milestone 1: First\n\n"
+            "Tests: `pytest tests/`\n\n## Milestone 1: First\n\n"
             "### Goal\nDo first thing.\n\n"
             "### Tasks\n"
             "- [ ] **a.py**: task one\n"
@@ -253,7 +253,7 @@ class TestPlanEngineFixes(unittest.TestCase):
             root = Path(tmp)
             p = root / ".TODO" / "empty_m.md"
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes("# Empty M\n\n## Milestone 1: Blank\n\nJust prose.\n".encode("utf-8"))
+            p.write_bytes("# Empty M\n\nTests: `pytest tests/`\n\n## Milestone 1: Blank\n\nJust prose.\n".encode("utf-8"))
             buf = io.StringIO()
             with redirect_stdout(buf):
                 self.assertEqual(plan_engine.main(["init", str(p)], root=root), 0)
@@ -275,7 +275,7 @@ class TestPlanEngineFixes(unittest.TestCase):
             p = root / ".TODO" / "three_m.md"
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(
-                "# Three\n\n## Milestone 1: A\n- [ ] **a.py**: a\n\n"
+                "# Three\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: a\n\n"
                 "## Milestone 2: B\n- [ ] **b.py**: b\n\n"
                 "## Milestone 3: C\n- [ ] **c.py**: c\n",
                 encoding="utf-8",

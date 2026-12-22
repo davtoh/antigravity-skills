@@ -24,7 +24,7 @@ class TestPlanRetroSignals(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name).resolve()
         (self.root / ".TODO").mkdir()
-        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
+        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
         self.run_cli(["init", ".TODO/demo.md"])
 
     def run_cli(self, argv: list[str]) -> tuple[int, str]:

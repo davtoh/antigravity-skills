@@ -58,7 +58,7 @@ class TestPlanParser(unittest.TestCase):
 
     def test_parse_plan_markdown_full_and_variations(self):
         md = (
-            "# Main Architecture Plan\n\n### Milestone 1: Core Setup\n"
+            "# Main Architecture Plan\n\nTests: `pytest tests/`\n\n### Milestone 1: Core Setup\n"
             "- [x] 1.1 First task\n- [ ] 1.2 Second task\n\n"
             "### **Milestone 2**: Advanced Features\n* [ ] 2.1 Third task\n"
             "  - [ ] Nested subtask\n\n## Scenario Matrix\n| Col 1 | Col 2 |\n\n"
@@ -78,7 +78,7 @@ class TestPlanParser(unittest.TestCase):
 
     def test_parse_plan_markdown_plain_bullets(self):
         md = (
-            "# Plain Bullets Plan\n\n### Phase 1: Core Worker\n"
+            "# Plain Bullets Plan\n\nTests: `pytest tests/`\n\n### Phase 1: Core Worker\n"
             "- **`intelligent_tracker/batch.py`**: Add progress callback\n"
             "- **`video_transcoder.py`**: Add async transcode\n\n"
             "### Milestone 2: Service Layer\n"
@@ -115,7 +115,7 @@ class TestChecklistPatching(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "plan.md"
             p.write_text(
-                "### Milestone 1: First\n- [ ] Task 1.1\n- [ ] Task 1.2\n\n"
+                "Tests: `pytest tests/`\n\n### Milestone 1: First\n- [ ] Task 1.1\n- [ ] Task 1.2\n\n"
                 "### Milestone 2: Second\n- [ ] Task 2.1\n",
                 encoding="utf-8",
             )
@@ -130,7 +130,7 @@ class TestChecklistPatching(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "plan.md"
             p.write_text(
-                "### Phase 1: First\n- Bullet task 1\n- Bullet task 2\n\n"
+                "Tests: `pytest tests/`\n\n### Phase 1: First\n- Bullet task 1\n- Bullet task 2\n\n"
                 "### Phase 2: Second\n- Bullet task 3\n",
                 encoding="utf-8",
             )
@@ -144,7 +144,7 @@ class TestChecklistPatching(unittest.TestCase):
     def test_patch_preserves_crlf_and_non_targets(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "plan.md"
-            p.write_bytes(b"### Milestone 1: A\r\n- [ ] Task\r\n### Notes\r\n- [ ] Note\r\n")
+            p.write_bytes(b"Tests: `pytest tests/`\n\n### Milestone 1: A\r\n- [ ] Task\r\n### Notes\r\n- [ ] Note\r\n")
             count = patch_milestone_checkboxes(p, 1)
             self.assertEqual(count, 1)
             raw = p.read_bytes()
@@ -182,7 +182,7 @@ class TestPlanState(unittest.TestCase):
             root = Path(td).resolve()
             (root / ".plans").mkdir()
             p = root / ".plans" / "my_cool_feature_plan.md"
-            p.write_text("# Feature Plan\n### Milestone 1: Go\n- [ ] Task", encoding="utf-8")
+            p.write_text("# Feature Plan\nTests: `pytest tests/`\n\n### Milestone 1: Go\n- [ ] Task", encoding="utf-8")
             self.assertEqual(resolve_plan_path(root, str(p)), p)
             self.assertEqual(resolve_plan_path(root, "my_cool_feature_plan"), p)
             self.assertEqual(resolve_plan_path(root, "cool_feature"), p)
@@ -194,7 +194,7 @@ class TestPlanState(unittest.TestCase):
             root = Path(td)
             p = root / "feature_plan.md"
             p.write_text(
-                "# Feature\n### Milestone 1: Init\n- [x] T1\n### Milestone 2: Finish\n- [ ] T2\n",
+                "# Feature\nTests: `pytest tests/`\n\n### Milestone 1: Init\n- [x] T1\n### Milestone 2: Finish\n- [ ] T2\n",
                 encoding="utf-8",
             )
             _ws, ps = bootstrap_plan(root, p)
@@ -228,9 +228,9 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.plan_path = self.root / ".TODO" / "sample_plan.md"
         self.plan_path.parent.mkdir(parents=True)
         self.plan_path.write_text(
-            "# Sample Plan\n\n### Milestone 1: Initial Slice\n- [ ] Task 1.1\n\n"
+            "# Sample Plan\n\nTests: `pytest tests/`\n\n### Milestone 1: Initial Slice\n- [ ] Task 1.1\n\n"
             "### Milestone 2: Second Slice\n- [ ] Task 2.1\n\n"
-            "```bash\npython -m unittest discover tests\n```\n",
+            "```bash\n.venv/bin/python -m unittest discover tests\n```\n",
             encoding="utf-8",
         )
 
@@ -464,9 +464,9 @@ class TestPlanEngineCLI(unittest.TestCase):
         master_path = self.root / ".TODO" / "master_roadmap.md"
         master_path.write_text(
             "# Master Roadmap\n\n"
-            "## Step 0: Tooling *(Completed)*\n"
+            "Tests: `pytest tests/`\n\n## Step 0: Tooling *(Completed)*\n"
             "- **Goal**: Build mapper\n\n"
-            "## Step 1: Core Engine\n"
+            "Tests: `pytest tests/`\n\n## Step 1: Core Engine\n"
             "- [ ] Unify pipeline\n"
             "- **Child Plan**: `.TODO/sample_plan.md`\n",
             encoding="utf-8",
@@ -542,7 +542,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         master_path = self.root / ".TODO" / "world_master_roadmap.md"
         master_path.write_text(
             "# World Master Roadmap\n\n"
-            "## Step 1: Core *(Active Execution Target)*\n"
+            "Tests: `pytest tests/`\n\n## Step 1: Core *(Active Execution Target)*\n"
             "- [ ] Build core\n",
             encoding="utf-8",
         )
@@ -559,7 +559,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         plan_path = self.root / ".TODO" / "em_dash_plan.md"
         plan_path.write_text(
             "# Em Dash Plan\n\n"
-            "### Milestone 1: Core — FTS5 Index — *Active Execution Target*\n"
+            "Tests: `pytest tests/`\n\n### Milestone 1: Core — FTS5 Index — *Active Execution Target*\n"
             "- [ ] Task 1\n\n"
             "### Milestone 2: Dashboard API — *Deferred to Next Turn / Milestone*\n"
             "- [ ] Task 2\n",
@@ -638,7 +638,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         big_plan = self.root / ".TODO" / "big_feature_unification.md"
         big_plan.write_text(
             "# Big Unification\n\n"
-            "## Milestone 1: A\n- [ ] **api/a.py**: add\n\n"
+            "Tests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **api/a.py**: add\n\n"
             "## Milestone 2: B\n- [ ] **ui/b.js**: add\n\n"
             "## Milestone 3: C\n- [ ] **core/c.py**: add\n\n"
             "## Milestone 4: D\n- [ ] **tests/test_d.py**: add\n",
@@ -649,7 +649,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.assertIn("SCOPE RECOMMENDATION (MASTER PLAN)", out)
 
         master = self.root / ".TODO" / "master_roadmap.md"
-        master.write_text("# Master Roadmap\n\n## Step 1: First\n- [ ] Go\n", encoding="utf-8")
+        master.write_text("# Master Roadmap\n\nTests: `pytest tests/`\n\n## Step 1: First\n- [ ] Go\n", encoding="utf-8")
         self._run_cli(["init", ".TODO/master_roadmap.md"])
         code_child, out_child = self._run_cli(["init", ".TODO/big_feature_unification.md", "--parent", "master_roadmap", "--milestone", "1"])
         self.assertEqual(code_child, 0)
@@ -659,7 +659,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         ui_plan = self.root / ".TODO" / "ui_slice.md"
         ui_plan.write_text(
             "# UI Slice\n\n"
-            "## Milestone 1: Dashboard Panel\n- [ ] **dashboard/static/js/app.js**: Wire modal UI\n\n"
+            "Tests: `pytest tests/`\n\n## Milestone 1: Dashboard Panel\n- [ ] **dashboard/static/js/app.js**: Wire modal UI\n\n"
             "## Milestone 2: Backend Router\n- [ ] **dashboard/routers/rec.py**: Add service\n",
             encoding="utf-8",
         )
@@ -690,7 +690,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         plan = self.root / ".TODO" / "cross_layer.md"
         plan.write_text(
             "# Cross Layer\n\n"
-            "## Milestone 1: API\n"
+            "Tests: `pytest tests/`\n\n## Milestone 1: API\n"
             "- [ ] **api/a.py**: t1\n- [ ] **api/b.py**: t2\n- [ ] **api/c.py**: t3\n- [ ] **api/d.py**: t4\n\n"
             "## Milestone 2: UI\n"
             "- [ ] **ui/x.js**: t5\n- [ ] **ui/y.js**: t6\n- [ ] **ui/z.js**: t7\n\n"
@@ -706,7 +706,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         p = self.root / ".TODO" / "all_tools.md"
         p.write_text(
             "# All Tools\n\n"
-            "## Milestone 1: Mixed\n"
+            "Tests: `pytest tests/`\n\n## Milestone 1: Mixed\n"
             "- [ ] Fix UI: camera probe bug in router.py\n",
             encoding="utf-8",
         )
@@ -768,7 +768,7 @@ class TestPlanEngineCLI(unittest.TestCase):
     def test_no_sync_parent_next_gate_portability_status_tag_and_pytest_venv(self):
         # 1. Status tag (**ACTIVE EXECUTION TARGET**) stripped in commit suggestion & ledger
         tagged = self.root / ".TODO" / "tagged.md"
-        tagged.write_text("# Tagged\n## Step 1: Core (**ACTIVE EXECUTION TARGET**)\n- [ ] Build core\n", encoding="utf-8")
+        tagged.write_text("# Tagged\nTests: `pytest tests/`\n\n## Step 1: Core (**ACTIVE EXECUTION TARGET**)\n- [ ] Build core\n", encoding="utf-8")
         self._run_cli(["init", ".TODO/tagged.md"])
         c_tag, out_tag = self._run_cli(["advance", "tagged", "--commit", "cafe1234"])
         self.assertEqual(c_tag, 0)
@@ -777,7 +777,7 @@ class TestPlanEngineCLI(unittest.TestCase):
 
         # 2. Portability warning on machine-local paths in init
         local_plan = self.root / ".TODO" / "local_paths.md"
-        local_plan.write_text("# Local\n## Milestone 1: A\n- [ ] Check file:///C:/Users/demo/x.py\n", encoding="utf-8")
+        local_plan.write_text("# Local\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] Check file:///C:/Users/demo/x.py\n", encoding="utf-8")
         c_init, out_init = self._run_cli(["init", ".TODO/local_paths.md"])
         self.assertEqual(c_init, 0)
         self.assertIn("PORTABILITY WARNING", out_init)
@@ -792,9 +792,9 @@ class TestPlanEngineCLI(unittest.TestCase):
 
         # 4. --no-sync-parent keeps parent milestone active and triggers cmd_next Master Step Sync Gate
         master_p = self.root / ".TODO" / "master_nosync.md"
-        master_p.write_text("# Master\n## Step 1: Sub\n- [ ] Complete sub\n## Step 2: Finish\n- [ ] Done\n", encoding="utf-8")
+        master_p.write_text("# Master\nTests: `pytest tests/`\n\n## Step 1: Sub\n- [ ] Complete sub\n## Step 2: Finish\n- [ ] Done\n", encoding="utf-8")
         child_p = self.root / ".TODO" / "child_nosync.md"
-        child_p.write_text("# Child\n## Milestone 1: Work\n- [ ] Do work\n", encoding="utf-8")
+        child_p.write_text("# Child\nTests: `pytest tests/`\n\n## Milestone 1: Work\n- [ ] Do work\n", encoding="utf-8")
         self._run_cli(["init", ".TODO/master_nosync.md"])
         self._run_cli(["init", ".TODO/child_nosync.md", "--parent", "master_nosync", "--milestone", "1"])
         c_adv, out_adv = self._run_cli(["advance", "child_nosync", "--milestone", "1", "--no-sync-parent"])
@@ -816,7 +816,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.assertIn("system-diagnostics", norm_diag)
         self.assertNotIn(" skills/system-diagnostics/", norm_diag)
         pass_plan = self.root / ".TODO" / "pass_grade.md"
-        pass_plan.write_text("# Pass\n## Milestone 1: A\n- [ ] Do\n", encoding="utf-8")
+        pass_plan.write_text("# Pass\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] Do\n", encoding="utf-8")
         self._run_cli(["init", ".TODO/pass_grade.md"])
         self._run_cli(["advance", "pass_grade", "--milestone", "1"])
         c_p, _ = self._run_cli(["retrospective", "pass_grade", "--milestone", "1", "--grade", "PASS", "--steps", "120", "--retries", "3"])

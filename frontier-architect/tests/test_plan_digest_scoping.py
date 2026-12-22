@@ -13,7 +13,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import plan_digest as pd  # noqa: E402
 import plan_engine  # noqa: E402
 
-PLAN = "# Demo Plan\n\n## Milestone 1: Core\n- [ ] **a.py**: add\n\n## Milestone 2: UI\n- [ ] **b.py**: add\n"
+PLAN = "# Demo Plan\n\nTests: `pytest tests/`\n\n## Milestone 1: Core\n- [ ] **a.py**: add\n\n## Milestone 2: UI\n- [ ] **b.py**: add\n"
 
 
 class TestBackfillWorkspaceScoping(unittest.TestCase):

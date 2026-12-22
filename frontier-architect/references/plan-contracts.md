@@ -1,6 +1,29 @@
 # Plan Contracts, Modularity & Sign-Off Details
 
-Consult this reference when **authoring a new plan (Phase 5)** or **closing a plan / Master Step (Phase 6.7)**.
+Consult this reference when **authoring a new plan (Phase 5)** or **closing a plan / Master Step (Phase 6.7)**. Running under Claude Code: read [`claude-adapter.md`](./claude-adapter.md) first.
+
+---
+
+## Plan anatomy
+
+`init` lints this shape and registers nothing while an error stands (each message names the line).
+
+```markdown
+# <Title>
+
+<Prose context: source, decisions, order. No checkboxes here.>
+
+## Milestone 1: <one commit's worth of work>
+
+- [ ] **Approval**: <question>            (only for "ask first" work; first box)
+- [ ] **<file_path>**: <action>           (1 to 6 boxes naming files)
+
+Verifier: `sh <skill_dir>/scripts/py.sh -m unittest discover -s tests`
+```
+
+- **ERROR:** an open checkbox outside every milestone; an open milestone with no runnable verifier (one that only declares a `Child Plan:` is exempt); bare `python`/`python3` in a verifier.
+- **WARN:** more than 6 checkboxes; "ask first" text with no Approval box.
+- **Approval:** `advance` refuses while the box is unticked. Ask the user; on yes, tick it and write the answer on the same line.
 
 ---
 

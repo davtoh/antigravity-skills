@@ -17,7 +17,7 @@ from plan_milestone_verify import milestone_command
 from plan_parser import parse_plan_markdown
 
 _BACKLOG = "# Backlog\n\n| ID | Ask |\n| :-- | :-- |\n| OBS-1 | do a thing |\n"
-_VERIFY = "python -m unittest discover -s tests"
+_VERIFY = "pytest tests/"
 _ITEMS = """# Backlog
 
 Why this exists.
@@ -142,7 +142,7 @@ class TestInitBacklog(unittest.TestCase):
         self.assertTrue(title.endswith("word…"))
 
     def test_backlog_is_noop_on_real_plan(self) -> None:
-        real = "# P\n\n## Milestone 1: x\n- [ ] **a.py**: t\n"
+        real = "# P\n\nTests: `pytest tests/`\n\n## Milestone 1: x\n- [ ] **a.py**: t\n"
         rc, _out, plan = self._run(["--backlog"], real)
         self.assertEqual(rc, 0)
         self.assertEqual(plan.read_text(encoding="utf-8"), real)

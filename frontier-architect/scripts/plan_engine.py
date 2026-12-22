@@ -26,6 +26,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from plan_approval import approval_refusal
 from plan_backlog import add_backlog_args, init_backlog
 from plan_checks import print_tier_notes, run_checks
 from plan_cli_helpers import (
@@ -34,6 +35,7 @@ from plan_cli_helpers import (
 )
 from plan_commit_hint import advance_commit_context
 from plan_commit_resolve import reused_sha
+from plan_lint import lint_gate
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
 from plan_milestone_verify import print_ready_commands, resolve_command
 from plan_observations import find_unresolved_observations
@@ -91,7 +93,11 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     if not target:
         print(f"[plan_engine] Error: Plan '{args.plan or ''}' could not be resolved.")
         return 1
+    original = target.read_bytes()
     if not init_backlog(args, target, root):
+        return 1
+    if not lint_gate(target):
+        target.write_bytes(original)  # undo a --backlog wrap: a refused plan changes nothing
         return 1
     _ws, ps = bootstrap_plan(root, target)
     parent_arg = getattr(args, "parent", None)
@@ -227,6 +233,10 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
         return 1
     _ws, ps = bootstrap_plan(root, plan_p)
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
+
+    if refusal := approval_refusal(plan_p, target_idx):
+        print(refusal)
+        return 1
 
     checks = run_checks(root)  # before any state changes: the record checks compare the plan with its exported ledger
     original = plan_p.read_bytes()

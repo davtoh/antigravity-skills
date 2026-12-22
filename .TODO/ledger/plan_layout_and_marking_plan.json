@@ -42,6 +42,28 @@
       "went_wrong": [
         "full suites found a sys.path clash, a doctor fixture relying on the header rule, and a load-set size budget that the milestone verifier did not cover | Better: run the whole frontier suite before the narrow verifier when changing plan state rules"
       ]
+    },
+    "plan_layout_and_marking_plan#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 34,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4,
+        "unittest": 5
+      },
+      "went_well": [
+        "Surveying the existing plans first set the lint scope to open work only, so no real plan is rejected."
+      ],
+      "went_wrong": [
+        "The new verifier rule rejected 41 older tests, and some kept passing while init was silently refused. | Better: When init gains a refusal, spy on it across the whole suite to list every test it now rejects."
+      ]
     }
   },
   "schema": 2,

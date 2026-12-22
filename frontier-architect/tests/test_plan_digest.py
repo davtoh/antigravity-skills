@@ -14,7 +14,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import plan_digest as pd  # noqa: E402
 import plan_engine  # noqa: E402
 
-PLAN = "# Demo Plan\n\n## Milestone 1: Core\n- [ ] **a.py**: add\n\n## Milestone 2: UI\n- [ ] **b.py**: add\n"
+PLAN = "# Demo Plan\n\nTests: `pytest tests/`\n\n## Milestone 1: Core\n- [ ] **a.py**: add\n\n## Milestone 2: UI\n- [ ] **b.py**: add\n"
 
 
 class _PlanDigestBase(unittest.TestCase):
@@ -81,7 +81,7 @@ class TestPlanDigestCore(_PlanDigestBase):
         self.assertEqual(pd.cmd_digest(self.root, argparse.Namespace(plan="nope", cids=None, brain_dir=None, json=False)), 1)
 
     def test_build_digest_includes_child_plan_retros(self) -> None:
-        (self.root / ".TODO" / "child.md").write_bytes("# Child\n\n## Milestone 1: Sub\n- [ ] **c.py**: add\n".encode("utf-8"))
+        (self.root / ".TODO" / "child.md").write_bytes("# Child\n\nTests: `pytest tests/`\n\n## Milestone 1: Sub\n- [ ] **c.py**: add\n".encode("utf-8"))
         plan_engine.main(["init", ".TODO/demo.md"], root=self.root)
         plan_engine.main(["init", ".TODO/child.md", "--parent", "demo"], root=self.root)
         child_retros = self.root / ".frontier" / "plans" / "child" / "retrospectives.json"
