@@ -12,7 +12,8 @@ _WRAPPER_DIRS = frozenset({"src", "apps", "packages", "libs", "skills"})
 _NON_SUBSYSTEM_DIRS = frozenset({"tests", "test", "docs", ".todo", ".frontier", ".diagnostics"})
 
 
-from plan_commit_hint import build_commit_suggestion, leak_refusal, verify_refusal, with_subject_first, with_trailers
+from plan_commit_hint import build_commit_suggestion, is_message, leak_refusal, verify_refusal, with_trailers
+from plan_cli_output import print_commit_block
 from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
@@ -282,7 +283,7 @@ def print_advance_summary(
         print(f"[plan_engine] WARNING: Milestone {target_idx} patched 0 checkboxes (0 parsed tasks) — verify markdown headings/tasks.")
     block = with_trailers(commit_hint, ps, target_idx, commit_ctx)
     block = verify_refusal(block, ps, target_idx, commit_ctx) or leak_refusal(block, commit_ctx) or block
-    shown = "(paste-ready commit block is printed last)" if block.startswith("git commit") else block
+    shown = "(printed last: the message, its files and the commit line)" if is_message(block) else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     print_observation_gate(obs_gate, ps["slug"], target_idx)
     _print_missing_prior_retros(ps, missing_prior_retro)
@@ -306,15 +307,7 @@ def print_advance_summary(
         print("Introspectives (User Choice): `/learn` | `diagnose.py transcript-audit --latest 1`")
         print("=" * 72)
     if has_code_diff:  # last lines of output so the hint is not buried (retro 5sess_pr11 finding 1)
-        _print_commit_block(block)
-
-
-def _print_commit_block(block: str) -> None:
-    """The paste-ready commit, or the leak-scan refusal that replaced it."""
-    if block.startswith("REFUSED"):
-        print(f"[plan_engine] Suggested Commit {block}")
-        return
-    print(f"[plan_engine] PASTE VERBATIM into your closing reply (Rule 11; first line = short message on its own, block = the whole commit, run from the repo root, do not rewrite either):\n{with_subject_first(block)}")
+        print_commit_block(block, (commit_ctx or {}).get("root"), ps["slug"])
 
 
 def print_child_init_gate(ps: dict[str, Any]) -> None:

@@ -27,7 +27,7 @@ python skills/system-diagnostics/scripts/diagnose.py ui [OPTIONS]
 - `--viewports <LIST>`: Comma-separated viewports for multi-viewport `--audit-layout` sweeps (e.g. `'960x720,1280x800,1920x1080'`).
 - `--wait <SEC>`: Maximum post-load/click settle wait in seconds (default: `1.5`).
 - `--stability-ms <MS>`: Early-exit layout stability window in milliseconds (default: `0`).
-- `--connect-timeout <SEC>`: Live CDP handshake timeout in seconds (default: `15.0`).
+- `--connect-timeout <SEC>`: Live CDP handshake timeout in seconds (default: `30.0`).
 - `--port <PORT>`: Debugging port override.
 - `--strict`: Exits with code `1` if layout overflow warnings or runtime console/JS/network errors are detected.
 - `--no-fallback-headless`: Fails immediately if live Chrome is unreachable instead of falling back to headless (automatically enforced with `--live` unless `--allow-headless-fallback` is set).
@@ -126,32 +126,38 @@ python skills/system-diagnostics/scripts/diagnose.py dismiss-defect --id <ID_FP_
 ```bash
 python skills/system-diagnostics/scripts/diagnose.py changelog {add,migrate,show,status,pr-description} [OPTIONS]
 ```
-- `add --title "<T>" --type <TYPE> --summary "<S>" [--files <FILES...>] [--verify "<V>"] [--path <DIR>] [--max-lines 150] [--no-commit-hint]`: Appends a sanitized milestone entry to `CHANGELOG.md`, auto-migrates any legacy `MIGRATION_LOG.md`, shards overflow into `.changelogs/`, and prints a copy-pasteable `git commit` snippet by default (pass `--no-commit-hint` to suppress).
+- `add --title "<T>" --type <TYPE> --summary "<S>" [--files <FILES...>] [--verify "<V>"] [--path <DIR>] [--max-lines 150] [--no-commit-hint]`: Appends a sanitized milestone entry to `CHANGELOG.md`, auto-migrates any legacy `MIGRATION_LOG.md`, shards overflow into `.changelogs/`, and points at `commit-hint` for the commit (not with `--plan`, where `advance` prints the message; pass `--no-commit-hint` to suppress). It never prints a `git commit` command.
 - `migrate [--path <DIR>] [--source-log <NAME>] [--target-log <NAME>] [--max-lines 150]`: Migrates and shards an oversized legacy log into `CHANGELOG.md`.
 - `show [--path <DIR>] [--recent 3] [--json]` / `status [--path <DIR>] [--max-lines 150] [--json]`: Reads recent entries or inspects line/shard status.
 - `pr-description [--path <DIR>] [--base <REF>] [--plan <SLUG>] [--recent 5] [--json]`: Generates a structured Markdown PR description from `CHANGELOG.md`/`.changelogs/`, `.TODO/<plan>.md` milestones, and `git log`/`diff --stat`.
 
 ### Subcommand: `transcript-audit`
 ```bash
-python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <IDs...>] [--latest <N>] [--min-steps <N>] [--brain-dir <DIR>] [--workspace <DIR>] [--json]
+python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <IDs...>] [--latest <N>] [--min-steps <N>] [--brain-dir <DIR>] [--workspace <DIR>] [--vendor {auto,gemini,claude}] [--list] [--plan <SLUG>] [--json]
 ```
 - `--cids <IDs...>`: Full UUIDs, 8-char prefixes, or comma-separated IDs from `<appDataDir>/brain`.
 - `--latest <N>` / `--min-steps <N>`: Audits the `N` most recent substantive conversations (prefers `>= 6` steps).
 - `--brain-dir <DIR>`: Overrides brain directory (or set `AGY_BRAIN_DIR`).
 - `--workspace <DIR>`: Filters recent conversations to those matching the given workspace path.
 - `--json`: Emits structured JSON reporting `steps`, `planner_turns`, `total_failures`, `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule_while_subagent`, `parallel_same_file_edits`, `subagent_overlap_reads`, `has_debug_retro` (detecting unescalated thrashing when `>= 4` failures accumulate without `/app-debugger` or `debug-retro`), and failure-based `suggested_grade_cap` matching the `plan_digest` rubric (`>= 2` failures caps at `B`; `> 3` failures caps at `C`).
-- **Commits made during the sessions** (author date within 30 minutes after a step; run from the repo root or pass `--workspace`) are checked by `retro_commit_check.py`, read-only: `plan-missing`, `todo-deleted`, `file-list-body`, `milestone-unfinished`, `ledger-redundant`. Shown as `- COMMITS` lines, or `commit_check` in `--json`; absent when no commit matched.
+- **Commits made during the sessions** (author date within 30 minutes after a step, or later when the session advanced its `Plan-Milestone`; run from the repo root or pass `--workspace`) are checked by `retro_commit_check.py`, read-only: `plan-missing`, `todo-deleted`, `file-list-body`, `file-list-subject`, `conventional-prefix`, `collapsed-trailer`, `verification-failed`, `verification-unrecorded`, `milestone-unfinished`, `ledger-redundant`. Shown as `- COMMITS` lines, or `commit_check` in `--json`; absent when no commit matched.
+
+### Subcommand: `perf`
+```bash
+python "<skill_dir>/scripts/diagnose.py" perf {sample-stacks,db-audit} [--interval-ms <MS>] [--samples <N>] [--db <SQLITE>] [--query "<SELECT>"]... [--queries-file <FILE>] [--json]
+```
+- `sample-stacks` samples thread stacks; `db-audit` runs `EXPLAIN` on the given queries. Workflow: [`observations.md`](./observations.md).
 
 ### Subcommand: `debug-retro`
 ```bash
-python skills/system-diagnostics/scripts/diagnose.py debug-retro --symptom "<S>" --cause "<C>" [--status {verified,unconfirmed,escalated}] [--cid <CID>] [--plan <SLUG>] [--path <DIR>] [--brain-dir <DIR>] [--learn "<L>"] [--skill-learn "<SL>"]
+python skills/system-diagnostics/scripts/diagnose.py debug-retro --symptom "<S>" --cause "<C>" [--status {verified,unconfirmed,escalated}] [--cid <CID>] [--baseline-commit <SHA>] [--plan <SLUG>] [--path <DIR>] [--brain-dir <DIR>] [--learn "<L>"] [--skill-learn "<SL>"]
 ```
 - Records a post-debug retrospective in `.frontier/DEBUG_RETRO.md` (or `.diagnostics/DEBUG_RETRO.md`), updates `.diagnostics/LEARNING_SCAFFOLD.md` and `LEARN_QUEUE.md`, auto-records `followup_cids` and backfills `.frontier/plans/<slug>/LEARNING_SCAFFOLD.md` when `--plan <SLUG>` is given, and prints `--- Turn-End Echo ---`.
 
 ### Subcommands: `arch-map`, `traces`, `run`, & `package-skill`
 ```bash
 python skills/system-diagnostics/scripts/diagnose.py arch-map [--path <PATHS...>] [--include-tests] [--json] [--full] [--out <FILE>]
-python skills/system-diagnostics/scripts/diagnose.py traces [list|resolve] [--id <TRC_ID>] [--note "<TEXT>"] [--path <DIR>] [--recent <N>] [--clear] [--scaffold {fastapi,flask,generic}] [--dest <DIR>] [--json]
+python skills/system-diagnostics/scripts/diagnose.py traces [list|resolve] [--id <TRC_ID>] [--note "<TEXT>"] [--path <DIR>] [--recent <N>] [--clear] [--scaffold {fastapi,flask,django,generic} [--with-observations]] [--dest <DIR>] [--json]
 python skills/system-diagnostics/scripts/diagnose.py run <COMMAND...>
 python skills/system-diagnostics/scripts/diagnose.py package-skill [<SKILL_OR_ALL>] [--out <DIR>]
 ```
@@ -185,10 +191,12 @@ python "<skill_dir>/scripts/diagnose.py" runs [--root <DIR>] [--json] {list,stat
 
 ### Subcommand: `commit-hint`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>] [--title "<T>"] [--why "<W>"] [--verify "<V>"] [--message-only] [--copy] [--no-regress] [--json]
+python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>] [--title "<T>"] [--why "<W>"] [--verify "<V>"] [--commit <ID>] [--trailer "<K: V>"]... [--for human|agent] [--yes] [--message-only] [--copy] [--no-regress] [--json]
 ```
-- Read-only `Suggested Commit` generator for a dirty tree (never stages, commits, or pushes).
-- `--message-only`: Prints only the commit message text (no `git commit -F -` heredoc wrapper).
+- Builds the commit message for a dirty tree. Agent layout (`--for agent`, or detected from `CLAUDECODE` / `FRONTIER_AGENT=1` / no terminal): the message, `files: N (k new: ...)`, `commit: commit-hint --commit <id>`. Human layout: the same message, then `Commit N files with this message? [y/e/N]` (`e` opens the editor prefilled).
+- `--commit <id>`: commits the hint shown with that id; with an empty index it stages exactly the listed paths first. Refuses with a fresh hint when the message, a listed path or its contents changed; also on a placeholder title, a leak-scan hit, a merge/rebase in progress or a clean tree. Git hook failures pass through with git's exit code.
+- `--trailer`: repeatable, added after the id check and leak-scanned (harness attribution such as `Co-Authored-By`). Agents follow the commit contract in `AGENTS.md` §5 and run `--commit` only after the user said yes.
+- `--message-only`: Prints only the commit message text. No output ever contains a `git commit -F` heredoc.
 - `--copy`: Copies only the commit message text to the OS clipboard.
 - `--no-regress`: Skips the `regress-audit` gate tag. `--json`: Emits structured JSON. Refuses on `leak-scan` hits.
 
@@ -224,7 +232,7 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit [<branch>] [<base>] [--ro
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
@@ -232,11 +240,12 @@ python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull 
 - `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`.
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
-- `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted).
+- `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).
 - `confirm`: `--id`, `[--note N]` (human-only transition `resolved -> confirmed`). `dismiss`: `--id`, `--reason`.
 - `capture`: `--id <OBS-NNN>` (or positional), `--url <page URL to match a tab>`, `--debug-port <N>`, `[--full]`; CDP clip screenshot (tier 4).
 - `request-capture`: `--id <OBS-NNN>`, `--url <app or sidecar>`, `[--selector S | --full]`, `--note N`, `--token`, `--timeout`, `--json`; asks the HUD user for a shot (default: the observation's picked elements) and waits until it is captured (exit 0), or denied, failed, expired or refused (exit 3). Server unreachable or not queued: exit 1. Limits: one request at a time, 5 a minute, none past 5 shots (`no_evict` prevents dropping existing shots; `409 shot_cap` on race).
 - `pull`/`verify-connector`: `--url`, `--allow-remote`, `--timeout`, `--token` (default env `FRONTIER_OBS_TOKEN`). `pull --resolve OBS-NNN=ours|theirs|both@<version>` (repeatable) decides a wording that pull listed as undecided. Workflow and privacy: [`observations.md`](./observations.md).
+- `extension`: `[--out DIR]` (default `<workspace>/.diagnostics/hud_extension`), `--json`; builds the unpacked browser extension that runs the HUD on strict pages. Rebuilds its own folder, refuses one that holds something else (exit 2). Setup: [`observations.md`](./observations.md#strict-pages-browser-extension).
 - `brief`: `--run-probes` (fresh probes, 60 s each), `--pull URL`, `--max-lines` (default 120), `--compact` (single capped session digest).
 
 ## 2. Architecture & Bundled Scripts
@@ -295,7 +304,7 @@ For live script counts, largest files, and subcommand lists, see the generated `
 9. **Unified Changelog, Transcript Telemetry, Debug Retro & Skill Packager**:
    - `changelog {add,migrate,show,status,pr-description}`: Bounded `CHANGELOG.md` ($\le 150$ lines) with path/URI sanitization, auto-migration of legacy `MIGRATION_LOG.md`, `.changelogs/` sharding, `show --recent 3`, `pr-description` PR summary generation, and default Single-Generation Echo commit snippets (`--no-commit-hint` to opt out).
    - `transcript-audit`: Audits Antigravity `<appDataDir>/brain` and Claude Code `~/.claude/projects/` logs (`--vendor auto|gemini|claude`, `--list`, `--plan`, `--latest <N>`, `--cids <IDs...>`, `--brain-dir` / `AGY_BRAIN_DIR`, `--workspace`, `--json`) reporting steps, failures (`user_rejected` tool calls excluded from failures/grade caps and surfaced as `- NOTE`), `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule-while-subagent` flags, parallel same-file edits, subagent duplicate reads, rubric grade caps (`suggested_grade_cap` matching the `plan_digest` rubric: `>= 2` failures $\to$ `B`, `> 3` failures $\to$ `C`), and `has_debug_retro` tracking to flag unescalated thrashing when failures accumulate.
-   - `commit-hint`: Read-only `Suggested Commit` block (short message first; inferred `type(scope)`, `--title`/`--why`/`--verify`/`--plan`) for a dirty tree when no `plan_engine advance` ran; never stages, commits or pushes. Stderr lists each `regress-audit` finding as open or recorded, then the commits GitHub CI has not checked and its last result (`push_status.py`; `UNVERIFIED` without `gh` or network).
+   - `commit-hint`: commit message (inferred `type(scope)`, `--title`/`--why`/`--verify`/`--plan`), `files:` line and `--commit <id>` for a dirty tree when no `plan_engine advance` ran; commits only through `--commit <id>` after consent, never pushes. Stderr lists each `regress-audit` finding as open or recorded, then the commits GitHub CI has not checked and its last result (`push_status.py`; `UNVERIFIED` without `gh` or network).
    - `expose [--install]`: allowlist PATH shims in `~/.local/bin` (`EXPOSE_BIN_DIR`); marker-tagged, never edits repo files or shell rc files by default (only `--add-path` updates PATH/shell profile); overwrites/removes only its own.
    - `debug-retro`: Records post-debug retrospectives (`DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, `--- Turn-End Echo ---`) with `--plan`, `--learn`, and `--skill-learn` flags.
            - `diagnose.py arch-map` (`--path <paths...>`, `--json`, `--full`, `--include-tests`, `--out`), `diagnose.py traces` (`--scaffold fastapi|flask|generic`, `--clear`, `resolve` to inspect `.diagnostics/` runtime crash and trace catalogs), `diagnose.py run <command>` (zero-code runner with automatic runtime tracing bootstrapped), and `diagnose.py package-skill <skill_or_all> --out dist/` (temp-stages skills, materializes thin SSOT shims into standalone scripts, strips `tests/` and `evals/`, and runs `package_skill.py` validation).

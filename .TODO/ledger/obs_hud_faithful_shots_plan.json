@@ -1,0 +1,69 @@
+{
+  "retrospectives": {
+    "obs_hud_faithful_shots_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 18,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Tests failed first for the right reasons and exposed two more bugs: a linked content:none was ignored, and quotes turned off on q came back"
+      ],
+      "went_wrong": [
+        "The first version was 26 percent slower on a page full of pseudo-elements, over the plan limit; a first timing run without alternation was only noise | Better: Compare old and new bundles in alternating runs from the start"
+      ]
+    },
+    "obs_hud_faithful_shots_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 17,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Three new tests failed first for the planned reasons, then passed; the relay refusal test now asks the service worker directly"
+      ],
+      "went_wrong": []
+    },
+    "obs_hud_faithful_shots_plan#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 69,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "verify runs test files one after another, and observations resolve does not say which repo a commit is in, and by default records the HEAD of the repo that holds the store"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Tests written first; the extension reload test compared bytes with the stored file; live check passed on all four observations"
+      ],
+      "went_wrong": [
+        "The serial verifier passed its 180 s limit; two test assumptions had to be corrected | Better: Run the observation suite in parallel parts from the start"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_faithful_shots_plan"
+}

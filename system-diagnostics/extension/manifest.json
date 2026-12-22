@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Frontier Debug HUD",
+  "version": "1.0.0",
+  "description": "Debug observation HUD for pages whose security policy blocks the snippet. Talks only to a store on this machine.",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "service_worker": "sw.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "Frontier HUD: click to turn on in this tab" }
+}

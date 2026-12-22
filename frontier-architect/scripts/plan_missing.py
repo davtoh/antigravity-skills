@@ -6,7 +6,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from plan_commit_hint import clean_subject, render_heredoc, with_subject_first
+from plan_cli_output import HEADER, commit_lines
+from plan_commit_hint import clean_subject, render_message
 from plan_state import load_json
 
 
@@ -50,8 +51,8 @@ def missing_plan_message(root: Path, target: str | None) -> str:
     return "\n".join(lines)
 
 
-def init_commit_hint(ps: dict[str, Any]) -> str:
-    """Paste-ready commit for a newly registered plan file (a plan alone claims no milestone)."""
+def init_commit_hint(ps: dict[str, Any], root: Path | None = None) -> str:
+    """Commit block for a newly registered plan file (a plan alone claims no milestone), in the ``advance`` layout."""
     slug = str(ps.get("slug") or "plan")
     subject = f"docs({slug}): register {clean_subject(str(ps.get('title') or ''), slug)}"
-    return "Suggested Commit:\n" + with_subject_first(render_heredoc(subject, "", []))
+    return f"{HEADER}\n{commit_lines(root, render_message(subject, '', []), slug)}"

@@ -37,6 +37,7 @@ class TestAttachMenu(_AttachMenuBase):
         self.assertEqual(card["menus"], 1)
         self.assertEqual(card["inMenu"], ["attach-pick", "capture", "capture-full", "attach-trace"])
         self.assertEqual(card["loose"], 0)
+        self.assertEqual(card["looseTrace"], 0)  # OBS-025: Attach > Trace only, no standalone Attach Trace button
         self.assertTrue(card["pickLabel"])
         self.assertEqual(card["closedMenus"], 0)
 

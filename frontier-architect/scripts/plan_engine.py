@@ -110,7 +110,7 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     if port_msg := _check_plan_portability(raw_text):
         print(port_msg)
     from plan_missing import init_commit_hint
-    print(init_commit_hint(ps))
+    print(init_commit_hint(ps, root))
     return 0
 
 

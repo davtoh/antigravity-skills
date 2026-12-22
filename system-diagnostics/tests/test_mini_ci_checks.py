@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import re
 import sys
 import tempfile
@@ -21,6 +22,14 @@ import regress_profile
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 OK, BAD = [sys.executable, "-c", "pass"], [sys.executable, "-c", "raise SystemExit(3)"]
+
+
+def outside_regress_audit(case: unittest.TestCase) -> None:
+    """`regress-audit` runs this suite with its child variable set, which removes the step under test."""
+    patcher = mock.patch.dict(os.environ)
+    patcher.start()
+    case.addCleanup(patcher.stop)
+    os.environ.pop(tiers.REGRESS_CHILD_ENV, None)
 
 
 def parse(*argv: str) -> argparse.Namespace:
@@ -108,6 +117,7 @@ class TestTiers(unittest.TestCase):
 class TestRegressStep(RepoCase):
     def setUp(self) -> None:
         super().setUp()
+        outside_regress_audit(self)
         write(self.root, "system-diagnostics/scripts/diagnose.py", "")
 
     def _step(self, base: str | None = None) -> tuple[list[list[str]], str]:
@@ -133,6 +143,11 @@ class TestRegressStep(RepoCase):
     def test_bad_explicit_base_still_runs_so_it_fails(self) -> None:
         commit(self.root)
         self.assertEqual(len(self._step("no-such-ref")[0]), 1)
+
+    def test_no_nested_audit_inside_a_regress_audit(self) -> None:
+        commit(self.root)
+        with mock.patch.dict(os.environ, {tiers.REGRESS_CHILD_ENV: "1"}):
+            self.assertEqual(self._step(), ([], ""))
 
     def test_repo_without_the_tool_gets_no_step(self) -> None:
         (self.root / "system-diagnostics/scripts/diagnose.py").unlink()
@@ -166,6 +181,9 @@ class TestPlanDriftStep(unittest.TestCase):
 
 @unittest.skipUnless(WORKFLOW.is_file(), "workflow not shipped with this copy")
 class TestWorkflowParity(unittest.TestCase):
+    def setUp(self) -> None:
+        outside_regress_audit(self)
+
     def _plan(self, *argv: str) -> tuple[list[list[str]], list[list[str]]]:
         # GitHub's unit-test job is a shallow clone with no main branch: fix the base so only the plan is tested.
         with mock.patch.object(tiers.regress_refs, "resolve_refs", return_value={}):

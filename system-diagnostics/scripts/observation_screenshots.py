@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Screenshot upload for `POST /observations/{id}/screenshot` (Wire Contract v1, additive).
+"""Screenshot upload, read and delete under `/observations/{id}/screenshot` (Wire Contract v1, additive).
 
 The HUD posts a base64 PNG (or a tier-5 placeholder without one). This module validates it, writes
 `.diagnostics/screenshots/<OBS-id>-<n>.png` and keeps a `screenshots[]` summary (max 5, newest last)
-on the catalog entry. Image bytes are never echoed into responses or logs. Standard library only.
+on the catalog entry. Only the GET route answers with image bytes; they never reach a log. Standard library only.
 """
 
 import base64
@@ -24,7 +24,9 @@ MAX_BODY_BYTES = 8 * 1024 * 1024  # base64 inflates by 4/3, plus the JSON envelo
 MAX_SCREENSHOTS = 5
 MAX_FAILURES = 10
 MAX_TEXT = 200
+MAX_SELECTOR = 500
 SHOT_DIR = "screenshots"
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 _ID_RE = re.compile(r"^OBS-\d+$")
 Result = tuple[int, dict[str, Any]]
 
@@ -74,7 +76,7 @@ def _num(value: Any, default: float = 0) -> float:
 
 
 def _meta(payload: dict[str, Any]) -> dict[str, Any]:
-    """Clean, bounded metadata (`tier`, `size`, `dpr`, `failures`, plus rect/tag/capture_failed)."""
+    """Clean, bounded metadata (`tier`, `size`, `dpr`, `failures`, plus rect/tag/capture_failed/selector)."""
     tier = payload.get("tier")
     size = payload.get("size") if isinstance(payload.get("size"), dict) else None
     rect = payload.get("rect") if isinstance(payload.get("rect"), dict) else None
@@ -89,6 +91,10 @@ def _meta(payload: dict[str, Any]) -> dict[str, Any]:
     }
     if payload.get("capture_failed"):
         meta["capture_failed"] = str(payload["capture_failed"])[:MAX_TEXT]
+    selector = payload.get("selector")
+    if isinstance(selector, str) and selector.strip():
+        # OBS-032: the element the shot was taken from, so Capture picked can skip it next time; optional, old shots have none.
+        meta["selector"] = selector.strip()[:MAX_SELECTOR]
     return meta
 
 
@@ -142,43 +148,78 @@ def attach(workspace: Path, id_or_fp: str, payload: dict[str, Any]) -> dict[str,
     return summary
 
 
-def _unlink_inside_shots(workspace: Path, rel: str | None) -> None:
-    """Delete a stored image, but only if it resolves inside `.diagnostics/screenshots/` (the catalog is plain JSON on disk)."""
-    if not rel:
-        return
+def _inside_shots(workspace: Path, rel: Any) -> Path | None:
+    """The stored image's path, or `None` unless it resolves inside `.diagnostics/screenshots/` (the catalog is plain JSON on disk)."""
+    if not rel or not isinstance(rel, str):
+        return None
     folder = (store._diag(workspace) / SHOT_DIR).resolve()
     target = (Path(workspace) / rel).resolve()
-    if folder in target.parents:
-        target.unlink(missing_ok=True)
+    return target if folder in target.parents else None
+
+
+def _find_shot(catalog: dict[str, Any], id_or_fp: str, n: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The observation and its shot `n`. Raises KeyError when either is unknown."""
+    entry = store.observation_queries.find_entry(catalog, id_or_fp)
+    if entry is None:
+        raise KeyError(id_or_fp)
+    shot = next((s for s in entry.get("screenshots") or [] if s.get("n") == n), None)
+    if shot is None:
+        raise KeyError(f"{id_or_fp} screenshot {n}")
+    return entry, shot
 
 
 def remove(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
     """Remove shot `n` (entry and file) from an observation. Raises KeyError for an unknown observation or `n`."""
     catalog = store.load_catalog(workspace)
-    entry = store.observation_queries.find_entry(catalog, id_or_fp)
-    if entry is None:
-        raise KeyError(id_or_fp)
-    shots = entry.get("screenshots") or []
-    shot = next((s for s in shots if s.get("n") == n), None)
-    if shot is None:
-        raise KeyError(f"{id_or_fp} screenshot {n}")
-    entry["screenshots"] = [s for s in shots if s is not shot]
+    entry, shot = _find_shot(catalog, id_or_fp, n)
+    entry["screenshots"] = [s for s in entry["screenshots"] if s is not shot]
     store.save_catalog(workspace, catalog)
-    _unlink_inside_shots(workspace, shot.get("path"))
+    target = _inside_shots(workspace, shot.get("path"))
+    if target is not None:
+        target.unlink(missing_ok=True)
     return {"deleted": True, "id": entry["id"], "n": n}
 
 
-def delete_route(workspace: Path, rest: str) -> Result | None:
-    """Handle `DELETE /observations/<rest>` when `rest` is `<id>/screenshot/<n>`; `None` when it is some other route."""
-    m = re.fullmatch(r"([^/]+)/screenshot/([^/]+)", rest)
-    if m is None:
-        return None
-    if not m.group(2).isdigit():
-        return _err(404, "not_found", "no such screenshot")
+def shot_number(text: str) -> int:
+    """The `{n}` of a route. Raises KeyError when it is not a plain number."""
+    if not re.fullmatch(r"[0-9]{1,9}", text):
+        raise KeyError(text)
+    return int(text)
+
+
+def image_file(workspace: Path, id_or_fp: str, n: int) -> tuple[str, Path, str]:
+    """Observation id, absolute path and media type of shot `n`.
+    Raises KeyError when there is no such shot, or no image file for it (a tier 5 placeholder, a file gone from disk)."""
+    entry, shot = _find_shot(store.load_catalog(workspace), id_or_fp, n)
+    target = _inside_shots(workspace, shot.get("path"))
+    mime = IMAGE_TYPES.get(target.suffix.lower()) if target is not None else None
+    if target is None or mime is None or not target.is_file():
+        raise KeyError(f"{id_or_fp} screenshot {n} has no image")
+    return entry["id"], target, mime
+
+
+def read(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
+    """Shot `n` with its image in base64: the extension relays bodies as text, which would corrupt raw bytes (OBS-037).
+    Raises KeyError as :func:`image_file` does, or when the file cannot be read."""
+    obs_id, target, mime = image_file(workspace, id_or_fp, n)
     try:
-        return 200, remove(workspace, m.group(1), int(m.group(2)))
+        data = target.read_bytes()
+    except OSError:
+        raise KeyError(f"{id_or_fp} screenshot {n} has no file")
+    # `file` (OBS-049, Copy path) is absolute, so it holds the user's folder names: only here, never in a list, an export or the catalog.
+    return {"id": obs_id, "n": n, "type": mime, "data": base64.b64encode(data).decode("ascii"), "file": str(target)}
+
+
+def shot_route(method: str, workspace: Path, rest: str) -> Result | None:
+    """Handle `GET` or `DELETE /observations/<rest>` when `rest` is `<id>/screenshot/<n>`; `None` when it is some other route."""
+    action = {"GET": read, "DELETE": remove}.get(method)
+    m = re.fullmatch(r"([^/]+)/screenshot/([^/]+)", rest)
+    if m is None or action is None:
+        return None
+    try:
+        return 200, action(workspace, m.group(1), shot_number(m.group(2)))
     except KeyError:
-        return _err(404, "not_found", "no such observation or screenshot")
+        return _err(404, "not_found", "no such observation, screenshot or image file")
 
 
 def upload(workspace: Path, id_or_fp: str, body: bytes, headers: dict[str, str]) -> Result:

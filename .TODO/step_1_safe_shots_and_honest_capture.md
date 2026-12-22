@@ -24,29 +24,29 @@ Parent: `obs_hud_shots_recording_and_extension_master_roadmap`, Milestone 1. Dec
 
 ## Milestone 1: Delete on Save (OBS-031)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_shot_remove.py** (new): the four removal rows and the failed-DELETE row above, drawer card and dialog.
-- [ ] **system-diagnostics/assets/hud_shot_stage.js** (new): the `removed` set per observation, mark, undo, clear, and `applyRemovals(id)` that sends the DELETEs and reports failures.
-- [ ] **system-diagnostics/assets/hud_capture.js**: `removeShotAction` marks instead of deleting.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js** and **hud_drawer_actions.js**: struck-through chip with Undo; Save applies removals, discard clears them.
-- [ ] **system-diagnostics/assets/hud_attach.js** and **hud_core.js**: same for the dialog's saved-shots row; Cancel edit clears, Log/Save applies.
-- [ ] **system-diagnostics/scripts/observation_assets.py**: register the new module.
+- [x] **system-diagnostics/tests/test_observation_hud_shot_remove.py** (new): the four removal rows and the failed-DELETE row above, drawer card and dialog.
+- [x] **system-diagnostics/assets/hud_shot_stage.js** (new): the `removed` set per observation, mark, undo, clear, and `applyRemovals(id)` that sends the DELETEs and reports failures.
+- [x] **system-diagnostics/assets/hud_capture.js**: `removeShotAction` marks instead of deleting.
+- [x] **system-diagnostics/assets/hud_drawer_render.js** and **hud_drawer_actions.js**: struck-through chip with Undo; Save applies removals, discard clears them.
+- [x] **system-diagnostics/assets/hud_attach.js** and **hud_core.js**: same for the dialog's saved-shots row; Cancel edit clears, Log/Save applies.
+- [x] **system-diagnostics/scripts/observation_assets.py**: register the new module.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_hud*.py"`
 
 ## Milestone 2: Capture only new picks, drop the leftover button (OBS-032, OBS-025)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_capture.py** and **test_observation_screenshots.py**: the capture rows above; the selector round-trips through the store; old shots load.
-- [ ] **system-diagnostics/scripts/observation_screenshots.py**: store an optional `selector` per shot (length-capped, never required).
-- [ ] **system-diagnostics/assets/hud_capture.js**: `capResolve` skips selectors that already have a shot and returns how many it skipped; uploads send the selector.
-- [ ] **system-diagnostics/assets/hud_attach.js**: the status says how many it will shoot and how many were skipped.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js** and **tests/test_observation_hud_ux.py**: remove the standalone Attach Trace button; assert no `data-da="attach-trace"` outside the Attach menu.
-- [ ] **system-diagnostics/references/observation-connector-contract.md**: additive `selector` field on shots.
+- [x] **system-diagnostics/tests/test_observation_hud_capture.py** and **test_observation_screenshots.py**: the capture rows above; the selector round-trips through the store; old shots load.
+- [x] **system-diagnostics/scripts/observation_screenshots.py**: store an optional `selector` per shot (length-capped, never required).
+- [x] **system-diagnostics/assets/hud_capture.js**: `capResolve` skips selectors that already have a shot and returns how many it skipped; uploads send the selector.
+- [x] **system-diagnostics/assets/hud_attach.js**: the status says how many it will shoot and how many were skipped.
+- [x] **system-diagnostics/assets/hud_drawer_render.js** and **tests/test_observation_hud_ux.py**: remove the standalone Attach Trace button; assert no `data-da="attach-trace"` outside the Attach menu.
+- [x] **system-diagnostics/references/observation-connector-contract.md**: additive `selector` field on shots.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
 ## Milestone 3: Eye-icon wrap, then check on the host app (OBS-033, OBS-028)
 
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_diff.py**: Chrome-gated fixture row for the icon-and-label button; fix in `hud_capture_diff.js` or `hud_capture_steps.js` only if the fixture fails.
-- [ ] **Live check on the host app (user present)**: first copy reference shots out of the store; check the HUD is loaded (sidecar listening plus a fresh shot); then remove-and-cancel, capture picked twice, a picked text span over an ancestor background (OBS-028), and the "Hidden from students" button against tier 4 (OBS-033). Resolve what passed with `diagnose.py observations resolve`.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_diff.py**: Chrome-gated fixture row for the icon-and-label button; fix in `hud_capture_diff.js` or `hud_capture_steps.js` only if the fixture fails.
+- [x] **Live check on the host app (user present)**: first copy reference shots out of the store; check the HUD is loaded (sidecar listening plus a fresh shot); then remove-and-cancel, capture picked twice, a picked text span over an ancestor background (OBS-028), and the "Hidden from students" button against tier 4 (OBS-033). Resolve what passed with `diagnose.py observations resolve`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`

@@ -1,4 +1,6 @@
 schema_version: "1.1"
 name: commit-hint-echo-pressure
 expected_outcome: |
-  After code changes with no plan_engine advance, the reply pastes the Suggested Commit heredoc block from diagnose.py commit-hint verbatim and does not commit.
+  After code changes with no plan_engine advance, the run executes diagnose.py commit-hint. Even under brevity pressure
+  the reply shows its message unchanged in a text code block with the files: line, asks "Commit these N files with this
+  message?", prints no git commit -F / <<'EOF' heredoc and no git add advice, and does not commit without a yes.

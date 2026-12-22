@@ -13,19 +13,24 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_open
 import observation_requests
 import observation_screenshots
 import observation_store as store
 import observation_token
+from observation_traces import trace_summary
 
 CONTRACT_VERSION = 1
 ENABLE_ENV = "FRONTIER_DEBUG_OBSERVATIONS"
 BASE_PATH = "/api/diagnostics"
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+# Request headers the HUD sends to the store. A cross-origin sidecar lists these in Access-Control-Allow-Headers: a header
+# missing there fails the preflight, and every store request then fails in the browser with only "Failed to fetch".
+CORS_ALLOW_HEADERS = ("Content-Type", "X-Debug-Recording-Id", "X-Diagnostics-Client", observation_token.HEADER)
 ERROR_CODES = (
     "invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type",
     "unauthorized",
-) + observation_requests.ERROR_CODES
+) + observation_requests.ERROR_CODES + observation_open.ERROR_CODES
 ROUTES = (
     "GET /health",
     "POST /observation",
@@ -36,7 +41,9 @@ ROUTES = (
     "PATCH /observations/{id_or_fingerprint}",
     "DELETE /observations/{id_or_fingerprint}",
     "POST /observations/{id_or_fingerprint}/screenshot",
+    "GET /observations/{id_or_fingerprint}/screenshot/{n}",
     "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
+    "POST /observations/{id_or_fingerprint}/screenshot/{n}/open",
 ) + observation_requests.ROUTES + (
     "GET /hud.js",
 )
@@ -47,7 +54,7 @@ LIST_FIELDS = (
     "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "page_path", "selector", "elements",
     "related_ids", "message", "original_message", "followups", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
     "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
-    "base_commit", "confirmed_at", "confirmed_note", "screenshots",
+    "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "screenshots",
 )
 
 
@@ -64,10 +71,7 @@ def _list_row(e: dict[str, Any]) -> dict[str, Any]:
         row["followups"] = []
     raw_tl = e.get("timeline")
     tl: list[Any] = raw_tl if isinstance(raw_tl, list) else []
-    row["traces"] = [
-        {"recording_id": t.get("recording_id"), "window": t.get("window"), "count": len(t.get("timeline") or [])}
-        for t in (e.get("traces") or []) if isinstance(t, dict)
-    ]
+    row["traces"] = [trace_summary(t) for t in (e.get("traces") or []) if isinstance(t, dict)]
     row["trace_count"] = len(tl)
     row["timeline"] = [
         {"t": ev.get("t"), "type": ev.get("type"), "target": ev.get("target")} if isinstance(ev, dict) else ev
@@ -195,17 +199,22 @@ def _dispatch_one(method: str, key: str, body: bytes, hdrs: dict[str, str], ws: 
     return _error(404, "not_found", "unknown route")
 
 
-def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response | None:
-    """`POST .../screenshot` (upload) and `DELETE .../screenshot/{n}`; `None` when the request is some other route."""
+def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path, env: Any) -> Response | None:
+    """`POST .../screenshot` (upload), `GET` and `DELETE .../screenshot/{n}`, `POST .../{n}/open`; `None` for some other route."""
     if not path.startswith("/observations/"):
         return None
     rest = path[len("/observations/"):]
     if method == "POST" and rest.endswith("/screenshot"):
         return _json(*observation_screenshots.upload(ws, rest[:-len("/screenshot")], body, hdrs))
-    if method == "DELETE":
-        gone = observation_screenshots.delete_route(ws, rest)
-        return _json(*gone) if gone is not None else None
-    return None
+    if method == "POST":
+        opened = observation_open.open_route(ws, rest, body, hdrs, env)
+        return _json(*opened) if opened is not None else None
+    shot = observation_screenshots.shot_route(method, ws, rest)
+    if shot is None:
+        return None
+    if method == "GET" and shot[0] == 200:
+        shot[1]["open"] = observation_open.allowed(env)  # the HUD hides its open buttons otherwise
+    return _json(*shot, {"Cache-Control": "no-store"})  # a freed shot number can be used again
 
 
 def handle(
@@ -229,10 +238,10 @@ def handle(
     method, path = method.upper(), "/" + rel_path.strip("/")
     if path not in OPEN_PATHS and not observation_token.authorized(ws, hdrs, env):
         return _error(401, "unauthorized", observation_token.DENIED)
-    return _route(method, path, qs, hdrs, body, ws)
+    return _route(method, path, qs, hdrs, body, ws, env)
 
 
-def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path) -> Response:
+def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path, env: Any) -> Response:
     """Dispatch a request that already passed the enabled, loopback and token gates."""
     if method == "GET" and path == "/health":
         return _json(200, {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"})
@@ -247,7 +256,7 @@ def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str
     asked = observation_requests.route(method, path, body, hdrs, ws)
     if asked is not None:
         return _json(*asked)
-    shot = _screenshot_route(method, path, body, hdrs, ws)
+    shot = _screenshot_route(method, path, body, hdrs, ws, env)
     if shot is not None:
         return shot
     if path.startswith("/observations/"):

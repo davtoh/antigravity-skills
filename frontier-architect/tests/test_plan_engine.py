@@ -8,12 +8,14 @@ cross-platform path resolution, and CLI subcommands with zero external dependenc
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+_REAL_POPEN = subprocess.Popen
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = SKILL_DIR / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -235,6 +237,11 @@ class TestPlanEngineCLI(unittest.TestCase):
     def tearDown(self):
         self.td.cleanup()
 
+    def _init_unmocked(self) -> None:
+        """init reads git status for its commit block, so the Popen mock starts after it."""
+        with patch("subprocess.Popen", _REAL_POPEN):
+            self._run_cli(["init", "sample_plan"])
+
     def _run_cli(self, args_list: list[str]) -> tuple[int, str]:
         buf = io.StringIO()
         with patch("sys.stdout", buf):
@@ -311,15 +318,14 @@ class TestPlanEngineCLI(unittest.TestCase):
         code, out = self._run_cli(["advance", "sample_plan", "--commit", "feedbeef"])
         self.assertEqual(code, 0)
         self.assertIn("checked 1 tasks", out)
-        self.assertIn("Suggested Commit: (paste-ready commit block is printed last)", out)
-        tail = out[out.rfind("PASTE VERBATIM"):]
-        self.assertIn("PASTE VERBATIM into your closing reply", tail)
-        self.assertIn("git commit -F - <<'EOF'", tail)
-        self.assertTrue(tail.rstrip().endswith("EOF"))
+        self.assertIn("Suggested Commit: (printed last: the message, its files and the commit line)", out)
+        tail = out[out.rfind("[plan_engine] Suggested Commit ("):]
+        self.assertIn("\nfeat(sample): [M1/2] initial slice\n", tail)
         self.assertIn("\nPlan-Milestone: sample_plan#1\n", tail)
-        self.assertNotIn("\nPlan: ", tail)
-        self.assertNotIn("<exact command run>", tail)
-        self.assertGreater(out.rfind("PASTE VERBATIM"), out.rfind("=" * 72))
+        self.assertIn("No commit id", tail)  # the temp dir is not a git repository
+        for gone in ("PASTE VERBATIM", "<<'EOF'", "git commit -F", "\nPlan: ", "<exact command run>"):
+            self.assertNotIn(gone, out)
+        self.assertGreater(out.rfind("[plan_engine] Suggested Commit ("), out.rfind("=" * 72))
 
         code, out = self._run_cli(["advance", "sample_plan", "--milestone", "2"])
         self.assertEqual(code, 0)
@@ -352,7 +358,8 @@ class TestPlanEngineCLI(unittest.TestCase):
         )
         code, out = self._run_cli(["advance", "sample_plan", "--milestone", "2"])
         self.assertEqual(code, 0)
-        self.assertIn("git commit -F - <<'EOF'\nfeat(sample):", out)
+        self.assertIn("line only on yes):\nfeat(sample): [M2/2] second slice\n", out)
+        self.assertNotIn("<<'EOF'", out)
 
     def test_cli_retrospective_and_lookup(self):
         self._run_cli(["init", "sample_plan"])
@@ -385,7 +392,7 @@ class TestPlanEngineCLI(unittest.TestCase):
 
     @patch("subprocess.Popen")
     def test_cli_verify(self, mock_popen):
-        self._run_cli(["init", "sample_plan"])
+        self._init_unmocked()
         mock_popen.return_value = self._make_popen_mock(0, "Ran 8 tests in 0.05s\n\nOK\n")
 
         code, out = self._run_cli(["verify", "sample_plan"])
@@ -418,7 +425,7 @@ class TestPlanEngineCLI(unittest.TestCase):
 
     @patch("subprocess.Popen")
     def test_cli_verify_pytest_counts_and_windows_norm(self, mock_popen):
-        self._run_cli(["init", "sample_plan"])
+        self._init_unmocked()
         mock_popen.return_value = self._make_popen_mock(
             1, "=== 12 passed, 2 failed, 1 error in 0.42s ===\n"
         )
@@ -433,7 +440,7 @@ class TestPlanEngineCLI(unittest.TestCase):
 
     @patch("subprocess.Popen")
     def test_cli_verify_resolves_bare_python_and_leading_env(self, mock_popen):
-        self._run_cli(["init", "sample_plan"])
+        self._init_unmocked()
         venv_py = self.root / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
         venv_py.parent.mkdir(parents=True, exist_ok=True)
         venv_py.write_text("", encoding="utf-8")

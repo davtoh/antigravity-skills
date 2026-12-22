@@ -295,6 +295,8 @@ class HudLogicTests(unittest.TestCase):
         for token in ("Resolution: Fixed API", "Confirmed: Verified in Chrome", "plan: api_plan", "milestone: M2", "commit: def5678"):
             self.assertIn(token, o["u8ConfirmedHtml"])
         self.assertNotIn('data-da="confirm"', o["u8ConfirmedHtml"])
+        self.assertIn('title="Repository: https://example.test/team/app.git">commit: def5678 (app)</span>', o["u8ConfirmedHtml"])
+        self.assertIn('title="Repository: example.test:team/&quot;site&quot;.git">base: pending:abc1234 (&quot;site&quot;)</span>', o["u8ResolvedHtml"])
         self.assertEqual(o["u8AfterReopen"], "open")
 
     def test_hud_v1_2_overflow_filter_sort_search_drag_and_datalist(self):

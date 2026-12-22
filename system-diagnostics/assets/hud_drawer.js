@@ -43,6 +43,7 @@ function syncDraft(drawer, card) {
   if (dirty) drawerState.drafts[id] = { kind: k, message: m };
   else delete drawerState.drafts[id];
   if (H.saveDrawerDrafts) H.saveDrawerDrafts(drawerState.drafts);
+  if (H.removedShots && H.removedShots(id).length) dirty = true; /* OBS-031: marked shots are unsaved too */
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
 }
 H.refreshCounts = function () {
@@ -62,16 +63,31 @@ H.refreshDrawer = function (keepStatus) {
   var drawer = H.drawerEl;
   if (!drawer) return Promise.resolve([]);
   return H.listObservations(drawerState.filter, 50).then(function (res) {
-    drawerState.items = (res && Array.isArray(res.observations)) ? res.observations : [];
+    if (!ok(res)) { setStatus(drawer, failText(res, 'Loading observations')); return drawerState.items; } // 401: wrong or missing token
+    drawerState.items = Array.isArray(res.observations) ? res.observations : [];
     if (drawerState.filter === 'active') H.drawerUi.updateCounts(drawerState.items.length);
     else H.refreshCounts();
     if (!keepStatus) setStatus(drawer, drawerState.items.length + ' ' + drawerState.filter);
     H.drawerUi.renderList(drawer, drawerState);
     return drawerState.items;
-  }, function () {
-    setStatus(drawer, 'Failed to load observations');
+  }, function (err) {
+    setStatus(drawer, H.unreachableText(err));
     return [];
   });
+};
+/* A request the browser refused never reaches the store, and fetch only says "Failed to fetch". The page's CSP is the one
+   cause it reports to the page, so remember its violations for the store's origin and name them. */
+var storeBlocked = '', storeOrigin = '';
+try { storeOrigin = new win.URL(H.baseEndpoint, win.location.href).origin; } catch (e) { storeOrigin = ''; }
+if (storeOrigin && doc.addEventListener) doc.addEventListener('securitypolicyviolation', function (e) {
+  if (String(e.blockedURI || '').indexOf(storeOrigin) === 0) storeBlocked = e.effectiveDirective || e.violatedDirective || 'csp';
+});
+H.unreachableText = function (err) {
+  var why = String((err && err.message) || err || 'no answer');
+  if (storeBlocked) return 'Failed to load observations: the page\'s Content-Security-Policy (' + storeBlocked + ') blocks ' + H.baseEndpoint;
+  return 'Failed to load observations: no answer from ' + H.baseEndpoint + ' (' + why + '). Is the sidecar running? ' +
+    'Otherwise the browser blocked it: a cross-origin store must allow the request headers X-Diagnostics-Client and ' +
+    'X-Frontier-Obs-Token (observation_routes.CORS_ALLOW_HEADERS), or Chrome asked for local network access: see the console';
 };
 H.toggleDrawer = function (forceOpen, keepStatus) {
   if (!H.drawerEl) return;

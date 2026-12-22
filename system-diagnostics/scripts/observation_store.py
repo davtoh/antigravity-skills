@@ -88,7 +88,7 @@ def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
     rec = _strip_forbidden(raw)
     rec["message"] = str(rec.get("message") or "")[:MAX_MESSAGE]
     timeline = rec.get("timeline")
-    rec["timeline"] = list(timeline)[-MAX_TIMELINE:] if isinstance(timeline, list) else []
+    rec["timeline"] = observation_fields.trim_timeline(timeline, MAX_TIMELINE)
     has_el = "elements" in rec
     rec["elements"] = observation_fields.normalize_elements(
         rec.get("elements") if has_el else None,

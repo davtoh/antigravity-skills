@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import commit_message_guard
 import mini_ci_checks
 import mini_ci_detect
 import regress_checks as checks
@@ -35,6 +36,9 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--uncommitted", action="store_true", help="Audit HEAD plus staged, unstaged and untracked files (default: committed code only)")
     p.add_argument("--timeout", type=int, default=900, help="Per-ref test timeout in seconds (default: 900)")
     p.add_argument("--json", action="store_true", help="Output the full JSON document")
+
+
+MAX_NAMED = 5  # failing tests named in a finding; the JSON run result lists them all
 
 
 def _is_ci_fast_command(command: list[str] | None) -> bool:
@@ -77,7 +81,7 @@ def _run_suites(cwd: Path, suites: list[list[str]], log_path: Path, timeout: int
         log_path.write_text(f"cannot run suite: {exc}\n", encoding="utf-8")
         status, code = "fail", 127
     text = log_path.read_text(encoding="utf-8", errors="replace")
-    return {"status": status, "exit": code, "counts": wt.parse_counts(text), "log": str(log_path)}
+    return {"status": status, "exit": code, "counts": wt.parse_counts(text), "failed_tests": wt.failed_tests(text), "log": str(log_path)}
 
 
 def _run_both(root: Path, resolved: dict[str, Any], command: list[str] | None, timeout: int) -> dict[str, Any]:
@@ -102,12 +106,24 @@ def _scratch_parent(root: Path) -> str:
     return str(parent)
 
 
+def _name_failures(item: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    """Add the failing tests to the detail, after the id is made: the id must not change with the list."""
+    before = set(result["base"].get("failed_tests", []))
+    names = [n for n in result["head"].get("failed_tests", []) if item["kind"] == "still-failing" or n not in before]
+    if names:
+        more = f" and {len(names) - MAX_NAMED} more" if len(names) > MAX_NAMED else ""
+        item["detail"] += f": {', '.join(names[:MAX_NAMED])}{more}"
+    return item
+
+
 def _test_findings(result: dict[str, Any], head: str) -> list[dict[str, Any]]:
     out = []
     if result["delta"] == "new failure":
-        out.append(checks.finding("tests", "(repo)", "new-failure", "high", "(test command)", 0, head, "tests pass at base but fail at head"))
+        item = checks.finding("tests", "(repo)", "new-failure", "high", "(test command)", 0, head, "tests pass at base but fail at head")
+        out.append(_name_failures(item, result))
     elif result["delta"] == "still failing":
-        out.append(checks.finding("tests", "(repo)", "still-failing", "medium", "(test command)", 0, head, "tests fail at both refs"))
+        item = checks.finding("tests", "(repo)", "still-failing", "medium", "(test command)", 0, head, "tests fail at both refs")
+        out.append(_name_failures(item, result))
     if result["weakened"]:
         why = f"{len(result['tests_removed'])} test(s) removed" + ("; more skips at head" if result["more_skips"] else "")
         out.append(checks.finding("tests", "(repo)", "weakened-tests", "high", "(test files)", 0, head, why))
@@ -138,6 +154,7 @@ def build_report(root: Path, resolved: dict[str, Any], args: argparse.Namespace)
     budget_rows, budget_found = checks.budget_delta(root, base, head, changed)
     command, tests, test_found = _test_section(root, resolved, args)
     findings = test_found + [f for f in skill_checks if f.get("status") != "N/A"] + budget_found
+    findings += commit_message_guard.wrapper_findings(root, base, head)
     origin.add_origins(root, resolved, findings)
     return {
         "refs": resolved, "profile": prof, "changed_units": units, "dirty_tree": wt.is_dirty(root),

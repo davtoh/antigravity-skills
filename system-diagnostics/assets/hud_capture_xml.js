@@ -21,6 +21,7 @@ function capCleanAttrs(el) {
 function capRenameNode(el) {
   var span = doc.createElement('span');
   span.setAttribute('style', el.getAttribute('style') || '');
+  capPseudoCopy(el, span);
   while (el.firstChild) span.appendChild(el.firstChild);
   el.parentNode.replaceChild(span, el);
 }

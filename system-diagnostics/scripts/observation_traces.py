@@ -3,6 +3,64 @@
 from typing import Any
 
 MAX_TRACES = 10
+# OBS-020: per-type share of a timeline (the HUD keeps the same limits while recording). Events of other types share OTHER_LIMIT.
+TYPE_LIMITS = {"click": 15, "network": 15, "console": 10, "nav": 10}
+TYPE_GROUP = {"click": "click", "fetch": "network", "console": "console", "error": "console", "nav": "nav"}
+OTHER_LIMIT = 10
+MAX_SLOW = 15  # OBS-034: timed clicks listed per trace in `GET /observations`
+
+
+def _group(ev: Any) -> str:
+    return TYPE_GROUP.get(str(ev.get("type") or ""), "other") if isinstance(ev, dict) else "other"
+
+
+def trim_timeline(value: Any, max_total: int = 50) -> list[Any]:
+    """Cap a timeline at `max_total` events, kept in order.
+
+    Over the cap each type keeps its newest events up to its limit, so a noisy type never pushes a click out; room left over
+    goes back to the newest dropped events, and events of unknown types give way first when the cap is still exceeded. Linear time.
+    A timeline already within the cap (every trace stored before OBS-020) comes back unchanged. Extra event fields pass through.
+    """
+    if not isinstance(value, list):
+        return []
+    if len(value) <= max_total:
+        return list(value)
+    groups = [_group(ev) for ev in value]
+    keep_per = {g: TYPE_LIMITS.get(g, OTHER_LIMIT) for g in set(groups)}
+    seen: dict[str, int] = {}
+    keep = [False] * len(value)
+    for i in range(len(value) - 1, -1, -1):  # newest first: each type keeps its newest events up to its limit
+        g = groups[i]
+        seen[g] = seen.get(g, 0) + 1
+        keep[i] = seen[g] <= keep_per[g]
+    kept = sum(keep)
+    if kept > max_total:  # unknown types give way first, oldest first
+        for i in [i for i, k in enumerate(keep) if k and groups[i] == "other"][: kept - max_total]:
+            keep[i] = False
+    elif kept < max_total:  # room left: refill with the newest dropped events
+        for i in [i for i, k in enumerate(keep) if not k][-(max_total - kept):]:
+            keep[i] = True
+    return [ev for ev, k in zip(value, keep) if k][-max_total:]
+
+
+def slow_actions(timeline: Any) -> list[dict[str, Any]]:
+    """Timed clicks of a timeline (OBS-034) in order, each with its slowest step; the newest MAX_SLOW of them."""
+    out: list[dict[str, Any]] = []
+    for ev in timeline if isinstance(timeline, list) else []:
+        perf = ev.get("perf") if isinstance(ev, dict) and ev.get("type") == "click" else None
+        if not isinstance(perf, dict) or not isinstance(perf.get("ms"), (int, float)):
+            continue
+        texts = {k: str(v or "")[:200] for k, v in (("target", ev.get("target")), ("step", perf.get("step")), ("name", perf.get("name")))}
+        out.append({**texts, "ms": perf["ms"]})
+    return out[-MAX_SLOW:]
+
+
+def trace_summary(trace: dict[str, Any]) -> dict[str, Any]:
+    """One `traces[]` row for the list route: no events, but `slow` when the recording timed its clicks."""
+    timeline = trace.get("timeline") or []
+    row = {"recording_id": trace.get("recording_id"), "window": trace.get("window"), "count": len(timeline)}
+    slow = slow_actions(timeline)
+    return {**row, "slow": slow} if slow else row
 
 
 def normalize_traces(value: Any, max_timeline: int = 50) -> list[dict[str, Any]]:
@@ -23,7 +81,7 @@ def normalize_traces(value: Any, max_timeline: int = 50) -> list[dict[str, Any]]
         if win is not None and not isinstance(win, dict):
             raise ValueError("trace window must be an object or null")
         out = [t for t in out if t["recording_id"] != rid]
-        out.append({"recording_id": rid, "window": win, "timeline": list(tl)[-max_timeline:] if isinstance(tl, list) else []})
+        out.append({"recording_id": rid, "window": win, "timeline": trim_timeline(tl, max_timeline)})
     return out[-MAX_TRACES:]
 
 

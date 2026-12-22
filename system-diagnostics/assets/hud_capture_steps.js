@@ -21,7 +21,7 @@ function capPainted() {
   });
 }
 // Pair every live element with its clone in one go: after a yield the page may have changed and child indexes no longer match.
-// The HUD is taken out of the clone here, so it can stay visible and show progress.
+// The HUD and the Pick highlight (hud_picker.js, OBS-048) are taken out of the clone here, so both can stay on screen.
 function capPairs(root, clone) {
   var pairs = [], drop = [];
   function walk(src, dst, inMedia, up) {
@@ -29,7 +29,7 @@ function capPairs(root, clone) {
     pairs.push(pair); // parents first: capInline compares with the parent's styles
     for (i = 0; i < sk.length; i++) {
       if (!dk[i]) continue;
-      if (sk[i] === H.panelEl) drop.push(dk[i]); else walk(sk[i], dk[i], inMedia || media, pair);
+      if (sk[i] === H.panelEl || sk[i].id === '__frontier_hud_box__') drop.push(dk[i]); else walk(sk[i], dk[i], inMedia || media, pair);
     }
   }
   walk(root, clone, false, null);
@@ -47,12 +47,14 @@ function capBarSize(src, cs) {
   return t;
 }
 // Inline styles in slices of CAP_SLICE_MS; say(pct) after each slice.
-function capInlineAll(pairs, say) {
+function capInlineAll(pairs, say, acc) {
   var i = 0, defaults = capDefaults();
+  acc.pseudo = { rules: [], ids: {}, urls: [] };
   function slice() {
     var end = Date.now() + CAP_SLICE_MS;
     while (i < pairs.length && Date.now() < end) {
       capInline(pairs[i], defaults);
+      capPseudo(pairs[i], defaults, acc);
       capFilterSheet(pairs[i].src, pairs[i].dst);
       i++;
     }

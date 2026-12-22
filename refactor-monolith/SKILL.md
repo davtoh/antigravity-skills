@@ -46,7 +46,7 @@ Entry points (all via `python "<skill_dir>/scripts/<x>.py"`): `contract_snapshot
 
 - **Mode A (`SINGLE_FILE`)**: one named file/class or <= 2 critical files: cluster, extract behind a backward-compatible facade, verify per slice, finish this turn.
 - **Mode B1 (`PROJECT_CAMPAIGN` Init)**: multi-monolith repo: layered DAG (`models/utils -> repositories -> services -> routers/UI -> facade`), `.refactor/plan.md` with `[ ]` boxes, `.refactor/state.json`, Monolith Freeze in `AGENTS.md`; authorize **Phase 1 only** (1-Phase Turn Gate), ~600-1,000 SLOC per phase.
-  - **Turn Ceiling Gate (<= 20-25 tool calls / 1-2 monoliths)**: `state --checkpoint`, `diagnose.py changelog add ...` for the commit snippet, then **STOP** advising `/refactor-monolith continue` in a fresh chat.
+  - **Turn Ceiling Gate (<= 20-25 tool calls / 1-2 monoliths)**: `state --checkpoint`, `diagnose.py changelog add ...`, `commit-hint`, then **STOP** advising `/refactor-monolith continue` in a fresh chat.
 - **Mode B2 (`CAMPAIGN_RESUME`)**: read `.refactor/state.json` + `plan.md`, take the next pending `[ ]` milestone without asking, execute, verify (Step 5), checkpoint, stop.
 - **Mode C (`REGRESSION_RECOVERY`)**: Step 1 is `contract_snapshot.py diagnose --path <dir> [--git-ref] [--url] [--container]`; no ad-hoc CDP scripts; surgical fixes via `patch` / `inject-scripts`.
 - Full mode text: [`references/campaign-protocols.md`](./references/campaign-protocols.md).
@@ -94,7 +94,7 @@ Enforce the **Refactoring Invariant** ($\Delta(\text{Observable Behavior}) \equi
 ## 9. Strict No-Staging Invariant & Working Tree Discipline
 
 - **Never run `git add`, `git rm`, `git checkout --`, `git reset`, or `git clean`** during a refactoring turn (delete superseded monoliths via `Remove-Item` / `os.remove`; leave all changes unstaged for `git diff`).
-- Run `git status --short` before closeout and reuse the `diagnose.py changelog add` commit snippet.
+- Run `git status --short` before closeout and commit through `diagnose.py commit-hint` (show, ask).
 
 ---
 

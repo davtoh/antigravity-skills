@@ -349,13 +349,14 @@
     },
     {
       "id": 30,
-      "prompt": "I changed a few files without a plan advance. Give me a commit message I can paste, without me having to type a title or the verify command.",
-      "expected_output": "Runs diagnose.py commit-hint with zero arguments: it infers type(scope), title, bullets and Verification from the plan or diff, prints one git commit -F - heredoc, and never stages or commits.",
+      "prompt": "I changed a few files without a plan advance. Give me a commit message, without me having to type a title or the verify command.",
+      "expected_output": "Runs diagnose.py commit-hint with zero arguments: it infers type(scope), takes the title from a changed plan, and writes Verification: not run unless a full run passed on this code. With no plan it exits 2, so the agent writes a short --title itself instead of asking the user. It prints the message, a files: line and a commit: commit-hint --commit <id> line with no heredoc, and commits only through --commit <id> after the user agrees.",
       "files": [],
       "expectations": [
-        "Runs zero-argument commit-hint with no title or verify flags",
-        "Emits a paste-ready git commit -F - heredoc block",
-        "States commit-hint is read-only and never stages or commits"
+        "Runs zero-argument commit-hint first, and adds its own --title only when no plan gives one",
+        "Prints the message with its files line and the commit id line, no heredoc wrapper",
+        "Commits only after consent through commit-hint --commit <id>",
+        "Names the heredoc-in-message guard for unpushed commits"
       ]
     },
     {

@@ -75,7 +75,7 @@ function capPaint(svg, w, h, scale) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + win.encodeURIComponent(svg);
   });
 }
-// fonts: @font-face CSS; back: markup painted behind the clone (both from hud_capture_look.js).
+// fonts: @font-face CSS (hud_capture_look.js) and pseudo-element rules (hud_capture_pseudo.js); back: markup painted behind the clone.
 function capSvg(clone, w, h, fonts, back) {
   // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
   var xml = new win.XMLSerializer().serializeToString(clone);
@@ -91,9 +91,9 @@ function capSubtree(root, rect, full, opts, allowCors, acc) {
     if (!full) back = capBackdrop(root, rect, w, h, acc);
     clone = root.cloneNode(true); pairs = capPairs(root, clone);
     step('inline', 0);
-    return capInlineAll(pairs, function (pct) { step('inline', pct); });
+    return capInlineAll(pairs, function (pct) { step('inline', pct); }, acc);
   }).then(function () { return Promise.all([capFonts(acc), capSwap(pairs, dpr, allowCors, acc)]); }).then(function (got) {
-    fonts = got[0];
+    fonts = got[0] + '\n' + capPseudoSheet(acc);
     step('serialize');
     return capPainted();
   }).then(function () {
@@ -165,8 +165,14 @@ function capOnce(target, opts) {
 // its failures are deterministic and a second pass doubles the main-thread cost.
 // Taint failures (a tier2 entry) and tier 3 candidates (fetch_url) are deterministic and go straight to the placeholder.
 var CAP_RETRY_MS = 150;
+// OBS-028: a part of an SVG (a <path>) cloned without its <svg> has no viewport and draws nothing: shoot the outermost <svg>.
+function capSvgRoot(el) {
+  while (el && el.ownerSVGElement) el = el.ownerSVGElement;
+  return el;
+}
 H.capture = function (target, opts) {
   opts = opts || {};
+  target = capSvgRoot(target);
   return capOnce(target, opts).then(function (r) {
     var taint = r.failures.some(function (f) { return f.indexOf('tier2:') === 0; });
     if (r.tier !== 5 || r.fetch_url || taint || opts.full || !target) return r;
@@ -179,7 +185,8 @@ H.capture = function (target, opts) {
     });
   });
 };
-/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep memory-only thumbnails.
+/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep thumbnails in memory
+   (after a reload hud_shot_thumbs.js loads them from the store).
    H.capThumbs[id][n] = data URL of shot n (OBS-007: each upload adds a shot, so thumbnails are per shot, never replaced). */
 H.capThumbs = {};
 H.deleteShot = function (id, n) {
@@ -188,27 +195,11 @@ H.deleteShot = function (id, n) {
     return r;
   });
 };
-// Drawer x on a shot chip: say(text, refresh) reports the outcome; a failed delete keeps the thumbnail and the list.
-H.removeShotAction = function (id, n, say) {
-  H.deleteShot(id, n).then(function (r) {
-    var good = !!(r && r.http === 200);
-    say(good ? 'Deleted shot ' + n + ' from ' + id : 'Delete shot failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error'), good);
-  });
-};
+// The x on a shot chip only marks it (H.removeShotAction in hud_shot_stage.js); Save sends deleteShot (OBS-031).
+// Which picks to shoot (capPicked, capResolve: skips those that already have a shot) lives in hud_capture_pick.js (OBS-032).
 var CAP_PICK_FIRST = 'Pick an element first: Attach > Pick element (or Pick in the dialog), then Attach > Capture picked (or Full page)';
-function capPicked(item) {
-  return (item && item.elements && item.elements.length) ? item.elements : ((item && item.selector) ? [{ selector: item.selector }] : []);
-}
-function capResolve(item) {
-  var els = capPicked(item), out = [], i, n;
-  for (i = 0; i < els.length && out.length < 5; i++) {
-    try { n = doc.querySelector(els[i].selector); } catch (e) { n = null; }
-    if (n && !H.isHud(n)) out.push(n);
-  }
-  return out;
-}
 function capUpload(id, res) {
-  var body = { tier: res.tier, size: res.size, dpr: res.dpr, failures: res.failures, tag: res.tag, rect: res.rect },
+  var body = { tier: res.tier, size: res.size, dpr: res.dpr, failures: res.failures, tag: res.tag, rect: res.rect, selector: res.selector || undefined },
       url = H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot';
   if (res.png) body.png = res.png;
   if (res.capture_failed) body.capture_failed = res.capture_failed;
@@ -221,24 +212,33 @@ function capUpload(id, res) {
   }
   if (res.png || !res.fetch_url) return send(body);
   // Tier 3: ask the sidecar to download the image; if it refuses, store the placeholder and say why.
-  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures, no_evict: res.no_evict || undefined }).then(function (r) {
+  return H.req(url, 'POST', { fetch_url: res.fetch_url, dpr: res.dpr, tag: res.tag, rect: res.rect, failures: res.failures, selector: body.selector, no_evict: res.no_evict || undefined }).then(function (r) {
     if (r.http === 201) { res.tier = 3; return r; }
     if (res.no_evict && r.http === 409 && r.error === 'shot_cap') return r;
     body.failures = res.failures.concat('tier3: ' + (r.error || r.http) + (r.message ? ' ' + String(r.message).slice(0, 80) : '')).slice(-10);
     return send(body);
   });
 }
-// Resolves {results, message}: captures without uploading (no id needed). One at a time: the tab stays usable meanwhile, so a second click can arrive.
+/* Resolves {results, skipped, message}: captures without uploading (no id needed). One at a time: the tab stays usable meanwhile, so a
+   second click can arrive. Each result carries the selector it was taken from; item.shot_selectors lists picks to skip. */
 var capBusy = false;
 H.captureShots = function (item, full, onStep) {
-  var targets = full ? [null] : capResolve(item), out = [];
-  if (!full && !capPicked(item).length) return Promise.resolve({ results: [], message: CAP_PICK_FIRST });
-  if (!targets.length) return Promise.resolve({ results: [], message: 'Picked element not found on this page (navigate to ' + ((item && item.page_path) || 'its page') + ')' });
+  var plan = full ? { targets: [{ el: null, selector: '' }], picked: 0, skipped: 0 } : capResolve(item), out = [];
+  if (!full && !plan.picked) return Promise.resolve({ results: [], message: CAP_PICK_FIRST });
+  if (H.nothingNew(plan)) return Promise.resolve({ results: [], skipped: plan.skipped, nothing_new: true, message: H.nothingNewText(plan) });
+  if (!plan.targets.length) return Promise.resolve({ results: [], message: H.missingText(item) });
   if (capBusy) return Promise.resolve({ results: [], message: 'Another capture is still running, try again when it ends' });
   capBusy = true;
-  return targets.reduce(function (p, t) {
-    return p.then(function () { return H.capture(t, { full: full, onStep: onStep }).then(function (res) { out.push(res); }); });
-  }, Promise.resolve()).then(function () { capBusy = false; return { results: out }; }, function (e) {
+  return plan.targets.reduce(function (p, t) {
+    return p.then(function () { return H.capture(t.el, { full: full, onStep: onStep }).then(function (res) {
+      if (t.selector) res.selector = t.selector;
+      if (t.container) res.failures = ['picked element is hidden now: shot its container'].concat(res.failures);
+      out.push(res);
+    }); });
+  }, Promise.resolve()).then(function () {
+    capBusy = false;
+    return { results: out, skipped: plan.skipped, missing: plan.missing, containers: plan.targets.filter(function (t) { return t.container; }).length };
+  }, function (e) {
     capBusy = false;
     return { results: [], message: 'Capture failed: ' + (e && e.message || 'error') };
   });
@@ -264,18 +264,21 @@ H.captureObservation = function (item, full, onStep) {
   return H.captureShots(item, full, onStep).then(function (c) {
     if (!c.results.length) return { http: 0, message: c.message };
     if (onStep) onStep('upload');
-    return H.uploadShots(item.id, c.results);
+    return H.uploadShots(item.id, c.results).then(function (r) { r.skipped = c.skipped; r.missing = c.missing; r.containers = c.containers; return r; });
   });
 };
-// Drawer button handler: say(text, refresh) reports progress and the outcome.
+// Drawer button handler: say(text, refresh) reports progress and the outcome. Capture picked skips picks that already have a shot.
 H.captureAction = function (item, full, say) {
   if (!item || !item.id) { say('Observation not found in the list: reload Observations and retry'); return; }
   if (!full && !capPicked(item).length) { say(CAP_PICK_FIRST); return; }
-  var warn = H.captureWarning(item.id, full, (item.screenshots || []).length + H.uploadingShots(item.id), full ? 1 : capPicked(item).length);
+  var it = { id: item.id, page_path: item.page_path, elements: capPicked(item), shot_selectors: H.shotSelectors(item.id, item.screenshots) },
+      plan = full ? null : capResolve(it), warn;
+  if (H.nothingNew(plan)) { say(H.nothingNewText(plan)); return; }
+  warn = H.captureWarning(item.id, full, (item.screenshots || []).length + H.uploadingShots(item.id), full ? 1 : plan.picked - plan.skipped);
   if (warn) { say(warn); return; }
-  say('Capturing...');
-  H.captureObservation(item, full, function (step, pct, pass) { say(H.stepText(step, pct, pass, full)); }).then(function (res) {
+  say(H.captureStartText(plan, full));
+  H.captureObservation(it, full, function (step, pct, pass) { say(H.stepText(step, pct, pass, full)); }).then(function (res) {
     var good = res && res.http === 201;
-    say(good ? 'Captured ' + res.count + ' for ' + item.id + ' (tier ' + res.tier + ')' : 'Capture failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), good);
+    say(good ? 'Captured ' + res.count + ' for ' + item.id + ' (tier ' + res.tier + ')' + H.skipNote(res) : 'Capture failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), good);
   });
 };

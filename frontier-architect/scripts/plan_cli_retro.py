@@ -79,7 +79,7 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
         print(f"- **Unadopted proposal**: {prop}")
     target = scaffold_rel or f".frontier/plans/{slug}/LEARNING_SCAFFOLD.md"
     print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
-    print("- **Commit Reminder (MANDATORY if files changed)**: Paste the `Suggested Commit` `git commit -m ...` block from `plan_engine.py advance` (or `diagnose.py commit-hint`) verbatim into your closing reply; never run `git commit` before `advance` or without user consent.")
+    print("- **Commit Reminder (MANDATORY if files changed)**: Show the `Suggested Commit` message from `plan_engine.py advance` (or `diagnose.py commit-hint`) unchanged with its `files:` line, ask, and run `commit-hint --commit <id>` only on yes; never run `git commit` yourself.")
 
 
 def register_compile_pending_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:

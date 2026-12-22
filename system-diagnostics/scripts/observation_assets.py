@@ -16,6 +16,8 @@ HUD_FILES = (
     "hud_styles.js",
     "hud_picker.js",
     "hud_recorder.js",
+    "hud_record_opts.js",  # OBS-020: Record ▾ options and per-type timeline limits; wraps H.record/H.stop/H.buildPanel
+    "hud_record_perf.js",  # OBS-034: click timing (slowest step per click); wraps H.record/H.stop/H.pushTimeline
     "hud_drawer_render.js",
     "hud_followup.js",
     "hud_transfer.js",
@@ -23,11 +25,16 @@ HUD_FILES = (
     "hud_capture_forms.js",
     "hud_capture_diff.js",
     "hud_capture_look.js",
+    "hud_capture_pseudo.js",  # OBS-045: ::before and ::after, painted from their computed styles
     "hud_capture_steps.js",
+    "hud_capture_pick.js",  # OBS-032: which picks Capture picked shoots (skips those that already have a shot)
     "hud_capture.js",
+    "hud_shot_thumbs.js",  # OBS-037: previews of stored shots after a reload; wraps drawerUi.renderShots and H.deleteShot
     "hud_attach.js",
     "hud_links.js",
     "hud_parking.js",
+    "hud_shot_stage.js",  # OBS-031 Delete on Save: wraps the dialog Save after parking, so its failure note is shown last
+    "hud_shot_viewer.js",  # OBS-049: a click on a shot opens it large; wraps H.buildPanel, H.deleteShot and H.deleteObservation
     "hud_drawer_actions.js",
     "hud_requests.js",  # agent-requested captures (OBS-017): wraps H.buildPanel, polls /capture-requests
     "hud_perf.js",  # opt-in Perf Monitor (OBS-166): zero overhead while disabled

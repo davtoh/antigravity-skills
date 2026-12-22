@@ -96,18 +96,12 @@ def _esc_dq(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
 
 
-def _emit_commit_hint(c_type: str, c_title: str, c_summary: str, files: list[str], is_git: bool = True) -> None:
-    msg = _esc_dq(f"{c_type}: {c_title}")
-    print("\n=== Suggested Git Commit ===")
+def _emit_commit_hint(c_title: str, c_summary: str, is_git: bool = True) -> None:
+    """Point at ``commit-hint``: it scans for leaks and commits only after consent; a raw ``git commit`` does neither."""
     if not is_git:
-        print("# Notice: Git uninitialized. Run 'git init' first if versioning:\ngit init")
-    if c_summary:
-        print(f'git commit -m "{msg}" -m "{_esc_dq(c_summary)}"')
-    else:
-        print(f'git commit -m "{msg}"')
-    if files:
-        print(f"# Files ({len(files)}): {', '.join(files[:5])}" + ("..." if len(files) > 5 else ""))
-    print("============================\n")
+        print("# Notice: Git uninitialized. Run 'git init' first if versioning.")
+    why = f' --why "{_esc_dq(c_summary)}"' if c_summary else ""
+    print(f'Next: diagnose.py commit-hint --title "{_esc_dq(c_title)}"{why}')
 
 def migrate_logs(root: Path, src_name: str, tgt_name: str, max_lines: int = 150, archive_dir: Path | None = None) -> tuple[bool, str]:
     """Migrate legacy log to target log with identity guard and safe merge."""
@@ -183,7 +177,7 @@ def cmd_changelog_add(args: argparse.Namespace) -> int:
         print(f"  (Tip: Archive location can be customized via '--archive-dir <path>' or by placing archives in 'archive/changelogs' or 'docs/changelogs')")
     emit_hint = getattr(args, "commit_hint", True) and not getattr(args, "plan", None)
     if emit_hint:
-        _emit_commit_hint(c_type, c_title, c_summary, clean_files, is_git=is_git)
+        _emit_commit_hint(c_title, c_summary, is_git=is_git)
     return 0
 
 def cmd_changelog_migrate(args: argparse.Namespace) -> int:

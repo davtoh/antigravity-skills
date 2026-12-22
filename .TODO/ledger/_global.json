@@ -3072,6 +3072,22 @@
       "verdict": "pass"
     },
     {
+      "decision_rule": "pass -> build it in the HUD as a Record type; fail -> offer it only through tier 4 (CDP Tracing) when a debug port exists",
+      "evidence": "10 attribution cases per browser plus 2 heavy layout cases; 20 on and 40 off samples per browser; styleAndLayoutStart missed real layout so rendering = frame minus scripts; details in .frontier/scratch/obs_perf_record/FINDINGS.md",
+      "fail_threshold": "No script attribution without CDP, or overhead over 15%",
+      "fixture": "Synthetic page on a loopback server, real CDP-dispatched clicks, headless Chrome and Edge",
+      "measured": "Click, script (function name) and request attributed in Chrome 159 and Edge 159; overhead +0.5% Chrome, +0.8% Edge on a 240 ms block at 10k nodes (off vs off noise 0.6% / 1.4%)",
+      "metric": "For a synthetic click handler that blocks 300 ms and starts a 1 s request: whether the recorded entry names the click, the blocking script and the request; recording overhead on the longest block of a 10,000-node page",
+      "pass_threshold": "Click, script and request all attributed in Chrome and Edge, and overhead under 5% of the longest block",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_perf_record/",
+      "slug": "obs_perf_record",
+      "sra": "A page script can tie each user action to its cost with PerformanceObserver alone (event timing, long-animation-frame with script attribution, longtask, resource timing), without CDP and without slowing the page",
+      "status": "closed",
+      "timebox_days": 1,
+      "verdict": "pass"
+    },
+    {
       "decision_rule": "Pass: in-page method for element/ROI, CDP optional for full page. Partial (4-5/6 or prompt required): hybrid getDisplayMedia + CDP. Fail: CDP-only, HUD posts rect to a local endpoint.",
       "evidence": ".frontier/scratch/obs_screenshot_capture/results_foreignObject.json; run2.log; headless Chrome only, static video source, live Edge/host app not measured",
       "fail_threshold": "<4/6 cases pass for every in-page method",

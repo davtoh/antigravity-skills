@@ -31,13 +31,13 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect` | Polyglot defect catalog (`.diagnostics/defect_catalog.json`) with Dual-Key IDs; Track A red test (`--branch`) or Track B brief (`--elevate`) |
 | `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
 | `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
-| `commit-hint`, `expose`, `debug-retro` | Read-only `Suggested Commit` block; PATH shims; post-debug retrospective |
+| `commit-hint`, `expose`, `debug-retro` | Commit message + `--commit <id>` after consent; PATH shims; post-debug retrospective |
 | `runs` | Tracked background/long runs (`list`, `status <id>`, `tail <id> --lines N`) from `.diagnostics/runs/<id>/state.json` |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
 | `observations` / `brief` / `audit-brief` | HUD observation connector (`install` auto-detects Django/FastAPI/Flask/generic; `verify-connector`; `capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
 | `ci` | Project-agnostic mini-CI (`--checks`, `--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
 | `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
-| `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks`, `commit-hint` and `advance` refuse on a hit; `--range A..B --rewrite-kit .diagnostics/<dir> [--branches b1,b2]` writes a guided history-scrub kit (drafts for `git filter-repo`, `run.sh` that rewrites a clone only) and `--check-kit <dir>` verifies the result; recipe and the GitHub old-SHA caveat in [`references/leak-scrub-recipe.md`](./references/leak-scrub-recipe.md) |
+| `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks` and `commit-hint` refuse on a hit, `advance` prints no message; `--range A..B --rewrite-kit .diagnostics/<dir> [--branches b1,b2]` writes a guided history-scrub kit (drafts for `git filter-repo`, `run.sh` that rewrites a clone only) and `--check-kit <dir>` verifies the result; recipe and the GitHub old-SHA caveat in [`references/leak-scrub-recipe.md`](./references/leak-scrub-recipe.md) |
 
 ---
 
@@ -86,7 +86,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Mark Defect Resolved in Catalog** | Verified fix | Updates status & resolution audit note | `diagnose.py resolve-defect --id DEFECT-001 --note "Fixed"` |
 | **Dismiss False Positive or Risk** | Non-actionable item | Excludes from active count & strict gate | `diagnose.py dismiss-defect --id DEFECT-002 --reason "False positive"` |
 | **Rescan & Prune Closed/Vanished Items** | Catalog cleanup | Drops closed/obsolete entries on scan | `diagnose.py scan --deep --prune` |
-| **Record Milestone & Emit Commit Snippet** | Any repo (auto-migrates legacy log) | `--title --type --summary --verify` | `diagnose.py changelog add --title "Worker Split" --type refactor --summary "SRP decomposition" --verify "pytest (45 passed)"` |
+| **Record Milestone** | Any repo (auto-migrates legacy log) | `--title --type --summary --verify` | `diagnose.py changelog add --title "Worker Split" --type refactor --summary "SRP decomposition" --verify "pytest (45 passed)"` |
 | **Auto-Migrate Oversized MIGRATION_LOG.md** | Legacy repo migration | `--path --max-lines 150` | `diagnose.py changelog migrate --path . --max-lines 150` |
 | **Custom Source/Target Log Names** | Custom file override | `--source-log --target-log` | `diagnose.py changelog migrate --source-log HISTORY.md --target-log CHANGELOG.md` |
 | **Check Changelog & Archive Health** | Status inspection | `--path` | `diagnose.py changelog status --path .` |
@@ -98,6 +98,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --uncommitted --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
 | **One-Call Audit Baseline (`audit-brief`)** | Repo / optional `--pull URL` | Composes `brief`, `observations_by_kind`, `audit`, `plan_portfolio`; `--json`, `--run-probes`, `--skip-audit`; `UNAVAILABLE(reason)` = `[UNVERIFIED]` | `diagnose.py audit-brief --json` |
 | **Install Observation Connector** | Django / FastAPI / Flask / generic | Auto-detects framework, checks `.gitignore`; dry-run by default (`--write`, `--vendor`, `--force`, `--framework`, `--dest`, `--url`, `--json`); `--vendor` bundles stdlib runtime + `hud_*.js` into `<dest>/_diagnostics_vendor/` (external-first fallback; place redirect guard ahead of CMS redirects, avoid `disable_existing_loggers: True`) | `diagnose.py observations install --path .` |
+| **HUD on Strict Pages (extension)** | Chrome / Edge, Load unpacked | Builds the unpacked extension from the HUD assets (`--out`, `--json`) | `diagnose.py observations extension` |
 | **Inspect Tracked Long Runs (`runs`)** | Interrupted / quiet run | `list`, `status <id>`, `tail <id> --lines N` (`.diagnostics/runs/<id>/`) | `diagnose.py runs list` |
 
 ---

@@ -17,8 +17,9 @@ python "<skill_dir>/scripts/diagnose.py" observations install --path .
 # 2. Generate <dest>/diagnostic_bridge.py with observation routes enabled
 python "<skill_dir>/scripts/diagnose.py" observations install --path . --write
 
-# 3. Verify the running connector against Wire Contract v1 (stores nothing)
-FRONTIER_DEBUG_OBSERVATIONS=1 python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url http://127.0.0.1:8000
+# 3. Start the app itself with FRONTIER_DEBUG_OBSERVATIONS=1 (without it every route answers 404), then verify
+#    the running connector against Wire Contract v1 (stores nothing)
+python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url http://127.0.0.1:8000
 ```
 
 Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write`, `--force`, `--url <url>`, `--json`. It never overwrites an existing `diagnostic_bridge.py` without `--force` and never mutates `.gitignore` silently. Framework mount snippets (including Django `urls.py` catch-all/Wagtail ordering, `@csrf_exempt`, and `APPEND_SLASH`) are in [`observation-connector-contract.md`](./observation-connector-contract.md#tier-a-python-apps-uses-the-skill).
@@ -26,10 +27,10 @@ Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write
 ## Workflow
 
 1. **Enable** (app owner, local dev only): start the app with `FRONTIER_DEBUG_OBSERVATIONS=1`; the HUD loads when `window.__FRONTIER_DEBUG__ === true`.
-2. **Record**: in the browser, pick an element, record a short session, log a finding or an idea. Kinds: `element`, `error`, `network`, `note` (findings) and `idea`. Agents in debug/review sessions may also log unresolved findings via CLI with provenance (`observations add --kind <kind> --source agent --cid <cid> ...`), while `observations confirm` remains strictly human-only.
+2. **Record**: in the browser, pick an element, record a short session, log a finding or an idea. The ▾ next to Record chooses what a recording keeps (Clicks, optionally with timing, Network, Console with optional warn/log, Navigation). With timing, each click also records its slowest step (script, rendering or request) and the trace chip shows the slowest one; wait for the page to settle before Stop, because a request still running is not measured; the choice is remembered for the site, and each type keeps its own last events so a noisy page never pushes a click out. Kinds: `element`, `error`, `network`, `note` (findings) and `idea`. Agents in debug/review sessions may also log unresolved findings via CLI with provenance (`observations add --kind <kind> --source agent --cid <cid> ...`), while `observations confirm` remains strictly human-only.
 3. **Read**: `observations list` (active only by default; `--kind`, `--status all`, `--json`), `observations show --id <ID> [--full]`. Remote or containerized app: `observations pull --url http://127.0.0.1:<port>` first (loopback only unless `--allow-remote`).
 4. **Triage**: `observations triage --id <ID> --root-cause "..." [--missed-by tests,surface,scan,audit,ui,probes,trace,other] [--guard "..."] [--plan <slug>]`. Status moves `open -> triaged -> in_progress`.
-5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
+5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>] [--repo <path>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). The commit is looked up in `--repo`, else in the repository of the current folder, else in the store's, so run it from the project even when the store is elsewhere. `commit_repo` records which one: the `origin` address without credentials, or the folder name. A commit that repository does not have gives a warning and is still recorded. Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
 6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in the observation store (this repository's, or the linked one: see [Link a store](#link-a-store)).
 7. **Logged on another host**: OBS recorded on a different machine (e.g. the Windows host) are absent from this repo's git-ignored `.diagnostics/` store, so `observations resolve` cannot run locally. Track them as "resolve-on-host" in the plan's notes, never claim them resolved, and resolve them where they were logged after landing.
 8. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
@@ -88,11 +89,35 @@ The HUD "Capture" action (picked element or full page) stores up to 5 images per
 | 4 | CDP clip: `observations capture --id <ID> [--url <page>] [--debug-port N] [--full]` | Authenticated or DRM-free media the browser can render; needs the browser debug port | Needs `chrome://inspect/#remote-debugging` (auto-discovered via `DevToolsActivePort`), or a browser started with its remote-debugging-port option set to N, passed as `--debug-port N`; the `edge://inspect` toggle alone gives no fixed port, so `--debug-port` will not work with it. Needs an open tab of the observation's page; may show "Allow remote debugging?". The HUD is hidden (`display:none`) during the clip and restored afterwards. If the stored selector matches nothing the command says so; re-run with `--full` for the whole page |
 | 5 | Placeholder | Everything failed | No file; `capture_failed` says why |
 
+Each shot keeps the `selector` it was taken from. Capture picked (drawer) and Shot picked (dialog) skip a picked element that already has a shot, stored, uploading or queued, and say "Capturing 1 new of 3 picked"; when every pick has one they shoot nothing and say so. Old shots without a `selector`, and shots marked for removal, never block a capture. Full page and agent captures (`request-capture`) never skip.
+
 Tier 3 security (a web page chooses the URL, so the sidecar treats it as hostile): the host is resolved once and **every** address must be globally routable (loopback, private, link-local and cloud-metadata ranges are refused with `403 forbidden_target`); the connection is pinned to that address (no DNS rebinding); redirects are re-validated per hop; SVG and anything that is not image bytes is refused; the image is stored, never echoed back. Because loopback is refused, a locally served app image never uses tier 3 (it is same-origin, so tier 1 or 2 already handles it).
+
+A click on a shot's preview or its "Shot N" label, in a drawer card or in the edit dialog, opens the picture large. Left and right arrows walk the shots that have a picture; Escape, the x or a click outside the picture closes it. **Copy path** copies the full path of the file. **Copy image** shows only for a PNG on a secure page (https or localhost), because browsers copy nothing else. **Open in new tab** needs pop-ups allowed for the page.
+
+**Show in folder** and **Open in default app** appear only when the store may start programs, which is off by default. To turn them on, start the app or sidecar with both switches: `FRONTIER_OBS_ALLOW_OPEN=1` and `FRONTIER_OBS_REQUIRE_TOKEN=1` (see [Access token](./observation-connector-contract.md#access-token)). They act on the computer that runs the store and only on images in its screenshots folder. On Linux, Show in folder opens the folder without selecting the file. With the snippet, scripts on the page you debug can read the token and so could ask for this too; the browser extension keeps the token from them.
 
 Privacy: screenshots contain whatever the captured element showed (names, grades, personal data). They stay on the machine under `.diagnostics/`; `observations pull` has no screenshot handling and copies no image files.
 
 Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.
+
+## Strict pages (browser extension)
+
+A page with Trusted Types or a tight `connect-src` blocks the HUD snippet. The extension (Chrome and Edge) runs the same HUD there without weakening the page's policy:
+
+```bash
+python "<skill_dir>/scripts/diagnose.py" observations extension --path .
+```
+
+1. Open `chrome://extensions` (`edge://extensions`), turn on Developer mode, choose **Load unpacked** and pick the printed folder.
+2. In the options page set the store address (`http://127.0.0.1:<port>`) and, if the store requires one, the token from `.diagnostics/observation_token`. **Save and test** says whether the store answered.
+3. Open a page and click the toolbar icon. A second click hides the HUD. It stays on through reloads of the same site; another site needs its own click. A `!` badge means it could not start: hover for the reason.
+
+After a skill update run the command again, press Reload on the extensions page, then reload the tab. The version on that page ends in a hash of the built files.
+
+- **Permissions:** the clicked tab only, plus the store on this machine. The service worker holds the token; the page and the HUD's own world cannot read it. The store needs no CORS headers for it.
+- **Record** adds a script to the page only while it is on, because network, console, errors and `pushState` cannot be seen from outside the page. Stop puts the page's functions back. The first moments after clicking Record, until that script loads, have clicks only.
+- **Limits:** the page could forge its own network, console and navigation events. Drafts are kept in the page's `localStorage`, as with the snippet. The Perf Monitor reports network and WebSocket numbers as unknown. Frames from another site are not reached. A pick that only shows while hovered (a card overlay) is shot as its container, and the status line says so. A page that already loads its own HUD is left alone.
 
 ## Agent captures (`request-capture`)
 

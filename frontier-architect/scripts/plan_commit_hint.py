@@ -108,10 +108,15 @@ def advance_commit_context(root: Path, slug: str, index: int, why: str | None, w
     return {**milestone_commit_context(result, why), "root": root}
 
 
+def is_message(block: str) -> bool:
+    """True for commit text; False for a note such as ``(Already committed as ...)`` or a ``REFUSED`` refusal."""
+    return bool(block) and not block.startswith(("(", "REFUSED"))
+
+
 def verify_refusal(block: str, ps: dict[str, Any], target_idx: int, ctx: dict[str, Any] | None) -> str:
     """``REFUSED ...`` text when the milestone's last recorded ``verify`` failed, else ''."""
     verify = str((ctx or {}).get("verify") or "")
-    if not block.startswith("git commit") or not verify.startswith("FAILED"):
+    if not is_message(block) or not verify.startswith("FAILED"):
         return ""
     slug = ps.get("slug", "plan")
     return (
@@ -129,12 +134,11 @@ def leak_refusal(block: str, ctx: dict[str, Any] | None) -> str:
     """
     root = (ctx or {}).get("root")
     script = Path(root or ".") / _LEAK_SCAN
-    if not root or not block.startswith("git commit") or not script.is_file():
+    if not root or not is_message(block) or not script.is_file():
         return ""
-    message = "\n".join(line for line in block.splitlines()[1:] if line != "EOF")
     try:
         res = subprocess.run([sys.executable, _LEAK_SCAN.as_posix(), "--root", ".", "--pending", "--message-file", "-"],
-                             cwd=root, input=message, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+                             cwd=root, input=block, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"REFUSED (leak-scan did not finish: {exc}). Run `diagnose.py leak-scan --pending` before committing."
     if res.returncode == 0:
@@ -148,20 +152,51 @@ def leak_refusal(block: str, ctx: dict[str, Any] | None) -> str:
     return f"REFUSED (no commit message printed; client data must not reach a commit):\n{detail}\nFix them, then run `diagnose.py commit-hint`."
 
 
-def render_heredoc(subject: str, why: str, trailers: list[str]) -> str:
-    """One paste-ready ``git commit -F -`` heredoc; nothing but commit text inside it, no indentation, no prose."""
+def render_message(subject: str, why: str, trailers: list[str]) -> str:
+    """The commit text alone (AGENTS.md section 5): subject, optional reason, trailers. No shell command around it."""
     parts = [subject, ""] + ([why, ""] if why else [])
-    return "git commit -F - <<'EOF'\n" + "\n".join(parts + trailers) + "\nEOF"
+    return "\n".join(parts + trailers) if trailers else "\n".join(parts).rstrip("\n")
 
 
-def with_subject_first(block: str) -> str:
-    """Put the short message on its own first line, so it can be copied without the rest; pass plain notes through."""
-    lines = block.splitlines()
-    return f"{lines[1]}\n\n{block}" if block.startswith("git commit -F") and len(lines) > 1 else block
+def _commit_tools(root: Path) -> Any:
+    """``commit_apply`` from system-diagnostics (the sibling skill, else the repo's copy); None when neither exists."""
+    here = Path(__file__).resolve().parent
+    for cand in (here.parent.parent / "system-diagnostics" / "scripts", root / "system-diagnostics" / "scripts"):
+        if (cand / "commit_apply.py").is_file():
+            if str(cand) not in sys.path:
+                sys.path.append(str(cand))  # appended: frontier-architect's own modules keep their names
+            try:
+                import commit_apply
+            except ImportError:
+                return None
+            return commit_apply
+    return None
+
+
+def store_commit(root: Path, message: str, slug: str) -> dict[str, Any] | None:
+    """Save ``message`` for ``commit-hint --commit <id>``; the record plus ``changes``, or None (no tools, clean tree).
+
+    The ledger is exported first, so the id already covers ``.TODO/ledger/<slug>.json``.
+    """
+    tools = _commit_tools(root)
+    if tools is None:
+        return None
+    try:
+        from plan_ledger_export import export_plan
+        export_plan(root, slug)
+    except Exception:  # export is best effort, as in export_after_command
+        pass
+    found = tools.change_set(root)
+    if not found or not found[0]:
+        return None
+    changes, staged = found
+    record = tools.make_record(root, message, changes, staged, tools.PLAN_SOURCE)
+    tools.save(root, record)
+    return {**record, "changes": changes}
 
 
 def with_trailers(hint: str, ps: dict[str, Any], target_idx: int, ctx: dict[str, Any] | None = None) -> str:
-    """Turn the ``git commit -m`` subject hint into a full paste-ready commit; pass other hints (already committed, audit-only) through.
+    """Turn the ``git commit -m`` subject hint into the full commit message; pass other hints (already committed, audit-only) through.
 
     The ``Co-Authored-By`` trailer is deliberately not added here: attribution is vendor/harness specific.
     """
@@ -169,7 +204,7 @@ def with_trailers(hint: str, ps: dict[str, Any], target_idx: int, ctx: dict[str,
     if not m:
         return hint
     ctx = ctx or {}
-    return render_heredoc(m.group(1), ctx.get("why", ""), build_commit_trailers(ps, target_idx, ctx.get("verify")))
+    return render_message(m.group(1), ctx.get("why", ""), build_commit_trailers(ps, target_idx, ctx.get("verify")))
 
 
 def build_commit_trailers(ps: dict[str, Any], target_idx: int, verify: str | None = None) -> list[str]:

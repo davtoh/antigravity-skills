@@ -12,7 +12,7 @@ import observation_identity
 import observation_perf
 import observation_revisions
 from observation_traces import (  # noqa: F401
-    MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace,
+    MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace, trim_timeline,
 )
 
 MAX_ELEMENTS = 20
@@ -23,7 +23,7 @@ OBS_ID_RE = re.compile(r"^OBS-\d+$")
 TRIAGE_FIELDS = ("root_cause", "linked_plan", "resolution", "linked_commit", "proposed_guard")
 PROVENANCE_FIELDS = (
     "resolved_plan", "resolved_milestone", "resolved_task", "base_commit", "confirmed_at", "confirmed_note",
-    "created_source", "created_cid",
+    "created_source", "created_cid", "commit_repo",
 )
 META_FIELDS = TRIAGE_FIELDS + PROVENANCE_FIELDS
 MUTABLE_IMPORT_FIELDS = (
@@ -238,7 +238,7 @@ def apply_patch_fields(
     if "timeline" in clean:
         if not isinstance(clean["timeline"], list):
             raise ValueError("timeline must be an array")
-        entry["timeline"] = list(clean["timeline"])[-max_timeline:]
+        entry["timeline"] = trim_timeline(clean["timeline"], max_timeline)
     _sync_traces_from_legacy(entry, clean, prev_rid, max_timeline)
     apply_trace_ops(entry, clean, max_timeline)
     if "perf_snapshot" in clean:

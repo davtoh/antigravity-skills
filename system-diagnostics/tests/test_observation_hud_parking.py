@@ -84,10 +84,11 @@ class TestStoredShotsInDialog(DriverCase):
     def test_open_shows_every_element_and_stored_shot(self):
         self.assertEqual(self.out["seven"], {"elements": 2, "shots": 5, "xs": 5, "tier2": 1})
 
-    def test_dialog_x_deletes_one_stored_shot_and_ignores_drawer_clicks(self):
-        self.assertEqual(self.out["drawerX"], [])
-        self.assertEqual(self.out["removed"]["calls"], ["DELETE /observations/OBS-001/screenshot/3", "GET /observations/OBS-001"])
-        self.assertEqual((self.out["removed"]["shots"], self.out["removed"]["says"]), (4, "Deleted shot 3 from OBS-001"))
+    def test_dialog_x_marks_one_stored_shot_and_ignores_drawer_clicks(self):
+        self.assertEqual(self.out["drawerX"], {"calls": [], "marked": []})
+        removed = self.out["removed"]
+        self.assertEqual((removed["calls"], removed["shots"], removed["struck"]), ([], 5, 1), removed)
+        self.assertEqual(removed["says"], "Shot 3 will be deleted from OBS-001 when you Save (Undo keeps it)")
 
     def test_stored_shots_follow_captures_reloads_and_cancel(self):
         self.assertEqual((self.out["captured"], self.out["shotsAfterReload"], self.out["shotsAfterCancel"]), (5, 5, ""))

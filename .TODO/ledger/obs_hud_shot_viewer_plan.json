@@ -1,0 +1,79 @@
+{
+  "retrospectives": {
+    "obs_hud_shot_viewer_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "origin can be a local path, so a stored remote needs the folder-name fallback as well as credential stripping"
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 19,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "unittest": 5
+      },
+      "went_well": [
+        "Tests reproduced the wrong SHA before the fix; the logic fits in one 70-line module"
+      ],
+      "went_wrong": [
+        "Better: Run the slow HUD suites in parallel parts"
+      ]
+    },
+    "obs_hud_shot_viewer_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Reloading the unpacked extension clears its on-tabs and activeTab access: reload the page, then click the toolbar icon"
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 34,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "The extension shows nothing when a reload made it forget its tabs, and its printed install steps omit the click"
+      ],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Tests failed first for the right reasons; the viewer passed on a strict page through the extension and live on the host app"
+      ],
+      "went_wrong": [
+        "The live-check steps left out the toolbar click after an extension reload, so the HUD silently did not load; the verifier hit the 180 s default limit once | Better: Give the click in every extension live check, and run this plan's verifier with --timeout 600"
+      ]
+    },
+    "obs_hud_shot_viewer_plan#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Read the browser profile's extension path and rebuild that folder before a live check"
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 61,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "observations extension writes into whichever workspace --path names, so two built copies can exist and one goes stale without a warning"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4
+      },
+      "went_well": [
+        "Refusal rows written first; no test starts a real program; both live checks passed"
+      ],
+      "went_wrong": [
+        "Rebuilt the extension in the sidecar folder while the browser loads the copy in the skills repo, which cost the user one live-check round | Better: Before asking for a live check, find which extension folder the browser loads and compare its version hash"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_hud_shot_viewer_plan"
+}

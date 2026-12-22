@@ -29,26 +29,33 @@ function attSay(text, isErr) { if (H.updateUi) H.updateUi(text, isErr); }
 function attRefresh() { if (H.drawerState.open) H.refreshDrawer(true); else H.refreshCounts(); }
 function attTiers(results) { return results.map(function (r) { return r.tier; }).join(','); }
 // Dialog capture: upload to the observation being edited, or queue until Log creates one. Resolves the status text.
+// OBS-032: Shot picked skips picks that already have a shot (stored, uploading, or queued for a new observation) and says how many.
+function attShotSelectors(editId) {
+  var s = H.savedShots;
+  return editId ? H.shotSelectors(editId, s && s.id === editId ? s.screenshots : []) : H.shotSelectors(null, null, H.pendingShots);
+}
 H.dialogCapture = function (full) {
-  var editId = H.editingId, gen = H.attGen, item = { id: editId, elements: H.activePicks() }, text;
-  var warn = H.captureWarning('dialog ' + (editId || 'new'), full, H.dialogShotCount(), full ? 1 : item.elements.length);
+  var editId = H.editingId, gen = H.attGen, item = { id: editId, elements: H.activePicks(), shot_selectors: attShotSelectors(editId) }, text;
+  var plan = full ? null : H.capturePlan(item), warn;
   // Once a Log, Open or Cancel moved the dialog on, its status line belongs to something else.
   function onStep(step, pct, pass) { if (gen === H.attGen && editId === H.editingId) attSay(H.stepText(step, pct, pass, full)); }
+  if (H.nothingNew(plan)) { text = H.nothingNewText(plan); attSay(text); return Promise.resolve(text); }
+  warn = H.captureWarning('dialog ' + (editId || 'new'), full, H.dialogShotCount(), full ? 1 : plan.picked - plan.skipped);
   if (warn) { attSay(warn); return Promise.resolve(warn); }
-  attSay('Capturing...');
+  attSay(H.captureStartText(plan, full));
   return H.captureShots(item, full, onStep).then(function (c) {
     if (!c.results.length) { attSay(c.message, true); return c.message; }
     // A Log, Open or Cancel while capturing moved the dialog on: never let these shots land on another observation.
     if (gen !== H.attGen || editId !== H.editingId) { text = 'Discarded capture: the dialog changed while capturing, capture again'; attSay(text, true); return text; }
     if (!editId) {
       H.pendingShots = H.pendingShots.concat(c.results).slice(-10); H.renderPendingShots();
-      text = 'Captured ' + c.results.length + ' (tier ' + attTiers(c.results) + '): uploads when you Log';
+      text = 'Captured ' + c.results.length + ' (tier ' + attTiers(c.results) + ')' + H.skipNote(c) + ': uploads when you Log';
       attSay(text); return text;
     }
     onStep('upload');
     return H.uploadShots(editId, c.results).then(function (r) {
       var good = r && r.http === 201;
-      text = good ? 'Captured ' + r.count + ' for ' + editId + ' (tier ' + r.tier + ')' : 'Capture failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error');
+      text = good ? 'Captured ' + r.count + ' for ' + editId + ' (tier ' + r.tier + ')' + H.skipNote(c) : 'Capture failed (' + ((r && r.http) || '?') + '): ' + ((r && r.message) || 'error');
       attSay(text, !good);
       if (good) attRefresh();
       H.refreshSavedShots();
@@ -201,7 +208,7 @@ H.logAndLink = function () {
   }, function () { return null; });
 };
 var attBaseCancel = H.cancelEdit;
-H.cancelEdit = function () { H.attGen++; attBaseCancel(); H.renderSavedShots(); H.renderPendingShots(); };
+H.cancelEdit = function () { H.attGen++; if (H.clearRemovals) H.clearRemovals(H.editingId); attBaseCancel(); H.renderSavedShots(); H.renderPendingShots(); };
 // Close every open Attach menu except one holding `keep`; returns the first one closed.
 function closeMenus(p, keep) {
   var open = p.querySelectorAll('details.fh-menu[open]'), first = null, i;
@@ -232,8 +239,8 @@ function attWire(p) {
       H.upShots[upId].splice(parseInt(btn.getAttribute('data-idx'), 10), 1); H.renderUpShots(upId);
     }
     // The drawer sits inside the panel and handles its own x, so only take clicks from the dialog's row.
-    else if (btn.getAttribute('data-da') === 'remove-shot' && btn.closest('[data-a="saved-shots"]')) {
-      H.removeShotAction(btn.getAttribute('data-id'), btn.getAttribute('data-n'), function (text, good) { attSay(text, !good); if (good) H.refreshSavedShots(); });
+    else if (/^(remove|undo)-shot$/.test(btn.getAttribute('data-da') || '') && btn.closest('[data-a="saved-shots"]')) { /* OBS-031: marks only; Save deletes */
+      (btn.getAttribute('data-da') === 'remove-shot' ? H.removeShotAction : H.undoShotAction)(btn.getAttribute('data-id'), btn.getAttribute('data-n'), function (text) { H.renderSavedShots(); attSay(text); });
     }
   });
 }

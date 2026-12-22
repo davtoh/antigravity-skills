@@ -45,7 +45,7 @@ const closedHtml = H.drawerUi.renderCard(item, { selectedId: null, drafts: {}, i
 const menu = (openHtml.match(/<details class="fh-menu" data-attach-menu="da">[\s\S]*?<\/details>/) || [''])[0];
 out.card = { menus: count(openHtml, 'data-attach-menu="da"'), linkNew: count(openHtml, 'data-da="link-new"'), closedMenus: count(closedHtml, 'data-attach-menu'),
   inMenu: ['attach-pick', 'capture', 'capture-full', 'attach-trace'].filter(a => menu.indexOf('data-da="' + a + '" data-id="OBS-001"') >= 0),
-  loose: count(openHtml.replace(menu, ''), 'data-da="capture'), pickLabel: /Pick element/.test(menu) };
+  loose: count(openHtml.replace(menu, ''), 'data-da="capture'), looseTrace: count(openHtml.replace(menu, ''), 'data-da="attach-trace"'), pickLabel: /Pick element/.test(menu) };
 out.dialogMarkup = H.panelMarkup();
 // D5 in the drawer card: advice with Link New from 4 shots on an open card, none below 4 or on a closed observation.
 const shots = k => [1, 2, 3, 4, 5].slice(0, k).map(n => ({ n, tier: 1, path: 'p' }));

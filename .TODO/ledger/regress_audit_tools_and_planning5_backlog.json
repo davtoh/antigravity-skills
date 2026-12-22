@@ -1,0 +1,69 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning5_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 44,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "regress-audit deletes the log that names the failing tests"
+      ],
+      "tool_reliability_scores": {
+        "regress-audit": 3
+      },
+      "went_well": [
+        "Rerunning through the engine's own code path reproduced both causes"
+      ],
+      "went_wrong": [
+        "The first two reruns did not match the engine's environment | Better: Keep failing test names in the regress-audit report"
+      ]
+    },
+    "regress_audit_tools_and_planning5_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 50,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "regress-audit": 5
+      },
+      "went_well": [
+        "The saved failing log served as a real fixture"
+      ],
+      "went_wrong": []
+    },
+    "regress_audit_tools_and_planning5_backlog#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 74,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "commit-hint": 5
+      },
+      "went_well": [
+        "Eval suites caught two wording regressions before the full run"
+      ],
+      "went_wrong": [
+        "Doc additions broke the token size limits, found only by the full run | Better: Run test_token_baseline.py right after any reference edit"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning5_backlog"
+}

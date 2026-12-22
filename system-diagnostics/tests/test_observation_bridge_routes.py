@@ -208,7 +208,7 @@ class TestWireMutations(WireBase, unittest.TestCase):
     def test_confirmed_transition_and_provenance_routes(self):
         created = json.loads(self.post({
             "kind": "note", "message": "check provenance",
-            "resolved_plan": "plan_a", "base_commit": "pending:1234abc",
+            "resolved_plan": "plan_a", "base_commit": "pending:1234abc", "commit_repo": "app",
         })[2])
         obs_id = created["id"]
         self.assertEqual(self.call("PATCH", f"/observations/{obs_id}", "", JSON_H, body=b'{"status":"confirmed"}')[0], 400)
@@ -229,6 +229,7 @@ class TestWireMutations(WireBase, unittest.TestCase):
         listed = json.loads(self.call("GET", "/observations", "status=confirmed")[2])["observations"]
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0]["base_commit"], "pending:1234abc")
+        self.assertEqual(listed[0]["commit_repo"], "app")
         reopen = self.call("PATCH", f"/observations/{obs_id}", "", JSON_H, body=b'{"status":"open"}')
         self.assertEqual((reopen[0], json.loads(reopen[2])["status"]), (200, "open"))
 
