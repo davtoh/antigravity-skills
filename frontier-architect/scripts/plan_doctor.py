@@ -200,6 +200,22 @@ def check_drift(root: Path, fix: str) -> int:
     return 1
 
 
+def check_ledger(root: Path) -> int:
+    """The ``ci --checks`` step: exit 1 only when a ledger and its checkboxes contradict each other."""
+    found: list[str] = []
+    for r in collect_rows(root):
+        if r["kind"] == "artifact":
+            continue
+        if any(d.startswith("ledger_completed_unchecked:") for d in r["drift"]):
+            found.append(f"{r['slug']}: ledger completed, {r['total'] - r['done']} box(es) open. Fix: plan-doctor --fix checkbox")
+        elif r["ledger"] == "in_progress" and r["total"] and r["done"] == r["total"]:
+            found.append(f"{r['slug']}: every box ticked, ledger in_progress. Fix: plan-doctor --fix header-sync")
+    for line in found:
+        print(f"  [ledger] {line}")
+    print(f"[plan-doctor] {len(found)} ledger contradiction(s)." if found else "[plan-doctor] no ledger drift.")
+    return 1 if found else 0
+
+
 def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
     """CLI handler for ``plan_engine.py plan-doctor``."""
     if args.undo:
@@ -207,7 +223,7 @@ def cmd_plan_doctor(root: Path, args: argparse.Namespace) -> int:
         print(f"[plan-doctor] Restored {len(restored)} file(s): {', '.join(restored)}" if restored else f"[plan-doctor] No undoable run found for '{args.undo}'.")
         return 0 if restored else 1
     if getattr(args, "check", None):
-        return check_drift(root, args.check)
+        return check_ledger(root) if args.check == "ledger" else check_drift(root, args.check)
     fixes = FIXES if args.fix in (None, "all") else (args.fix,)
     if args.fix is None:
         acts = plan_actions(root, fixes)
@@ -235,6 +251,6 @@ def register_plan_doctor_parser(sub: Any, root_parent: argparse.ArgumentParser) 
     p = sub.add_parser("plan-doctor", parents=[root_parent], help="Dry-run report of plan drift; --fix applies with undo records")
     p.add_argument("--fix", nargs="?", const="all", choices=(*FIXES, "all"), default=None, help="Apply this fix category (default 'all' when flag given bare; omit for dry run)")
     p.add_argument("--undo", metavar="RUN_ID", default=None, help="Restore a previous run ('latest' for newest)")
-    p.add_argument("--check", nargs="?", const="header-sync", choices=(*FIXES, "all"), default=None,
-                   help="Dry run that exits 1 when this category drifts (default 'header-sync'; used by `ci --checks`)")
+    p.add_argument("--check", nargs="?", const="header-sync", choices=(*FIXES, "all", "ledger"), default=None,
+                   help="Dry run that exits 1 when this category drifts (default 'header-sync'; `ci --checks` uses 'ledger')")
     p.add_argument("--json", action="store_true", help="Output JSON")

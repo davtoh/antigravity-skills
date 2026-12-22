@@ -16,6 +16,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 import plan_engine  # noqa: E402
 import plan_status as ps  # noqa: E402
 
+sys.path.append(str(SCRIPTS_DIR.parents[1] / "system-diagnostics" / "tests"))
+from _regress_fixtures import RepoCase, commit, git, needs_git, write  # noqa: E402
+
 DONE = "# P\n\n## Milestone 1: A\n- [x] a\n- [x] b\n"
 TODO = "# P\n\n## Milestone 1: A\n- [ ] a\n- [ ] b\n"
 HALF = "# P\n\n## Milestone 1: A\n- [x] a\n- [ ] b\n"
@@ -39,19 +42,21 @@ class TestPlanStatus(unittest.TestCase):
     def rows(self) -> dict[str, dict]:
         return {r["slug"]: r for r in ps.collect_rows(self.root)}
 
-    def test_header_completed_beats_ledger_in_progress(self) -> None:
+    def test_contradicting_completed_header_is_only_a_note(self) -> None:
         self.plan("a", "# A\n> **Status: COMPLETED** | Signed off\n\n## Milestone 1: X\n- [ ] t\n")
         self.ledger("a", "in_progress")
         row = self.rows()["a"]
-        self.assertEqual(row["state"], "completed")
-        self.assertIn("header_completed_ledger_in_progress", row["drift"])
+        self.assertEqual(row["state"], "not_started")
+        self.assertEqual(row["drift"], [])
+        self.assertEqual(row["notes"], ["header says completed, checkboxes say not_started"])
 
     def test_header_not_implemented_loses_to_ledger_completed(self) -> None:
         self.plan("b", "# B\n> **Status: NOT IMPLEMENTED.** Written long ago\n\n## Milestone 1: X\n- [x] t\n")
         self.ledger("b", "completed")
         row = self.rows()["b"]
         self.assertEqual(row["state"], "completed")
-        self.assertIn("header_not_started_ledger_completed", row["drift"])
+        self.assertEqual(row["drift"], [])
+        self.assertEqual(len(row["notes"]), 1)
 
     def test_artifacts_are_classified_and_hidden_by_default(self) -> None:
         self.plan("learning_proposal_x", "# Note\nno milestones\n")  # discover_plans skips these; ledger still lists them
@@ -86,8 +91,8 @@ class TestPlanStatus(unittest.TestCase):
     def test_json_state_filter_and_strict_exit(self) -> None:
         self.plan("todo", TODO)
         self.plan("half", HALF)
-        self.plan("a", "# A\n> **Status: COMPLETED**\n\n## Milestone 1: X\n- [ ] t\n")
-        self.ledger("a", "in_progress")
+        self.plan("a", "# A\n\n## Milestone 1: X\n- [ ] t\n")
+        self.ledger("a", "completed")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             code = plan_engine.main(["plan-status", "--json", "--state", "in_progress"], root=self.root)
@@ -125,6 +130,32 @@ class TestPlanStatus(unittest.TestCase):
         row = self.rows()["old"]
         self.assertEqual(row["state"], "completed")
         self.assertEqual(row["drift"], [])
+
+
+@needs_git
+class TestLedgerLag(RepoCase):
+    def lag(self) -> list[str]:
+        return ps.collect_rows(self.root)[0]["drift"]
+
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, ".TODO/p.md", "# P\n\n## Milestone 1: A\n- [ ] a\n\n## Milestone 2: B\n- [ ] b\n")
+        write(self.root, ".frontier/plans/p/state.json", json.dumps({"slug": "p", "status": "in_progress", "plan_path": ".TODO/p.md"}))
+
+    def work(self, name: str, message: str) -> None:
+        write(self.root, name, name)
+        commit(self.root, message)
+
+    def test_commits_without_advance_are_lag(self) -> None:
+        self.work("one", "feat: one\n\nPlan-Milestone: p#1")
+        self.work("two", "feat: two\n\nPlan-Milestone: p#2")
+        self.assertEqual(self.lag(), ["ledger_lag:2"])
+
+    def test_rewritten_or_repeated_milestone_counts_once(self) -> None:
+        self.work("one", "feat: one\n\nPlan-Milestone: p#1")
+        git(self.root, "commit", "-q", "--amend", "-m", "feat: reworded\n\nPlan-Milestone: p#1")
+        self.work("more", "fix: more\n\nPlan-Milestone: p#1")
+        self.assertEqual(self.lag(), ["ledger_lag:1"])
 
 
 if __name__ == "__main__":

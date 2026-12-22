@@ -2,7 +2,7 @@
 """The Checks tier of `diagnose.py ci`: every CI step that is not a test suite, in about 10 seconds.
 
 `ci --checks` runs only this tier. `ci --fast` runs it first, then the suites. `build_fast_plan` adds
-`leak-scan --all-files`, the local plan header/ledger drift check (`plan-doctor --check header-sync`) and the
+`leak-scan --all-files`, the local plan ledger/checkbox drift check (`plan-doctor --check ledger`) and the
 `regress-audit --no-tests` step that GitHub runs on pull requests, reading
 uncommitted files too.
 """
@@ -65,11 +65,11 @@ def leak_step(root: Path, python_bin: str) -> list[list[str]]:
 
 
 def plan_drift_step(root: Path, python_bin: str) -> list[list[str]]:
-    """`plan-doctor --check header-sync`: a plan header that disagrees with its ledger. The ledgers live only on the
+    """`plan-doctor --check ledger`: a ledger that disagrees with its plan's checkboxes; prose headers never fail. The ledgers live only on the
     local machine (`.frontier/plans/`, git-ignored), so on GitHub this step is skipped."""
     if not (root / _PLAN_ENGINE).is_file() or not (root / ".frontier" / "plans").is_dir():
         return []
-    return [[python_bin, _PLAN_ENGINE, "plan-doctor", "--root", ".", "--check", "header-sync"]]
+    return [[python_bin, _PLAN_ENGINE, "plan-doctor", "--root", ".", "--check", "ledger"]]
 
 
 def build_fast_plan(root: Path, python_bin: str, config: Mapping[str, Any], args: Any) -> tuple[list[list[str]], list[list[str]]]:

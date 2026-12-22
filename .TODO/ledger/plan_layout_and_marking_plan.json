@@ -20,6 +20,28 @@
       "went_wrong": [
         "The test file was first changed with a script instead of the edit tools | Better: Use Write or Edit for every tracked file from the first change"
       ]
+    },
+    "plan_layout_and_marking_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 16,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "milestone verifier passed; real portfolio shows no ledger drift"
+      ],
+      "went_wrong": [
+        "full suites found a sys.path clash, a doctor fixture relying on the header rule, and a load-set size budget that the milestone verifier did not cover | Better: run the whole frontier suite before the narrow verifier when changing plan state rules"
+      ]
     }
   },
   "schema": 2,

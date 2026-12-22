@@ -32,10 +32,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/scripts/plan_status.py**: stop reporting `header_completed_ledger_in_progress` and `header_not_started_ledger_completed` as drift; show a prose header that contradicts the checkboxes as one info note. Plans without checkboxes keep their recorded state. Keep `uncheckboxed_bullets` and the checkbox-based reasons.
-- [ ] **frontier-architect/scripts/plan_status.py**: new drift reason `ledger_lag:<n>` when commits on the current branch carry `Plan-Milestone: <slug>#<n>` for milestones that are not recorded as completed (skip silently outside git).
-- [ ] **system-diagnostics/scripts/mini_ci_checks.py**: the drift step in Checks fails only on checkbox and ledger contradictions, not on prose headers.
-- [ ] **frontier-architect/tests/test_plan_status.py** and **system-diagnostics/tests/test_mini_ci_checks.py**: a header contradiction is info and Checks pass; `ledger_lag` fires on a temp git repository with 2 such commits and 0 advances; a rewritten commit is not counted twice.
+- [x] **frontier-architect/scripts/plan_status.py**: stop reporting `header_completed_ledger_in_progress` and `header_not_started_ledger_completed` as drift; show a prose header that contradicts the checkboxes as one info note. Plans without checkboxes keep their recorded state. Keep `uncheckboxed_bullets` and the checkbox-based reasons.
+- [x] **frontier-architect/scripts/plan_status.py**: new drift reason `ledger_lag:<n>` when commits on the current branch carry `Plan-Milestone: <slug>#<n>` for milestones that are not recorded as completed (skip silently outside git).
+- [x] **system-diagnostics/scripts/mini_ci_checks.py**: the drift step in Checks fails only on checkbox and ledger contradictions, not on prose headers.
+- [x] **frontier-architect/tests/test_plan_status.py** and **system-diagnostics/tests/test_mini_ci_checks.py**: a header contradiction is info and Checks pass; `ledger_lag` fires on a temp git repository with 2 such commits and 0 advances; a rewritten commit is not counted twice.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_status.py" && sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_mini_ci_checks.py"`
 

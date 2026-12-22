@@ -7,6 +7,7 @@ import argparse
 import io
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -168,7 +169,21 @@ class TestPlanDriftStep(unittest.TestCase):
         step = tiers.plan_drift_step(self.root, "py")
         self.assertEqual(len(step), 1)
         self.assertEqual(step[0][1:3], ["frontier-architect/scripts/plan_engine.py", "plan-doctor"])
-        self.assertEqual(step[0][-2:], ["--check", "header-sync"])
+        self.assertEqual(step[0][-2:], ["--check", "ledger"])
+
+    def _check(self, plan: str, status: str) -> int:
+        write(self.root, ".TODO/p.md", plan)
+        write(self.root, ".frontier/plans/p/state.json", f'{{"slug": "p", "status": "{status}", "plan_path": ".TODO/p.md"}}')
+        engine = str(REPO / "frontier-architect" / "scripts" / "plan_engine.py")
+        return subprocess.run([sys.executable, engine, "plan-doctor", "--root", str(self.root), "--check", "ledger"],
+                              capture_output=True, check=False).returncode
+
+    @unittest.skipUnless((REPO / "frontier-architect").is_dir(), "plan engine not shipped with this copy")
+    def test_contradicting_header_passes_and_ledger_contradictions_fail(self) -> None:
+        head = "# P\n**Status:** COMPLETED\n\n## Milestone 1: X\n"
+        self.assertEqual(self._check(head + "- [ ] t\n", "in_progress"), 0)
+        self.assertEqual(self._check(head + "- [ ] t\n", "completed"), 1)
+        self.assertEqual(self._check(head + "- [x] t\n", "in_progress"), 1)
 
     def test_is_part_of_the_checks_tier(self) -> None:
         write(self.root, "frontier-architect/scripts/plan_engine.py", "")
