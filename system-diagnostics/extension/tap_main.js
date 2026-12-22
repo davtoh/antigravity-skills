@@ -11,7 +11,7 @@
     if (live || !/^rec-[0-9a-f]+$/.test(String(cmd.rid))) return;
     H.recordingId = cmd.rid; H.recSnap = { console: true, verbose: !!cmd.verbose }; H.window = {};
     rec.on = true; live = true;
-    win.addEventListener('error', errLog);
+    win.addEventListener('error', errLog); win.addEventListener('unhandledrejection', rejectLog);
     wrapFetch(); wrapXhr(); wrapConsole(); wrapHistory();
   }
   function onControl(e) {

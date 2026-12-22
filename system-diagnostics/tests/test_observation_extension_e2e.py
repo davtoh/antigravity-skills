@@ -11,6 +11,7 @@ import observation_store as store  # noqa: E402
 from _cdp_page import stop_servers  # noqa: E402
 from _cdp_pipe import wait_for  # noqa: E402
 from _extension_page import HUD, PageHandler  # noqa: E402
+from test_observation_hud_capture_look import FONT, _lines, _rows  # noqa: E402
 
 
 class ExtensionHudTests(fixture.ExtensionCase):
@@ -54,9 +55,26 @@ class ExtensionHudTests(fixture.ExtensionCase):
     def test_relay_refuses_other_addresses(self):
         page, _ = self.open_with_hud()
         for url in (self.site + "/ping", self.store_url + "/other", self.store_url + "/api/diagnostics/../secret"):
-            said = self.hud(page, f"return fetch({json.dumps(url)}).then(() => 'sent', e => e.message);")
+            message = json.dumps({"type": "store", "url": url, "method": "GET", "headers": {}})
+            said = self.hud(page, f"return chrome.runtime.sendMessage({message}).then(r => r.error || 'sent');")
             self.assertIn("store address changed", said, url)
         self.assertEqual(PageHandler.calls, [])
+
+    def test_store_address_changed_after_the_page_loaded(self):
+        page, _ = self.open_with_hud()
+        self.configure("http://127.0.0.1:9", self.token)
+        said = self.hud(page, "return H.listObservations().then(() => 'sent', e => [e.message, e.fromExtension]);")
+        self.assertEqual(said, ["The store address changed: reload this page", True])
+
+    def test_shot_keeps_the_web_font_of_the_page(self):
+        """OBS-046: the font file is the page's, not the store's, so it must not go through the relay."""
+        PageHandler.font = FONT
+        page, _ = self.open_with_hud("/font-page")
+        shown = self.browser.js(page, "document.fonts.ready.then(() => [words.offsetHeight, [...document.fonts].filter(f => f.status === 'loaded').length])")
+        self.assertEqual(shown, [120, 1], "the page itself must show one line in the web font")
+        shot = self.hud(page, "return H.capture(document.getElementById('words'), {});")
+        self.assertEqual((shot["tier"], shot["failures"]), (1, []))
+        self.assertEqual(_lines(_rows(shot)), 1, "text wrapped: the web font was not used")
 
     def test_reload_keeps_it_on_and_a_second_click_hides_it(self):
         page, tab = self.open_with_hud()

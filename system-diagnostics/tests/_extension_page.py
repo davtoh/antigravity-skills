@@ -25,6 +25,8 @@ PAGE = """<!doctype html><meta charset=utf-8><title>strict</title><button id=tar
   fetch('/ping?secret=1'); console.error('page-err'); console.warn('page-warn'); history.pushState({}, '', '#pushed');
   var x = new XMLHttpRequest(); x.open('POST', '/xhr'); x.send(); setTimeout(function () { throw new Error('boom'); }, 0);
   var end = performance.now() + 120; while (performance.now() < end) {} };</script>"""
+FONT_PAGE = """<!doctype html><meta charset=utf-8><style nonce=abc>@font-face{font-family:Near;src:url(/font.ttf)}
+#words{width:130px;padding-bottom:90px;font:20px/30px Near;background:#fff;color:#000}</style><div id=words>mmmm mmmm mmmm mmmm</div>"""
 ENV = {"FRONTIER_DEBUG_OBSERVATIONS": "1", "FRONTIER_OBS_REQUIRE_TOKEN": "1"}
 HUD = "document.querySelector('#__frontier_hud__')"
 
@@ -51,6 +53,7 @@ class QuietHandler(BaseHTTPRequestHandler):
 
 class PageHandler(QuietHandler):
     calls = []
+    font = b""  # set by the test that opens /font-page
 
     def _any(self):
         path = self.path.split("?")[0]
@@ -60,6 +63,10 @@ class PageHandler(QuietHandler):
             return self.reply(200, {"Content-Type": "application/json"}, b"{}")
         if path == "/own-hud":
             return self.reply(200, {"Content-Type": "text/html"}, b"<div id=__frontier_hud__></div>")
+        if path == "/font.ttf":
+            return self.reply(200, {"Content-Type": "font/ttf"}, type(self).font)
+        if path == "/font-page":
+            return self.reply(200, {"Content-Type": "text/html", "Content-Security-Policy": STRICT + "; font-src 'self'"}, FONT_PAGE.encode())
         body = b"<button id=inner>Inner</button>" if path == "/inner" else PAGE.encode()
         return self.reply(200, {"Content-Type": "text/html", "Content-Security-Policy": STRICT}, body)
 

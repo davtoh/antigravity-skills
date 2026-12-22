@@ -14,6 +14,8 @@ function clickLog(e) {
 }
 function navLog() { H.log('nav', H.pagePath ? H.pagePath() : win.location.pathname); }
 function errLog(e) { H.log('error', (e && e.message) || 'error'); }
+// OBS-043: the same words the browser's console uses. argText: a Symbol or null-prototype reason must not throw.
+function rejectLog(e) { H.log('error', 'Uncaught (in promise) ' + argText(e && e.reason)); }
 function wrapFetch() {
   rec.origFetch = win.fetch;
   H.rawFetch = rec.origFetch;
@@ -82,7 +84,8 @@ H.record = function () {
   H.window = { started_at: new Date().toISOString() };
   H.attachFrames();
   H.roots.forEach(function (r) { r.addEventListener('click', clickLog, true); });
-  win.addEventListener('error', errLog); win.addEventListener('popstate', navLog); win.addEventListener('hashchange', navLog);
+  win.addEventListener('error', errLog); win.addEventListener('unhandledrejection', rejectLog);
+  win.addEventListener('popstate', navLog); win.addEventListener('hashchange', navLog);
   wrapFetch(); wrapXhr(); wrapConsole(); wrapHistory();
   if (H.updateUi) H.updateUi('Recording ' + H.recordingId + '...');
   return H.recordingId;
@@ -96,7 +99,8 @@ H.stop = function () {
   H.pendingTraces.push(done);
   H.finished = done;
   H.roots.forEach(function (r) { r.removeEventListener('click', clickLog, true); });
-  win.removeEventListener('error', errLog); win.removeEventListener('popstate', navLog); win.removeEventListener('hashchange', navLog);
+  win.removeEventListener('error', errLog); win.removeEventListener('unhandledrejection', rejectLog);
+  win.removeEventListener('popstate', navLog); win.removeEventListener('hashchange', navLog);
   win.fetch = rec.origFetch; unwrapConsole();
   win.history.pushState = rec.origPush; win.history.replaceState = rec.origReplace;
   if (win.XMLHttpRequest) { win.XMLHttpRequest.prototype.open = rec.origOpen; win.XMLHttpRequest.prototype.send = rec.origSend; }

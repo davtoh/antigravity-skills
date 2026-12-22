@@ -31,10 +31,12 @@ const reply = (status, body) => Promise.resolve({ status, json: () => Promise.re
 function boot(seed) {
   const storage = makeStorage(seed);
   const origWarn = () => {}, origLog = () => {};
+  const heard = {}; // window listeners by type
   const win = { __FRONTIER_DEBUG__: true, document: fakeDoc, innerWidth: 1000, innerHeight: 800, URL, Headers: FakeHeaders, XMLHttpRequest: FakeXhr,
     location: { pathname: '/app/page', hash: '', href: 'http://example.test/app/page', origin: 'http://example.test' },
     console: { error() {}, warn: origWarn, log: origLog }, history: { pushState() {}, replaceState() {} }, CSS: { escape: s => s },
-    addEventListener() {}, removeEventListener() {}, crypto: require('crypto').webcrypto, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    addEventListener(t, fn) { (heard[t] = heard[t] || []).push(fn); }, removeEventListener(t, fn) { heard[t] = (heard[t] || []).filter(f => f !== fn); },
+    crypto: require('crypto').webcrypto, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     setTimeout, localStorage: storage,
     fetch: (url, opts) => {
       if (String(url).indexOf('/app/') === 0) sent.push({ url, headers: opts && opts.headers && opts.headers.m });
@@ -44,7 +46,7 @@ function boot(seed) {
       return reply(200, { observations: [], count: 0 });
     } };
   vm.runInNewContext(bundle, { window: win });
-  return { win, H: win.__FRONTIER_HUD__, storage, origWarn, origLog };
+  return { win, H: win.__FRONTIER_HUD__, storage, origWarn, origLog, heard };
 }
 
 (async () => {
@@ -97,6 +99,18 @@ function boot(seed) {
   out.xhrHeader = x.headers['X-Debug-Recording-Id'] === rid;
   s.H.stop();
   out.restored = s.win.console.warn === s.origWarn && s.win.console.log === s.origLog;
+
+  // Unhandled rejections: one error event each, whatever the reason is, and only while recording.
+  s = boot();
+  const listening = () => (s.heard.unhandledrejection || []).length;
+  out.listening = { before: listening() };
+  s.H.record();
+  out.listening.during = listening();
+  [new Error('x'), undefined, {}, Symbol('s'), Object.create(null), 'y'.repeat(500)].forEach(reason =>
+    (s.heard.unhandledrejection || []).forEach(fn => fn({ type: 'unhandledrejection', reason })));
+  out.rejections = s.H.timeline.filter(e => e.type === 'error').map(e => e.target);
+  s.H.stop();
+  out.listening.after = listening();
 
   // Network off: requests still carry the recording id, but no fetch event is kept.
   s = boot({ 'frontier-hud-record-options': JSON.stringify({ network: false }) });

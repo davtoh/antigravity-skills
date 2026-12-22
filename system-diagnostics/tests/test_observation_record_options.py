@@ -76,6 +76,11 @@ class TestHudRecordOptions(unittest.TestCase):
         self.assertEqual(self.out["verboseWindow"], ["error", "warn", "log"])
         self.assertTrue(self.out["restored"])
 
+    def test_unhandled_rejection_is_one_error_event_and_never_throws(self):
+        self.assertEqual(self.out["rejections"], ["Uncaught (in promise) " + said for said in
+                         ("Error: x", "undefined", "[object Object]", "Symbol(s)", "[object]")] + ["Uncaught (in promise) " + "y" * 178])
+        self.assertEqual(self.out["listening"], {"before": 0, "during": 1, "after": 0})
+
     def test_network_off_still_sends_the_recording_id(self):
         self.assertEqual(self.out["quiet"], {"kept": 0, "header": True})
 

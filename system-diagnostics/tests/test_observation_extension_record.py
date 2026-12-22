@@ -59,6 +59,22 @@ class ExtensionRecordTests(fixture.ExtensionCase):
         self.assertEqual(timing["step"], "script")
         self.assertGreaterEqual(timing["ms"], 100)
 
+    def test_unhandled_rejection_is_one_error_event(self):
+        page, _ = self.open_with_hud()
+        self.hud(page, "H.record();")
+        wait_for(lambda: not self.native_fetch(page))
+        errors = "return H.timeline.filter(e => e.type === 'error').map(e => e.target);"
+        reject = "Promise.reject({}); new Promise(r => setTimeout(r, 200))"
+        self.browser.js(page, reject.format("new Error('x')"))
+        self.browser.js(page, reject.format("undefined"))
+        self.browser.js(page, "Promise.reject(new Error('handled')).catch(() => 0)")
+        expected = ["Uncaught (in promise) Error: x", "Uncaught (in promise) undefined"]
+        wait_for(lambda: len(self.hud(page, errors)) >= 2)
+        self.assertEqual(self.hud(page, errors), expected)
+        self.hud(page, "H.stop();")
+        self.browser.js(page, reject.format("new Error('late')"))
+        self.assertEqual(self.hud(page, errors), expected)
+
     def test_stop_before_the_tap_loads_leaves_the_page_alone(self):
         page, _ = self.open_with_hud()
         self.hud(page, "H.record(); H.stop(); await new Promise(r => setTimeout(r, 500));")

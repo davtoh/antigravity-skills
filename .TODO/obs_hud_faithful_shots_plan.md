@@ -55,9 +55,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 2: Extension fonts and unhandled rejections (OBS-046, OBS-043)
 
-- [ ] **system-diagnostics/tests/test_observation_extension_e2e.py**, **test_observation_extension_record.py** and **test_observation_record_options.py**: the web font, changed store address and rejection rows; they must fail before the fix.
-- [ ] **system-diagnostics/extension/prelude.js**: relay only store URLs; everything else uses the browser's own `fetch`.
-- [ ] **system-diagnostics/assets/hud_recorder.js** and **system-diagnostics/extension/tap_main.js**: listen for `unhandledrejection` next to `error`, log one `error` event with a short text, remove the listener on Stop.
+- [x] **system-diagnostics/tests/test_observation_extension_e2e.py**, **test_observation_extension_record.py** and **test_observation_record_options.py**: the web font, changed store address and rejection rows; they must fail before the fix.
+- [x] **system-diagnostics/extension/prelude.js**: relay only store URLs; everything else uses the browser's own `fetch`.
+- [x] **system-diagnostics/assets/hud_recorder.js** and **system-diagnostics/extension/tap_main.js**: listen for `unhandledrejection` next to `error`, log one `error` event with a short text, remove the listener on Stop.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_[er]*.py"`
 
