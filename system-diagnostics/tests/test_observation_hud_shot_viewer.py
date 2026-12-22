@@ -150,7 +150,8 @@ class ViewerProbe(FeedbackProbe):
         await cls._ev("refuse = false")
         before = {t["targetId"] for t in (await cls.cdp.send("Target.getTargets"))["targetInfos"]}
         out["tab"] = (await cls._tap("v('tab')"))["says"]
-        new = [t for t in (await cls.cdp.send("Target.getTargets"))["targetInfos"] if t["targetId"] not in before]
+        # Only pages: Chrome may start one of its own extensions (a `chrome-extension` target) at any moment.
+        new = [t for t in (await cls.cdp.send("Target.getTargets"))["targetInfos"] if t["targetId"] not in before and t["type"] == "page"]
         out["tabs"] = [t["url"].split(":")[0] for t in new]
         for t in new:
             await cls.cdp.send("Target.closeTarget", {"targetId": t["targetId"]})
