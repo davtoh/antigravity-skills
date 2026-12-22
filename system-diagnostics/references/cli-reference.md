@@ -175,7 +175,7 @@ python "<skill_dir>/scripts/diagnose.py" audit-brief [--path <DIR>] [--run-probe
 python "<skill_dir>/scripts/diagnose.py" leak-scan [--root <DIR>] [--all-files | --staged | --pending | --range A..B] [OPTIONS]
 ```
 - `--root` / `--path <DIR>`: Repository root (default: `.`).
-- `--all-files` (default) / `--staged` / `--pending` / `--range A..B`: Scan tracked files + path names, staged index additions, uncommitted diff + untracked files + path names + pending `GIT_AUTHOR_*`/`GIT_COMMITTER_*` identity env vars, or per-commit added lines + commit subjects/bodies + author/committer identities.
+- `--all-files` (default) / `--staged` / `--pending` / `--range A..B`: Scan tracked files + path names, staged index additions, uncommitted diff + untracked files + path names + pending `GIT_AUTHOR_*`/`GIT_COMMITTER_*` identity env vars, or per-commit added lines + commit subjects/bodies + author/committer identities. A merge commit reports only the lines none of its parents has (conflict resolutions, edits made in the merge).
 - `--messages`: With `--range`, scan only commit messages. `--net`: With `--range`, scan the net diff rather than each commit's added lines.
 - `--message-file <PATH>`: Also scan a drafted commit message (`-` reads stdin).
 - `--rewrite-kit <DIR>` (must be under `.diagnostics/`) `[--branches B1,B2]`: Generate a guided scrub kit (`leaks.txt`, longest-first `replacements.txt`, `mailmap`, `run.sh`, and stdlib Python runner fallback); omits `--branches` to resolve the current branch from `HEAD`. Refuses range merges unless resolved.

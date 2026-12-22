@@ -1,0 +1,30 @@
+{
+  "retrospectives": {
+    "retro_30sess_1222_tooling_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 14,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine verify adopts any diagnose run started during its window by another process and takes that run's exit code; it should adopt only runs started by its own child process"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "ran the new merge tests against the old scanner to prove they catch the gap"
+      ],
+      "went_wrong": [
+        "running audit beside verify made verify exit 1 although every test passed | Better: run diagnose.py audit or scan before or after verify, never beside it"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_30sess_1222_tooling_backlog"
+}

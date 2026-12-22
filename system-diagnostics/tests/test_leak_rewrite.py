@@ -155,6 +155,35 @@ class Stack(RepoCase):
         self.assertIn("FAIL  leaks feat-a", out)
 
 
+@needs_git
+class MergeCommits(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, "README.md", "intro\n")
+        self.main = commit(self.root, "base")
+
+    def _merge_with_leak(self) -> str:
+        """Merge a clean side branch into a clean ``work`` branch; only the merge itself adds the term."""
+        for name in ("side", "work"):
+            git(self.root, "checkout", "-q", "-b", name, "main")
+            write(self.root, f"{name}.md", f"{name}\n")
+            commit(self.root, f"{name} work")
+        git(self.root, "merge", "-q", "--no-ff", "--no-commit", "side")
+        write(self.root, "side.md", f"side\nmerged {TERM}\n")
+        return commit(self.root, "merge side")
+
+    def test_collect_covers_a_merge_commit(self) -> None:
+        sha = self._merge_with_leak()
+        found = leak_rewrite.collect(self.root, "main..work", leak_guard.load_rules(self.root, ENV))
+        self.assertEqual(found.lines, {f"merged {TERM}": (sha[:12], "side.md:2", f"{leak_guard.ENV_VAR}#1")})
+
+    def test_check_kit_fails_when_a_term_remains_in_a_merge(self) -> None:
+        self._merge_with_leak()
+        manifest = {"branches": [{"name": "work", "base": self.main}]}
+        results = leak_rewrite.leak_kit_check.check_leaks(self.root, manifest, {self.main: self.main}, leak_guard.load_rules(self.root, ENV))
+        self.assertEqual([(r[0], r[1]) for r in results], [("FAIL", "leaks work")])
+
+
 class Helpers(RepoCase):
     def test_find_matches_returns_the_matched_text_not_the_line(self) -> None:
         write(self.root, ".diagnostics/private_terms.txt", f"{TERM}\n")

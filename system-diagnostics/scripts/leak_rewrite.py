@@ -31,8 +31,6 @@ import leak_scan
 from leak_guard import RuleSet
 from leak_scan import GitError, run_git
 
-_SHOW = ("show", "-U0", "--format=", "--no-color", "--no-ext-diff", "--text")
-
 
 @dataclass
 class Findings:
@@ -53,8 +51,8 @@ def _note(found: Findings, text: str, where: str, sha: str, ruleset: RuleSet) ->
 def collect(root: Path, rev_range: str, ruleset: RuleSet) -> Findings:
     """Leaks of each commit of the range (diff lines, message lines, identities), oldest commit first."""
     found = Findings()
-    for sha in run_git(root, "rev-list", "--reverse", "--no-merges", rev_range).split():
-        for where, text in leak_scan.added_lines(run_git(root, *_SHOW, sha)):
+    for sha in run_git(root, "rev-list", "--reverse", rev_range).split():
+        for where, text in leak_scan.commit_lines(root, sha, ruleset):
             _note(found, text, where, sha, ruleset)
         for num, text in enumerate(run_git(root, "show", "-s", "--format=%B", sha).splitlines(), 1):
             _note(found, text, f"message:{num}", sha, ruleset)

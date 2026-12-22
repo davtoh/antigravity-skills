@@ -42,9 +42,15 @@ class AddedLines(RepoCase):
                 "@@ -9 +10 @@\n-old\n+ten\ndiff --git a/gone.md b/gone.md\n--- a/gone.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n")
         self.assertEqual(list(leak_scan.added_lines(diff)), [("x.md:2", "one"), ("x.md:3", "+++ two"), ("x.md:10", "ten")])
 
+    def test_combined_diff_keeps_only_lines_new_against_every_parent(self) -> None:
+        diff = ("diff --combined x.md\nindex 1,2..3\n--- a/x.md\n+++ b/x.md\n@@@ -2,1 -2,1 +2,3 @@@\n- ours\n -theirs\n"
+                "+ from two\n++both\n +from one\n@@@ -9,0 -9,0 +11,1 @@@\n++last\n")
+        self.assertEqual(list(leak_scan.added_lines(diff, 2)), [("x.md:3", "both"), ("x.md:11", "last")])
 
-@needs_git
-class Modes(RepoCase):
+
+class ScanCase(RepoCase):
+    """A repo with one base commit and ``leak-scan`` run in process."""
+
     def setUp(self) -> None:
         super().setUp()
         write(self.root, "README.md", "intro\n")
@@ -59,6 +65,9 @@ class Modes(RepoCase):
         self.assertNotIn(TERM, text)
         return code, text
 
+
+@needs_git
+class Modes(ScanCase):
     def test_all_files_scans_tracked_text_and_paths_only(self) -> None:
         write(self.root, f"docs/{TERM}.md", "fine\n")
         write(self.root, "docs/a.md", f"one\nthe {TERM} page\n")
@@ -136,6 +145,47 @@ class Modes(RepoCase):
         code, out = self._scan()
         self.assertEqual(code, 0)
         self.assertIn("clean", out)
+
+
+@needs_git
+class MergeCommits(ScanCase):
+    def _merge(self, side_text: str, main_text: str, resolved: str | None, msg: str = "merge side") -> tuple[str, str]:
+        """``a.md`` on two branches, merged (``resolved`` replaces the result); returns ``(side sha, merge sha)``."""
+        git(self.root, "checkout", "-q", "-b", "side")
+        write(self.root, "a.md", side_text)
+        side = commit(self.root, "side")
+        git(self.root, "checkout", "-q", "main")
+        write(self.root, "main.md", main_text)
+        commit(self.root, "main work")
+        git(self.root, "merge", "-q", "--no-ff", "--no-commit", "side")
+        if resolved is not None:
+            write(self.root, "a.md", resolved)
+        return side, commit(self.root, msg)
+
+    def _hits(self) -> list[str]:
+        out = self._scan("--range", f"{self.base}..HEAD", "--json")[1]
+        return [h["where"] for h in json.loads(out)["hits"]]
+
+    def test_a_term_added_only_in_a_merge_is_reported_once(self) -> None:
+        _, merge = self._merge("one\ntwo\n", "x\n", f"one\ntwo\nresolved {TERM}\n")
+        self.assertEqual(self._hits(), [f"commit:{merge[:12]} a.md:3"])
+
+    def test_a_clean_merge_reports_nothing_new(self) -> None:
+        side, _ = self._merge(f"one\n{TERM}\n", "x\n", None)
+        self.assertEqual(self._hits(), [f"commit:{side[:12]} a.md:2"])
+
+    def test_a_parent_line_that_the_merge_moves_is_not_reported_again(self) -> None:
+        side, _ = self._merge(f"one\n{TERM}\n", "x\n", "one\n")
+        write(self.root, "moved.md", f"new\n{TERM}\n")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "--amend", "--no-edit")
+        self.assertEqual(self._hits(), [f"commit:{side[:12]} a.md:2"])
+
+    def test_a_term_in_a_merge_message_or_identity_is_reported(self) -> None:
+        _, merge = self._merge("one\n", "x\n", None, f"merge the {TERM} branch")
+        self.assertEqual(self._hits(), [f"commit:{merge[:12]} subject"])
+        git(self.root, "commit", "-q", "--amend", "-m", "merge", f"--author={TERM} <z@example.test>")
+        self.assertEqual(self._hits(), [f"commit:{git(self.root, 'rev-parse', 'HEAD')[:12]} author"])
 
 
 @needs_git

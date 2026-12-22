@@ -10,11 +10,11 @@ Order: Milestone 1 here, then Milestones 1 and 2 of `plan_layout_and_marking_pla
 
 *Active Execution Target.*
 
-- [ ] **system-diagnostics/scripts/leak_scan.py**: the per-commit `--range` scan skips merges (`rev-list --no-merges`). Also scan the lines a merge adds that are in none of its parents (conflict resolutions and edits made in the merge), and the merge's message and identities. Do not report again what a parent already contains.
-- [ ] **system-diagnostics/scripts/leak_rewrite.py**: the rewrite kit lists commits with the same flag; cover merges there too, and make `--check-kit` fail when a term remains in one.
-- [ ] **system-diagnostics/tests/test_leak_guard_git.py** and **system-diagnostics/tests/test_leak_rewrite.py**: a term added only in a merge commit is reported once; a clean merge of a parent reports nothing new; a term in a merge message is reported.
-- [ ] **system-diagnostics/tests/test_observation_record_timing.py**: `test_a_real_click_names_its_handler_and_request` assumes the 150 ms handler is slower than the request, which was false on Windows (run 51157314236). Make the fixture's request reliably shorter, or assert the script and the request without assuming which is slowest. Keep the check that the handler is named.
-- [ ] **repo**: run `leak-scan --range` over the branch since `main` with the fix, and report any new hit to the user before changing history.
+- [x] **system-diagnostics/scripts/leak_scan.py**: the per-commit `--range` scan skips merges (`rev-list --no-merges`). Also scan the lines a merge adds that are in none of its parents (conflict resolutions and edits made in the merge), and the merge's message and identities. Do not report again what a parent already contains.
+- [x] **system-diagnostics/scripts/leak_rewrite.py**: the rewrite kit lists commits with the same flag; cover merges there too, and make `--check-kit` fail when a term remains in one.
+- [x] **system-diagnostics/tests/test_leak_guard_git.py** and **system-diagnostics/tests/test_leak_rewrite.py**: a term added only in a merge commit is reported once; a clean merge of a parent reports nothing new; a term in a merge message is reported.
+- [x] **system-diagnostics/tests/test_observation_record_timing.py**: `test_a_real_click_names_its_handler_and_request` assumes the 150 ms handler is slower than the request, which was false on Windows (run 51157314236). Make the fixture's request reliably shorter, or assert the script and the request without assuming which is slowest. Keep the check that the handler is named.
+- [x] **repo**: run `leak-scan --range` over the branch since `main` with the fix, and report any new hit to the user before changing history.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_leak_*.py" && sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_record_timing.py"`
 
