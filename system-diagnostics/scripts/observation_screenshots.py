@@ -180,20 +180,34 @@ def remove(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
     return {"deleted": True, "id": entry["id"], "n": n}
 
 
-def read(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
-    """Shot `n` with its image in base64: the extension relays bodies as text, which would corrupt raw bytes (OBS-037).
-    Raises KeyError when there is no such shot, or no readable image for it (a tier 5 placeholder, a file gone from disk)."""
+def shot_number(text: str) -> int:
+    """The `{n}` of a route. Raises KeyError when it is not a plain number."""
+    if not re.fullmatch(r"[0-9]{1,9}", text):
+        raise KeyError(text)
+    return int(text)
+
+
+def image_file(workspace: Path, id_or_fp: str, n: int) -> tuple[str, Path, str]:
+    """Observation id, absolute path and media type of shot `n`.
+    Raises KeyError when there is no such shot, or no image file for it (a tier 5 placeholder, a file gone from disk)."""
     entry, shot = _find_shot(store.load_catalog(workspace), id_or_fp, n)
     target = _inside_shots(workspace, shot.get("path"))
     mime = IMAGE_TYPES.get(target.suffix.lower()) if target is not None else None
-    if target is None or mime is None:
+    if target is None or mime is None or not target.is_file():
         raise KeyError(f"{id_or_fp} screenshot {n} has no image")
+    return entry["id"], target, mime
+
+
+def read(workspace: Path, id_or_fp: str, n: int) -> dict[str, Any]:
+    """Shot `n` with its image in base64: the extension relays bodies as text, which would corrupt raw bytes (OBS-037).
+    Raises KeyError as :func:`image_file` does, or when the file cannot be read."""
+    obs_id, target, mime = image_file(workspace, id_or_fp, n)
     try:
         data = target.read_bytes()
     except OSError:
         raise KeyError(f"{id_or_fp} screenshot {n} has no file")
     # `file` (OBS-049, Copy path) is absolute, so it holds the user's folder names: only here, never in a list, an export or the catalog.
-    return {"id": entry["id"], "n": n, "type": mime, "data": base64.b64encode(data).decode("ascii"), "file": str(target)}
+    return {"id": obs_id, "n": n, "type": mime, "data": base64.b64encode(data).decode("ascii"), "file": str(target)}
 
 
 def shot_route(method: str, workspace: Path, rest: str) -> Result | None:
@@ -202,10 +216,8 @@ def shot_route(method: str, workspace: Path, rest: str) -> Result | None:
     m = re.fullmatch(r"([^/]+)/screenshot/([^/]+)", rest)
     if m is None or action is None:
         return None
-    if not re.fullmatch(r"[0-9]{1,9}", m.group(2)):
-        return _err(404, "not_found", "no such screenshot")
     try:
-        return 200, action(workspace, m.group(1), int(m.group(2)))
+        return 200, action(workspace, m.group(1), shot_number(m.group(2)))
     except KeyError:
         return _err(404, "not_found", "no such observation, screenshot or image file")
 

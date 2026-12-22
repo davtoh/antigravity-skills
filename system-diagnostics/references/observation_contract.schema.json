@@ -99,7 +99,7 @@
       "type": "object",
       "required": ["error", "message"],
       "properties": {
-        "error": {"enum": ["invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type", "unauthorized", "request_pending", "rate_limited", "shot_cap", "request_closed"]},
+        "error": {"enum": ["invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type", "unauthorized", "request_pending", "rate_limited", "shot_cap", "request_closed", "open_failed"]},
         "message": {"type": "string"}
       }
     }

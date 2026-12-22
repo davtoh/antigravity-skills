@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_open
 import observation_requests
 import observation_screenshots
 import observation_store as store
@@ -29,7 +30,7 @@ CORS_ALLOW_HEADERS = ("Content-Type", "X-Debug-Recording-Id", "X-Diagnostics-Cli
 ERROR_CODES = (
     "invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type",
     "unauthorized",
-) + observation_requests.ERROR_CODES
+) + observation_requests.ERROR_CODES + observation_open.ERROR_CODES
 ROUTES = (
     "GET /health",
     "POST /observation",
@@ -42,6 +43,7 @@ ROUTES = (
     "POST /observations/{id_or_fingerprint}/screenshot",
     "GET /observations/{id_or_fingerprint}/screenshot/{n}",
     "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
+    "POST /observations/{id_or_fingerprint}/screenshot/{n}/open",
 ) + observation_requests.ROUTES + (
     "GET /hud.js",
 )
@@ -197,15 +199,22 @@ def _dispatch_one(method: str, key: str, body: bytes, hdrs: dict[str, str], ws: 
     return _error(404, "not_found", "unknown route")
 
 
-def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response | None:
-    """`POST .../screenshot` (upload), `GET` and `DELETE .../screenshot/{n}`; `None` when the request is some other route."""
+def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path, env: Any) -> Response | None:
+    """`POST .../screenshot` (upload), `GET` and `DELETE .../screenshot/{n}`, `POST .../{n}/open`; `None` for some other route."""
     if not path.startswith("/observations/"):
         return None
     rest = path[len("/observations/"):]
     if method == "POST" and rest.endswith("/screenshot"):
         return _json(*observation_screenshots.upload(ws, rest[:-len("/screenshot")], body, hdrs))
+    if method == "POST":
+        opened = observation_open.open_route(ws, rest, body, hdrs, env)
+        return _json(*opened) if opened is not None else None
     shot = observation_screenshots.shot_route(method, ws, rest)
-    return _json(*shot, {"Cache-Control": "no-store"}) if shot is not None else None  # a freed shot number can be used again
+    if shot is None:
+        return None
+    if method == "GET" and shot[0] == 200:
+        shot[1]["open"] = observation_open.allowed(env)  # the HUD hides its open buttons otherwise
+    return _json(*shot, {"Cache-Control": "no-store"})  # a freed shot number can be used again
 
 
 def handle(
@@ -229,10 +238,10 @@ def handle(
     method, path = method.upper(), "/" + rel_path.strip("/")
     if path not in OPEN_PATHS and not observation_token.authorized(ws, hdrs, env):
         return _error(401, "unauthorized", observation_token.DENIED)
-    return _route(method, path, qs, hdrs, body, ws)
+    return _route(method, path, qs, hdrs, body, ws, env)
 
 
-def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path) -> Response:
+def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path, env: Any) -> Response:
     """Dispatch a request that already passed the enabled, loopback and token gates."""
     if method == "GET" and path == "/health":
         return _json(200, {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"})
@@ -247,7 +256,7 @@ def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str
     asked = observation_requests.route(method, path, body, hdrs, ws)
     if asked is not None:
         return _json(*asked)
-    shot = _screenshot_route(method, path, body, hdrs, ws)
+    shot = _screenshot_route(method, path, body, hdrs, ws, env)
     if shot is not None:
         return shot
     if path.startswith("/observations/"):

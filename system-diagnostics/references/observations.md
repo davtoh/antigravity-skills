@@ -94,6 +94,8 @@ Tier 3 security (a web page chooses the URL, so the sidecar treats it as hostile
 
 A click on a shot's preview or its "Shot N" label, in a drawer card or in the edit dialog, opens the picture large. Left and right arrows walk the shots that have a picture; Escape, the x or a click outside the picture closes it. **Copy path** copies the full path of the file. **Copy image** shows only for a PNG on a secure page (https or localhost), because browsers copy nothing else. **Open in new tab** needs pop-ups allowed for the page.
 
+**Show in folder** and **Open in default app** appear only when the store may start programs, which is off by default. To turn them on, start the app or sidecar with both switches: `FRONTIER_OBS_ALLOW_OPEN=1` and `FRONTIER_OBS_REQUIRE_TOKEN=1` (see [Access token](./observation-connector-contract.md#access-token)). They act on the computer that runs the store and only on images in its screenshots folder. On Linux, Show in folder opens the folder without selecting the file. With the snippet, scripts on the page you debug can read the token and so could ask for this too; the browser extension keeps the token from them.
+
 Privacy: screenshots contain whatever the captured element showed (names, grades, personal data). They stay on the machine under `.diagnostics/`; `observations pull` has no screenshot handling and copies no image files.
 
 Live check on the host app (Edge, `/app/page`): **UNVERIFIED** until run; the result goes to `.frontier/scratch/obs_screenshot_capture/LIVE_RESULT.md`.

@@ -1,7 +1,8 @@
 /* Frontier debug HUD: the shot viewer (OBS-049). ES5.
    A click on a shot's preview or label opens the picture large, above the drawer and the dialog, with Copy path, Copy image and
-   Open in new tab. It lives inside H.panelEl, so shots leave it out. While it is open it takes every key: the page and Pick see none. */
-var sv = null; /* while open: {el, id, shots, at, first, card, got: {n: {url, blob, file}}} */
+   Open in new tab, plus Show in folder and Open in default app when the store says it may start programs.
+   It lives inside H.panelEl, so shots leave it out. While it is open it takes every key: the page and Pick see none. */
+var sv = null; /* while open: {el, id, shots, at, first, card, mayOpen, got: {n: {url, blob, file}}} */
 var svSpent = ''; /* the key that closed it: its keyup must not reach the page either */
 function svPart(name) { return sv.el.querySelector('[data-v=' + name + ']'); }
 function svShot() { return sv.shots[sv.at]; }
@@ -11,7 +12,8 @@ function svMarkup() {
   function btn(name, label, title) { return '<button type="button" class="fh-btn" data-v="' + name + '" title="' + title + '">' + label + '</button>'; }
   return '<div class="fh-row"><strong data-v="title"></strong><div class="fh-bar">' + btn('prev', 'Previous', 'Previous shot (left arrow)') + btn('next', 'Next', 'Next shot (right arrow)') +
     btn('path', 'Copy path', 'Copy the full path of the image file') + btn('image', 'Copy image', 'Copy the picture, to paste it somewhere else') +
-    btn('tab', 'Open in new tab', 'Open the picture alone in a new tab') + btn('close', 'x', 'Close (Esc)') + '</div></div>' +
+    btn('tab', 'Open in new tab', 'Open the picture alone in a new tab') + btn('folder', 'Show in folder', 'Show the image file in its folder, on the computer that runs the store') +
+    btn('app', 'Open in default app', 'Open the image file in its default app, on the computer that runs the store') + btn('close', 'x', 'Close (Esc)') + '</div></div>' +
     '<div class="fh-view-stage" data-v="stage"><img data-v="img"></div><div class="fh-status" data-v="say" role="status"></div>';
 }
 function svCanCopyImage(shot) {
@@ -19,15 +21,19 @@ function svCanCopyImage(shot) {
   return !!(clip && clip.write && win.ClipboardItem && /\.png$/i.test(shot.path));
 }
 function svOff(name, off) { svPart(name).setAttribute('aria-disabled', off ? 'true' : 'false'); }
+function svHide(name, hide) {
+  if (hide && doc.activeElement === svPart(name)) svPart('close').focus();
+  svPart(name).hidden = hide;
+}
 function svDraw() {
   var s = svShot(), got = sv.got[s.n], url = got ? got.url : (H.capThumbs[sv.id] || {})[s.n], img = svPart('img'), name = 'Shot ' + s.n + ' of ' + sv.id;
   svPart('title').textContent = name + ' (' + (sv.at + 1) + ' of ' + sv.shots.length + ')';
   sv.el.setAttribute('aria-label', name);
   img.alt = name; img.hidden = !url;
   if (url) img.src = url; else img.removeAttribute('src');
-  svOff('prev', sv.at === 0); svOff('next', sv.at === sv.shots.length - 1); svOff('path', !got); svOff('tab', !got); svOff('image', !got);
-  if (!svCanCopyImage(s) && doc.activeElement === svPart('image')) svPart('close').focus();
-  svPart('image').hidden = !svCanCopyImage(s);
+  svOff('prev', sv.at === 0); svOff('next', sv.at === sv.shots.length - 1);
+  ['path', 'image', 'tab', 'folder', 'app'].forEach(function (k) { svOff(k, !got); });
+  svHide('image', !svCanCopyImage(s)); svHide('folder', !sv.mayOpen); svHide('app', !sv.mayOpen);
   svSay(got ? '' : 'Loading...');
 }
 function svBlob(type, data) {
@@ -45,6 +51,7 @@ function svLoad() {
     if (r.http !== 200) { svSay('Loading failed (' + r.http + '): ' + (r.message || 'error')); return; }
     if (!/^image\/[a-z]+$/.test(r.type) || !r.data) { svSay('Loading failed: the store did not send a picture'); return; }
     mine.got[s.n] = { url: 'data:' + r.type + ';base64,' + r.data, blob: svBlob(r.type, r.data), file: r.file };
+    mine.mayOpen = r.open === true;
     svDraw();
   }).then(null, function (e) { if (current()) svSay('Loading failed: ' + ((e && e.message) || 'no answer from the store')); });
 }
@@ -95,6 +102,16 @@ function svNewTab(blob) {
   win.setTimeout(function () { win.URL.revokeObjectURL(url); }, tab ? 60000 : 0);
   svSay(tab ? 'Opened in a new tab' : 'The browser blocked the new tab: allow pop-ups for this page');
 }
+/* The store starts the program: it gets only the shot's address and 'folder' or 'app', never a path. */
+function svOpenOutside(where) {
+  var mine = sv, s = svShot();
+  function say(text) { if (sv === mine && svShot() === s) svSay(text); }
+  say('Opening...');
+  H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(mine.id) + '/screenshot/' + encodeURIComponent(String(s.n)) + '/open', 'POST', { 'in': where }).then(function (r) {
+    if (r.http !== 200) say('Opening failed (' + r.http + '): ' + (r.message || 'error'));
+    else say(where === 'folder' ? 'Shown in its folder' : 'Opened in the default app');
+  }).then(null, function (e) { say('Opening failed: ' + ((e && e.message) || 'no answer from the store')); });
+}
 function svAct(name) {
   var got = sv.got[svShot().n];
   if (name === 'close') svClose();
@@ -103,6 +120,7 @@ function svAct(name) {
   else if (!got) return;
   else if (name === 'image') svCopyImage(got.blob);
   else if (name === 'tab') svNewTab(got.blob);
+  else if (name === 'folder' || name === 'app') svOpenOutside(name);
   else if (!got.file) svSay('The store did not send the file path: update the sidecar');
   else H.copyText(got.file).then(svCopied('Copied ' + got.file, function () { return 'Copy failed, select it here: ' + got.file; }));
 }

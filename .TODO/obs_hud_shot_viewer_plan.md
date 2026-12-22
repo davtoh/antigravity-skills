@@ -54,9 +54,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Show in folder and Open in default app (opt-in)
 
-- [ ] **system-diagnostics/tests/test_observation_open.py** (new): the refusal rows and the exact command for macOS, Windows and Linux, with the program start replaced: no test opens a real program.
-- [ ] **system-diagnostics/scripts/observation_open.py** (new), **system-diagnostics/scripts/observation_routes.py** and **system-diagnostics/references/observation-connector-contract.md**: the switch, the route and its checks.
-- [ ] **system-diagnostics/assets/hud_shot_viewer.js** and **system-diagnostics/references/observations.md**: the two buttons, shown only when allowed, and how to turn them on.
-- [ ] **Live check on the host app (user present)**: both buttons with the switch on, neither with it off. Resolve OBS-049 with what passed; anything not run stays UNVERIFIED.
+- [x] **system-diagnostics/tests/test_observation_open.py** (new): the refusal rows and the exact command for macOS, Windows and Linux, with the program start replaced: no test opens a real program.
+- [x] **system-diagnostics/scripts/observation_open.py** (new), **system-diagnostics/scripts/observation_routes.py** and **system-diagnostics/references/observation-connector-contract.md**: the switch, the route and its checks.
+- [x] **system-diagnostics/assets/hud_shot_viewer.js** and **system-diagnostics/references/observations.md**: the two buttons, shown only when allowed, and how to turn them on.
+- [x] **Live check on the host app (user present)**: both buttons with the switch on, neither with it off. Resolve OBS-049 with what passed; anything not run stays UNVERIFIED.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_[ehos]*.py"`

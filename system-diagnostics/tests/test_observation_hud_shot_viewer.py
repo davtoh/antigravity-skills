@@ -23,12 +23,13 @@ PNG = base64.b64encode(_solid_png()).decode("ascii")
 # Shots 1 and 2 are PNG, 3 is a placeholder, 4 is a JPEG by name, 5 is a PNG whose file is gone.
 BOOT = """(() => { const H = window.H = window.__FRONTIER_HUD__; window.q = s => H.panelEl.querySelector(s);
   const shot = (n, ext) => ({ n, tier: ext ? 1 : 5, path: ext ? '.diagnostics/screenshots/OBS-001-' + n + '.' + ext : null, failures: [] });
-  const net = window.net = { shots: [shot(1, 'png'), shot(2, 'png'), shot(3), shot(4, 'jpg'), shot(5, 'png')], gone: { 5: 1 }, noFile: false };
+  const net = window.net = { shots: [shot(1, 'png'), shot(2, 'png'), shot(3), shot(4, 'jpg'), shot(5, 'png')], gone: { 5: 1 }, noFile: false, open: false, asked: [], refuse: null };
   const item = () => ({ id: 'OBS-001', kind: 'note', status: 'open', message: 'm', page_path: '/', related_ids: [], screenshots: net.shots.slice(), elements: [] });
   H.rawFetch = async (url, o) => { const reply = (status, body) => ({ status, json: async () => body }), m = /screenshot\\/(\\d+)$/.exec(url), n = m && +m[1];
     if (m && o.method === 'DELETE') { net.shots = net.shots.filter(s => s.n !== n); return reply(200, { deleted: true }); }
+    if (/\\/open$/.test(url)) { net.asked.push([o.method, url.replace(/^.*observations/, ''), JSON.parse(o.body)]); return net.refuse ? reply(net.refuse.http, net.refuse) : reply(200, { opened: true }); }
     if (m) return net.gone[n] ? reply(404, { error: 'not_found' }) : reply(200, Object.assign({ id: 'OBS-001', n, type: n === 4 ? 'image/jpeg' : 'image/png', data: PNG },
-      net.noFile ? {} : { file: '/store/OBS-001-' + n }));
+      { open: net.open }, net.noFile ? {} : { file: '/store/OBS-001-' + n }));
     return reply(200, Object.assign(item(), { observations: [item()], count: 1 })); };
   window.clip = []; window.refuse = false;
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -93,7 +94,7 @@ class ViewerProbe(FeedbackProbe):
         await cls._ev(BOOT)
         await cls._ev(OPEN_CARD)
         return {"open": await cls._open_and_close(), "keys": await cls._keys(), "actions": await cls._actions(),
-                "gone": await cls._gone(), "dialog": await cls._dialog()}
+                "opening": await cls._opening(), "gone": await cls._gone(), "dialog": await cls._dialog()}
 
     @classmethod
     async def _open_and_close(cls):
@@ -166,6 +167,23 @@ class ViewerProbe(FeedbackProbe):
         return out
 
     @classmethod
+    async def _opening(cls):
+        shown = "['folder', 'app'].map(n => !v(n).hidden)"
+        await cls._tap("q(chip(1, 'shot-open'))")
+        out = {"off": await cls._ev(shown)}
+        await cls._key("Escape", 27)
+        await cls._ev("net.open = true")
+        await cls._tap("q(chip(1, 'shot-open'))")
+        out["on"] = await cls._ev(shown)
+        out["says"] = [(await cls._tap(f"v('{a}')"))["says"] for a in ("folder", "app")]
+        out["asked"] = await cls._ev("net.asked.splice(0)")
+        await cls._ev("net.refuse = { http: 500, error: 'open_failed', message: 'no program' }")
+        out["failed"] = (await cls._tap("v('app')"))["says"]
+        await cls._ev("net.refuse = null; net.open = false")
+        await cls._key("Escape", 27)
+        return out
+
+    @classmethod
     async def _gone(cls):
         out = {"missing": await cls._tap("q(chip(5, 'shot-open'))"), "says": await cls._ev("q('[data-a=dstatus]').textContent")}
         await cls._tap("q(chip(2, 'shot-open'))")
@@ -233,6 +251,16 @@ class HudShotViewer(ViewerProbe, unittest.TestCase):
 
     def test_copy_image_is_hidden_when_it_cannot_work(self):
         self.assertEqual((self.out["actions"]["jpeg"]["image"], self.out["actions"]["insecure"]), (False, False))
+
+    def test_open_buttons_show_only_when_the_store_allows_it(self):
+        out = self.out["opening"]
+        self.assertEqual((out["off"], out["on"]), ([False, False], [True, True]))
+
+    def test_open_buttons_send_only_the_shot_and_where(self):
+        out = self.out["opening"]
+        self.assertEqual(out["asked"], [["POST", "/OBS-001/screenshot/1/open", {"in": where}] for where in ("folder", "app")])
+        self.assertEqual(out["says"], ["Shown in its folder", "Opened in the default app"])
+        self.assertEqual(out["failed"], "Opening failed (500): no program")
 
     def test_deleted_or_missing_shot_closes_it_and_gives_the_keys_back(self):
         out = self.out["gone"]
