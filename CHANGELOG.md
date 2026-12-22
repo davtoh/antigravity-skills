@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-22] fix: Make regress-audit name failing tests and match the docs to the commit contract
+- **Type**: fix
+- **Summary**: The new-tab test ignores Chrome extension targets, regress-audit reports failing test names and can pass on this repo, changelog add points at commit-hint, and the docs state the real behaviour of commit-hint, advance, the launchers and config_dir.
+- **Files** (23):
+  - `.TODO/regress_audit_tools_and_planning5_backlog.md`
+  - `AGENTS.md`
+  - `ARCHITECTURE.md`
+  - `app-debugger/SKILL.md`
+  - `app-debugger/references/environment-and-reporting.md`
+  - `frontier-architect/evals/evals.json`
+  - `frontier-architect/references/cli-cheatsheet.md`
+  - `frontier-architect/references/phase-protocols.md`
+  - ... (+15 more)
+- **Verification**: diagnose.py ci --root . --fast
+
 ## [2026-12-21] fix: Harden retro auditor precision, debug-retro commit-hint gate, and init milestone-size warning
 - **Type**: fix
 - **Summary**: Guarded cross-repo commit attribution via retro_commit_scope, filtered status/handoff proposal noise, exempted empty git grep exit-1 across Antigravity and Claude auditors, fixed mid-string _plan resolution and subject path dedup, added commit-hint debug-retro closeout warning, and added non-blocking >3-module milestone-size warning on init.
@@ -131,13 +146,3 @@
   - `system-diagnostics/tests/test_observation_cdp_capture.py`
   - `system-diagnostics/references/observations.md`
 - **Verification**: python -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"
-
-## [2026-12-08] refactor: Persist HUD drawer and composer drafts across reloads
-- **Type**: refactor
-- **Files** (6):
-  - `.TODO/debug_hud_session6_backlog.md`
-  - `system-diagnostics/assets/hud_core.js`
-  - `system-diagnostics/assets/hud_drawer.js`
-  - `system-diagnostics/assets/hud_followup.js`
-  - `system-diagnostics/tests/fixtures/hud/ux_session6_drafts_driver.js`
-  - `system-diagnostics/tests/test_observation_hud_session6.py`

@@ -8,7 +8,7 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 127 | 21039 |
+| `system-diagnostics` | 127 | 21033 |
 | `frontier-architect` | 42 | 7004 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
@@ -25,8 +25,8 @@ Largest scripts (budget: 350 warn, 500 hard): `system-diagnostics/scripts/observ
 
 | Skill | Role | Real engine code | Depends on |
 | :--- | :--- | :--- | :--- |
-| `system-diagnostics` | **SSOT** diagnostic front door (`diagnose.py`) | 113 Python scripts, 18.2k lines (plus JS/HUD assets; see `arch-block`) [V] | none |
-| `frontier-architect` | Architecture, plan-first execution, plan ledger (`plan_engine.py`) | 39 Python scripts, 6.2k lines (see `arch-block`) [V] | thin shims to system-diagnostics (`cdp_inspect.py`, `docker_audit.py`) |
+| `system-diagnostics` | **SSOT** diagnostic front door (`diagnose.py`) | Python scripts plus JS/HUD assets (counts: `arch-block`) [V] | none |
+| `frontier-architect` | Architecture, plan-first execution, plan ledger (`plan_engine.py`) | Python scripts (counts: `arch-block`) [V] | thin shims to system-diagnostics (`cdp_inspect.py`, `docker_audit.py`) |
 | `app-debugger` | Symptom-to-root-cause debugging | `run_diagnose.py` (111 lines, resolver only) [V] | system-diagnostics via subprocess |
 | `refactor-monolith` | Zero-drift monolith decomposition | 19 Python scripts, 3.6k lines (see `arch-block`) [V] | thin shims (`css_inspector.py`, `surface_scanners.py`) to system-diagnostics |
 
@@ -42,11 +42,11 @@ Run scripts relative to the skill folder, never `python skills/...`. Skills are 
 | Caller | Candidate order for the diagnostics engine |
 | :--- | :--- |
 | `frontier-architect/scripts/cdp_inspect.py`, `docker_audit.py` | `SYSTEM_DIAGNOSTICS_DIR` -> `../../system-diagnostics` -> `../system-diagnostics` -> `cwd/.claude/skills` -> `~/.claude/skills` -> `~/.gemini/config/skills` [S] |
-| `refactor-monolith/scripts/css_inspector.py`, `surface_scanners.py` | `SYSTEM_DIAGNOSTICS_DIR` -> `../../system-diagnostics` -> `~/.gemini/config/skills` (**no `.claude`**) [S] |
-| `app-debugger/scripts/run_diagnose.py` | `DIAGNOSE_CLI_PATH` -> `SYSTEM_DIAGNOSTICS_DIR` -> sibling `../../system-diagnostics` -> cwd and 3 parents (`skills/`, `.gemini/...`) -> `~/.gemini/...` (**no `.claude`**) [S] |
-| `refactor-monolith/scripts/auxiliary_tool_bridge.py` | `.gemini` paths only for `diagnose.py` and frontier scripts (lines 32-40) [S] |
+| `refactor-monolith/scripts/css_inspector.py`, `surface_scanners.py` | `SYSTEM_DIAGNOSTICS_DIR` -> `../../system-diagnostics` -> `cwd/.claude/skills` -> `~/.claude/skills` -> `~/.gemini/config/skills` [V] |
+| `app-debugger/scripts/run_diagnose.py` | `DIAGNOSE_CLI_PATH` -> `SYSTEM_DIAGNOSTICS_DIR` -> sibling `../../system-diagnostics` -> cwd and 3 parents (`skills/`, `.claude/skills`, `.gemini/...`) -> `~/.claude/skills` -> `~/.gemini/...` [V] |
+| `refactor-monolith/scripts/auxiliary_tool_bridge.py` | `.claude/skills` and `.gemini` paths, through `tool_discovery.py` [V] |
 
-Sibling discovery means a normal side-by-side install still works under Claude even where `.claude` is not listed.
+A normal side-by-side install is found through the sibling folder first.
 
 ## 3. system-diagnostics (the SSOT engine)
 
@@ -62,7 +62,7 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 - **Runtime traces and connectors:** `trace_recorder.py` (`.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py`, `connector_scaffolder.py` (writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py`.
 - **Changelog, transcripts, PR text:** `changelog_manager.py`, `changelog_archive.py`, `pr_description.py`, `transcript_auditor.py`, `transcript_checks.py`, `retro_commit_check.py`, `debug_retro.py`, `skill_packager.py`.
 
-**`diagnose.py` subcommands (27)** [V]: `all`, `arch-map`, `audit`, `audit-brief`, `brief [--run-probes] [--pull URL]`, `changelog {add,migrate,show,status,pr-description}`, `ci [--checks|--fast|--linux|--init] [--base REF]`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations {list,show,add,triage,resolve,confirm,dismiss,pull,verify-connector,capture,request-capture}` (aliases `obs`, `observe`), `package-skill`, `probe {list,run,new,save}`, `regress-audit`, `resolve-defect`, `run`, `runs {list,status,tail}`, `scaffold-defect`, `scan` (alias `defects`), `surface`, `tests`, `traces` (actions `list|resolve`; flags `--scaffold {fastapi,flask,generic} --dest [--with-observations]`), `transcript-audit`, `ui`.
+**`diagnose.py` subcommands** (full list in `arch-block`; the ones with modes or flags worth knowing) [V]: `all`, `arch-map`, `audit`, `audit-brief`, `brief [--run-probes] [--pull URL]`, `changelog {add,migrate,show,status,pr-description}`, `ci [--checks|--fast|--linux|--init] [--base REF]`, `commit-hint`, `container`, `debug-retro`, `dismiss-defect`, `expose`, `leak-scan`, `observations {list,show,add,triage,resolve,confirm,dismiss,pull,verify-connector,capture,request-capture,extension,install,attach-perf}` (aliases `obs`, `observe`), `package-skill`, `probe {list,run,new,save}`, `regress-audit`, `resolve-defect`, `run`, `runs {list,status,tail}`, `scaffold-defect`, `scan` (alias `defects`), `surface`, `tests`, `traces` (actions `list|resolve`; flags `--scaffold {fastapi,flask,generic} --dest [--with-observations]`), `transcript-audit`, `ui`.
 
 **New on this branch vs `main`** [S]: `changelog pr-description` (`pr_description.py`), multi-viewport audit (`cdp_viewport.py`), extra layout checks (`audit_layout_extra.js`), `SILENT_SHAPE_SKIP` rule (`ast_guard_rules.py`), probe status hardening (`INFRA_UNAVAILABLE`, empty-CDP-sweep downgrade), `App.navigate` target checks, TDD-failure handling in transcript audit. The branch does **not** touch `trace_*`, `connector_scaffolder.py` or `trace_cli.py`, despite its name.
 
@@ -90,22 +90,22 @@ Sibling discovery means a normal side-by-side install still works under Claude e
 
 **This branch introduced no Claude regression** that I found: its new files are platform-neutral and the test failures below are the same as before the branch. [V for tests]
 
-## 6. Tests, evals and status (re-measured 2026-12-18) [V]
+## 6. Tests, evals and status (re-measured 2026-12-22) [V]
 
 | Suite | Test methods | Result | Notes |
 | :--- | :--- | :--- | :--- |
-| `frontier-architect/tests` | 375 (35 files) | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals, ledger export/restore |
-| `system-diagnostics/tests` | 1310 (135 files) | **OK** | includes leak-scan/rewrite, regress-audit, observations, HUD, mini-CI, transcript audit |
+| `frontier-architect/tests` | 419 (40 files) | **OK** | includes adapter gating, regression guards, Claude install layout, audit-mode evals, ledger export/restore |
+| `system-diagnostics/tests` | 1554 (155 files) | **OK** | includes leak-scan/rewrite, regress-audit, observations, HUD, mini-CI, transcript audit |
 | `refactor-monolith/tests` | 187 (16 files) | **OK** | `test_discover_virtualenv` fixed via resolved temp dirs |
 | `app-debugger/tests` | 47 (5 files) | **OK** | `test_resolve_python_*venv` fixed via resolved temp dirs |
 
 **Rule learned:** in tests, always `Path(tempfile...).resolve()` and compare paths with `.resolve()` on both sides. macOS `/var` is a symlink to `/private/var`; `unittest` and the engines return real paths. Resolving is a no-op on Windows, so the same tests pass on Gemini/Antigravity and Claude.
 
-Scripts no test references by name [S, M1 name scan 2026-12-10]: `audit_models`, `changelog_archive`, `connector_bridge_common`, `connector_templates_obs`, `observation_cli_remote`, `observation_fields`, `observation_queries`, `router_di_rules`, `runtime_runner`, `scaffold_templates`, `signature_drift_rules`, `surface_layout_checks` (some may be covered indirectly). `connector_scaffolder` is tested.
+Scripts no test references by name [S, M1 name scan 2026-12-10]: `changelog_archive`, `connector_bridge_common`, `connector_templates_obs`, `observation_cli_remote`, `observation_fields`, `observation_queries`, `router_di_rules`, `runtime_runner`, `scaffold_templates`, `signature_drift_rules`, `surface_layout_checks` (some may be covered indirectly).
 
 ## 7. Universal Debug Observation Connector (implemented; adoption pending)
 
-Plan: `.TODO/universal_debug_observation_connector_plan.md` (master roadmap, 6 milestones). **Status:** M1-M5 shipped; M6 shipped as 6A (docs, app-debugger integration) and 6B (audit mode, this file, `AGENTS.md`, adoption plan). Goal: a user captures findings and ideas with a DevTools-style HUD, then says "audit this app" and the agent connects, shows everything pending and continues the audit workflow.
+Plan: `.TODO/archive/universal_debug_observation_connector_plan.md` (master roadmap, 6 milestones). **Status:** M1-M5 shipped; M6 shipped as 6A (docs, app-debugger integration) and 6B (audit mode, this file, `AGENTS.md`, adoption plan). Goal: a user captures findings and ideas with a DevTools-style HUD, then says "audit this app" and the agent connects, shows everything pending and continues the audit workflow.
 
 | Milestone | Delivers | Status |
 | :--- | :--- | :--- |
@@ -116,9 +116,9 @@ Plan: `.TODO/universal_debug_observation_connector_plan.md` (master roadmap, 6 m
 | 5 | `diagnose.py brief [--run-probes] [--pull URL]`, probe history | done |
 | 6 | `/frontier-architect audit` (`references/audit-recipe.md`, `connector-integration.md`), `references/observations.md`, app-debugger Step 2/4 hooks, eval 29 + `audit-mode-pressure`, adoption plan | done (see plan for sign-off) |
 
-The HTTP **wire contract v1** (routes under `/api/diagnostics`, env `FRONTIER_DEBUG_OBSERVATIONS=1`, loopback only, `X-Diagnostics-Contract`) is the standard an app implements in any language; Python apps may use the scaffold. The app-side half is `.TODO/debug_observation_connector_adoption_plan.md`, shipped into `intelligent-tracker` PR #13; its header carries a ready-to-paste prompt so an agent (Claude or Gemini) can reconcile it with the project. The skill repo's contract wins on conflicts.
+The HTTP **wire contract v1** (routes under `/api/diagnostics`, env `FRONTIER_DEBUG_OBSERVATIONS=1`, loopback only, `X-Diagnostics-Contract`) is the standard an app implements in any language; Python apps may use the scaffold. The app-side half was the connector adoption plan (no longer in this repo), shipped into `intelligent-tracker` PR #13; its header carries a ready-to-paste prompt so an agent (Claude or Gemini) can reconcile it with the project. The skill repo's contract wins on conflicts.
 
-**Also planned:** `.TODO/retrospective_claude_support_plan.md` closes the Claude gap in section 5 (vendor flag, Claude session-log reader, session ledger `.frontier/sessions.jsonl`, separate recipes). Its **Capture Protocol** is usable now.
+**Also shipped:** `.TODO/archive/retrospective_claude_support_plan.md` closed the Claude gap in section 5 (vendor flag, Claude session-log reader, session ledger `.frontier/sessions.jsonl`, separate recipes). Its **Capture Protocol** is usable now.
 
 ## 7b. Portable plan ledger (export and migration survival)
 

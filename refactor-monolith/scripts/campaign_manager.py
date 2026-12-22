@@ -167,7 +167,7 @@ def print_turn_ceiling_alert(note: str = "") -> None:
     print("  Exceeding 20-25 tool calls triggers context compaction, attention loss,")
     print("  and 200+ step token explosions (e.g. hundreds of thousands of burned tokens).")
     print("\n  REQUIRED ACTIONS BEFORE MORE EDITS:")
-    print("  1. Stage and commit verified slice: git commit -m '...'")
+    print("  1. Commit the verified slice: diagnose.py commit-hint (show the message, ask, --commit <id> on yes)")
     print("  2. Advance campaign state: contract_snapshot.py state --advance")
     print("  3. STOP now and instruct user: 'Run /refactor-monolith continue in a fresh chat.'")
     print("=" * 70 + "\n")

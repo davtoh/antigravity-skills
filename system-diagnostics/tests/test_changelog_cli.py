@@ -47,8 +47,9 @@ class TestCliSubcommands(unittest.TestCase):
 
         self.assertEqual(ret, 0)
         self.assertIn("Added entry to CHANGELOG.md", output)
-        self.assertIn("=== Suggested Git Commit ===", output)
-        self.assertIn('git commit -m "refactor: Stream Worker Decomposition" -m "Split 800L module into 4 SRP services"', output)
+        self.assertIn("commit-hint --title", output)
+        self.assertIn('commit-hint --title "Stream Worker Decomposition" --why "Split 800L module into 4 SRP services"', output)
+        self.assertNotIn("git commit", output)
 
     def test_add_subcommand_git_notice_when_uninitialized(self):
         parser = changelog_manager.argparse.ArgumentParser()
@@ -148,7 +149,7 @@ class TestCliSubcommands(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as out:
             self.assertEqual(changelog_manager.cmd_changelog(args), 0)
             output = out.getvalue()
-        self.assertIn('git commit -m "feat: Fix \\"quoted\\" \\$var \\`cmd\\`" -m "Updated \\`foo\\` & \\"\\$bar\\""', output)
+        self.assertIn('commit-hint --title "Fix \\"quoted\\" \\$var \\`cmd\\`" --why "Updated \\`foo\\` & \\"\\$bar\\""', output)
         raw_bytes = (self.root / "CHANGELOG.md").read_bytes()
         self.assertNotIn(b"\r\n", raw_bytes)
         args_status = parser.parse_args(["changelog", "status", "--root", str(self.root), "--json"])
@@ -173,7 +174,7 @@ class TestCliSubcommands(unittest.TestCase):
         self.assertEqual(args.plan, "demo_plan")
         with patch("sys.stdout", new_callable=io.StringIO) as out_plan:
             self.assertEqual(changelog_manager.cmd_changelog(args), 0)
-            self.assertNotIn("=== Suggested Git Commit ===", out_plan.getvalue())
+            self.assertNotIn("commit-hint --title", out_plan.getvalue())
 
     def test_add_suppresses_commit_hint_only_when_plan_is_set(self):
         parser = changelog_manager.argparse.ArgumentParser()
@@ -182,11 +183,11 @@ class TestCliSubcommands(unittest.TestCase):
         args_no_plan = parser.parse_args(["changelog", "add", "--path", str(self.root), "--title", "No plan"])
         with patch("sys.stdout", new_callable=io.StringIO) as out_default:
             self.assertEqual(changelog_manager.cmd_changelog(args_no_plan), 0)
-            self.assertIn("=== Suggested Git Commit ===", out_default.getvalue())
+            self.assertIn("commit-hint --title", out_default.getvalue())
         args_with_plan = parser.parse_args(["changelog", "add", "--path", str(self.root), "--plan", "my_plan", "--title", "With plan"])
         with patch("sys.stdout", new_callable=io.StringIO) as out_plan:
             self.assertEqual(changelog_manager.cmd_changelog(args_with_plan), 0)
-            self.assertNotIn("=== Suggested Git Commit ===", out_plan.getvalue())
+            self.assertNotIn("commit-hint --title", out_plan.getvalue())
 
     def test_add_summary_fallback_message_alias_and_missing_title_error(self):
         parser = changelog_manager.argparse.ArgumentParser()

@@ -17,8 +17,9 @@ python "<skill_dir>/scripts/diagnose.py" observations install --path .
 # 2. Generate <dest>/diagnostic_bridge.py with observation routes enabled
 python "<skill_dir>/scripts/diagnose.py" observations install --path . --write
 
-# 3. Verify the running connector against Wire Contract v1 (stores nothing)
-FRONTIER_DEBUG_OBSERVATIONS=1 python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url http://127.0.0.1:8000
+# 3. Start the app itself with FRONTIER_DEBUG_OBSERVATIONS=1 (without it every route answers 404), then verify
+#    the running connector against Wire Contract v1 (stores nothing)
+python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url http://127.0.0.1:8000
 ```
 
 Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write`, `--force`, `--url <url>`, `--json`. It never overwrites an existing `diagnostic_bridge.py` without `--force` and never mutates `.gitignore` silently. Framework mount snippets (including Django `urls.py` catch-all/Wagtail ordering, `@csrf_exempt`, and `APPEND_SLASH`) are in [`observation-connector-contract.md`](./observation-connector-contract.md#tier-a-python-apps-uses-the-skill).

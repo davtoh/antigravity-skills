@@ -21,14 +21,14 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Correct the docs (and one command's output)
 
-- [ ] **AGENTS.md**, **run-state-and-guards.md**, **phase-protocols.md**, **system-diagnostics/evals/evals.json**: `commit-hint` needs `--title` when no plan changed.
-- [ ] **AGENTS.md**, **system-diagnostics/SKILL.md**: on a leak, `advance` completes the milestone but withholds the commit message.
-- [ ] **cli-cheatsheet.md**, **phase-protocols.md**: restore the correct `<config_dir>` definition.
-- [ ] **app-debugger/SKILL.md**, **environment-and-reporting.md**: one closeout order: `debug-retro`, `transcript-audit`, `commit-hint` last.
-- [ ] **cli-reference.md**: `--connect-timeout` default is 30 s.
-- [ ] **changelog_manager.py**, its tests, and the refactor-monolith docs: replace the raw `git commit` snippet with a pointer to `commit-hint`.
-- [ ] Check the sweep's 11 unconfirmed items against the code; fix the real ones and list the rejected ones here.
-- [ ] **CHANGELOG.md**: record the work with `diagnose.py changelog add`.
+- [x] **AGENTS.md**, **run-state-and-guards.md**, **phase-protocols.md**, **system-diagnostics/evals/evals.json**: `commit-hint` needs `--title` when no plan changed.
+- [x] **AGENTS.md**, **system-diagnostics/SKILL.md**: on a leak, `advance` completes the milestone but withholds the commit message.
+- [x] **cli-cheatsheet.md**, **phase-protocols.md**: restore the correct `<config_dir>` definition.
+- [x] **app-debugger/SKILL.md**, **environment-and-reporting.md**: one closeout order: `debug-retro`, `transcript-audit`, `commit-hint` last.
+- [x] **cli-reference.md**: `--connect-timeout` default is 30 s.
+- [x] **changelog_manager.py**, its tests, and the refactor-monolith docs: replace the raw `git commit` snippet with a pointer to `commit-hint`.
+- [x] Check the sweep's 11 unconfirmed items against the code; fix the real ones and list the rejected ones here. Result: none rejected; both suspected items (runs are stored under the current folder, `ARCHITECTURE.md` shim paths) were real too. Left as they are: the `.venv` step is still missing from both app-debugger and refactor-monolith launchers and from the frontier-architect `py.cmd` (documented instead).
+- [x] **CHANGELOG.md**: record the work with `diagnose.py changelog add`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

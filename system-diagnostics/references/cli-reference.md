@@ -27,7 +27,7 @@ python skills/system-diagnostics/scripts/diagnose.py ui [OPTIONS]
 - `--viewports <LIST>`: Comma-separated viewports for multi-viewport `--audit-layout` sweeps (e.g. `'960x720,1280x800,1920x1080'`).
 - `--wait <SEC>`: Maximum post-load/click settle wait in seconds (default: `1.5`).
 - `--stability-ms <MS>`: Early-exit layout stability window in milliseconds (default: `0`).
-- `--connect-timeout <SEC>`: Live CDP handshake timeout in seconds (default: `15.0`).
+- `--connect-timeout <SEC>`: Live CDP handshake timeout in seconds (default: `30.0`).
 - `--port <PORT>`: Debugging port override.
 - `--strict`: Exits with code `1` if layout overflow warnings or runtime console/JS/network errors are detected.
 - `--no-fallback-headless`: Fails immediately if live Chrome is unreachable instead of falling back to headless (automatically enforced with `--live` unless `--allow-headless-fallback` is set).
@@ -126,32 +126,38 @@ python skills/system-diagnostics/scripts/diagnose.py dismiss-defect --id <ID_FP_
 ```bash
 python skills/system-diagnostics/scripts/diagnose.py changelog {add,migrate,show,status,pr-description} [OPTIONS]
 ```
-- `add --title "<T>" --type <TYPE> --summary "<S>" [--files <FILES...>] [--verify "<V>"] [--path <DIR>] [--max-lines 150] [--no-commit-hint]`: Appends a sanitized milestone entry to `CHANGELOG.md`, auto-migrates any legacy `MIGRATION_LOG.md`, shards overflow into `.changelogs/`, and prints a copy-pasteable `git commit` snippet by default (pass `--no-commit-hint` to suppress).
+- `add --title "<T>" --type <TYPE> --summary "<S>" [--files <FILES...>] [--verify "<V>"] [--path <DIR>] [--max-lines 150] [--no-commit-hint]`: Appends a sanitized milestone entry to `CHANGELOG.md`, auto-migrates any legacy `MIGRATION_LOG.md`, shards overflow into `.changelogs/`, and points at `commit-hint` for the commit (not with `--plan`, where `advance` prints the message; pass `--no-commit-hint` to suppress). It never prints a `git commit` command.
 - `migrate [--path <DIR>] [--source-log <NAME>] [--target-log <NAME>] [--max-lines 150]`: Migrates and shards an oversized legacy log into `CHANGELOG.md`.
 - `show [--path <DIR>] [--recent 3] [--json]` / `status [--path <DIR>] [--max-lines 150] [--json]`: Reads recent entries or inspects line/shard status.
 - `pr-description [--path <DIR>] [--base <REF>] [--plan <SLUG>] [--recent 5] [--json]`: Generates a structured Markdown PR description from `CHANGELOG.md`/`.changelogs/`, `.TODO/<plan>.md` milestones, and `git log`/`diff --stat`.
 
 ### Subcommand: `transcript-audit`
 ```bash
-python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <IDs...>] [--latest <N>] [--min-steps <N>] [--brain-dir <DIR>] [--workspace <DIR>] [--json]
+python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <IDs...>] [--latest <N>] [--min-steps <N>] [--brain-dir <DIR>] [--workspace <DIR>] [--vendor {auto,gemini,claude}] [--list] [--plan <SLUG>] [--json]
 ```
 - `--cids <IDs...>`: Full UUIDs, 8-char prefixes, or comma-separated IDs from `<appDataDir>/brain`.
 - `--latest <N>` / `--min-steps <N>`: Audits the `N` most recent substantive conversations (prefers `>= 6` steps).
 - `--brain-dir <DIR>`: Overrides brain directory (or set `AGY_BRAIN_DIR`).
 - `--workspace <DIR>`: Filters recent conversations to those matching the given workspace path.
 - `--json`: Emits structured JSON reporting `steps`, `planner_turns`, `total_failures`, `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule_while_subagent`, `parallel_same_file_edits`, `subagent_overlap_reads`, `has_debug_retro` (detecting unescalated thrashing when `>= 4` failures accumulate without `/app-debugger` or `debug-retro`), and failure-based `suggested_grade_cap` matching the `plan_digest` rubric (`>= 2` failures caps at `B`; `> 3` failures caps at `C`).
-- **Commits made during the sessions** (author date within 30 minutes after a step; run from the repo root or pass `--workspace`) are checked by `retro_commit_check.py`, read-only: `plan-missing`, `todo-deleted`, `file-list-body`, `milestone-unfinished`, `ledger-redundant`. Shown as `- COMMITS` lines, or `commit_check` in `--json`; absent when no commit matched.
+- **Commits made during the sessions** (author date within 30 minutes after a step, or later when the session advanced its `Plan-Milestone`; run from the repo root or pass `--workspace`) are checked by `retro_commit_check.py`, read-only: `plan-missing`, `todo-deleted`, `file-list-body`, `file-list-subject`, `conventional-prefix`, `collapsed-trailer`, `verification-failed`, `verification-unrecorded`, `milestone-unfinished`, `ledger-redundant`. Shown as `- COMMITS` lines, or `commit_check` in `--json`; absent when no commit matched.
+
+### Subcommand: `perf`
+```bash
+python "<skill_dir>/scripts/diagnose.py" perf {sample-stacks,db-audit} [--interval-ms <MS>] [--samples <N>] [--db <SQLITE>] [--query "<SELECT>"]... [--queries-file <FILE>] [--json]
+```
+- `sample-stacks` samples thread stacks; `db-audit` runs `EXPLAIN` on the given queries. Workflow: [`observations.md`](./observations.md).
 
 ### Subcommand: `debug-retro`
 ```bash
-python skills/system-diagnostics/scripts/diagnose.py debug-retro --symptom "<S>" --cause "<C>" [--status {verified,unconfirmed,escalated}] [--cid <CID>] [--plan <SLUG>] [--path <DIR>] [--brain-dir <DIR>] [--learn "<L>"] [--skill-learn "<SL>"]
+python skills/system-diagnostics/scripts/diagnose.py debug-retro --symptom "<S>" --cause "<C>" [--status {verified,unconfirmed,escalated}] [--cid <CID>] [--baseline-commit <SHA>] [--plan <SLUG>] [--path <DIR>] [--brain-dir <DIR>] [--learn "<L>"] [--skill-learn "<SL>"]
 ```
 - Records a post-debug retrospective in `.frontier/DEBUG_RETRO.md` (or `.diagnostics/DEBUG_RETRO.md`), updates `.diagnostics/LEARNING_SCAFFOLD.md` and `LEARN_QUEUE.md`, auto-records `followup_cids` and backfills `.frontier/plans/<slug>/LEARNING_SCAFFOLD.md` when `--plan <SLUG>` is given, and prints `--- Turn-End Echo ---`.
 
 ### Subcommands: `arch-map`, `traces`, `run`, & `package-skill`
 ```bash
 python skills/system-diagnostics/scripts/diagnose.py arch-map [--path <PATHS...>] [--include-tests] [--json] [--full] [--out <FILE>]
-python skills/system-diagnostics/scripts/diagnose.py traces [list|resolve] [--id <TRC_ID>] [--note "<TEXT>"] [--path <DIR>] [--recent <N>] [--clear] [--scaffold {fastapi,flask,generic}] [--dest <DIR>] [--json]
+python skills/system-diagnostics/scripts/diagnose.py traces [list|resolve] [--id <TRC_ID>] [--note "<TEXT>"] [--path <DIR>] [--recent <N>] [--clear] [--scaffold {fastapi,flask,django,generic} [--with-observations]] [--dest <DIR>] [--json]
 python skills/system-diagnostics/scripts/diagnose.py run <COMMAND...>
 python skills/system-diagnostics/scripts/diagnose.py package-skill [<SKILL_OR_ALL>] [--out <DIR>]
 ```
@@ -226,7 +232,7 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit [<branch>] [<base>] [--ro
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
