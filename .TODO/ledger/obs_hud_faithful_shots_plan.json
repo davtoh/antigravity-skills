@@ -51,7 +51,7 @@
       "steps": 69,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "verify runs test files one after another, and observations resolve prints an error for a commit of another repo after it has already resolved"
+        "verify runs test files one after another, and observations resolve does not say which repo a commit is in, and by default records the HEAD of the repo that holds the store"
       ],
       "tool_reliability_scores": {
         "diagnose": 4
