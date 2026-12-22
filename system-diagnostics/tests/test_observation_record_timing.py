@@ -149,9 +149,17 @@ class TestClickTimingInChrome(HudPageMixin, unittest.TestCase):
 
     def test_a_real_click_names_its_handler_and_request(self):
         perf = self._run(f"{HUD}.stop(); {HUD}.finished.timeline.find(e => e.type === 'click').perf")
-        self.assertEqual((perf["step"], perf["name"], perf["script"]["link"]), ("script", "slowGo", "during"))
-        self.assertGreaterEqual(perf["ms"], 145)
+        self.assertEqual((perf["script"]["name"], perf["script"]["link"]), ("slowGo", "during"))
+        self.assertGreaterEqual(perf["script"]["ms"], 145)
         self.assertEqual((perf["request"]["target"], perf["request"]["link"]), ("/fixture.html?key", "during"))
+        # A busy CI runner's loopback fetch can exceed the 150 ms busy loop, so top may name either step.
+        steps = {("script", "slowGo"): perf["script"]["ms"], ("request", "/fixture.html?key"): perf["request"]["ms"]}
+        if "render_ms" in perf:
+            steps[("render", "rendering")] = perf["render_ms"]
+        self.assertEqual(perf["link"], "during")
+        self.assertIn((perf["step"], perf["name"]), steps)
+        self.assertEqual(perf["ms"], steps[(perf["step"], perf["name"])])
+        self.assertGreaterEqual(perf["ms"], max(perf["script"]["ms"], perf["request"]["ms"]))
 
 
 if __name__ == "__main__":
