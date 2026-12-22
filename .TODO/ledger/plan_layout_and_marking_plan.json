@@ -8,7 +8,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 32,
+      "steps": 34,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -29,7 +29,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 16,
+      "steps": 18,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -51,7 +51,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 34,
+      "steps": 36,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -63,6 +63,35 @@
       ],
       "went_wrong": [
         "The new verifier rule rejected 41 older tests, and some kept passing while init was silently refused. | Better: When init gains a refusal, spy on it across the whole suite to list every test it now rejects."
+      ]
+    },
+    "plan_layout_and_marking_plan#4": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "A milestone that edits skill reference docs runs test_token_baseline and test_skill_evals in its verifier"
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 35,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_token_baseline stops at the first load set over budget and hides the others"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Full tier caught the load-set overflow left by Milestone 3 before any push"
+      ],
+      "went_wrong": [
+        "Size overflow from Milestone 3 surfaced only at Milestone 4; trimming removed two eval-required phrases and cost one more full run | Better: Run test_token_baseline and test_skill_evals after any reference doc edit, before the full run"
       ]
     }
   },

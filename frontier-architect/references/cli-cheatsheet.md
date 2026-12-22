@@ -7,16 +7,17 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 ## 1. Plan engine (`PE`; all take `--root .`)
 
 - `PE discover` — list existing plans.
-- `PE init <plan_or_slug> [--parent <master> --milestone N]` — register a plan (child of a master roadmap with `--parent`).
+- `PE init <plan_or_slug> [--parent <master> --milestone N]` — lint and register a plan.
+- `PE init <backlog.md> --backlog --verify "<cmd>"` — one milestone per top-level `- [ ]` item.
 - `PE status [<slug>]` — ONE plan (bare = active). `PE plan-status [--state S] [--all] [--json] [--strict]` (aliases `plans`, `portfolio`) — ALL plans.
 - `PE next [<slug>]` — active milestone checklist, its verifier, and ready-to-run `verify`/`advance`/`retrospective` commands.
 - `PE verify <slug> [--milestone N] [--command "<cmd>"] [--timeout 180]` — run verifier (exit 124 timeout); `advance` embeds result.
-- `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — advance + emit commit; never commit before it (`OBS` store: [`connector-integration.md`](./connector-integration.md)).
-- `PE retrospective <slug> --milestone N --grade A --cid <id> --steps N --retries R --tri "5,5,5,5" --hypotheses 1 --went-well ... --went-wrong "<what>|none" --better "<improved approach>" --learn ... --skill-learn ... --tool-gap ...` — explicit `--steps`/`--retries` kept with `--cid`; after `advance`.
+- `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — advance + emit commit (refused while `**Approval**` is unticked); never commit before it (`OBS` store: [`connector-integration.md`](./connector-integration.md)).
+- `PE retrospective <slug> --milestone N --grade A --tri "5,5,5,5" --went-well ... --went-wrong "<what>|none"` — after `advance` (all flags: `cli-reference.md` §3).
 - `PE retro-history trend|show|issues|record|corrective|close` — `record --date D --scope S --cids ... [--findings] [--practices] [--metrics tag=v/n]`; `corrective --tag T --action A`; `retro-history close --tag T` (`clean_streak >= 2`; recurrences -> `regressed`).
 - `PE digest <slug> --cids <id...> --backfill --write-scaffold` / `digest --all ...`.
 - `PE reconcile [--apply] [--json]` · `PE plan-doctor [--check [CAT]] [--fix [CAT]] [--undo <id|latest>] [--json]` (dry run by default; `header-sync|classify|stale-ledger|checkbox|unreachable-sha|all`).
-- `PE compile-pending [--write [--init]] [--slug S] [--exclude-defect ID...] [--repos <path...>] [--json]` — dry-run by default (`--init` needs `--write`; `--repos` is summary-only); compiles gitignored pending state into `.TODO/<slug>.md` or summarizes unpushed commits and pending counts across repos.
+- `PE compile-pending [--write [--init]] [--slug S] [--exclude-defect ID...] [--repos <path...>] [--json]` — gitignored pending state into `.TODO/<slug>.md` (dry-run by default; `--repos` is summary-only).
 - `PE lookup "<keyword_or_sha>"` — historical plans, SHAs, lessons.
 - `PE spike init <slug> --sra "<assumption>" [--metric --pass-threshold --fail-threshold --decision-rule --timebox-days]` · `spike verdict <slug> --result pass|fail|inconclusive` · `spike promote <slug>` · `spike status|list`.
 

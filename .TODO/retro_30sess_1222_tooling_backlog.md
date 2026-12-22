@@ -1,6 +1,6 @@
 # Retro Tooling Backlog: leak-scan merges, fast honest verification, hook precision, commit links, HUD reload (2026-12-22)
 
-Source: `.TODO/learning_proposal_retro_30sess_1222.md` (decisions D1 to D4; "matrix n" is its Part 3).
+Source: `.TODO/archive/learning_proposal_retro_30sess_1222.md` (decisions D1 to D4; "matrix n" is its Part 3).
 
 Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnostic fixes live in `system-diagnostics/scripts/`. No script over 350 lines and no function over 40; extract a module before growing one that is close. Write every generated file with `encoding="utf-8", newline="\n"`. No client data in files, fixtures or messages. Reproduce each bug with a failing test before fixing it.
 

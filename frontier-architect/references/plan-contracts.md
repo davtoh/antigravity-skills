@@ -6,12 +6,12 @@ Consult this reference when **authoring a new plan (Phase 5)** or **closing a pl
 
 ## Plan anatomy
 
-`init` lints this shape and registers nothing while an error stands (each message names the line).
+`init` lints this shape; an error registers nothing.
 
 ```markdown
 # <Title>
 
-<Prose context: source, decisions, order. No checkboxes here.>
+<Context: source, decisions, order. No checkboxes.>
 
 ## Milestone 1: <one commit's worth of work>
 
@@ -21,9 +21,9 @@ Consult this reference when **authoring a new plan (Phase 5)** or **closing a pl
 Verifier: `sh <skill_dir>/scripts/py.sh -m unittest discover -s tests`
 ```
 
-- **ERROR:** an open checkbox outside every milestone; an open milestone with no runnable verifier (one that only declares a `Child Plan:` is exempt); bare `python`/`python3` in a verifier.
-- **WARN:** more than 6 checkboxes; "ask first" text with no Approval box.
-- **Approval:** `advance` refuses while the box is unticked. Ask the user; on yes, tick it and write the answer on the same line.
+- **ERROR:** open checkbox outside milestones; open milestone without a runnable verifier (`Child Plan:` ones exempt); bare `python`/`python3` in a verifier.
+- **WARN:** over 6 checkboxes; "ask first" without an Approval box.
+- **Approval:** `advance` refuses until ticked. Ask; on yes, tick it and add the answer.
 
 ---
 

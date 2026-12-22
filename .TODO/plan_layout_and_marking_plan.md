@@ -1,6 +1,6 @@
 # Plan Layout and Marking: one milestone per backlog item, status from checkboxes, init lint
 
-Source: retrospective of Claude sessions 5dcf0483, 07c337fa, 992c601b, 8ffd3cf7, 3f681db1; decisions in `.TODO/archive/learning_proposal_plan_layout_marking.md`. Registered 2026-12-14, not started. Checked against the code and reordered on 2026-12-22 (`.TODO/learning_proposal_retro_30sess_1222.md`, decision D3).
+Source: retrospective of Claude sessions 5dcf0483, 07c337fa, 992c601b, 8ffd3cf7, 3f681db1; decisions in `.TODO/archive/learning_proposal_plan_layout_marking.md`. Registered 2026-12-14, not started. Checked against the code and reordered on 2026-12-22 (`.TODO/archive/learning_proposal_retro_30sess_1222.md`, decision D3).
 
 Rules: one milestone = one commit = one `plan_engine.py advance`. The checkboxes inside milestones are the only completion truth; prose headers are notes. SSOT for plan tooling is `frontier-architect/scripts/`, for `commit-hint` `system-diagnostics/scripts/`. `plan_engine.py` is 336 lines, so new logic goes into new modules wired with a few lines.
 
@@ -54,8 +54,8 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/references/retrospective-recipe.md**: Part 4 reports every `ledger_lag` plan as a finding, even when the transcript audit shows no failures.
-- [ ] **frontier-architect/references/cli-cheatsheet.md** and **system-diagnostics/references/cli-reference.md**: document the init lint exit codes, the new `--backlog` shape, `ledger_lag`, and the Approval refusal.
-- [ ] **repo**: `diagnose.py audit --path frontier-architect/scripts` shows no file over 350 lines.
+- [x] **frontier-architect/references/retrospective-recipe.md**: Part 4 reports every `ledger_lag` plan as a finding, even when the transcript audit shows no failures.
+- [x] **frontier-architect/references/cli-cheatsheet.md** and **system-diagnostics/references/cli-reference.md**: document the init lint exit codes, the new `--backlog` shape, `ledger_lag`, and the Approval refusal.
+- [x] **repo**: `diagnose.py audit --path frontier-architect/scripts` shows no file over 350 lines.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

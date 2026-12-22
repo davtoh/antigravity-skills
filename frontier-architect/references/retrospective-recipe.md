@@ -13,9 +13,9 @@ Invoked by `/frontier-architect retrospective [--plan SLUG | --cids ID...] [--ve
 | 3 | runtime: `CLAUDECODE=1` | `claude` |
 | 4 | anything else | `gemini` |
 
-The recipe follows the **runtime**, not the logs: a Claude session may audit Antigravity logs (`--vendor gemini`) and still use the Claude recipe.
+Recipe follows the **runtime**, not the logs (`--vendor gemini` under Claude still uses the Claude recipe).
 
-Both recipes share §2 and §3; follow only the matching vendor section in §4.
+Follow §2, §3, your vendor's §4.
 
 ## 2. Shared rules (both recipes)
 
@@ -34,7 +34,7 @@ Both recipes share §2 and §3; follow only the matching vendor section in §4.
 1. **Chronology, before/after skill evolution, and Prior-Retro Closure Audit:** compare `retro-history trend` tags and the prior retrospective's proposals against the audited sessions, marking each prior defect `Fixed` vs `Recurring (ESCALATE)`.
 2. **Root-cause matrix & Token-Waste Ledger:** include both **What went well** and **What went wrong, and a better approach** (`none` if empty). Classify each problem and separate effective work from token waste (repeated reads `>= 3x`, subagent overlap, verifier timeouts, CLI arg errors, bloat).
 3. **Scaffold & Telemetry Sweep:** audit `LEARNING_SCAFFOLD.md`, `LEARN_QUEUE.md`, and the `24,000`-byte rules cap. Run `diagnose.py traces`, `runs list` (`timeout`/`exit=124`, orphan `running`), `observations list`, `scan`, and `git status -s` across touched repos.
-4. **Granularity & Adaptive Signal Probes:** check step budgets (`~40–90` ideal, `> 120` bloated), pre-plan split, and investigate every `CORRECTION`, `TIMEOUT`, `has_commit_hint: false`, `CDP --live` failure, unlogged `/app-debugger` (`is_debug_session && !has_debug_retro` at `>= 20` steps), and `Retrospective integrity` warning; check the master roadmap (`plan_engine.py status`) against what was built; classify every `hook_block`; have readers list every user complaint or repeated request (`CORRECTION` is a floor); carry every `COMMITS` finding into the matrix.
+4. **Granularity & Adaptive Signal Probes:** check step budgets (`~40–90` ideal, `> 120` bloated), pre-plan split, and investigate every `CORRECTION`, `TIMEOUT`, `has_commit_hint: false`, `CDP --live` failure, unlogged `/app-debugger` (`is_debug_session && !has_debug_retro` at `>= 20` steps), and `Retrospective integrity` warning; check the master roadmap (`plan_engine.py status`) against what was built; report every `plan-status` `ledger_lag` plan as a finding, even with a clean audit; classify every `hook_block`; have readers list every user complaint or repeated request (`CORRECTION` is a floor); carry every `COMMITS` finding into the matrix.
 5. **Deliverable `learning_proposal*.md`, Unadopted Agent Proposals & Recipe Gate:** add **`## Unadopted Agent Proposals (Not Yet in Any Plan)`** compiling `transcript-audit` `proposals` (`PROPOSALS` lines) plus `--proposal` entries from `retrospectives.json` / `LEARN_QUEUE.md`; triage each (**Promote to backlog plan** / **Add to `LEARN_QUEUE`** / **Dismiss**; log via `retrospective --proposal`). Answer **"What did we write down twice, and who reads each copy?"**, ask one decision per diff, ask the **Coverage & Recipe-Evolution question** (what did checks or this recipe miss? propose SSOT checks), and close with open review.
    - **Cross-Machine & Multi-Repo Handoff:** whenever a retrospective touches external repos (or before switching machines), run `plan_engine.py compile-pending --repos <repo...>` to report per-repo unpushed commits and gitignored pending counts (`.frontier/` and `.diagnostics/`), and offer `plan_engine.py compile-pending --root <repo> --write --init` for every repo with pending local state so nothing stays stranded off-Git.
 
