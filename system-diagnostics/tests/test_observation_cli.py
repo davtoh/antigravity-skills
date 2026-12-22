@@ -98,6 +98,7 @@ class CliTests(_CliBase):
         self.assertEqual(entry["resolved_milestone"], "M1")
         self.assertEqual(entry["resolved_task"], "task-2")
         self.assertEqual(entry["base_commit"], f"pending:{head}")
+        self.assertEqual(entry["commit_repo"], self.ws.name)
 
         code, out = self.run_cli("confirm", "--id", "OBS-001", "--note", "verified live")
         self.assertEqual(code, 0)

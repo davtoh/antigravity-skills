@@ -37,9 +37,9 @@ Goal: a click on a shot pill shows the picture large, with useful actions; a res
 
 ## Milestone 1: A commit says which repository it is in
 
-- [ ] **system-diagnostics/tests/test_observation_cli.py** and **system-diagnostics/tests/test_observation_commit_repo.py** (new): the four repository rows, with temporary repositories; they must fail before the fix.
-- [ ] **system-diagnostics/scripts/observation_commit_repo.py** (new), **system-diagnostics/scripts/observation_cli.py**, **system-diagnostics/scripts/observation_fields.py** and **system-diagnostics/scripts/observation_routes.py**: `--repo`, `commit_repo` and the base commit from the right repository.
-- [ ] **system-diagnostics/assets/hud_drawer_render.js**, **system-diagnostics/references/observations.md** and **system-diagnostics/references/cli-reference.md**: show the repository on the commit chip and document the option.
+- [x] **system-diagnostics/tests/test_observation_cli.py** and **system-diagnostics/tests/test_observation_commit_repo.py** (new): the four repository rows, with temporary repositories; they must fail before the fix.
+- [x] **system-diagnostics/scripts/observation_commit_repo.py** (new), **system-diagnostics/scripts/observation_cli.py**, **system-diagnostics/scripts/observation_fields.py** and **system-diagnostics/scripts/observation_routes.py**: `--repo`, `commit_repo` and the base commit from the right repository.
+- [x] **system-diagnostics/assets/hud_drawer_render.js**, **system-diagnostics/references/observations.md** and **system-diagnostics/references/cli-reference.md**: show the repository on the commit chip and document the option.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_c*.py"`
 

@@ -3,12 +3,12 @@
 
 import json
 from pathlib import Path
-import subprocess
 import sys
 from typing import Any
 
 try:
     import observation_store as store
+    import observation_commit_repo as commit_repo
     import observation_correlate as correlate
     import observation_cli_remote as remote
     import observation_cli_capture as capture
@@ -18,6 +18,7 @@ try:
     import observation_extension as extension_cli
 except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
+    from . import observation_commit_repo as commit_repo
     from . import observation_correlate as correlate
     from . import observation_cli_remote as remote
     from . import observation_cli_capture as capture
@@ -58,6 +59,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--guard", default=None, help="triage: proposed guard (test/probe/rule)")
     p.add_argument("--resolution", default=None)
     p.add_argument("--commit", default=None)
+    p.add_argument("--repo", default=None, help="resolve: repository of the commit (default: the current folder's, else the store's)")
     p.add_argument("--note", default=None, help="confirm: optional confirmation note; request-capture: note shown to the user in the HUD")
     p.add_argument("--reason", default=None, help="dismiss: reason")
     remote.add_flags(p)
@@ -142,7 +144,7 @@ def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
     print(format_line(entry))
     for key in ("rect", "attrs", "recording_id", "window", "root_cause", "missed_by", "proposed_guard",
                 "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone",
-                "resolved_task", "base_commit", "confirmed_at", "confirmed_note", "created_source", "created_cid", "source_url"):
+                "resolved_task", "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "created_source", "created_cid", "source_url"):
         if entry.get(key):
             print(f"  {key}: {entry[key]}")
     for ev in entry.get("timeline", []):
@@ -232,27 +234,16 @@ def _triage(ws: Path, a: Any) -> int:
     return _transition(ws, a, ids, "triage", status, a.root_cause, meta)
 
 
-def _git_short_head(ws: Path) -> str:
-    try:
-        p = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=ws, capture_output=True, text=True, encoding="utf-8", timeout=5
-        )
-        return p.stdout.strip() if p.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
 def _resolve(ws: Path, a: Any) -> int:
     ids = _collect_ids(a)
     if not ids or not a.resolution:
         return _err("resolve", "--id and --resolution are required", 2)
-    base_commit = a.base_commit
-    if not base_commit and not a.commit:
-        sha = _git_short_head(ws)
-        base_commit = f"pending:{sha}" if sha else None
+    where, warnings = commit_repo.commit_meta(ws, a.repo, a.commit, a.base_commit)
+    for text in warnings:
+        print(f"[diagnose observations resolve] Warning: {text}", file=sys.stderr, flush=True)
     meta = {
         "resolution": a.resolution, "linked_commit": a.commit, "resolved_plan": a.plan,
-        "resolved_milestone": a.milestone, "resolved_task": a.task, "base_commit": base_commit,
+        "resolved_milestone": a.milestone, "resolved_task": a.task, **where,
     }
     return _transition(ws, a, ids, "resolve", "resolved", a.resolution, meta)
 

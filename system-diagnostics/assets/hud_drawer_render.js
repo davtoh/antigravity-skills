@@ -188,11 +188,12 @@ H.drawerUi = {
     return !!(it && (it.resolution || it.linked_commit || it.resolved_plan || it.linked_plan || it.resolved_milestone || it.base_commit || it.confirmed_at));
   },
   renderProvenance: function (it) {
-    var badges = [], plan = it && (it.resolved_plan || it.linked_plan);
+    var badges = [], plan = it && (it.resolved_plan || it.linked_plan), repo = String((it && it.commit_repo) || '');
+    var tip = repo ? ' title="Repository: ' + H.htmlEsc(repo) + '"' : '', tail = repo ? ' (' + H.htmlEsc(repo.replace(/\.git$/, '').replace(/^.*[\/:]/, '')) + ')' : '';
     if (plan) badges.push('<span class="fh-chip" data-da="prov-plan">plan: ' + H.htmlEsc(plan) + '</span>');
     if (it && it.resolved_milestone) badges.push('<span class="fh-chip" data-da="prov-milestone">milestone: ' + H.htmlEsc(it.resolved_milestone) + '</span>');
-    if (it && it.linked_commit) badges.push('<span class="fh-chip" data-da="prov-commit">commit: ' + H.htmlEsc(it.linked_commit) + '</span>');
-    else if (it && it.base_commit) badges.push('<span class="fh-chip" data-da="prov-base-commit">base: ' + H.htmlEsc(it.base_commit) + '</span>');
+    if (it && it.linked_commit) badges.push('<span class="fh-chip" data-da="prov-commit"' + tip + '>commit: ' + H.htmlEsc(it.linked_commit) + tail + '</span>');
+    else if (it && it.base_commit) badges.push('<span class="fh-chip" data-da="prov-base-commit"' + tip + '>base: ' + H.htmlEsc(it.base_commit) + tail + '</span>');
     return badges.length ? '<div class="fh-chips" data-da="provenance">' + badges.join('') + '</div>' : '';
   },
   renderFollowUps: function (it, open) {
