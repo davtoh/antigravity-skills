@@ -19,6 +19,7 @@ import observation_cli as C
 import observation_routes as R
 import observation_screenshots as SS
 import observation_store as S
+import observation_token
 
 PNG = SS.PNG_MAGIC + b"\x00" * 32
 JSON_H = {"Content-Type": "application/json"}
@@ -180,6 +181,73 @@ class TestScreenshotDelete(_ShotCase):
         S.save_catalog(self.ws, cat)
         self.assertEqual(self.delete(1)[0], 200)
         self.assertTrue(victim.exists())
+
+
+class TestScreenshotRead(_ShotCase):
+    """OBS-037: `GET /observations/{id}/screenshot/{n}` gives the HUD its previews back after a reload."""
+
+    def read(self, n, oid=None, headers=None, host="127.0.0.1", env=ENV):
+        st, hdrs, out = R.handle("GET", f"/observations/{oid or self.obs['id']}/screenshot/{n}", "", headers or {}, host, b"", self.ws, env)
+        return st, json.loads(out), hdrs
+
+    def repoint(self, path):
+        cat = S.load_catalog(self.ws)
+        cat["observations"][0]["screenshots"][0]["path"] = path
+        S.save_catalog(self.ws, cat)
+
+    def test_read_returns_the_stored_bytes_as_json(self):
+        self.post({"png": b64(PNG + b"\x80\xff\r\n")})
+        for oid in (None, self.obs["fingerprint"]):
+            st, res, hdrs = self.read(1, oid=oid)
+            self.assertEqual((st, res["id"], res["n"], res["type"]), (200, self.obs["id"], 1, "image/png"))
+            self.assertEqual(base64.b64decode(res["data"], validate=True), PNG + b"\x80\xff\r\n")
+            self.assertEqual((hdrs["Content-Type"], hdrs["Cache-Control"]), ("application/json", "no-store"))
+
+    def test_type_follows_the_stored_extension(self):
+        self.post({"png": b64(PNG)})
+        folder = self.ws / ".diagnostics" / "screenshots"
+        for ext, mime in (("jpg", "image/jpeg"), ("gif", "image/gif"), ("webp", "image/webp")):
+            (folder / f"shot.{ext}").write_bytes(b"img")
+            self.repoint(f".diagnostics/screenshots/shot.{ext}")
+            self.assertEqual(self.read(1)[1].get("type"), mime)
+
+    def test_placeholder_missing_file_and_unknown_targets_are_404(self):
+        self.post({"tier": 5, "capture_failed": "no image"})
+        _, gone, _ = self.post({"png": b64(PNG)})
+        (self.ws / gone["path"]).unlink()
+        for n, oid in ((1, None), (2, None), (9, None), ("x", None), ("\u00b2", None), (1, "OBS-099")):
+            st, res, _ = self.read(n, oid=oid)
+            self.assertEqual((st, res["error"]), (404, "not_found"), (n, oid))
+
+    def test_never_reads_outside_the_screenshot_folder(self):
+        self.post({"png": b64(PNG)})
+        (self.ws / "secret.png").write_bytes(PNG)
+        link = self.ws / ".diagnostics" / "screenshots" / "link.png"
+        paths = ["secret.png", ".diagnostics/screenshots/../../secret.png", str(self.ws / "secret.png"), ".diagnostics/screenshots"]
+        try:
+            link.symlink_to(self.ws / "secret.png")
+            paths.append(".diagnostics/screenshots/link.png")
+        except OSError:
+            pass  # Windows without the symlink privilege
+        for path in paths:
+            self.repoint(path)
+            st, res, _ = self.read(1)
+            self.assertEqual((st, "data" in res), (404, False), path)
+
+    def test_only_image_files_are_read(self):
+        self.post({"png": b64(PNG)})
+        (self.ws / ".diagnostics" / "screenshots" / "notes.txt").write_text("x")
+        self.repoint(".diagnostics/screenshots/notes.txt")
+        self.assertEqual(self.read(1)[0], 404)
+
+    def test_read_is_gated_loopback_only_and_needs_the_token(self):
+        self.post({"png": b64(PNG)})
+        self.assertEqual(self.read(1, env={})[0], 404)
+        self.assertEqual(self.read(1, host="10.0.0.5")[0], 403)
+        locked = {**ENV, "FRONTIER_OBS_REQUIRE_TOKEN": "1"}
+        self.assertEqual(self.read(1, env=locked)[0], 401)
+        token = observation_token.load_or_create(self.ws)
+        self.assertEqual(self.read(1, env=locked, headers={observation_token.HEADER: token})[0], 200)
 
 
 if __name__ == "__main__":

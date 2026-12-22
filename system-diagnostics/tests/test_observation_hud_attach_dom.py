@@ -30,7 +30,7 @@ PROBE = """(async () => { const H = window.__FRONTIER_HUD__, p = H.panelEl, post
   H.openInComposer({ id: 'OBS-001', kind: 'note', message: 'stored', elements: [{ selector: '#a' }, { selector: '#b' }], screenshots: [1, 2, 3, 4, 5].map(n => ({ n, tier: 1, path: 'p' })) });
   const adv = p.querySelector('[data-a=shot-advice]'), full = { advice: adv.hidden ? '' : adv.textContent, link: !!adv.querySelector('[data-a=shot-link]') };
   p.querySelector('[data-a=att-full]').click(); await wait();
-  full.warn = p.querySelector('[data-a=status]').textContent; full.posts = posts.filter(s => /screenshot/.test(s)).length;
+  full.warn = p.querySelector('[data-a=status]').textContent; full.posts = posts.filter(s => /^POST .*screenshot/.test(s)).length; /* the previews of an open card are GETs (OBS-037) */
   const saved = p.querySelector('[data-a=saved-shots]'), seven = [p.querySelectorAll('[data-a=chips] [data-a=remove-pick]').length, saved.querySelectorAll('[data-da=remove-shot]').length];
   saved.querySelector('[data-da=remove-shot]').click(); await wait();
   p.querySelector('[data-a=log]').click(); await wait();

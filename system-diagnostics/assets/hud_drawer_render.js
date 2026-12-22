@@ -133,7 +133,7 @@ H.drawerUi = {
     lost = fails.filter(function (f) { return /^(tainted|raster_failed) /.test(f); }).map(H.drawerUi.plainFailure);
     return 'Shot ' + s.n + ', tier ' + s.tier + ': ' + (tiers[s.tier] || 'unknown method') + (lost.length ? '. Missing in the picture: ' + lost.join('; ') : '') + '. File: ' + s.path;
   },
-  /* OBS-007: one chip per shot (tier badge, thumbnail when captured in this tab, x to delete when the card is open). */
+  /* OBS-007: one chip per shot (tier badge, thumbnail (hud_shot_thumbs.js), x to delete when the card is open). */
   renderShots: function (it, open) {
     var shots = Array.isArray(it && it.screenshots) ? it.screenshots : [], thumbs = (H.capThumbs && H.capThumbs[it.id]) || {}, i, s, n, help, gone, h = '';
     if (!shots.length) return '';
@@ -142,7 +142,7 @@ H.drawerUi = {
       s = shots[i]; n = H.htmlEsc(String(s.n)); help = H.htmlEsc(H.drawerUi.shotHelp(s)); gone = open && H.isShotRemoved && H.isShotRemoved(it.id, s.n); /* OBS-031: marked, deleted on Save */
       h += '<span class="fh-chip" data-da="shot-chip" data-n="' + n + '"' + (gone ? ' data-removed="true"' : '') + ' title="' + help + '">' +
         '<span class="fh-chip" data-da="shot-tier" tabindex="0" role="note" aria-label="' + help + '" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
-        (thumbs[s.n] ? '<img data-da="shot-thumb" alt="Shot ' + n + '" src="' + H.htmlEsc(thumbs[s.n]) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
+        (thumbs[s.n] ? H.thumbHtml(s.n, thumbs[s.n]) : '') +
         '<span class="fh-chip-label"' + (gone ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>Shot ' + n + (s.path ? '' : ' (no image)') + (gone ? ' (deleted on Save)' : '') + '</span>' +
         (open ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-da="' + (gone ? 'undo-shot' : 'remove-shot') + '" data-id="' + H.htmlEsc(it.id) + '" data-n="' + n + '" title="' + (gone ? 'Keep shot ' + n : 'Delete shot ' + n + ' when you Save') + '">' + (gone ? 'Undo' : 'x') + '</button>' : '') + '</span><span class="fh-shot-help" data-da="shot-help" aria-hidden="true">' + help + '</span>';
     }

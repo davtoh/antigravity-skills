@@ -185,7 +185,8 @@ H.capture = function (target, opts) {
     });
   });
 };
-/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep memory-only thumbnails.
+/* Drawer glue: capture the elements an observation points at (or the full page), upload each PNG, keep thumbnails in memory
+   (after a reload hud_shot_thumbs.js loads them from the store).
    H.capThumbs[id][n] = data URL of shot n (OBS-007: each upload adds a shot, so thumbnails are per shot, never replaced). */
 H.capThumbs = {};
 H.deleteShot = function (id, n) {

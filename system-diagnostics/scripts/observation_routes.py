@@ -40,6 +40,7 @@ ROUTES = (
     "PATCH /observations/{id_or_fingerprint}",
     "DELETE /observations/{id_or_fingerprint}",
     "POST /observations/{id_or_fingerprint}/screenshot",
+    "GET /observations/{id_or_fingerprint}/screenshot/{n}",
     "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
 ) + observation_requests.ROUTES + (
     "GET /hud.js",
@@ -197,16 +198,14 @@ def _dispatch_one(method: str, key: str, body: bytes, hdrs: dict[str, str], ws: 
 
 
 def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response | None:
-    """`POST .../screenshot` (upload) and `DELETE .../screenshot/{n}`; `None` when the request is some other route."""
+    """`POST .../screenshot` (upload), `GET` and `DELETE .../screenshot/{n}`; `None` when the request is some other route."""
     if not path.startswith("/observations/"):
         return None
     rest = path[len("/observations/"):]
     if method == "POST" and rest.endswith("/screenshot"):
         return _json(*observation_screenshots.upload(ws, rest[:-len("/screenshot")], body, hdrs))
-    if method == "DELETE":
-        gone = observation_screenshots.delete_route(ws, rest)
-        return _json(*gone) if gone is not None else None
-    return None
+    shot = observation_screenshots.shot_route(method, ws, rest)
+    return _json(*shot, {"Cache-Control": "no-store"}) if shot is not None else None  # a freed shot number can be used again
 
 
 def handle(

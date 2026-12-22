@@ -1,5 +1,6 @@
 """The built extension in a real headless browser: strict pages, activation, the store relay and its options page."""
 
+import base64
 import json
 import sys
 import unittest
@@ -75,6 +76,34 @@ class ExtensionHudTests(fixture.ExtensionCase):
         shot = self.hud(page, "return H.capture(document.getElementById('words'), {});")
         self.assertEqual((shot["tier"], shot["failures"]), (1, []))
         self.assertEqual(_lines(_rows(shot)), 1, "text wrapped: the web font was not used")
+
+    def reload(self, page, tab):
+        self.browser.js(page, "window.beforeReload = true")
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
+        wait_for(lambda: self.badge(tab)[0] == "on")
+
+    def test_previews_come_back_after_a_reload(self):
+        """OBS-037: in the drawer card and in the dialog, byte for byte, without losing what is being typed."""
+        page, tab = self.open_with_hud()
+        made = self.hud(page, "const r = await H.logObservation('note', 'preview me'); const it = {id: r.id};"
+                              " const up = await H.captureObservation(it, true); return [r.id, up.http, H.capThumbs[r.id][1]];")
+        obs_id, http, sent = made
+        self.assertEqual(http, 201)
+        self.reload(page, tab)
+        card = f"H.drawerEl.querySelector('[data-obs-id={obs_id}]')"
+        wait_thumb = ("const thumb = async root => { for (let i = 0; i < 100; i++) { const t = root().querySelectorAll('[data-da=shot-thumb]');"
+                      " if (t.length && t[0].naturalWidth) return [t.length, t[0].src]; await new Promise(r => setTimeout(r, 50)); } return 'no preview'; };")
+        shown = self.hud(page, f"{wait_thumb} const before = Object.keys(H.capThumbs).length; H.drawerEl.hidden = false; await H.refreshDrawer();"
+                               f" {card}.querySelector('[data-da=select]').click(); const msg = {card}.querySelector('[data-da=msg]'); msg.value = 'typing';"
+                               f" const got = await thumb(() => {card}); return [before, got, {card}.querySelector('[data-da=msg]') === msg && msg.value];")
+        self.assertEqual(shown, [0, [1, sent], "typing"])
+        stored = Path(self.ws / store.get_observation(self.ws, obs_id)["screenshots"][0]["path"]).read_bytes()
+        self.assertEqual(base64.b64decode(shown[1][1].split(",", 1)[1]), stored)
+        self.reload(page, tab)
+        dialog = self.hud(page, f"{wait_thumb} H.openInComposer(await H.getObservation('{obs_id}'));"
+                                " return thumb(() => H.panelEl.querySelector('[data-a=saved-shots]'));")
+        self.assertEqual(dialog, [1, sent])
 
     def test_reload_keeps_it_on_and_a_second_click_hides_it(self):
         page, tab = self.open_with_hud()

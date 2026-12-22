@@ -63,9 +63,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 3: Previews survive a reload, then live check (OBS-037)
 
-- [ ] **system-diagnostics/tests/test_observation_screenshots.py**, **test_observation_extension_e2e.py** and **test_observation_hud_shot_list.py**: the GET and preview rows; the bytes that reach the HUD through the extension equal the stored file.
-- [ ] **system-diagnostics/scripts/observation_screenshots.py**, **observation_routes.py** and **references/observation-connector-contract.md**: the additive GET route.
-- [ ] **system-diagnostics/assets/hud_shot_thumbs.js** (new) and **system-diagnostics/scripts/observation_assets.py**: load previews for an open card into `H.capThumbs`, once per shot, dropped when the shot is deleted.
-- [ ] **Live check on the host app (user present)**: restart the sidecar, rebuild and reload the extension, then check the over-the-limit status bar with Shot picked, fonts, Full page while Pick is on, and previews after a reload. Resolve what passed with `diagnose.py observations resolve`; anything not run stays UNVERIFIED.
+- [x] **system-diagnostics/tests/test_observation_screenshots.py**, **test_observation_extension_e2e.py** and **test_observation_hud_shot_list.py**: the GET and preview rows; the bytes that reach the HUD through the extension equal the stored file.
+- [x] **system-diagnostics/scripts/observation_screenshots.py**, **observation_routes.py** and **references/observation-connector-contract.md**: the additive GET route.
+- [x] **system-diagnostics/assets/hud_shot_thumbs.js** (new) and **system-diagnostics/scripts/observation_assets.py**: load previews for an open card into `H.capThumbs`, once per shot, dropped when the shot is deleted.
+- [x] **Live check on the host app (user present)**: restart the sidecar, rebuild and reload the extension, then check the over-the-limit status bar with Shot picked, fonts, Full page while Pick is on, and previews after a reload. Resolve what passed with `diagnose.py observations resolve`; anything not run stays UNVERIFIED.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`

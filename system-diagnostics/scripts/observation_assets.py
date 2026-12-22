@@ -29,6 +29,7 @@ HUD_FILES = (
     "hud_capture_steps.js",
     "hud_capture_pick.js",  # OBS-032: which picks Capture picked shoots (skips those that already have a shot)
     "hud_capture.js",
+    "hud_shot_thumbs.js",  # OBS-037: previews of stored shots after a reload; wraps drawerUi.renderShots and H.deleteShot
     "hud_attach.js",
     "hud_links.js",
     "hud_parking.js",
