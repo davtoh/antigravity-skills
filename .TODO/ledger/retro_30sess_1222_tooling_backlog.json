@@ -23,6 +23,31 @@
       "went_wrong": [
         "running audit beside verify made verify exit 1 although every test passed | Better: run diagnose.py audit or scan before or after verify, never beside it"
       ]
+    },
+    "retro_30sess_1222_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 64,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Per-file parallel parts passed all 217 files on the first try; ci --fast now takes 183 s with real totals"
+      ],
+      "went_wrong": [
+        "First code edits to tracked files were made with a script although the user's rule is Edit/Write only | Better: Use the edit tools for tracked files from the first change"
+      ]
     }
   },
   "schema": 2,

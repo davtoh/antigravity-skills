@@ -11,7 +11,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from plan_milestone_verify import launcher
+from plan_milestone_verify import last_result, launcher
+from plan_test_reach import print_uncovered
 
 _SCRIPTS = Path("system-diagnostics") / "scripts"
 _TIMEOUT = 300
@@ -72,7 +73,7 @@ def _print_push_status(root: Path) -> None:
         print(f"[plan_engine] {line}")
 
 
-def print_tier_notes(root: Path, checks: str, last_milestone: bool) -> None:
+def print_tier_notes(root: Path, checks: str, last_milestone: bool, changed: list[str], slug: str, index: int) -> None:
     """Next to the advance summary: what is still open before the commit, and before the plan is signed off."""
     if not checks:
         return
@@ -80,6 +81,7 @@ def print_tier_notes(root: Path, checks: str, last_milestone: bool) -> None:
         print("[plan_engine] CHECKS FAILED: GitHub runs the same checks. Fix the findings printed above before committing.")
     elif checks == "unverified":
         print("[plan_engine] CHECKS UNVERIFIED: they did not finish (reason above). Run `diagnose.py ci --root . --checks`.")
+    print_uncovered(root, changed, last_result(root, slug, index))
     _print_push_status(root)
     if not last_milestone or not (root / _SCRIPTS / "mini_ci_record.py").is_file():
         return
@@ -88,5 +90,5 @@ def print_tier_notes(root: Path, checks: str, last_milestone: bool) -> None:
     if state == "passed":
         print("[plan_engine] Full run: `ci --fast` passed on this code.")
         return
-    print(f"[plan_engine] FULL RUN NEEDED (last milestone): {_FULL_RUN_PROBLEMS.get(state, _FULL_RUN_PROBLEMS['unknown'])}. Run before sign-off (about 3.5 min):\n"
+    print(f"[plan_engine] FULL RUN NEEDED (last milestone): {_FULL_RUN_PROBLEMS.get(state, _FULL_RUN_PROBLEMS['unknown'])}. Run before sign-off (about 3 min):\n"
           f"  {launcher(root)} {(_SCRIPTS / 'diagnose.py').as_posix()} ci --root . --fast")

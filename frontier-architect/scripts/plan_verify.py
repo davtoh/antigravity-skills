@@ -11,6 +11,7 @@ import shlex
 import subprocess
 import sys
 import threading
+import time
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -18,6 +19,8 @@ if str(_SCRIPTS_DIR) not in sys.path:
 
 from plan_milestone_verify import record_result, resolve_command
 from plan_parser import parse_plan_markdown, slugify
+from plan_verify_limits import last_duration, record_duration, resolve_limit
+from plan_test_counts import _parse_test_counts
 from plan_state import _calc_active_milestone, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 
 
@@ -124,25 +127,6 @@ def _normalize_verify_cmd(cmd: str, root: Path) -> str:
     return f"{quote}{first_token}{quote}{rest}"
 
 
-def _parse_test_counts(output: str) -> tuple[int, int]:
-    """Extract passed and failed test counts from unittest or pytest output."""
-    passed, failed = 0, 0
-    ok_match = re.search(r"Ran (\d+) tests?.*?\n\nOK", output)
-    if ok_match:
-        passed = int(ok_match.group(1))
-    fail_match = re.search(r"FAILED \((?:failures=(\d+))?(?:, )?(?:errors=(\d+))?\)", output)
-    if fail_match:
-        failed = sum(int(x) for x in fail_match.groups() if x)
-    if passed == 0 and failed == 0:
-        pt_pass = re.search(r"(\d+)\s+passed", output)
-        pt_fail = re.search(r"(\d+)\s+failed", output)
-        pt_err = re.search(r"(\d+)\s+errors?", output)
-        if pt_pass or pt_fail or pt_err:
-            passed = int(pt_pass.group(1)) if pt_pass else 0
-            failed = (int(pt_fail.group(1)) if pt_fail else 0) + (int(pt_err.group(1)) if pt_err else 0)
-    return passed, failed
-
-
 def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
     """Terminate a timed-out verifier process and its children cross-platform."""
     if os.name == "nt":
@@ -155,7 +139,7 @@ def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
 
 
 def _stream_verifier_process(
-    exec_cmd: str, root: Path, run_env: dict[str, str], timeout: float | None
+    exec_cmd: str, root: Path, run_env: dict[str, str], timeout: float | None, source: str = "--timeout"
 ) -> tuple[int, str]:
     """Stream verifier stdout/stderr live while capturing output and enforcing timeout."""
     chunks: list[str] = []
@@ -186,8 +170,8 @@ def _stream_verifier_process(
         _terminate_process_tree(proc)
         reader.join(timeout=2.0)
         msg = (
-            f"\n[TIMEOUT] Verifier exceeded {timeout}s — if partial output shows active test progress, "
-            "re-run with --timeout 600 (or --timeout 0); otherwise check for un-signaled events or blocking I/O.\n"
+            f"\n[TIMEOUT] Verifier exceeded {timeout:g} s (limit from {source}). If partial output shows active test progress, "
+            "re-run with a higher --timeout (0 disables); otherwise check for un-signaled events or blocking I/O.\n"
         )
         sys.stdout.write(msg)
         sys.stdout.flush()
@@ -261,42 +245,6 @@ def _mark_orphaned_runs_timeout(root: Path, before: set[Path]) -> None:
             sp.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
 
 
-DEFAULT_VERIFY_TIMEOUT = 180.0
-DEFAULT_FAST_CI_TIMEOUT = 900.0
-
-
-def _env_timeout(name: str, fallback: float) -> float | None:
-    """Read a timeout override from env; <= 0 disables timeout, invalid/empty uses fallback."""
-    raw = os.environ.get(name, "").strip()
-    if not raw:
-        return fallback
-    try:
-        val = float(raw)
-    except ValueError:
-        return fallback
-    return None if val <= 0 else val
-
-
-def _is_fast_ci_cmd(exec_cmd: str) -> bool:
-    return bool(re.search(r"\bdiagnose\.py\b[^\n]*\bci\b[^\n]*--fast\b", exec_cmd) and "--checks" not in exec_cmd)
-
-
-def _resolve_timeout(args: argparse.Namespace, exec_cmd: str) -> float | None:
-    """Resolve effective timeout from CLI, env vars, and ``ci --fast`` default bump."""
-    raw = getattr(args, "timeout", None)
-    if raw is None:
-        if os.environ.get("PLAN_VERIFY_TIMEOUT", "").strip():
-            return _env_timeout("PLAN_VERIFY_TIMEOUT", DEFAULT_VERIFY_TIMEOUT)
-        if _is_fast_ci_cmd(exec_cmd):
-            return _env_timeout("PLAN_VERIFY_FAST_TIMEOUT", DEFAULT_FAST_CI_TIMEOUT)
-        return DEFAULT_VERIFY_TIMEOUT
-    if raw <= 0:
-        return None
-    if raw == DEFAULT_VERIFY_TIMEOUT and _is_fast_ci_cmd(exec_cmd):
-        return _env_timeout("PLAN_VERIFY_FAST_TIMEOUT", DEFAULT_FAST_CI_TIMEOUT)
-    return raw
-
-
 def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     """Run the active milestone's verifier and record the result for that milestone."""
     cmd, slug, index = _verify_target(root, args)
@@ -309,17 +257,32 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     run_env = dict(os.environ)
     run_env.setdefault("PYTHONUNBUFFERED", "1")
     run_env.update(extra_env)
-    timeout = _resolve_timeout(args, exec_cmd)
+    timeout, source = resolve_limit(getattr(args, "timeout", None), exec_cmd, last_duration(root, cmd))
     print(f"[plan_engine] Running verifier: {exec_cmd}", flush=True)
+    print(f"[plan_engine] Time limit: {f'{timeout:g} s' if timeout else 'none'} (from {source})", flush=True)
     before = _run_dirs(root)
-    rc, output = _stream_verifier_process(exec_cmd, root, run_env, timeout)
+    started = time.monotonic()
+    rc, output = _stream_verifier_process(exec_cmd, root, run_env, timeout, source)
+    seconds = time.monotonic() - started
     if rc == 124:
         _mark_orphaned_runs_timeout(root, before)
     run = _consume_run_state(root, before)
-    logs = [o for o in run.get("outputs", []) if o]  # quiet runs only echo a summary; logs hold the result
     if rc == 0 and run.get("status") in _BAD_RUN_STATUSES:
         rc = run.get("exit_code") or 1
-    passed, failed = _sum_test_counts(logs or [output])
+    if rc == 0:
+        record_duration(root, cmd, seconds)
+    _record_baseline(root, cmd, rc, run, output)
+    if slug:
+        record_result(root, slug, index, cmd, rc)
+    return rc
+
+
+def _record_baseline(root: Path, cmd: str, rc: int, run: dict, output: str) -> None:
+    """Store the exit code and the test totals in the workspace state."""
+    logs = [o for o in run.get("outputs", []) if o]  # quiet runs only echo a summary; logs hold the result
+    passed, failed = _sum_test_counts(logs)
+    if not passed and not failed:  # a run log lacks what child processes print; the streamed output has it
+        passed, failed = _parse_test_counts(output)
     fdir = get_frontier_dir(root)
     with ledger_lock(fdir / "state.json"):
         ws = load_json(fdir / "state.json", {})
@@ -330,6 +293,3 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         if run:
             ws["verification_baseline"].update(run_id=run.get("id"), run_status=run.get("status"), run_stage=run.get("stage"))
         save_json(fdir / "state.json", ws)
-    if slug:
-        record_result(root, slug, index, cmd, rc)
-    return rc

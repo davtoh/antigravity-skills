@@ -74,28 +74,6 @@ class ConsumeRunStateTests(unittest.TestCase):
         st = json.loads((root / ".diagnostics" / "runs" / "20260101-000002-cccccc" / "state.json").read_text(encoding="utf-8"))
         self.assertEqual((st["status"], st["stage"], st["exit_code"]), ("timeout", "timeout", 124))
 
-    def test_default_timeout_bumps_for_full_ci_fast(self):
-        import argparse
-        ns = argparse.Namespace(timeout=180.0)
-        self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --fast"), 900.0)
-        self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --checks"), 180.0)
-        self.assertEqual(plan_verify._resolve_timeout(argparse.Namespace(timeout=45.0), "py diagnose.py ci --root . --fast"), 45.0)
-        self.assertEqual(plan_verify._resolve_timeout(argparse.Namespace(timeout=0), "py diagnose.py ci --root . --fast"), None)
-
-    def test_timeout_env_overrides_when_cli_omitted(self):
-        import argparse
-        import os
-        from unittest.mock import patch
-        ns = argparse.Namespace(timeout=None)
-        with patch.dict(os.environ, {"PLAN_VERIFY_TIMEOUT": "420"}, clear=False):
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py -m unittest"), 420.0)
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --fast"), 420.0)
-        with patch.dict(os.environ, {"PLAN_VERIFY_TIMEOUT": "0"}, clear=False):
-            self.assertIsNone(plan_verify._resolve_timeout(ns, "py -m unittest"))
-        with patch.dict(os.environ, {"PLAN_VERIFY_TIMEOUT": "", "PLAN_VERIFY_FAST_TIMEOUT": "1200"}, clear=False):
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py -m unittest"), 180.0)
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --fast"), 1200.0)
-
 
 if __name__ == "__main__":
     unittest.main()

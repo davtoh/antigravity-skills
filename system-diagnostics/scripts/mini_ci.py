@@ -18,6 +18,7 @@ from typing import Any, Iterable
 
 import mini_ci_checks
 import mini_ci_flake
+import mini_ci_parallel
 import mini_ci_record
 from mini_ci_detect import (
     DEFAULT_EXCLUDES, PY_TOKEN, _arch_block_step, build_ci_steps, detect_layout,
@@ -80,6 +81,13 @@ def refresh_arch_block(root: Path, py_bin: str, env: dict[str, str], dry_run: bo
         print("  [arch-block] ARCHITECTURE.md block was stale; refreshed it (commit the change)")
 
 
+def resolve_jobs(root: Path, args: argparse.Namespace) -> int:
+    """Test files to run at a time. Other repos and `--tests` stay serial unless `--jobs` asks: their tests may share a port or a database."""
+    if getattr(args, "jobs", None):
+        return max(1, args.jobs)
+    return mini_ci_parallel.default_jobs() if detect_layout(root) == "skills_monorepo" and not args.tests else 1
+
+
 def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace) -> int:
     py_bin = _resolve_host_python(work_root)
     env = build_fast_env(config=config, simulate_ci_chrome=getattr(args, "simulate_ci_chrome", False))
@@ -92,7 +100,8 @@ def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace)
     try:
         checks, suites = mini_ci_checks.build_fast_plan(work_root, py_bin, config, args)
         state = mini_ci_record.start_full_run(work_root, args)
-        code = mini_ci_checks.run_steps(checks, suites, work_root, env, args.dry_run)
+        retry = not stress and getattr(args, "repeat", 1) <= 1  # those two flags look for flaky tests, so a retry would hide them
+        code = mini_ci_checks.run_steps(checks, suites, work_root, env, args.dry_run, resolve_jobs(work_root, args), retry)
         mini_ci_record.record(work_root, state, code)
         return code
     finally:
@@ -190,6 +199,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--wsl-distro", dest="wsl_distro", default=None, help="Specific WSL distro name")
     p.add_argument("--docker-image", dest="docker_image", default=None, help=f"Docker image (default: {DEFAULT_DOCKER_IMAGE})")
     p.add_argument("--tests", nargs="+", default=None, help="Targeted test files/dirs to run")
+    p.add_argument("--jobs", type=int, default=None, help="Test files to run at a time; 1 runs whole suites one by one (default: half the CPU cores in a skills repo, else 1)")
     p.add_argument("--skip-lint", dest="skip_lint", action="store_true", help="Skip ruff lint step")
     p.add_argument("--clean-snapshot", dest="clean_snapshot", action="store_true", help="Run against a temp copy")
     p.add_argument("--simulate-ci-chrome", dest="simulate_ci_chrome", action="store_true", help="Set headless CI Chrome env vars")

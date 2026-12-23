@@ -77,12 +77,14 @@ class TokenBaselineTests(unittest.TestCase):
     def test_skill_md_and_description_do_not_grow(self):
         for key in ("skill_md_bytes", "description_chars"):
             for s in SKILLS:
-                self._check(f"{key}:{s}", self.base[key][s], self.now[key][s])
+                with self.subTest(f"{key}:{s}"):
+                    self._check(f"{key}:{s}", self.base[key][s], self.now[key][s])
 
     def test_load_sets_do_not_grow(self):
         for name, spec in self.base["load_sets"].items():
-            self.assertEqual(spec["files"], self.now["load_sets"][name]["files"])
-            self._check(f"load_set:{name}", spec["bytes"], self.now["load_sets"][name]["bytes"])
+            with self.subTest(name):  # one run names every oversized set
+                self.assertEqual(spec["files"], self.now["load_sets"][name]["files"])
+                self._check(f"load_set:{name}", spec["bytes"], self.now["load_sets"][name]["bytes"])
 
 
 class TriggerEvalIntegrityTests(unittest.TestCase):

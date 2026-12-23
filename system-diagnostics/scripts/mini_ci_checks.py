@@ -2,7 +2,7 @@
 """The Checks tier of `diagnose.py ci`: every CI step that is not a test suite, in about 10 seconds.
 
 `ci --checks` runs only this tier. `ci --fast` runs it first, then the suites. `build_fast_plan` adds
-`leak-scan --all-files`, the local plan ledger/checkbox drift check (`plan-doctor --check ledger`) and the
+the contract tests of changed skill docs, `leak-scan --all-files`, the local plan ledger/checkbox drift check (`plan-doctor --check ledger`) and the
 `regress-audit --no-tests` step that GitHub runs on pull requests, reading
 uncommitted files too.
 """
@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Mapping
 
+import mini_ci_parallel
 import regress_refs
 from mini_ci_detect import build_ci_steps
 
@@ -22,6 +23,10 @@ _SUITE_COMMANDS = frozenset({"pytest", "npm", "yarn", "pnpm", "go", "cargo", "fl
 _DIAGNOSE = "system-diagnostics/scripts/diagnose.py"
 _PLAN_ENGINE = "frontier-architect/scripts/plan_engine.py"
 REGRESS_CHILD_ENV = "DIAGNOSE_REGRESS_CHILD"
+_PARALLEL = "system-diagnostics/scripts/mini_ci_parallel.py"
+# Fast tests that read a file as data: a changed doc breaks them, and no code test would say so.
+_DOC_TESTS = ("test_skill_evals.py", "test_*_skill_evals.py", "test_eval_cases.py", "test_token_baseline.py")
+_WORKFLOW_TESTS = ("test_mini_ci_checks.py",)
 
 
 def is_suite_step(step: list[str]) -> bool:
@@ -64,6 +69,27 @@ def leak_step(root: Path, python_bin: str) -> list[list[str]]:
     return steps
 
 
+def changed_files(root: Path, base: str | None = None) -> list[str]:
+    """Files that differ from the base (committed on this branch or not) plus untracked ones; without a base, only uncommitted ones."""
+    ref = regress_refs.resolve_refs(root, None, base).get("base_sha") or "HEAD"
+    names = regress_refs.git(root, "diff", "--name-only", "-z", ref)[1]
+    return sorted(set((names + regress_refs.git(root, "ls-files", "--others", "--exclude-standard", "-z")[1]).split("\0")) - {""})
+
+
+def contract_step(root: Path, python_bin: str, base: str | None = None) -> list[list[str]]:
+    """The fast contract tests whose inputs changed: skill evals and token sizes for skill docs, workflow parity for workflows."""
+    if not (root / _PARALLEL).is_file():
+        return []
+    patterns: tuple[str, ...] = ()
+    changed = [Path(name).parts for name in changed_files(root, base)]
+    if any(p[-1] == "SKILL.md" or (len(p) > 2 and p[1] in ("references", "evals")) for p in changed):
+        patterns += _DOC_TESTS
+    if any(p[:2] == (".github", "workflows") for p in changed):
+        patterns += _WORKFLOW_TESTS
+    files = sorted({f.relative_to(root).as_posix() for pattern in patterns for f in root.glob(f"*/tests/{pattern}")})
+    return [[python_bin, _PARALLEL, "--root", ".", *files]] if files else []
+
+
 def plan_drift_step(root: Path, python_bin: str) -> list[list[str]]:
     """`plan-doctor --check ledger`: a ledger that disagrees with its plan's checkboxes; prose headers never fail. The ledgers live only on the
     local machine (`.frontier/plans/`, git-ignored), so on GitHub this step is skipped."""
@@ -80,7 +106,8 @@ def build_fast_plan(root: Path, python_bin: str, config: Mapping[str, Any], args
     checks = [s for s in steps if not is_suite_step(s)]
     suites = [] if getattr(args, "checks", False) else [s for s in steps if is_suite_step(s)]
     if not config.get("steps"):
-        checks += leak_step(root, python_bin) + plan_drift_step(root, python_bin) + regress_step(root, python_bin, getattr(args, "base", None))
+        base = getattr(args, "base", None)
+        checks += contract_step(root, python_bin, base) + leak_step(root, python_bin) + plan_drift_step(root, python_bin) + regress_step(root, python_bin, base)
     return checks, suites
 
 
@@ -93,19 +120,28 @@ def usage_error(args: Any) -> str | None:
     return None
 
 
-def run_steps(checks: list[list[str]], suites: list[list[str]], cwd: Path, env: dict[str, str], dry_run: bool) -> int:
-    """Run every check, so one run lists all cheap failures; start the suites only when all checks passed."""
+def run_steps(checks: list[list[str]], suites: list[list[str]], cwd: Path, env: dict[str, str], dry_run: bool,
+              jobs: int = 1, retry: bool = True) -> int:
+    """Run every check, so one run lists all cheap failures; start the suites only when all checks passed.
+
+    With ``jobs`` over 1 the unittest suites run together, one process per file; other suites run one by one.
+    """
     total, failed = len(checks) + len(suites), 0
-    for idx, step in enumerate([*checks, *suites], 1):
-        if failed and idx > len(checks):
-            break
-        print(f"  [{idx}/{total}] {' '.join(step)}", flush=True)
-        if dry_run:
-            continue
-        code = subprocess.run(step, cwd=str(cwd), env=env).returncode
-        if code != 0 and idx > len(checks):
+    for idx, step in enumerate(checks, 1):
+        failed = _run_step(step, f"{idx}/{total}", cwd, env, dry_run) or failed
+    if failed:
+        if suites:
+            print("  [checks] failed, so the test suites were not started", flush=True)
+        return failed
+    parts, rest = mini_ci_parallel.split_suites(suites, cwd) if jobs > 1 and not dry_run else ([], suites)
+    if parts and (code := mini_ci_parallel.run_parts(parts, cwd, env, jobs, retry)):
+        return code
+    for idx, step in enumerate(rest, total - len(rest) + 1):
+        if code := _run_step(step, f"{idx}/{total}", cwd, env, dry_run):
             return code
-        failed = failed or code
-    if failed and suites:
-        print("  [checks] failed, so the test suites were not started", flush=True)
-    return failed
+    return 0
+
+
+def _run_step(step: list[str], label: str, cwd: Path, env: dict[str, str], dry_run: bool) -> int:
+    print(f"  [{label}] {' '.join(step)}", flush=True)
+    return 0 if dry_run else subprocess.run(step, cwd=str(cwd), env=env).returncode

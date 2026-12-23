@@ -264,7 +264,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     parent_synced = _auto_sync_parent(root, ps, sha, now_iso, getattr(args, "no_sync_parent", False))
     if ps["status"] == "completed":
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
+    print_tier_notes(root, checks, ps["status"] == "completed", code_changes, ps["slug"], target_idx)
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=True)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
@@ -304,7 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver = sub.add_parser("verify", parents=[plan_parent], help="Run plan verification baseline")
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
     p_ver.add_argument("--milestone", type=int, default=None, help="Milestone to verify (default: the active one)")
-    p_ver.add_argument("--timeout", type=float, default=None, help="Max seconds before aborting hung verifier (default: 180 or PLAN_VERIFY_TIMEOUT; 0 disables)")
+    p_ver.add_argument("--timeout", type=float, default=None, help="Max seconds before aborting hung verifier (default: PLAN_VERIFY_TIMEOUT, else 3 times the last passing run, at least 600; 0 disables)")
     register_digest_parser(sub, plan_parent)
     for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser, register_compile_pending_parser):
         register(sub, root_parent)

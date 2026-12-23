@@ -68,9 +68,9 @@ Run each tier at its moment; do not run the full suites on every milestone or co
 
 | Tier | Runs | When | Time |
 | :-- | :-- | :-- | :-- |
-| Checks | `ci --checks`: validator, record checks, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 10 s |
+| Checks | `ci --checks`: validator, record checks, contract tests of changed skill docs and workflows, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 10 s |
 | Milestone tests | the milestone's own `Verifier:` command | every milestone, through `plan_engine.py verify` | depends on the milestone |
-| Full | `ci --fast`: Checks, then all four test suites | last milestone of a plan, before opening a PR, or on request | about 3.5 min |
+| Full | `ci --fast`: Checks, then all four test suites in parallel parts | last milestone of a plan, before opening a PR, or on request | about 3 min |
 | GitHub | Validator and all suites on Linux and Windows; `regress-audit` on pull requests only | every push to `main` or `feature/**`, and every pull request | outside the session |
 
 `advance` prints the Checks findings without blocking; fix them before committing. `commit-hint` lists the `regress-audit` findings only (it refuses on a leak, and does not run the validator or record checks) and marks each one open until it is fixed or its `RA-` id is in a live `.TODO/*.md`. Both also print how many commits GitHub has not checked, and suggest a push at 5 (they never push). On the last milestone `advance` asks for a Full run unless one passed on the current code (record: `.diagnostics/ci_full.json`).

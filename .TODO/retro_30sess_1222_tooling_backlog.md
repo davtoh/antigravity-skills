@@ -22,13 +22,13 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/scripts/plan_verify.py**: replace the fixed 180 s default. Use 3 times the last passing duration of the same command, never under 600 s; `--timeout` and `PLAN_VERIFY_TIMEOUT` still win. The timeout message names the limit and where it came from.
-- [ ] **system-diagnostics/scripts/** (new module, used by `mini_ci.py`): run the test files of a suite in parallel parts, at most half the CPU cores and never more than 4 parts with Chrome tests. Run a failed file again alone; if it then passes, report it as FLAKY by name. Print one total and keep every log of a failed part.
-- [ ] **frontier-architect/scripts/plan_verify.py**: record the real passed and failed totals of `ci --fast` in the baseline (today it says "0 passed").
-- [ ] **system-diagnostics/scripts/mini_ci_checks.py**: when a `SKILL.md`, `references/`, `evals/` or workflow file changed, Checks also run the fast contract tests (skill evals, workflow parity, token baseline). Keep Checks near its current time.
-- [ ] **system-diagnostics/tests/test_token_baseline.py**: report every oversized load set in one run, not only the first.
-- [ ] **frontier-architect/scripts/plan_checks.py**: `advance` lists test files in any skill that name a changed module and were not covered by the milestone's verifier. It is a note, not a block.
-- [ ] **system-diagnostics/tests/** and **frontier-architect/tests/**: a flaky file is named, a real failure still fails, the limit follows the last duration, and a module imported by another skill's fixture is listed.
+- [x] **frontier-architect/scripts/plan_verify.py**: replace the fixed 180 s default. Use 3 times the last passing duration of the same command, never under 600 s; `--timeout` and `PLAN_VERIFY_TIMEOUT` still win. The timeout message names the limit and where it came from.
+- [x] **system-diagnostics/scripts/** (new module, used by `mini_ci.py`): run the test files of a suite in parallel parts, at most half the CPU cores and never more than 4 parts with Chrome tests. Run a failed file again alone; if it then passes, report it as FLAKY by name. Print one total and keep every log of a failed part.
+- [x] **frontier-architect/scripts/plan_verify.py**: record the real passed and failed totals of `ci --fast` in the baseline (today it says "0 passed").
+- [x] **system-diagnostics/scripts/mini_ci_checks.py**: when a `SKILL.md`, `references/`, `evals/` or workflow file changed, Checks also run the fast contract tests (skill evals, workflow parity, token baseline). Keep Checks near its current time.
+- [x] **system-diagnostics/tests/test_token_baseline.py**: report every oversized load set in one run, not only the first.
+- [x] **frontier-architect/scripts/plan_checks.py**: `advance` lists test files in any skill that name a changed module and were not covered by the milestone's verifier. It is a note, not a block.
+- [x] **system-diagnostics/tests/** and **frontier-architect/tests/**: a flaky file is named, a real failure still fails, the limit follows the last duration, and a module imported by another skill's fixture is listed.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 
