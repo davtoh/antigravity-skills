@@ -67,8 +67,10 @@ def missing_locally(runs: list[str], checks: list[list[str]], suites: list[list[
     for body in runs:
         if re.match(r"python -m pip install [^\n;&|]*$", body) or body == "python system-diagnostics/scripts/mini_ci_record.py --chrome":
             continue
-        if "\n" in body:
-            covered = "unittest" in body and "discover" in body and bool(suites)
+        if re.fullmatch(r"python system-diagnostics/scripts/mini_ci_parallel\.py --root \. --all( --jobs \d+)?", body):
+            covered = bool(suites)
+        elif "\n" in body:
+            covered = False  # a script written in the workflow cannot be compared with a local step
         else:
             # Refs differ between GitHub and a local run, so compare the script, subcommand and flags.
             wanted = [t for t in re.sub(r'"[^"]*"', "", body).split()[1:] if t != "HEAD"]
@@ -96,6 +98,20 @@ class TestTiers(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("[2/3]", out)
         self.assertNotIn("[3/3]", out)
+        self.assertIn("not started", out)
+
+    def test_checks_side_by_side_all_run_and_print_whole_in_order(self) -> None:
+        slow = [sys.executable, "-c", "import time; print('one', flush=True); time.sleep(0.3); print('two')"]
+        quick = [sys.executable, "-c", "print('three'); raise SystemExit(3)"]
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tiers.run_steps([slow, quick, OK], [OK], Path(tempfile.gettempdir()), None, False, jobs=3)
+        out = buf.getvalue()
+        self.assertEqual(code, 3)
+        self.assertEqual([line for line in out.splitlines() if line in ("one", "two", "three")], ["one", "two", "three"])
+        self.assertLess(out.index("[1/4]"), out.index("one\n"))
+        self.assertLess(out.index("two\n"), out.index("[2/4]"))
+        self.assertIn("[3/4]", out)
         self.assertIn("not started", out)
 
     def test_first_failing_suite_stops_the_run(self) -> None:

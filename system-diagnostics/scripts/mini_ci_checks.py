@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Checks tier of `diagnose.py ci`: every CI step that is not a test suite, in about 10 seconds.
+"""The Checks tier of `diagnose.py ci`: every CI step that is not a test suite, in under 10 seconds.
 
 `ci --checks` runs only this tier. `ci --fast` runs it first, then the suites. `build_fast_plan` adds
 the contract tests of changed skill docs, `leak-scan --all-files`, the line-ending check, the local plan ledger/checkbox drift check (`plan-doctor --check ledger`) and the
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -128,25 +129,44 @@ def usage_error(args: Any) -> str | None:
 
 
 def run_steps(checks: list[list[str]], suites: list[list[str]], cwd: Path, env: dict[str, str], dry_run: bool,
-              jobs: int = 1, retry: bool = True) -> int:
+              jobs: int = 1, retry: bool = True, report: dict[str, Any] | None = None) -> int:
     """Run every check, so one run lists all cheap failures; start the suites only when all checks passed.
 
-    With ``jobs`` over 1 the unittest suites run together, one process per file; other suites run one by one.
+    With ``jobs`` over 1 the checks run side by side, and the unittest suites run together, one process per file; other
+    suites run one by one. ``report``: see ``mini_ci_parallel.run_parts``.
     """
-    total, failed = len(checks) + len(suites), 0
-    for idx, step in enumerate(checks, 1):
-        failed = _run_step(step, f"{idx}/{total}", cwd, env, dry_run) or failed
+    total = len(checks) + len(suites)
+    if jobs > 1 and not dry_run:
+        failed = _run_side_by_side(checks, total, cwd, env, jobs)
+    else:
+        failed = 0
+        for idx, step in enumerate(checks, 1):
+            failed = _run_step(step, f"{idx}/{total}", cwd, env, dry_run) or failed
     if failed:
         if suites:
             print("  [checks] failed, so the test suites were not started", flush=True)
         return failed
     parts, rest = mini_ci_parallel.split_suites(suites, cwd) if jobs > 1 and not dry_run else ([], suites)
-    if parts and (code := mini_ci_parallel.run_parts(parts, cwd, env, jobs, retry)):
+    if parts and (code := mini_ci_parallel.run_parts(parts, cwd, env, jobs, retry, report)):
         return code
     for idx, step in enumerate(rest, total - len(rest) + 1):
         if code := _run_step(step, f"{idx}/{total}", cwd, env, dry_run):
             return code
     return 0
+
+
+def _run_side_by_side(checks: list[list[str]], total: int, cwd: Path, env: dict[str, str], jobs: int) -> int:
+    """The checks only read the repo, so they can overlap. Each one's output is printed whole and in the usual order; returns the last failure."""
+    def run(step: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(step, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, encoding="utf-8", errors="replace", check=False)
+
+    failed = 0
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for idx, (step, res) in enumerate(zip(checks, pool.map(run, checks)), 1):
+            print(f"  [{idx}/{total}] {' '.join(step)}\n{res.stdout}", end="", flush=True)
+            failed = res.returncode or failed
+    return failed
 
 
 def _run_step(step: list[str], label: str, cwd: Path, env: dict[str, str], dry_run: bool) -> int:

@@ -5,7 +5,7 @@ A file that fails is run again alone after the others. If it then passes it is r
 again, the run fails. Logs of failed files are kept in `.diagnostics/ci_parts/<run>/`. The last line,
 `[mini-ci] TOTAL: ...`, is what `plan_engine verify` records.
 
-As a script it runs the files it is given: `mini_ci_parallel.py --root . <test file>...`.
+As a script it runs the files it is given, `mini_ci_parallel.py --root . <test file>...`, or every suite with `--all` (GitHub).
 """
 
 from __future__ import annotations
@@ -22,6 +22,10 @@ import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
+import mini_ci_times
+from mini_ci_detect import discover_skill_test_dirs
 
 MAX_CHROME_PARTS = 4
 LOG_DIR = Path(".diagnostics") / "ci_parts"
@@ -121,10 +125,14 @@ def run_part(part: Part, root: Path, env: dict[str, str] | None, logs: Path, suf
 
 
 class _Queue:
-    """Hands out parts, Chrome ones first and never more than `MAX_CHROME_PARTS` at a time."""
+    """Hands out the slowest parts of the last run first, never more than `MAX_CHROME_PARTS` Chrome ones at a time.
 
-    def __init__(self, parts: list[Part]) -> None:
-        self._waiting = sorted(parts, key=lambda p: (not p.chrome, -p.size))
+    Parts without a time go before those, Chrome ones first and then by file size.
+    """
+
+    def __init__(self, parts: list[Part], times: dict[str, float] | None = None) -> None:
+        known = times or {}
+        self._waiting = sorted(parts, key=lambda p: (p.name in known, -known.get(p.name, 0.0), not p.chrome, -p.size))
         self._chrome = 0
         self.running: dict[str, float] = {}
         self._lock = threading.Lock()
@@ -153,7 +161,7 @@ class _Queue:
 
 def _run_all(parts: list[Part], root: Path, env: dict[str, str] | None, jobs: int, logs: Path) -> list[Outcome]:
     """First pass over every part, with a progress line now and then so that a hang shows its file."""
-    queue, outcomes, last = _Queue(parts), [], time.monotonic()
+    queue, outcomes, last = _Queue(parts, mini_ci_times.load(root)), [], time.monotonic()
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         active: dict[Future[Outcome], Part] = {}
         while True:
@@ -201,8 +209,12 @@ def _retry_failed(firsts: list[Outcome], root: Path, env: dict[str, str] | None,
     return final, flaky
 
 
-def run_parts(parts: list[Part], root: Path, env: dict[str, str] | None, jobs: int, retry: bool = True) -> int:
-    """Run every part, retry the failed ones alone, print the failures, the flaky files and one total."""
+def run_parts(parts: list[Part], root: Path, env: dict[str, str] | None, jobs: int, retry: bool = True,
+              report: dict[str, Any] | None = None) -> int:
+    """Run every part, retry the failed ones alone, print the failures, the flaky files and one total.
+
+    ``report`` receives ``total`` (the printed line) and ``flaky`` (file names).
+    """
     start = time.monotonic()
     logs = _new_log_dir(root)
     print(f"  [tests] {len(parts)} files, up to {jobs} at a time", flush=True)
@@ -218,8 +230,12 @@ def run_parts(parts: list[Part], root: Path, env: dict[str, str] | None, jobs: i
         _print_failure(outcome, root)
     for outcome in flaky:
         print(f"  FLAKY {outcome.part.name}: failed, then passed alone. First log: {outcome.log.relative_to(root).as_posix()}")
-    print(f"[mini-ci] TOTAL: {sum(o.passed for o in final)} passed, {sum(o.failed for o in final)} failed, "
-          f"{sum(o.skipped for o in final)} skipped, {len(flaky)} flaky files, {len(final)} files in {time.monotonic() - start:.0f} s", flush=True)
+    total = (f"[mini-ci] TOTAL: {sum(o.passed for o in final)} passed, {sum(o.failed for o in final)} failed, "
+             f"{sum(o.skipped for o in final)} skipped, {len(flaky)} flaky files, {len(final)} files in {time.monotonic() - start:.0f} s")
+    print(total, flush=True)
+    mini_ci_times.save(root, {o.part.name: o.seconds for o in firsts if o.ok})
+    if report is not None:
+        report.update(total=total, flaky=[o.part.name for o in flaky])
     return 1 if bad else 0
 
 
@@ -227,10 +243,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run test files in parallel parts and print one total")
     parser.add_argument("--root", default=".", help="Repository root (default: .)")
     parser.add_argument("--jobs", type=int, default=default_jobs(), help="Files to run at a time (default: half the CPU cores)")
-    parser.add_argument("files", nargs="+", help="Test files, relative to the root")
+    parser.add_argument("--all", action="store_true", help="Run the suites of every skill, the ones `diagnose.py ci --fast` runs")
+    parser.add_argument("files", nargs="*", help="Test files, relative to the root")
     args = parser.parse_args(argv)
+    if args.all == bool(args.files):
+        parser.error("pass test files or --all")
+    if hasattr(sys.stdout, "reconfigure"):  # a Windows console may not know a character in a failed test's log
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     root = Path(args.root).resolve()
-    steps = [[sys.executable, "-m", "unittest", "discover", "-s", Path(f).parent.as_posix(), "-p", Path(f).name] for f in args.files]
+    wanted = [f"{folder}/test_*.py" for folder in discover_skill_test_dirs(root)] if args.all else args.files
+    steps = [[sys.executable, "-m", "unittest", "discover", "-s", Path(f).parent.as_posix(), "-p", Path(f).name] for f in wanted]
+    if not steps:
+        print(f"[mini-ci] Error: no test suites under {root}", file=sys.stderr)
+        return 2
     parts, missing = split_suites(steps, root)
     if missing:
         print(f"[mini-ci] Error: no such test file: {', '.join(f'{s[5]}/{s[7]}' for s in missing)}", file=sys.stderr)

@@ -236,10 +236,16 @@ class TestCDPTargetAndEval(unittest.TestCase):
             screenshot=screenshot_path,
         )
 
+    def _loaded_page(self) -> MagicMock:
+        """A page that has loaded and gives a screenshot. Without the load answer every run waits the full 10 s for it."""
+        loaded = {"value": {"ready": True, "href": "http://localhost:3000/"}}
+        cdp = MagicMock()
+        cdp.send = AsyncMock(return_value={"data": base64.b64encode(b"fake-jpeg-data").decode("ascii"), "result": loaded})
+        return cdp
+
     def test_run_against_target_success_and_screenshot(self):
         async def _test():
-            mock_cdp = MagicMock()
-            mock_cdp.send = AsyncMock(return_value={"data": base64.b64encode(b"fake-jpeg-data").decode("ascii")})
+            mock_cdp = self._loaded_page()
             with tempfile.TemporaryDirectory() as td:
                 out_shot = Path(td) / "shot.jpg"
                 args = self._run_target_args(str(out_shot))
@@ -258,8 +264,7 @@ class TestCDPTargetAndEval(unittest.TestCase):
 
     def test_run_against_target_strict_and_js_exception(self):
         async def _test():
-            mock_cdp = MagicMock()
-            mock_cdp.send = AsyncMock(return_value={"data": base64.b64encode(b"fake-jpeg-data").decode("ascii")})
+            mock_cdp = self._loaded_page()
             with tempfile.TemporaryDirectory() as td:
                 args = self._run_target_args(str(Path(td) / "shot.jpg"))
                 warn_responses = [

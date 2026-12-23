@@ -8,7 +8,7 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 132 | 21846 |
+| `system-diagnostics` | 135 | 22077 |
 | `frontier-architect` | 47 | 7388 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |
@@ -56,7 +56,7 @@ A normal side-by-side install is found through the sibling folder first.
 - **CLI front doors:** `diagnose.py`, `diagnose_cli.py`, `trace_cli.py`, `runtime_runner.py`, `expose_cli.py`.
 - **Browser / CDP:** `cdp_inspect.py`, `cdp_transport.py`, `cdp_runtime.py`, `cdp_viewport.py`, `audit_layout.js`, `audit_layout_extra.js`, `css_inspector.py`.
 - **Docker:** `docker_audit.py`.
-- **Surface / AST scanners:** `surface_scanners.py`, `surface_verifier.py`, `surface_contracts.py`, `surface_layout_checks.py`, `arch_mapper.py`, `arch_block.py`, `cross_module_rules.py`, `ast_guard_rules.py`, `signature_drift_rules.py`, `router_di_rules.py`.
+- **Surface / AST scanners:** `surface_scanners.py`, `surface_verifier.py`, `surface_contracts.py`, `surface_layout_checks.py`, `arch_mapper.py`, `arch_block.py`, `cross_module_rules.py`, `ast_guard_rules.py`, `signature_drift_rules.py`, `router_di_rules.py`, `ast_walk.py` (cached tree walk the rules share).
 - **Defects, audit, probes, CI & leak guard:** `shadow_prober.py`, `defect_catalog.py`, `scaffold_templates.py` (*defect* templates, not connector templates), `static_auditor.py`, `audit_stages.py`, `audit_brief.py`, `function_length.py` (the one function-length counter, shared with `regress_checks.py`), `probe_runner.py`, `probes/camera_hardware.py`, `mini_ci*.py`, `line_endings.py` (Checks-tier step), `regress_*.py`, `leak_*.py`.
 - **Observation connector (M1-M5+):** `observation_store.py` (`.diagnostics/observations.jsonl` + `observation_catalog.json`, `OBS-001` and `OBS-<KIND>-<6HEX>` ids), `observation_cli.py` + `observation_cli_remote.py`, `observation_correlate.py`, `observation_routes.py` (wire contract v1), `observation_token.py` (`FRONTIER_OBS_REQUIRE_TOKEN=1`), `observation_open.py` (`FRONTIER_OBS_ALLOW_OPEN=1`: show a shot in its folder or default app), `observation_pull.py`, `observation_merge.py`, `observation_identity.py` (`uid`, cross-store matching, link remapping), `observation_revisions.py` (wording history), `observation_choice.py`, `observation_verify.py` (`verify-connector`), `observation_relink.py` (`relink`: new ids for stored commits that a rebase replaced; lists unless `--apply`, has `--undo`), `observation_assets.py` (`HUD_FILES` load order) + `assets/hud_*.js`, `observation_extension.py` + `extension/` (`observations extension`: the HUD as an unpacked browser extension for strict pages), `connector_templates_obs.py`, `connector_bridge_common.py`, `brief.py` + `brief_sections.py`, `probe_history.py`. Docs: `references/observations.md`, `observation-connector-contract.md`, `observation_contract.schema.json`.
 - **Runtime traces and connectors:** `trace_recorder.py` (`.diagnostics/trace_catalog.json` + daily `traces/trace_YYYYMMDD.jsonl`, `TRC-<type>-<hash>` fingerprints), `trace_middleware.py`, `connector_scaffolder.py` (writes `diagnostic_bridge.py` for fastapi/flask/generic), `bootstrap/sitecustomize.py`.

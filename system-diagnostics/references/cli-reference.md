@@ -206,9 +206,9 @@ python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>]
 python "<skill_dir>/scripts/diagnose.py" ci [--path <DIR>] [--fast | --checks | --linux] [OPTIONS]
 ```
 - `--path` / `--root <DIR>`: Target repository root (default: `.`).
-- `--fast`: Run checks then test suites on host virtualenv Python (default); writes `.diagnostics/ci_full.json` in this repo.
+- `--fast`: Run checks then test suites on host virtualenv Python (default); writes `.diagnostics/ci_full.json` in this repo. The checks always run; when the last full pass had the same code, Python, Chrome and suites and nothing flaky, the suites do not run again and that run is named (`REUSED`). `--force` runs them.
 - `--checks`: Run only quick checks (validator, record checks, `leak-scan`, line endings against `.gitattributes`, `plan-doctor --check`, `regress-audit --no-tests --uncommitted`), plus the fast contract tests when their inputs differ from the base: skill evals and token baseline for `SKILL.md`, `references/`, `evals/`; workflow parity for `.github/workflows/`.
-- `--jobs <N>`: Test files run at a time in the unittest suites (default: half the CPU cores in a skills repo, else 1; at most 4 files that start Chrome). A failed file runs again alone; if it passes it is reported as `FLAKY` and the run passes. Failed logs: `.diagnostics/ci_parts/<run>/`. Ends with one `[mini-ci] TOTAL:` line. `--repeat` and `--stress` never retry.
+- `--jobs <N>`: Test files run at a time in the unittest suites (default: half the CPU cores in a skills repo, else 1; at most 4 files that start Chrome). A failed file runs again alone; if it passes it is reported as `FLAKY` and the run passes. Failed logs: `.diagnostics/ci_parts/<run>/`. The slowest files of the last run start first (`.diagnostics/ci_times.json`). Ends with a `[mini-ci] TOTAL:` line and, in this repo, the total time with a warning over the target. `--repeat` and `--stress` never retry.
 - `--base <REF>`: Base ref for `regress-audit` (e.g. stacked PR parent branch; default: merge-base with `main` / `origin/main`).
 - `--linux [--backend {auto,wsl,docker}] [--wsl-distro D] [--docker-image IMG] [--clean-snapshot]`: Run inside isolated Linux environment.
 - `--tests <PATHS...>`: Run targeted test files/dirs directly. `--skip-lint`: Skip `ruff`. `--simulate-ci-chrome`: Set headless CI Chrome env vars.

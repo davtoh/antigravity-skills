@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from function_length import code_lines
+from regress_blobs import prefetch, show
 from regress_refs import git
 
 SOFT, HARD, FN_MAX = 350, 500, 40
@@ -23,12 +24,6 @@ _LINK = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
 _DOC_CMD = re.compile(r"`[^`\n]*?([\w.-]+\.py)\s+([a-z][a-z-]+)[^`\n]*`")
 _PARSER = re.compile(r"""add_parser\(\s*["']([\w-]+)["']""")
 _COUNTS = re.compile(r"\d+ -> \d+|\bis \d+ lines|^\d+ test")
-
-
-def show(root: Path, sha: str, path: str) -> str | None:
-    """File content at ``sha`` (path relative to ``root``) or ``None`` when absent."""
-    rc, out = git(root, "show", f"{sha}:./{path}")
-    return out if rc == 0 else None
 
 
 def finding(check: str, skill: str, kind: str, severity: str, file: str, line: int, ref: str, detail: str) -> dict[str, Any]:
@@ -77,6 +72,7 @@ def _loop_parser_names(text: str) -> list[tuple[str, int]]:
     return hits
 
 
+@lru_cache(maxsize=None)  # most files are the same in every commit that is searched
 def _names_in(text: str) -> list[tuple[str, int]]:
     """Subcommand/action names: ``add_parser("x")``, ``for`` loops calling ``.add_parser()``, and positional action choices."""
     hits = [(m.group(1), text.count("\n", 0, m.start()) + 1) for m in _PARSER.finditer(text)]
@@ -92,10 +88,10 @@ def parser_names(root: Path, sha: str) -> dict[str, tuple[str, int]]:
     """Every subcommand registered at ``sha`` -> ``(file, line)``; scans non-test files that call ``add_parser``."""
     rc, out = git(root, "grep", "-l", "-F", "add_parser(", sha, "--", "*.py")
     names: dict[str, tuple[str, int]] = {}
-    for row in out.splitlines() if rc == 0 else []:
-        file_ = row.partition(":")[2]
-        if "/tests/" in f"/{file_}" or Path(file_).name.startswith("test_"):
-            continue
+    files = [row.partition(":")[2] for row in out.splitlines()] if rc == 0 else []
+    files = [f for f in files if "/tests/" not in f"/{f}" and not Path(f).name.startswith("test_")]
+    prefetch(root, ((sha, f) for f in files))
+    for file_ in files:
         for name, line in _names_in(show(root, sha, file_) or ""):
             names.setdefault(name, (file_, line))
     return names
@@ -208,6 +204,7 @@ def contract_diff(root: Path, base: str, head: str, skills: list[str], profile: 
     return out
 
 
+@lru_cache(maxsize=None)  # the base file is compared again with every commit that is searched
 def _fn_lengths(src: str) -> dict[str, int]:
     try:
         tree = ast.parse(src)
@@ -220,7 +217,9 @@ def budget_delta(root: Path, base: str, head: str, changed: list[str]) -> tuple[
     """``(rows, findings)``: signed line delta per changed ``.py`` file; threshold crossings and new long functions flagged."""
     rows: list[dict[str, Any]] = []
     found: list[dict[str, Any]] = []
-    for path in sorted(p for p in changed if p.endswith(".py")):
+    paths = sorted(p for p in changed if p.endswith(".py"))
+    prefetch(root, ((sha, p) for p in paths for sha in (base, head)))
+    for path in paths:
         b_src, h_src = show(root, base, path), show(root, head, path)
         if h_src is None:
             continue

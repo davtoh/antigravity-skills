@@ -226,7 +226,7 @@ class ExtensionShotTests(fixture.ExtensionCase):
         self.assertEqual(http, 201)
         self.reload(page, tab)
         card = f"H.drawerEl.querySelector('[data-obs-id={obs_id}]')"
-        wait_thumb = ("const thumb = async root => { for (let i = 0; i < 100; i++) { const t = root().querySelectorAll('[data-da=shot-thumb]');"
+        wait_thumb = ("const thumb = async root => { for (const end = Date.now() + 50000; Date.now() < end;) { const t = root().querySelectorAll('[data-da=shot-thumb]');"
                       " if (t.length && t[0].naturalWidth) return [t.length, t[0].src]; await new Promise(r => setTimeout(r, 50)); } return 'no preview'; };")
         shown = self.hud(page, f"{wait_thumb} const before = Object.keys(H.capThumbs).length; H.drawerEl.hidden = false; await H.refreshDrawer();"
                                f" {card}.querySelector('[data-da=select]').click(); const msg = {card}.querySelector('[data-da=msg]'); msg.value = 'typing';"

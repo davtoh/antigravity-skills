@@ -71,15 +71,48 @@ def _version_key(name: str) -> tuple[int, ...]:
     return tuple(int(p) for p in name.split("."))
 
 
-def record(root: Path, state: str | None, exit_code: int) -> None:
-    """Keep the last full run, with the Chrome it used; a later failure replaces an earlier pass."""
+def run_setup(python_bin: str, suites: list[list[str]]) -> dict[str, Any]:
+    """What a test result depends on besides the code: the Python, the Chrome and the suite commands."""
+    try:
+        res = subprocess.run([python_bin, "-VV"], capture_output=True, text=True, timeout=15, check=False)
+        python = res.stdout.strip() if res.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        python = ""
+    return {"python": f"{python_bin} {python}" if python else None, "chrome": chrome_version(),
+            "suites": hashlib.sha256(json.dumps(suites).encode()).hexdigest()}
+
+
+def matching_pass(root: Path, state: str | None, setup: dict[str, Any]) -> dict[str, Any] | None:
+    """The record of the last full run when it answers for this one too: same code and setup, passed, nothing flaky."""
+    try:
+        data = json.loads((root / RECORD).read_text(encoding="utf-8"))
+        same = data["state"] == state and all(data[key] == value for key, value in setup.items())
+        return data if state and setup["python"] and same and data["exit_code"] == 0 and data["reusable"] is True else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def print_reused(data: dict[str, Any]) -> None:
+    print(f"[mini-ci] REUSED: the suites passed on this same code, Python and Chrome at {data['timestamp']}, so they were not run again "
+          "(`--force` runs them). Result of that run:")
+    if data.get("total"):
+        print(data["total"], flush=True)
+
+
+def record(root: Path, state: str | None, exit_code: int, setup: dict[str, Any] | None = None, *, clean: bool = False, total: str = "") -> None:
+    """Keep the last full run, with the Chrome it used; a later failure replaces an earlier pass.
+
+    ``clean``: a normal run without a flaky test. It can be reused, unless a file changed while the tests ran.
+    """
     if state is None:
         return
-    chrome = chrome_version()
+    chrome = setup["chrome"] if setup else chrome_version()
     print(f"[mini-ci] Chrome: {chrome or 'not found (browser tests skip)'}")
     path = root / RECORD
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = {"state": state, "exit_code": exit_code, "timestamp": datetime.now(timezone.utc).isoformat(), "chrome": chrome}
+    reusable = bool(clean and setup and exit_code == 0 and code_state(root) == state)
+    data = {"state": state, "exit_code": exit_code, "timestamp": datetime.now(timezone.utc).isoformat(), **(setup or {}),
+            "chrome": chrome, "reusable": reusable, "total": total}
     payload = json.dumps(data, indent=2) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=".ci_full_", suffix=".tmp", dir=str(path.parent))
     try:

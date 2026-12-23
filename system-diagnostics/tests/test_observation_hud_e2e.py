@@ -92,8 +92,8 @@ class HudSpikeTests(unittest.TestCase):
 
     def _run(self, name, script):
         _Handler.pings.clear()
-        p = subprocess.run(
-            [sys.executable, CDP, "--headless", "--url", f"http://127.0.0.1:{self.port}/{name}.html", "--eval", script],
+        p = subprocess.run(  # no fixed wait: the script itself waits for the HUD
+            [sys.executable, CDP, "--headless", "--wait", "0", "--url", f"http://127.0.0.1:{self.port}/{name}.html", "--eval", script],
             capture_output=True, text=True, encoding="utf-8", timeout=90)
         text = p.stdout
         if "{" not in text:

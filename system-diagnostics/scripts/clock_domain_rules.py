@@ -7,6 +7,11 @@ import ast
 import re
 from typing import Any
 
+try:
+    from ast_walk import walk
+except ImportError:
+    from .ast_walk import walk  # type: ignore[no-redef]
+
 _EPOCH_KEY_RE = re.compile(
     r"^(?:ts|timestamp|epoch|now|time|wall(?:_?time)?|date|created_at|updated_at|recorded_at|event_ts|unix_ts|at)$",
     re.IGNORECASE,
@@ -21,7 +26,7 @@ _MATH_PARENTS = (ast.BinOp, ast.Compare, ast.AugAssign)
 
 def _imported_time_aliases(tree: ast.AST) -> set[str]:
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "time":
             for alias in node.names:
                 if alias.name == "time":
@@ -53,14 +58,14 @@ def _find_scope_node(tree: ast.AST, scope: str) -> ast.AST | None:
 
 def _build_parents(root: ast.AST) -> dict[ast.AST, ast.AST]:
     parents: dict[ast.AST, ast.AST] = {}
-    for parent in ast.walk(root):
+    for parent in walk(root):
         for child in ast.iter_child_nodes(parent):
             parents[child] = parent
     return parents
 
 
 def _var_used_in_math(scope_node: ast.AST, parents: dict[ast.AST, ast.AST], var_name: str) -> bool:
-    for node in ast.walk(scope_node):
+    for node in walk(scope_node):
         if isinstance(node, ast.Name) and node.id == var_name and isinstance(node.ctx, ast.Load):
             parent = parents.get(node)
             if isinstance(parent, _MATH_PARENTS):
@@ -112,7 +117,7 @@ def _scope_only_serializes_epoch(tree: ast.AST, scope: str, time_aliases: set[st
     if scope_node is None:
         return False
     parents = _build_parents(scope_node)
-    calls = [n for n in ast.walk(scope_node) if _is_wall_time_call(n, time_aliases)]
+    calls = [n for n in walk(scope_node) if _is_wall_time_call(n, time_aliases)]
     if not calls:
         return False
     return all(_is_independent_epoch_use(c, scope_node, parents) for c in calls)

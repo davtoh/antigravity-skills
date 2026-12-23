@@ -90,5 +90,5 @@ def print_tier_notes(root: Path, checks: str, last_milestone: bool, changed: lis
     if state == "passed":
         print("[plan_engine] Full run: `ci --fast` passed on this code.")
         return
-    print(f"[plan_engine] FULL RUN NEEDED (last milestone): {_FULL_RUN_PROBLEMS.get(state, _FULL_RUN_PROBLEMS['unknown'])}. Run before sign-off (about 3 min):\n"
+    print(f"[plan_engine] FULL RUN NEEDED (last milestone): {_FULL_RUN_PROBLEMS.get(state, _FULL_RUN_PROBLEMS['unknown'])}. Run before sign-off (about 2 min):\n"
           f"  {launcher(root)} {(_SCRIPTS / 'diagnose.py').as_posix()} ci --root . --fast")

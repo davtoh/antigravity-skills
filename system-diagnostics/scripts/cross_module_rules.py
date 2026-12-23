@@ -13,6 +13,7 @@ from typing import Any
 
 try:
     from ast_guard_rules import check_ast_guard_rules
+    from ast_walk import walk
     from clock_domain_rules import check_mixed_clock_domains  # noqa: F401
     from signature_drift_rules import (
         check_callable_signature_drift,
@@ -20,6 +21,7 @@ try:
     )
 except ImportError:
     from .ast_guard_rules import check_ast_guard_rules  # type: ignore[no-redef]
+    from .ast_walk import walk  # type: ignore[no-redef]
     from .clock_domain_rules import check_mixed_clock_domains  # type: ignore[no-redef]  # noqa: F401
     from .signature_drift_rules import (  # type: ignore[no-redef]
         check_callable_signature_drift,
@@ -53,7 +55,7 @@ def _extract_class_info(cls_node: ast.ClassDef) -> tuple[set[str], list[str], bo
             members.add(stmt.name)
             if stmt.name in ("__getattr__", "__getattribute__"):
                 is_dynamic = True
-            for sub in ast.walk(stmt):
+            for sub in walk(stmt):
                 if isinstance(sub, ast.Assign):
                     for t in sub.targets:
                         members.update(_self_attr_targets(t))
@@ -72,10 +74,10 @@ def _extract_class_info(cls_node: ast.ClassDef) -> tuple[set[str], list[str], bo
 def _collect_external_store_attrs(parsed_files: list[tuple[str, ast.AST]], raw: dict[str, set[str]]) -> None:
     """Register dynamically assigned instance attributes (e.g. track.reid_score = 1.0)."""
     for _, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 env = _bind_local_types(node, raw)
-                for sub in ast.walk(node):
+                for sub in walk(node):
                     if isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Store) and isinstance(sub.value, ast.Name):
                         if cname := env.get(sub.value.id):
                             raw.setdefault(cname, set()).add(sub.attr)
@@ -87,7 +89,7 @@ def _collect_class_registry(parsed_files: list[tuple[str, ast.AST]]) -> tuple[di
     bases_map: dict[str, list[str]] = {}
     dynamic: set[str] = set()
     for _, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, ast.ClassDef):
                 mems, bases, is_dyn = _extract_class_info(node)
                 raw.setdefault(node.name, set()).update(mems)
@@ -126,7 +128,7 @@ def _bind_local_types(fn_node: ast.AST, classes: dict[str, set[str]]) -> dict[st
         for a in list(args.args) + list(args.kwonlyargs):
             if isinstance(a.annotation, ast.Name) and a.annotation.id in classes:
                 env[a.arg] = a.annotation.id
-    for sub in ast.walk(fn_node):
+    for sub in walk(fn_node):
         if isinstance(sub, ast.Assign) and isinstance(sub.value, ast.Call):
             cname = sub.value.func.id if isinstance(sub.value.func, ast.Name) else (
                 sub.value.func.attr if isinstance(sub.value.func, ast.Attribute) else ""
@@ -145,11 +147,11 @@ def _check_missing_attrs(parsed_files: list[tuple[str, ast.AST]], classes: dict[
     """Flag obj.attr accesses where obj's inferred class lacks attr across modules."""
     findings: list[dict[str, Any]] = []
     for rel, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             env = _bind_local_types(node, classes)
-            for sub in ast.walk(node):
+            for sub in walk(node):
                 if isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Load) and isinstance(sub.value, ast.Name):
                     cname = env.get(sub.value.id) or (sub.value.id if sub.value.id in classes else None)
                     if cname and cname not in dynamic and sub.attr not in classes[cname] and not sub.attr.startswith("__"):
@@ -178,25 +180,25 @@ def _check_clock_taint(parsed_files: list[tuple[str, ast.AST]]) -> list[dict[str
     """Flag cross-module monotonic() return values compared with or passed to wall-clock time.time()."""
     mono_funcs: set[str] = set()
     for _, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if any(_is_time_call(getattr(sub, "value", None), "monotonic") for sub in ast.walk(node) if isinstance(sub, ast.Return)):
+                if any(_is_time_call(getattr(sub, "value", None), "monotonic") for sub in walk(node) if isinstance(sub, ast.Return)):
                     mono_funcs.add(node.name)
     if not mono_funcs:
         return []
     findings: list[dict[str, Any]] = []
     for rel, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             tainted = {
-                t.id for sub in ast.walk(node) if isinstance(sub, ast.Assign)
+                t.id for sub in walk(node) if isinstance(sub, ast.Assign)
                 and isinstance(sub.value, ast.Call) and isinstance(sub.value.func, ast.Name) and sub.value.func.id in mono_funcs
                 for t in sub.targets if isinstance(t, ast.Name)
             }
             if not tainted:
                 continue
-            has_wall = any(_is_time_call(sub, "time") for sub in ast.walk(node))
+            has_wall = any(_is_time_call(sub, "time") for sub in walk(node))
             if has_wall:
                 findings.append({
                     "rule_id": "CROSS_MODULE_CLOCK_TAINT", "category": "BAD_LOGIC",
@@ -236,7 +238,7 @@ def _check_lock_order_inversion(parsed_files: list[tuple[str, ast.AST]]) -> list
     """Detect AB-BA lock acquisition order inversions across functions/modules."""
     edges: dict[tuple[str, str], tuple[str, int]] = {}
     for rel, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 _collect_nested_locks(node.body, [], rel, edges)
     findings: list[dict[str, Any]] = []
@@ -262,11 +264,11 @@ def _check_repo_rollback(parsed_files: list[tuple[str, ast.AST]]) -> list[dict[s
     for rel, tree in parsed_files:
         if not rel.endswith("_repo.py"):
             continue
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             calls = [
-                sub.func.attr for sub in ast.walk(node)
+                sub.func.attr for sub in walk(node)
                 if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute)
             ]
             if "execute" not in calls or "commit" not in calls:
@@ -275,9 +277,9 @@ def _check_repo_rollback(parsed_files: list[tuple[str, ast.AST]]) -> list[dict[s
                 isinstance(sub, ast.ExceptHandler)
                 and any(
                     isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "rollback"
-                    for c in ast.walk(sub)
+                    for c in walk(sub)
                 )
-                for sub in ast.walk(node)
+                for sub in walk(node)
             )
             if not has_rollback:
                 findings.append({

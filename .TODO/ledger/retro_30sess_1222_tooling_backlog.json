@@ -120,6 +120,30 @@
       "went_wrong": [
         "The first version dropped the saved tabs on the first reload, so a second reload showed nothing; found only by the user | Better: Test repeated reloads and slow pages from the start; measure extension state from outside the service worker"
       ]
+    },
+    "retro_30sess_1222_tooling_backlog#6": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [],
+      "milestone_index": 6,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 169,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_engine and commit-hint cannot close a milestone cleanly when another session has uncommitted files in the same folder"
+      ],
+      "tool_reliability_scores": {
+        "mini_ci": 5,
+        "regress-audit": 5
+      },
+      "went_well": [
+        "Measuring first showed the largest costs; findings compared before and after on the same input; the hidden-page flake was reproduced before it was fixed"
+      ],
+      "went_wrong": [
+        "A change to a shared test helper broke two tests of that helper, found only by the full run; five runs in a clone stopped at the checks because its main was old | Better: After editing a shared test helper, run every test file that imports it"
+      ]
     }
   },
   "schema": 2,

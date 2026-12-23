@@ -65,13 +65,13 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
 
 ## 4. Verification Commands
 
-Run each tier at its moment; do not run the full suites on every milestone or commit (times: macOS, 2026-12-17):
+Run each tier at its moment; do not run the full suites on every milestone or commit (times: macOS, 2026-12-23; each run prints its own and warns over the target of 10 s for Checks and 2 min for Full):
 
 | Tier | Runs | When | Time |
 | :-- | :-- | :-- | :-- |
-| Checks | `ci --checks`: validator, record checks, line endings, contract tests of changed skill docs and workflows, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 10 s |
+| Checks | `ci --checks`: validator, record checks, line endings, contract tests of changed skill docs and workflows, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 5 s |
 | Milestone tests | the milestone's own `Verifier:` command | every milestone, through `plan_engine.py verify` | depends on the milestone |
-| Full | `ci --fast`: Checks, then all four test suites in parallel parts | last milestone of a plan, before opening a PR, or on request | about 3 min |
+| Full | `ci --fast`: Checks, then all four test suites in parallel parts; on code that already passed it names that run instead of repeating the suites (`--force` repeats them) | last milestone of a plan, before opening a PR, or on request | under 2 min |
 | GitHub | Validator and all suites on Linux and Windows; `regress-audit` on pull requests only | every push to `main` or `feature/**`, and every pull request | outside the session |
 
 `advance` prints the Checks findings without blocking; fix them before committing. `commit-hint` lists the `regress-audit` findings only (it refuses on a leak, and does not run the validator or record checks) and marks each one open until it is fixed or its `RA-` id is in a live `.TODO/*.md`. Both also print how many commits GitHub has not checked, and suggest a push at 5 (they never push). On the last milestone `advance` asks for a Full run unless one passed on the current code (record: `.diagnostics/ci_full.json`).

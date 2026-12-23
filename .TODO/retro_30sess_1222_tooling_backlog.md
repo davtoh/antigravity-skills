@@ -80,13 +80,41 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 Goal: `ci --fast` from about 6 minutes to 2 minutes or less on the user's Mac, with the same tests and the same findings. Also in scope: `ci --checks`, `plan_engine.py verify`, `advance`, `commit-hint`, `regress-audit`, `audit`, `scan`, and the GitHub jobs (on Windows the main suite alone took 640 s). A run split by hand did 2,216 tests in 99 s (session 8e8b39c9), so the goal is realistic.
 
-- [ ] **repo**: measure before changing anything. Three runs of each command above, median time, time per stage, and the 20 slowest test files and tests. Write the table into this plan and show it to the user; work on the largest costs first.
-- [ ] **system-diagnostics/tests/**: remove waste in the slowest tests: one Chrome per test class instead of one per test where isolation allows it, waiting for a condition instead of a fixed sleep, shared read-only fixtures instead of a new git repository per test. No test is deleted, skipped or weakened to save time.
-- [ ] **system-diagnostics/scripts/** and **frontier-architect/scripts/**: remove repeated work inside one command (the same git call, file scan or parse done by several checks, one Python start per check). Run independent checks side by side.
-- [ ] **system-diagnostics/scripts/mini_ci_record.py**: when the code, the Python version and the Chrome version match the last full pass, say so and name that run instead of repeating it; `--force` always runs. Never reuse a failed, partial or flaky run.
-- [ ] **.github/workflows/ci.yml**: use the same parallel runner; keep the local and GitHub steps equal.
-- [ ] **system-diagnostics/tests/**: the number of tests run before and after is the same, and a deliberately broken test in each suite still fails the run.
-- [ ] **AGENTS.md** §4: update the times with the measured ones. Each run prints its total time, and warns when it is over the target; it does not fail for being slow.
-- [ ] **repo**: five full runs in a row with no flaky test, and the before and after table in this plan. If 2 minutes is not reached, report what remains and its cost.
+- [x] **repo**: measure before changing anything. Three runs of each command above, median time, time per stage, and the 20 slowest test files and tests. Write the table into this plan and show it to the user; work on the largest costs first.
+- [x] **system-diagnostics/tests/**: remove waste in the slowest tests: one Chrome per test class instead of one per test where isolation allows it, waiting for a condition instead of a fixed sleep, shared read-only fixtures instead of a new git repository per test. No test is deleted, skipped or weakened to save time.
+- [x] **system-diagnostics/scripts/** and **frontier-architect/scripts/**: remove repeated work inside one command (the same git call, file scan or parse done by several checks, one Python start per check). Run independent checks side by side.
+- [x] **system-diagnostics/scripts/mini_ci_record.py**: when the code, the Python version and the Chrome version match the last full pass, say so and name that run instead of repeating it; `--force` always runs. Never reuse a failed, partial or flaky run.
+- [x] **.github/workflows/ci.yml**: use the same parallel runner; keep the local and GitHub steps equal.
+- [x] **system-diagnostics/tests/**: the number of tests run before and after is the same, and a deliberately broken test in each suite still fails the run.
+- [x] **AGENTS.md** §4: update the times with the measured ones. Each run prints its total time, and warns when it is over the target; it does not fail for being slow.
+- [x] **repo**: five full runs in a row with no flaky test, and the before and after table in this plan. If 2 minutes is not reached, report what remains and its cost.
+
+### Measurements (2026-12-23, 10 cores, load average 38 to 224 during the runs)
+
+Median of three runs, seconds; `ci --fast` after is the median of five runs in a row (94, 88, 86, 87, 88), no flaky test.
+
+| Command | Before | After |
+| :-- | --: | --: |
+| `ci --fast` | 146 (1 flaky file in 3 runs) | 88 |
+| `ci --fast`, code that already passed | 146 | 4 |
+| `ci --checks` | 24.5 | 4.5 |
+| `regress-audit --no-tests` | 17.1 | 3.1 |
+| `scan` | 10.3 | 5.5 |
+| `audit` | 1.1 | 1.2 |
+| `plan_engine.py status` | 0.3 | 0.3 |
+
+`verify` and `advance` cost their verifier plus the Checks tier. `commit-hint` takes 4.5 s with changes; it was only timed on a clean tree before, so there is no comparison.
+
+Stages before: checks 25 s one after another (`regress-audit` 18, contract tests 2.7, `leak-scan` 1.8, validator 1.5, the rest under 0.3 each), suites 121 s.
+
+Slowest test files before, inside the parallel run: `test_observation_extension_e2e` 96.5, `test_observation_pull_choice` 40.0, `test_cdp_inspect` 38.0, `test_observation_pull_edits` 32.4, `test_observation_extension_record` 23.2, `test_observation_hud_e2e` 22.9, `test_observation_pull_cli` 16.7, `test_regress_record` 13.8, `test_observation_hud_capture_diff` 12.8, `test_observation_hud_capture_steps` 12.4, `test_observation_hud_capture` 11.0, `test_leak_rewrite` 10.2, `test_regress_origin` 9.6, `test_observation_hud_capture_forms` 9.3, `test_observation_cli` 8.9, `test_observation_relink` 8.9, `test_observation_hud_shot_viewer` 7.9, `test_observation_hud_capture_look` 7.5, `test_observation_hud_capture_pseudo` 6.8, `test_observation_identity` 6.6.
+
+Slowest tests before: two mocked `test_cdp_inspect` tests at 21.1 and 10.5 (they waited out a 10 s page-load timeout), `test_spike_fixtures` 17.0, `test_forged_tap_events_cannot_add_unknown_fields` 10.8, `test_page_changing_mid_capture_does_not_shift_styles` 8.3, `test_longest_block_is_much_shorter` 7.1, `test_a_second_reload_keeps_the_off_badge` 7.1, `test_live_state_renders_like_static_markup` 7.0; all others under 5.5.
+
+What cost the time: one git process per file in `regress-audit` (1,033), every `scan` rule walking the same trees again, checks one after another, a 0.5 s server shutdown per store pull in the tests, and fixed waits. Flaky causes: Chrome reporting the page as hidden on a busy machine (reproduced; the HUD does not poll then), and a 5 s limit on the preview.
+
+Same results: `regress-audit` findings and `scan` findings (406 on a standard library sample) are identical before and after; all 2,327 tests are still there, plus 17 new ones; a planted failure in each suite fails the run. Not verified: the GitHub jobs on Linux and Windows, until a push.
+
+What remains: Chrome files are most of the suite time, at most 4 at once; the slowest is `test_observation_extension_e2e`, 17 to 46 s depending on the load.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

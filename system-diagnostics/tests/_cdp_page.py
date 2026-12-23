@@ -36,9 +36,15 @@ def page_ws_url(port: int) -> str:
 
 @contextlib.asynccontextmanager
 async def page_session(port: int):
-    """``SlowCDPSession`` on the first page; its socket is closed on exit, also when the probe fails."""
+    """``SlowCDPSession`` on the first page; its socket is closed on exit, also when the probe fails.
+
+    The page counts as visible and focused for the whole session. On a busy machine Chrome can take its window for
+    covered and report the page as hidden, and the HUD does not poll on a hidden page.
+    """
     async with await connect_ws(page_ws_url(port)) as ws:
-        yield SlowCDPSession(ws)
+        cdp = SlowCDPSession(ws)
+        await cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        yield cdp
 
 
 def run_on_page(port: int, probe, *args):

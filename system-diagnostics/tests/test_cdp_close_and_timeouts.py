@@ -4,6 +4,7 @@ Chrome-test helper (``_cdp_page``) waits longer, always closes its session and r
 
 import asyncio
 import inspect
+import json
 import sys
 import time
 import unittest
@@ -96,6 +97,9 @@ class PageHelper(unittest.TestCase):
         ws = MagicMock()
         ws.__aenter__ = AsyncMock(return_value=ws)
         ws.__aexit__ = AsyncMock(return_value=False)
+        ws.sent = []
+        ws.send = AsyncMock(side_effect=lambda text: ws.sent.append(json.loads(text)))
+        ws.recv = AsyncMock(side_effect=lambda *_, **__: json.dumps({"id": ws.sent[-1]["id"], "result": {}}))
         return ws
 
     def _patched(self, ws):
@@ -109,6 +113,8 @@ class PageHelper(unittest.TestCase):
         async def probe(cdp, a, b):
             self.assertIsInstance(cdp, _cdp_page.SlowCDPSession)
             self.assertIs(cdp.ws, ws)
+            self.assertEqual([(m["method"], m["params"]) for m in ws.sent], [("Emulation.setFocusEmulationEnabled", {"enabled": True})],
+                             "the page must count as visible before the probe starts")
             return a + b
         with url, connect:
             self.assertEqual(_cdp_page.run_on_page(9222, probe, 1, 2), 3)

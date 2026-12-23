@@ -15,6 +15,7 @@ from _regress_fixtures import RepoCase, commit, needs_git, write
 import mini_ci
 import mini_ci_checks
 import mini_ci_parallel as par
+import mini_ci_times as times
 from test_mini_ci_checks import parse
 
 PASS = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n    @unittest.skip('x')\n    def test_b(self): pass\n"
@@ -107,6 +108,41 @@ class TestPlanning(PartsCase):
         self.assertEqual([p.name if p else None for p in taken], ["c0", "c1", "c2", "c3", "plain", None])
         queue.done(taken[0])
         self.assertEqual(queue.take().name, "c4")
+
+    def test_slowest_files_of_the_last_run_start_first(self) -> None:
+        parts = [par.Part("quick", (), size=9), par.Part("chrome", (), True), par.Part("slow", ()), par.Part("new", ())]
+        queue = par._Queue(parts, {"quick": 0.1, "chrome": 5.0, "slow": 40.0})
+        self.assertEqual([queue.take().name for _ in parts], ["new", "slow", "chrome", "quick"])
+
+    def test_times_are_kept_per_file_and_a_damaged_record_is_ignored(self) -> None:
+        write(self.root, times.TIMES.as_posix(), '{"a/tests/test_gone.py": 9, "a/tests/test_bad.py": 7}')
+        self.run_suites({"a/tests/test_ok.py": PASS, "a/tests/test_bad.py": FAIL})
+        kept = times.load(self.root)
+        self.assertEqual(sorted(kept), ["a/tests/test_bad.py", "a/tests/test_ok.py"])
+        self.assertEqual(kept["a/tests/test_bad.py"], 7, "a failed run says nothing about the usual time")
+        for text in ("{", "[]", '{"a": "x"}'):
+            write(self.root, times.TIMES.as_posix(), text)
+            self.assertEqual(times.load(self.root), {}, text)
+
+    def test_time_line_warns_only_over_the_target(self) -> None:
+        self.assertNotIn("WARNING", times.summary("fast", 119))
+        self.assertIn("WARNING: over the target of 120 s", times.summary("fast", 121))
+        self.assertIn("WARNING: over the target of 10 s", times.summary("checks", 11))
+
+    def test_script_runs_every_suite_with_all(self) -> None:
+        for rel, text in {"a/tests/test_x.py": PASS, "b/tests/test_y.py": FAIL, "c-workspace/tests/test_z.py": FAIL}.items():
+            write(self.root, rel, text)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(par.main(["--root", str(self.root), "--all"]), 1)
+        self.assertIn("2 passed, 1 failed, 1 skipped, 0 flaky files, 2 files", out.getvalue())
+
+    def test_script_with_nothing_to_run_is_an_error(self) -> None:
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(par.main(["--root", str(self.root), "--all"]), 2)
+            for argv in ([], ["--all", "a/tests/test_x.py"]):
+                with self.assertRaises(SystemExit):
+                    par.main(["--root", str(self.root), *argv])
 
     def test_jobs_never_pass_half_the_cores(self) -> None:
         for cores, jobs in ((1, 1), (10, 5), (None, 1)):
