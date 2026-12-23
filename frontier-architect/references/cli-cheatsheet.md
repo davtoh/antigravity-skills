@@ -2,7 +2,7 @@
 
 One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-diagnostics/references/cli-reference.md) §3.
 
-- **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script>` (`py.cmd` on PS): `./.venv` (`py.sh`), `$VIRTUAL_ENV`, then a system Python (3.10+); preserves exit codes. `<config_dir>` holds `skills/` (`~/.claude`). `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"`, `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"` ([`claude-adapter.md`](./claude-adapter.md#python-interpreter-and-script-paths)). Quote paths; `git -C "<config_dir>/skills"` for skill state.
+- **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script>` (`py.cmd` on PS): `./.venv` (`py.sh`), `$VIRTUAL_ENV`, then a system Python (3.10+), then `/opt/homebrew/bin/python3` and `/usr/local/bin/python3`; preserves exit codes. In zsh, wrap the launcher in a function, `py(){ sh "<skill_dir>/scripts/py.sh" "$@"; }`: zsh does not word-split `$P`, so `P="sh .../py.sh"; $P` fails with "no such file". `<config_dir>` holds `skills/` (`~/.claude`). `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"`, `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"` ([`claude-adapter.md`](./claude-adapter.md#python-interpreter-and-script-paths)). Quote paths; `git -C "<config_dir>/skills"` for skill state.
 
 ## 1. Plan engine (`PE`; all take `--root .`)
 
