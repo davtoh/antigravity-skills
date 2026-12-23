@@ -66,11 +66,11 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/** (extension): after a reload the extension forgets its tabs and shows nothing. Show it on the toolbar icon (badge or title). Ask the user before adding any new visible control.
-- [ ] **system-diagnostics/scripts/observation_extension.py** and **system-diagnostics/references/observations.md**: the steps after a rebuild end with "click the toolbar icon again", and name the folder that was built.
-- [ ] **frontier-architect/references/plan-contracts.md**: one line: a milestone that changes visible UI includes its check in a real browser, and is not called done while that is open.
-- [ ] **system-diagnostics/tests/test_observation_extension_e2e.py**: after a reload the icon shows the off state, and a click turns the HUD on again.
-- [ ] **live check with the user**: reload the extension on a real page and confirm the message and the steps.
+- [x] **system-diagnostics/assets/** (extension): after a reload the extension forgets its tabs and shows nothing. Show it on the toolbar icon (badge or title). Ask the user before adding any new visible control.
+- [x] **system-diagnostics/scripts/observation_extension.py** and **system-diagnostics/references/observations.md**: the steps after a rebuild end with "click the toolbar icon again", and name the folder that was built.
+- [x] **frontier-architect/references/plan-contracts.md**: one line: a milestone that changes visible UI includes its check in a real browser, and is not called done while that is open.
+- [x] **system-diagnostics/tests/test_observation_extension_e2e.py**: after a reload the icon shows the off state, and a click turns the HUD on again.
+- [x] **live check with the user**: reload the extension on a real page and confirm the message and the steps.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_extension*.py"`
 

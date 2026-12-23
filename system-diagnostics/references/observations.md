@@ -111,9 +111,13 @@ python "<skill_dir>/scripts/diagnose.py" observations extension --path .
 
 1. Open `chrome://extensions` (`edge://extensions`), turn on Developer mode, choose **Load unpacked** and pick the printed folder.
 2. In the options page set the store address (`http://127.0.0.1:<port>`) and, if the store requires one, the token from `.diagnostics/observation_token`. **Save and test** says whether the store answered.
-3. Open a page and click the toolbar icon. A second click hides the HUD. It stays on through reloads of the same site; another site needs its own click. A `!` badge means it could not start: hover for the reason.
+3. Open a page and click the toolbar icon. A second click hides the HUD. It stays on through reloads of the same site; another site needs its own click. A `…` badge means it is loading: after a reload the HUD waits for the page to finish. A `!` badge means it could not start: hover for the reason.
 
-After a skill update run the command again, press Reload on the extensions page, then reload the tab. The version on that page ends in a hash of the built files.
+After a skill update:
+
+1. Run the command again. It prints the folder it built (default `<workspace>/.diagnostics/hud_extension`).
+2. On the extensions page press Reload on the entry loaded from that folder. The version there ends in a hash of the built files.
+3. Reload the tab, then click the toolbar icon again. Reloading the extension turns the HUD off everywhere; tabs where it was on show an `off` badge until you click.
 
 - **Permissions:** the clicked tab only, plus the store on this machine. The service worker holds the token; the page and the HUD's own world cannot read it. The store needs no CORS headers for it.
 - **Record** adds a script to the page only while it is on, because network, console, errors and `pushState` cannot be seen from outside the page. Stop puts the page's functions back. The first moments after clicking Record, until that script loads, have clicks only.

@@ -93,6 +93,33 @@
       "went_wrong": [
         "The first version could lose a finished audit report and an undo record when a file was unreadable; the independent review found both | Better: For every command that writes a record or an undo file, test the unreadable and unwritable file cases before asking for review"
       ]
+    },
+    "retro_30sess_1222_tooling_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 5,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 51,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "in headless Chrome chrome.runtime.reload and the Reload button remove an unpacked extension unless Developer mode is turned on in the test profile"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "A failing test confirmed the second-reload bug before the fix; the live check found what the tests did not"
+      ],
+      "went_wrong": [
+        "The first version dropped the saved tabs on the first reload, so a second reload showed nothing; found only by the user | Better: Test repeated reloads and slow pages from the start; measure extension state from outside the service worker"
+      ]
     }
   },
   "schema": 2,

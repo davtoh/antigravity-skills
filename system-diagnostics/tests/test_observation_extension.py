@@ -33,6 +33,13 @@ class ExtensionBuildTests(unittest.TestCase):
         self.assertIn("*", (self.ws / ".diagnostics" / ".gitignore").read_text(encoding="utf-8").split())
         self.assertEqual({p.name for p in out.iterdir()}, set(ext.extension_files()))
 
+    def test_rebuild_steps_name_the_folder_and_end_with_the_click(self):
+        proc = self.run_cli()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        last = proc.stdout.strip().splitlines()[-1]
+        self.assertIn(str(self.ws / ".diagnostics" / "hud_extension"), last)
+        self.assertTrue(last.endswith("then click the toolbar icon again."), last)
+
     def test_every_file_the_extension_names_is_built(self):
         files = ext.extension_files()
         named = set(re.findall(r"'([a-z_]+\.js)'", files["sw.js"])) | set(re.findall(r'src="([^"]+)"', files["options.html"]))

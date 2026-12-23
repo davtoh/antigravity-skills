@@ -82,7 +82,9 @@ def _extension(ws: Path, a: Any) -> int:
     print(f"Built {built['version_name']} in {built['path']}")
     print("1. Open chrome://extensions (Edge: edge://extensions), turn on Developer mode, Load unpacked, choose that folder.")
     print(f"2. In the options page set the store address and, if it asks for one, the token from .diagnostics/{observation_token.TOKEN_NAME}.")
-    print("3. Open a page and click the toolbar icon. After a rebuild, press Reload on the extensions page and reload the tab.")
+    print("3. Open a page and click the toolbar icon.")
+    print(f"After a rebuild: press Reload on the extensions page (the entry loaded from {built['path']}), reload the tab, "
+          "then click the toolbar icon again.")
     return 0
 
 

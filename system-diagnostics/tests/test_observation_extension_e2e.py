@@ -127,6 +127,77 @@ class ExtensionHudTests(fixture.ExtensionCase):
         self.assertEqual(self.sw("FHUD.load().then(s => s.store)"), self.store_url)
 
 
+class ExtensionReloadTests(fixture.ExtensionCase):
+    """Its own class: reloading the extension replaces the service worker the other tests share."""
+
+    def reload_extension(self):
+        self.sw("self.beforeReload = true")
+        old = next(t["targetId"] for t in self.browser.send("Target.getTargets")["targetInfos"] if t["type"] == "service_worker" and self.ext_id in t["url"])
+        # Loading the same folder again is what the Reload button does; chrome.runtime.reload() leaves the worker stopped in headless mode.
+        self.browser.send("Extensions.loadUnpacked", {"path": str(self.ws.parent / "ext")})
+        wait_for(lambda: all(t["targetId"] != old for t in self.browser.send("Target.getTargets")["targetInfos"]))
+        type(self).worker = self.browser.target("service_worker", self.ext_id)
+        wait_for(lambda: self.sw("typeof toggle === 'function' && !self.beforeReload"))
+
+    def test_extension_reload_shows_off_until_the_next_click(self):
+        page, tab = self.open_with_hud()
+        _, untouched = self.open("/strict?never-on")
+        self.reload_extension()
+        wait_for(lambda: self.badge(tab)[0] == "off")
+        self.assertIn("reload this page, then click", self.badge(tab)[1])
+        self.assertEqual(self.badge(untouched)[0], "", "a tab where the HUD was never on says nothing")
+        self.browser.js(page, "window.beforeReload = true")
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, "!window.beforeReload && document.readyState === 'complete'"))
+        wait_for(lambda: self.badge(tab)[0] == "off")
+        self.assertFalse(self.browser.js(page, f"!!{HUD}"))
+        self.sw(f"toggle({tab})")
+        self.assertEqual(self.badge(tab)[0], "on")
+        self.assertEqual(self.hud(page, "return (await H.logObservation('note', 'after the reload')).http;"), 201)
+        self.sw(f"toggle({tab})")
+        self.assertEqual(self.badge(tab)[0], "", "hiding it by hand is not a lost tab")
+
+    def test_a_second_reload_keeps_the_off_badge(self):
+        page, tab = self.open_with_hud()
+        self.sw("chrome.storage.local.set({'tab:999999999': true})")  # a tab that closed while the extension was off
+        for _ in range(2):
+            self.reload_extension()
+            wait_for(lambda: self.badge(tab)[0] == "off", timeout=10)
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, f"document.readyState === 'complete' && !{HUD}"))
+        self.sw(f"toggle({tab})")
+        self.assertEqual(self.badge(tab)[0], "on")
+        kept = self.sw("chrome.storage.local.get(null).then(o => Object.keys(o).filter(k => k.startsWith('tab:')))")
+        self.assertEqual(kept, [f"tab:{tab}"], "a closed tab is forgotten")
+
+    def test_the_icon_speaks_while_a_slow_page_loads(self):
+        page, tab = self.open_with_hud("/slow")
+        self.addCleanup(PageHandler.gate.set)
+        state = "document.readyState"
+        for badge, after in (("\u2026", "on"), ("off", "off")):
+            if badge == "off":
+                self.reload_extension()
+                wait_for(lambda: self.badge(tab)[0] == "off")
+            PageHandler.gate.clear()
+            self.browser.js(page, "window.beforeReload = true")
+            self.browser.send("Page.reload", session=page)
+            wait_for(lambda: self.browser.js(page, "!window.beforeReload && !!document.querySelector('iframe')"))
+            wait_for(lambda: self.badge(tab)[0] == badge, timeout=10)
+            self.assertNotEqual(self.browser.js(page, state), "complete")
+            PageHandler.gate.set()
+            wait_for(lambda: self.browser.js(page, state) == "complete")
+            wait_for(lambda: self.badge(tab)[0] == after)
+
+    def test_click_before_the_page_reload_says_to_reload_it(self):
+        _, tab = self.open_with_hud()
+        self.reload_extension()
+        wait_for(lambda: self.badge(tab)[0] == "off")
+        self.sw(f"toggle({tab})")
+        badge, title = self.badge(tab)
+        self.assertEqual(badge, "!")
+        self.assertIn("reload this page and click again", title)
+
+
 class ExtensionShotTests(fixture.ExtensionCase):
     """Shots on a strict page: the page's own font, previews after a reload and the viewer."""
 
