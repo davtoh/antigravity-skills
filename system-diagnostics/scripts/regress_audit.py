@@ -22,6 +22,7 @@ import mini_ci_detect
 import regress_checks as checks
 import regress_origin as origin
 import regress_profile as profile_mod
+import regress_record
 import regress_refs as refs
 import regress_worktree as wt
 
@@ -35,6 +36,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--no-tests", action="store_true", help="Skip running tests on both refs")
     p.add_argument("--uncommitted", action="store_true", help="Audit HEAD plus staged, unstaged and untracked files (default: committed code only)")
     p.add_argument("--timeout", type=int, default=900, help="Per-ref test timeout in seconds (default: 900)")
+    p.add_argument("--due", action="store_true", help="Only say whether skill code changed since this branch's last full audit (exit 0 either way)")
     p.add_argument("--json", action="store_true", help="Output the full JSON document")
 
 
@@ -183,14 +185,30 @@ def render_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _ref_error(resolved: dict[str, Any], as_json: bool) -> int:
+    print(json.dumps(resolved) if as_json else f"[regress-audit] {resolved['message']}", file=sys.stderr if not as_json else sys.stdout)
+    return 2
+
+
 def cmd_regress_audit(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
+    if getattr(args, "due", False):
+        given = args.branch or args.base
+        verdict = {"error": "due-takes-no-ref", "message": f"--due reads the checked-out branch; remove '{given}'"} if given else regress_record.due(root)
+        if "error" in verdict:
+            return _ref_error(verdict, args.json)
+        print(json.dumps(verdict) if args.json else regress_record.render(verdict))
+        return 0
     resolved = refs.resolve_refs(root, args.branch, args.base, getattr(args, "uncommitted", False))
     if "error" in resolved:
-        print(json.dumps(resolved) if args.json else f"[regress-audit] {resolved['message']}", file=sys.stderr if not args.json else sys.stdout)
-        return 2
+        return _ref_error(resolved, args.json)
     report = build_report(root, resolved, args)
     print(json.dumps(report, indent=2) if args.json else render_markdown(report))
+    if regress_record.is_full(root, args, report["tests"]):
+        try:
+            regress_record.record(root, resolved["head_sha"])
+        except OSError as exc:
+            print(f"[regress-audit] WARNING: this audit was not recorded, so --due will not know about it: {exc}", file=sys.stderr)
     return 1 if any(f["severity"] != "info" for f in report["findings"]) else 0
 
 

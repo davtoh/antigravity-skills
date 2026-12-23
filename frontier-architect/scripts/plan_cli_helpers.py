@@ -18,6 +18,17 @@ from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
 
+def _with_parents(root: Path, slug: str) -> list[str]:
+    """The plan and the plans above it: a child's command also changes its parent's rollup."""
+    from plan_state import load_json
+    chain: list[str] = []
+    while slug and slug not in chain:
+        chain.append(slug)
+        parent = (load_json(root / ".frontier" / "plans" / slug / "state.json", {}) or {}).get("parent_plan")
+        slug = str(parent.get("slug") or "") if isinstance(parent, dict) else ""
+    return chain
+
+
 def export_after_command(root: Path, args: argparse.Namespace) -> None:
     """Re-export the portable ledger after commands that write ``.frontier/`` state. Never raises."""
     cmd = getattr(args, "subcommand", None)
@@ -43,7 +54,7 @@ def export_after_command(root: Path, args: argparse.Namespace) -> None:
         slugs = []
         if cmd in ("init", "advance", "retrospective") or (cmd == "digest" and getattr(args, "plan", None)):
             plan_p = resolve_plan_path(root, getattr(args, "plan", None))
-            slugs = [slugify(plan_p.stem)] if plan_p else []
+            slugs = _with_parents(root, slugify(plan_p.stem)) if plan_p else []
         for slug in slugs:
             export_plan(root, slug)
         if cmd in ("spike", "digest", "retro-history"):

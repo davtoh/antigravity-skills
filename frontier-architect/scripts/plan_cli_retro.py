@@ -29,7 +29,7 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro = sub.add_parser("retrospective", parents=[plan_parent], help="Log retrospective telemetry")
     p_retro.add_argument("--milestone", type=int, help="Milestone index")
     p_retro.add_argument("--grade", default="A", help="Token Efficiency Grade (A-F)")
-    p_retro.add_argument("--tri", help="Tool Reliability Index score (1-5 or tool=score)")
+    p_retro.add_argument("--tri", action="append", default=None, help="Tool Reliability Index score (1-5 or tool=score; repeatable)")
     p_retro.add_argument("--hypotheses", action=_HypothesesAction, default=1, help="Hypotheses tested (int or summary string; the text is kept)")
     p_retro.add_argument("--retries", type=int, default=None, help="Failed verification/test retries during milestone")
     p_retro.add_argument("--steps", type=int, default=None, help="Total conversation/turn steps taken for milestone")

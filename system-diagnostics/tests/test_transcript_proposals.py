@@ -32,6 +32,14 @@ def _write_claude(claude_dir: Path, slug: str, sid: str, records: list[dict]) ->
     (proj / f"{sid}.jsonl").write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
 
 
+class TestRetroNotes(unittest.TestCase):
+    def test_went_well_and_went_wrong_notes_are_not_proposals(self) -> None:
+        notes = "\n".join(f"- **{label}** the new check found a real failure on its first run" for label in (
+            "What went well:", "Went well:", "Went wrong:", "What went wrong, and a better approach:", "went well -"))
+        body = f"### Continuous Learning & Introspective Options\n{notes}\n- **Tool gap:** `run_checks.py` hides the exit code of a failed step\n"
+        self.assertEqual([p["kind"] for p in tp.extract_proposals_from_text(body)], ["flag"])
+
+
 class TestTranscriptProposals(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

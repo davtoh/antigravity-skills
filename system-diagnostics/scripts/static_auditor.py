@@ -229,7 +229,13 @@ def _print_audit_report(target: Path, results: dict[str, Any], line_cnt: int | N
             print(f"  ... and {len(results['issues']) - 5} more issue(s) omitted to conserve tokens (use --json for full list).")
     else:
         print("  ✓ Zero latent defects or platform smells detected.")
-    print(f"\nAudit Result: {results['status']}\n")
+    skipped = f" ({' and '.join(results['not_run'])} not run)" if results["not_run"] and results["status"] == "PASS" else ""
+    print(f"\nAudit Result: {results['status']}{skipped}\n")
+
+
+def _checks_not_run(logs: list[str]) -> list[str]:
+    """What nobody checked because the tool is not installed; ``status`` stays PASS for the programs that compare it."""
+    return [label for tool, label in (("ruff", "lint"), ("mypy", "types")) if any(ln.startswith(f"[{tool}] SKIPPED") for ln in logs)]
 
 
 def _stage_timeout(args: Any) -> float:
@@ -262,6 +268,7 @@ def run_audit_report(target: Path, py_bin: str, args: Any) -> tuple[int, dict[st
         tc_code, results["typecheck_logs"] = run_static_typecheckers(target, py_bin, tc_only, _stage_timeout(args))
         if tc_code != 0:
             overall_code, results["status"] = max(overall_code, tc_code), "DEFECTS_FOUND"
+    results["not_run"] = _checks_not_run(results["typecheck_logs"])
     max_l, max_fn = _opt_int(args, "max_lines"), _opt_int(args, "max_fn_lines")
     checks = (
         (smells_on, _smells_stage(target), getattr(args, "strict", False)),

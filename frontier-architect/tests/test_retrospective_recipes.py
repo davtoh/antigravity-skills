@@ -64,6 +64,16 @@ class TestRecipeFiles(unittest.TestCase):
         self.assertRegex(text, r"no edits to skills")
         self.assertRegex(text, r"do not edit skills")
 
+    def test_one_next_step_and_regress_audit_only_when_due(self):
+        rule = re.search(r"(?m)^7\. .*$", _read(ROUTER)).group(0)
+        self.assertRegex(rule, r"exactly one `Next:` line")
+        self.assertIn("reason", rule)
+        self.assertIn("`/frontier-architect continue <slug>`", rule)
+        self.assertIn("regress-audit --due", rule)
+        self.assertIn("before the PR", rule)
+        self.assertNotIn("Next: /frontier-architect regress-audit", _read(ROUTER))
+        self.assertNotIn("merge-base", rule, "a branch that differs from main is not a reason")
+
     def test_never_overwrite_existing_proposal(self):
         self.assertRegex(_read(ROUTER), r"(?i)never overwrite")
         self.assertRegex(_read(ROUTER), r"Never overwrite")

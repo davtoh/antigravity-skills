@@ -146,6 +146,23 @@ class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
         self.assertEqual(rc, 0)
         self.assertFalse((self.root / ".TODO" / "ledger" / "b.json").exists())
 
+    def _plan(self, slug: str, parent: str | None) -> None:
+        (self.root / ".TODO").mkdir(exist_ok=True)
+        (self.root / ".TODO" / f"{slug}.md").write_text("# P\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
+        pdir = self.root / ".frontier" / "plans" / slug
+        pdir.mkdir(parents=True, exist_ok=True)
+        state = {**STATE, "slug": slug, "parent_plan": {"slug": parent, "milestone": 1} if parent else None}
+        (pdir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (pdir / "retrospectives.json").write_text(json.dumps(RETRO), encoding="utf-8")
+
+    def test_a_child_plan_exports_its_parents_too(self) -> None:
+        from types import SimpleNamespace
+        import plan_cli_helpers  # noqa: E402
+        for slug, parent in (("p", "m"), ("m", "top"), ("top", "p"), ("other", None)):  # the loop must end
+            self._plan(slug, parent)
+        plan_cli_helpers.export_after_command(self.root, SimpleNamespace(subcommand="retrospective", plan="p"))
+        self.assertEqual(sorted(f.stem for f in self.out.parent.glob("*.json")), ["m", "p", "top"])
+
     def test_plan_doctor_fix_undo_and_reconcile_apply_refresh_ledger(self) -> None:
         from types import SimpleNamespace
         from unittest import mock

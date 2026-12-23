@@ -123,6 +123,31 @@ def _drift_reason(call: ast.Call, sig: dict[str, Any]) -> str | None:
     return None
 
 
+def _parameter_calls(node: ast.AST, params: frozenset[str] = frozenset()) -> set[int]:
+    """``id()`` of every ``name(...)`` call whose name is a parameter of a function around it, not a module function."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        params |= {a.arg for a in ast.walk(node.args) if isinstance(a, ast.arg)}
+    own = {id(node)} if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in params else set()
+    return own.union(*(_parameter_calls(child, params) for child in ast.iter_child_nodes(node)))
+
+
+def _called_signature(
+    call: ast.Call,
+    env: dict[str, str],
+    unique_fns: dict[str, dict[str, Any]],
+    meth_sigs: dict[tuple[str, str], dict[str, Any]],
+    dynamic: set[str],
+) -> tuple[dict[str, Any] | None, str]:
+    """(signature, symbol) of the repo function or method a call names, else (None, '')."""
+    if isinstance(call.func, ast.Name) and call.func.id in unique_fns:
+        return unique_fns[call.func.id], call.func.id
+    if isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name):
+        cname = env.get(call.func.value.id)
+        if cname and cname not in dynamic and (cname, call.func.attr) in meth_sigs:
+            return meth_sigs[(cname, call.func.attr)], f"{cname}.{call.func.attr}"
+    return None, ""
+
+
 def check_callable_signature_drift(
     parsed_files: list[tuple[str, ast.AST]],
     classes: dict[str, set[str]],
@@ -134,6 +159,7 @@ def check_callable_signature_drift(
     findings: list[dict[str, Any]] = []
     seen: set[tuple[str, int, str]] = set()
     for rel, tree in parsed_files:
+        shadowed = _parameter_calls(tree)
         for fn_node in ast.walk(tree):
             if not isinstance(fn_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -143,13 +169,7 @@ def check_callable_signature_drift(
                     continue
                 for stmt in sub.body:
                     for call in (n for n in ast.walk(stmt) if isinstance(n, ast.Call)):
-                        sig, sym = None, ""
-                        if isinstance(call.func, ast.Name) and call.func.id in unique_fns:
-                            sig, sym = unique_fns[call.func.id], call.func.id
-                        elif isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name):
-                            cname = env.get(call.func.value.id)
-                            if cname and cname not in dynamic and (cname, call.func.attr) in meth_sigs:
-                                sig, sym = meth_sigs[(cname, call.func.attr)], f"{cname}.{call.func.attr}"
+                        sig, sym = (None, "") if id(call) in shadowed else _called_signature(call, env, unique_fns, meth_sigs, dynamic)
                         if sig and (reason := _drift_reason(call, sig)):
                             key = (rel, call.lineno, sym)
                             if key not in seen:

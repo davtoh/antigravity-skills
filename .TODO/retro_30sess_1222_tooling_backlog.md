@@ -50,15 +50,15 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/scripts/** (observations CLI): find stored commit ids that no branch contains and propose the commit with the same subject and changes. Dry run by default, with undo. Never guess between two candidates. Do not touch the real store without the user's yes.
-- [ ] **frontier-architect/scripts/plan_cli_helpers.py**: `export_after_command` also exports the parent plan of a child plan, so `retrospective` does not leave the master ledger stale.
-- [ ] **frontier-architect/scripts/plan_cli_retro.py**: `--tri` can be given more than once and keeps every value.
-- [ ] **system-diagnostics/scripts/static_auditor.py**: a pass without `ruff` or `mypy` says "PASS (lint and types not run)" in the summary line, not only in the log.
-- [ ] **system-diagnostics/scripts/transcript_cues.py**: recognise the missed complaints listed in matrix 18, with neutral wording in the fixtures.
-- [ ] **system-diagnostics/scripts/transcript_proposals.py**: "Went well" and "Went wrong" notes are not unadopted proposals.
-- [ ] **frontier-architect/references/retrospective-recipe.md** rule 7: suggest `regress-audit` only when skill code (`*/scripts/`, `*/assets/`, `*/SKILL.md`) changed since the last full `regress-audit` of this branch, not whenever the branch differs from `main`. If the last audit is not recorded anywhere, have `regress-audit` record the commit it audited; if that commit was rewritten, compare by content. Wording-only changes in `references/` and plan files do not count. Stay within the token baseline.
-- [ ] **frontier-architect/references/retrospective-recipe.md**: a retrospective ends with one next step and its reason. When a plan was registered, that step is `continue <slug>`; a needed `regress-audit` is named as "before the PR", not as a second `Next:` line. Update `test_retrospective_recipes.py` to match.
-- [ ] **system-diagnostics/scripts/signature_drift_rules.py**: a call to a function parameter is not a call to a module function of the same name (DEFECT-001).
+- [x] **system-diagnostics/scripts/** (observations CLI): find stored commit ids that no branch contains and propose the commit with the same subject and changes. Dry run by default, with undo. Never guess between two candidates. Do not touch the real store without the user's yes.
+- [x] **frontier-architect/scripts/plan_cli_helpers.py**: `export_after_command` also exports the parent plan of a child plan, so `retrospective` does not leave the master ledger stale.
+- [x] **frontier-architect/scripts/plan_cli_retro.py**: `--tri` can be given more than once and keeps every value.
+- [x] **system-diagnostics/scripts/static_auditor.py**: a pass without `ruff` or `mypy` says "PASS (lint and types not run)" in the summary line, not only in the log.
+- [x] **system-diagnostics/scripts/transcript_cues.py**: recognise the missed complaints listed in matrix 18, with neutral wording in the fixtures.
+- [x] **system-diagnostics/scripts/transcript_proposals.py**: "Went well" and "Went wrong" notes are not unadopted proposals.
+- [x] **frontier-architect/references/retrospective-recipe.md** rule 7: suggest `regress-audit` only when skill code (`*/scripts/`, `*/assets/`, `*/SKILL.md`) changed since the last full `regress-audit` of this branch, not whenever the branch differs from `main`. If the last audit is not recorded anywhere, have `regress-audit` record the commit it audited; if that commit was rewritten, compare by content. Wording-only changes in `references/` and plan files do not count. Stay within the token baseline.
+- [x] **frontier-architect/references/retrospective-recipe.md**: a retrospective ends with one next step and its reason. When a plan was registered, that step is `continue <slug>`; a needed `regress-audit` is named as "before the PR", not as a second `Next:` line. Update `test_retrospective_recipes.py` to match.
+- [x] **system-diagnostics/scripts/signature_drift_rules.py**: a call to a function parameter is not a call to a module function of the same name (DEFECT-001).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

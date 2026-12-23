@@ -47,6 +47,18 @@ class SignatureDriftTests(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertEqual((out[0]["rule_id"], out[0]["symbol"], out[0]["line"]), ("CALLABLE_SIGNATURE_DRIFT", "f", 4))
 
+    def test_call_to_a_parameter_is_not_a_call_to_the_module_function(self):
+        body = "    try:\n        read('x')\n    except Exception:\n        pass\n"
+        nested = "".join(f"    {line}\n" for line in body.splitlines())
+        quiet = (f"def g(read=None):\n{body}", f"def g(*, read):\n{body}", f"def g(*read):\n{body}",
+                 f"def g(read):\n    def inner():\n{nested}", f"def g():\n    def inner(read):\n{nested}",
+                 "def g():\n    try:\n        h = lambda read: read('x')\n    except Exception:\n        pass\n")
+        for src in quiet:
+            files = parse("def read(): pass\n", "a.py") + parse(src, "b.py")
+            self.assertEqual(sd.check_callable_signature_drift(files, {}, set(), bind), [], src)
+        files = parse("def read(): pass\n", "a.py") + parse(f"def other(read): pass\ndef g():\n{body}", "b.py")
+        self.assertEqual(len(sd.check_callable_signature_drift(files, {}, set(), bind)), 1, "another function's parameter hides nothing")
+
     def test_method_drift_respects_dynamic_classes(self):
         src = ("class Svc:\n    def m(self, a): pass\n"
                "def g(obj):\n    try:\n        obj.m()\n    except Exception:\n        pass\n")

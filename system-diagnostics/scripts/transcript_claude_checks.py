@@ -114,11 +114,14 @@ def marker_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def cue_metrics(main: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, list[str]]:
-    """``user_corrections`` / ``workflow_redirects`` from user text, using ``cues`` (see transcript_cues)."""
+    """``user_corrections`` / ``workflow_redirects`` from user text and typed answers, using ``cues`` (see transcript_cues)."""
     acc: dict[str, Any] = {"seen_first_user": False, "user_corrections": [], "workflow_redirects": []}
     for s in main:
-        if s["role"] == "user" and s["kind"] == "text" and s["cue_text"]:
-            extract_user_correction(s["cue_text"], s["idx"], acc, cues)
+        if s["role"] == "assistant":
+            acc["seen_first_user"] = True  # a session opened by a slash command has no opening prompt to exempt
+        said = [s["cue_text"]] if s["role"] == "user" and s["kind"] == "text" else s.get("typed_answers") or []
+        for text in filter(None, said):
+            extract_user_correction(text, s["idx"], acc, cues)
     out = {"user_corrections": acc["user_corrections"], "workflow_redirects": acc["workflow_redirects"]}
     if any(s["role"] == "user" and s["kind"] == "text" and detect_manual_regress_prompt(s["cue_text"]) for s in main):
         out["patterns"] = ["manual-regress-audit-prompt"]

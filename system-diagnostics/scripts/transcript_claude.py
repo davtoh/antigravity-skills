@@ -11,6 +11,7 @@ model, tokens, agent_id, call_id, text_snippet}`` plus derived, content-free fie
 need raw text: ``fail`` (cmd_fail|audit_catch|edit_fail|read_fail|tool_fail|None), ``usage_error``,
 ``fail_note`` (<= 90 chars), ``markers`` (names such as ``commit_hint``) and, for user text only,
 ``cue_text`` (<= 600 chars, in memory for cue matching; checks never emit more than 110 chars of it).
+A question's result carries ``typed_answers`` under the same limits. A message typed while the agent works is a user ``text`` step.
 Agent/Task calls also carry ``subagent`` (``{type, model}``). ``masked_failure`` marks a verifier
 (tests, ``audit``, ``ci``, ``verify``, ``regress-audit``) piped into head/tail whose output shows a failure.
 """
@@ -22,6 +23,7 @@ from typing import Any, Iterator
 
 from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_exempt_exit, is_user_rejected
 from transcript_proposals import extract_proposals_from_text
+from transcript_user_text import free_answers, queued_prompt
 
 SNIPPET_MAX = 120
 CANONICAL_TOOLS = {
@@ -218,6 +220,8 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         step["usage_error"] = step["fail"] == "cmd_fail" and is_cli_usage_error(text)
         step["fail_note"] = failure_snippet(text) if step["fail"] else ""
         step["markers"] = _result_markers(step["tool"], cmd, text, step["fail"], is_bg)
+        if step["tool"] == "AskUserQuestion" and agent is None:
+            step["typed_answers"] = [" ".join(a.split())[:600] for a in free_answers(rec.get("toolUseResult"))]
         return step
     return None
 
@@ -226,6 +230,7 @@ def _file_steps(path: Path, agent: str | None, start: int) -> Iterator[dict[str,
     calls: dict[str, tuple[str, str, bool]] = {}
     idx = start
     for rec in iter_records(path):
+        rec = queued_prompt(rec) or rec
         role = rec.get("type")
         if role not in ("user", "assistant"):
             continue

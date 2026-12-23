@@ -1,3 +1,7 @@
+import argparse
+import contextlib
+import io
+import json
 import os
 import subprocess
 import sys
@@ -20,6 +24,29 @@ class AuditStagesTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(any("SKIPPED (tool missing)" in ln for ln in logs))
         self.assertFalse(any("PASS" in ln for ln in logs))
+
+    def _summary(self, missing: tuple[str, ...], name: str = "a.py") -> tuple[str, dict]:
+        """Summary line and JSON report of an audit where the *missing* tools are not installed."""
+        def fake(cmd, *a, **k):
+            return MagicMock(returncode=int(any(tool in cmd for tool in missing)), stdout="", stderr="")
+        with tempfile.TemporaryDirectory() as d, patch("subprocess.run", side_effect=fake):
+            target = Path(d).resolve() / name
+            target.write_text("A = 1\n", encoding="utf-8")
+            outs = []
+            for as_json in (False, True):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(static_auditor.cmd_audit(target, "python", argparse.Namespace(json=as_json)), 0)
+                outs.append(buf.getvalue())
+        return next(ln for ln in outs[0].splitlines() if ln.startswith("Audit Result:")), json.loads(outs[1])
+
+    def test_summary_line_names_the_checks_that_did_not_run(self) -> None:
+        cases = {("ruff", "mypy"): "PASS (lint and types not run)", ("ruff",): "PASS (lint not run)", ("mypy",): "PASS (types not run)", (): "PASS"}
+        for missing, expected in cases.items():
+            line, report = self._summary(missing)
+            self.assertEqual(line, f"Audit Result: {expected}")
+            self.assertEqual((report["status"], len(report["not_run"])), ("PASS", len(missing)), "consumers compare status with PASS")
+        self.assertEqual(self._summary(("ruff", "mypy"), "a.css")[0], "Audit Result: PASS", "no Python to check")
 
     def test_only_runs_single_stage(self) -> None:
         with patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="")) as m:

@@ -69,6 +69,30 @@
       "went_wrong": [
         "Better: the line-ending check reads all tracked files, because git diff hides a change that is only line endings"
       ]
+    },
+    "retro_30sess_1222_tooling_backlog#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 126,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "test_observation_extension_e2e test_previews_come_back_after_a_reload failed once under parallel load and passed alone; the file took about 3 minutes (candidate for Milestone 6)"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Reading the five cited sessions first showed that most missed complaints were never read at all, so adding words alone would not have found them"
+      ],
+      "went_wrong": [
+        "The first version could lose a finished audit report and an undo record when a file was unreadable; the independent review found both | Better: For every command that writes a record or an undo file, test the unreadable and unwritable file cases before asking for review"
+      ]
     }
   },
   "schema": 2,

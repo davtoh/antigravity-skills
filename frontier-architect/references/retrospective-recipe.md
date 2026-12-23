@@ -27,7 +27,7 @@ Follow §2, §3, your vendor's §4.
 
 6. **Unpushed work and CI state:** in Part 1 report `git rev-list --count @{u}..HEAD` per touched repo (or `no upstream`) and the last CI result (`gh run list`, else the last recorded `diagnose.py ci` exit); compare push and PR runs of one commit (red and green = flaky); mark either `UNVERIFIED` when it cannot be read. Unpushed commits are not delivered work.
 
-7. **Regress-audit nudge:** if `git diff --name-only $(git merge-base HEAD main)..HEAD` touches any monorepo `skills/` path or standalone root-level skill directory (`*/SKILL.md`, `*/scripts/`, `*/references/`), print exactly one line `Next: /frontier-architect regress-audit` (see [`regress-audit-recipe.md`](./regress-audit-recipe.md)); print nothing otherwise. Applies in Part 1 of both vendors.
+7. **One next step:** close with exactly one `Next:` line and its reason: `/frontier-architect continue <slug>` when a plan was registered, else the most useful step. Run `diagnose.py regress-audit --due`; on `due:`, add to the reason that a [`regress-audit`](./regress-audit-recipe.md) is needed before the PR, never as a second `Next:` line. On `not due:`, leave it out.
 
 ## 3. The five parts (same in both recipes)
 

@@ -226,7 +226,9 @@ python "<skill_dir>/scripts/diagnose.py" expose [--bin-dir <DIR>] [--install | -
 ### Subcommand: `regress-audit`
 ```bash
 python "<skill_dir>/scripts/diagnose.py" regress-audit [<branch>] [<base>] [--root <DIR>] [--test-cmd "<CMD>"] [--no-tests] [--uncommitted] [--timeout 900] [--json]
+python "<skill_dir>/scripts/diagnose.py" regress-audit --due [--root <DIR>] [--json]
 ```
+- `--due`: Only prints `due: ...` or `not due: ...` (exit `0` either way, `2` ref error): did skill code (`SKILL.md`, `scripts/`, `assets/`) change since this branch's last full audit, uncommitted files included? A full audit is the checked-out branch against its default base with tests; it is recorded in `.diagnostics/regress_audit.json`. File contents are compared, so a rebase does not make it due.
 - `<branch>`: Ref to audit (default: `HEAD`). `<base>`: Commit, tag, branch, PR number, or URL (default: merge-base with `main` / `origin/main`).
 - `--test-cmd <CMD>`: Override discovered test command (shell-split). `--no-tests`: Skip test execution on both refs.
 - `--uncommitted`: Audit `HEAD` plus staged, unstaged, and untracked files (default: committed code only).
@@ -234,7 +236,7 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit [<branch>] [<base>] [--ro
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
@@ -243,6 +245,7 @@ python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull 
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
 - `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).
+- `relink`: `[--repo <path>]`, `[--apply | --undo]`, `--json`; after a rebase, finds stored commit ids that no branch contains and proposes the one branch commit with the same subject and changes. Lists only, unless `--apply`. Several matches are listed for a person to choose (then `resolve` again with `--commit`). `--undo` reverses the last `--apply`. Exit `0`, `1` nothing to undo, `2` no repository.
 - `confirm`: `--id`, `[--note N]` (human-only transition `resolved -> confirmed`). `dismiss`: `--id`, `--reason`.
 - `capture`: `--id <OBS-NNN>` (or positional), `--url <page URL to match a tab>`, `--debug-port <N>`, `[--full]`; CDP clip screenshot (tier 4).
 - `request-capture`: `--id <OBS-NNN>`, `--url <app or sidecar>`, `[--selector S | --full]`, `--note N`, `--token`, `--timeout`, `--json`; asks the HUD user for a shot (default: the observation's picked elements) and waits until it is captured (exit 0), or denied, failed, expired or refused (exit 3). Server unreachable or not queued: exit 1. Limits: one request at a time, 5 a minute, none past 5 shots (`no_evict` prevents dropping existing shots; `409 shot_cap` on race).

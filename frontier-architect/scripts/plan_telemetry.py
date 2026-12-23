@@ -246,10 +246,14 @@ def _resolve_retro_inputs(
     args: argparse.Namespace, root: Path | None = None, slug: str = "", milestone: int | None = None,
 ) -> tuple[dict[str, Any], int | None, int | None, str | None]:
     """Parse --tri, steps, retries, and --cid, warning when telemetry metadata is omitted."""
-    tri_scores = _parse_tri(args.tri)
-    if args.tri and not tri_scores:
-        print(f"[plan_engine] Warning: Could not parse --tri '{args.tri}'. Use 'k=5,k2=4' or '5,5,5,5'.")
-    elif not args.tri:
+    tri_scores: dict[str, Any] = {}
+    given = [args.tri] if isinstance(args.tri, str) else (args.tri or [])
+    for value in filter(None, given):
+        parsed = _parse_tri(value)
+        tri_scores.update(parsed)
+        if not parsed:
+            print(f"[plan_engine] Warning: Could not parse --tri '{value}'. Use 'k=5,k2=4' or '5,5,5,5'.")
+    if not any(given):
         print("[plan_engine] Warning: --tri omitted; tool_reliability_scores will be empty.")
     raw_retries, raw_steps = getattr(args, "retries", None), getattr(args, "steps", None)
     retries = raw_retries if isinstance(raw_retries, int) and not isinstance(raw_retries, bool) else None
