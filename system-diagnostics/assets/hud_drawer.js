@@ -1,5 +1,5 @@
 /* Frontier debug HUD, part 4 of 4: Right-side observation drawer + install. */
-var drawerState = { open: false, filter: 'active', sort: 'id_desc', page: 'all', query: '', selectedId: null, items: [], pendingPickObsId: null, drafts: (H.loadDrawerDrafts ? H.loadDrawerDrafts() : {}), confirmDeleteId: null, lastUndo: null };
+var drawerState = { open: false, filter: 'active', sort: 'id_desc', page: 'all', query: '', selectedId: null, items: [], partial: '', pendingPickObsId: null, drafts: (H.loadDrawerDrafts ? H.loadDrawerDrafts() : {}), confirmDeleteId: null, lastUndo: null };
 H.drawerState = drawerState;
 
 function findItem(id) {
@@ -46,13 +46,19 @@ function syncDraft(drawer, card) {
   if (H.removedShots && H.removedShots(id).length) dirty = true; /* OBS-031: marked shots are unsaved too */
   if (sBtn) { sBtn.textContent = dirty ? 'Save *' : 'Save'; sBtn.className = dirty ? 'fh-btn active' : 'fh-btn'; }
 }
+/* How many entries the store has for a list answer: a number, or "50+" when an older store cut the list and sent no total. */
+function totalOf(res) {
+  if (typeof res.total === 'number') return res.total;
+  var n = typeof res.count === 'number' ? res.count : (Array.isArray(res.observations) ? res.observations.length : 0);
+  return res.truncated ? n + '+' : n;
+}
 H.refreshCounts = function () {
   if (!H.panelEl || !H.panelEl.querySelector('[data-a=qcount]')) {
     return Promise.resolve(null);
   }
   return H.listObservations('active', 200).then(function (res) {
     if (res && res.http >= 200 && res.http < 300) {
-      var n = typeof res.count === 'number' ? res.count : (Array.isArray(res.observations) ? res.observations.length : 0);
+      var n = totalOf(res);
       H.drawerUi.updateCounts(n);
       return n;
     }
@@ -65,9 +71,11 @@ H.refreshDrawer = function (keepStatus) {
   return H.listObservations(drawerState.filter, 50).then(function (res) {
     if (!ok(res)) { setStatus(drawer, failText(res, 'Loading observations')); return drawerState.items; } // 401: wrong or missing token
     drawerState.items = Array.isArray(res.observations) ? res.observations : [];
-    if (drawerState.filter === 'active') H.drawerUi.updateCounts(drawerState.items.length);
+    var n = drawerState.items.length, total = totalOf(res), all = total + ' ' + drawerState.filter;
+    drawerState.partial = total === n ? '' : ' (searched only the ' + n + ' loaded of ' + all + ')';
+    if (drawerState.filter === 'active') H.drawerUi.updateCounts(total);
     else H.refreshCounts();
-    if (!keepStatus) setStatus(drawer, drawerState.items.length + ' ' + drawerState.filter);
+    if (!keepStatus) setStatus(drawer, (typeof total === 'number' && total !== n ? n + ' of ' : '') + all);
     H.drawerUi.renderList(drawer, drawerState);
     return drawerState.items;
   }, function (err) {

@@ -2,7 +2,7 @@
 
 One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-diagnostics/references/cli-reference.md) §3.
 
-- **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script>` (`py.cmd` on PS): `./.venv` (`py.sh`), `$VIRTUAL_ENV`, then a system Python (3.10+), then `/opt/homebrew/bin/python3` and `/usr/local/bin/python3`; preserves exit codes. In zsh, wrap the launcher in a function, `py(){ sh "<skill_dir>/scripts/py.sh" "$@"; }`: zsh does not word-split `$P`, so `P="sh .../py.sh"; $P` fails with "no such file". `<config_dir>` holds `skills/` (`~/.claude`). `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"`, `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"` ([`claude-adapter.md`](./claude-adapter.md#python-interpreter-and-script-paths)). Quote paths; `git -C "<config_dir>/skills"` for skill state.
+- **Launcher:** `sh "<skill_dir>/scripts/py.sh" <script>` (`py.cmd` on PS): `./.venv` (`py.sh`), `$VIRTUAL_ENV`, system/Homebrew Python 3.10+; preserves exit codes. zsh: a function, never `$P`. `<config_dir>` holds `skills/` (`~/.claude`). `PE` = `<py> "<skill_dir>/scripts/plan_engine.py"`, `DG` = `<py> "<system-diagnostics>/scripts/diagnose.py"` ([`claude-adapter.md`](./claude-adapter.md#python-interpreter-and-script-paths)). Quote paths; `git -C "<config_dir>/skills"` for skill state.
 
 ## 1. Plan engine (`PE`; all take `--root .`)
 
@@ -18,7 +18,7 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 - `PE digest <slug> --cids <id...> --backfill --write-scaffold` / `digest --all ...`.
 - `PE reconcile [--apply] [--json]` · `PE plan-doctor [--check [CAT]] [--fix [CAT]] [--undo <id|latest>] [--json]` (dry run by default; `header-sync|classify|stale-ledger|checkbox|unreachable-sha|all`).
 - `PE compile-pending [--write [--init]] [--slug S] [--exclude-defect ID...] [--repos <path...>] [--json]` — gitignored pending state into `.TODO/<slug>.md` (dry-run by default; `--repos` is summary-only).
-- `PE lookup "<keyword_or_sha>"` — historical plans, SHAs, lessons.
+- `PE lookup "<keyword_or_sha>"` — past plans, SHAs, lessons.
 - `PE spike init <slug> --sra "<assumption>" [--metric --pass-threshold --fail-threshold --decision-rule --timebox-days]` · `spike verdict <slug> --result pass|fail|inconclusive` · `spike promote <slug>` · `spike status|list`.
 
 ## 2. Diagnostics (`DG`)
@@ -26,7 +26,7 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 - `DG tests <modules...>` — unittest with 180s guard.
 - `DG ci --path . --checks [--base <ref>]` · `--fast [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `ci --init [--force]` · `ci --linux [--backend auto|wsl|docker]`.
 - `DG audit --path <files...> [--only smells|ruff|mypy] [--stage-timeout 120] --max-lines 350 --max-fn-lines 40`.
-- `DG scan --path <paths...>` — polyglot scan.
+- `DG scan --path <paths...>`.
 - `DG leak-scan --root . [--all-files|--staged|--pending|--range A..B] [--messages|--net] [--rewrite-kit DIR [--branches B] | --check-kit DIR] [--json]` (0/1/2).
 - `DG runs [--root .] [--json] list|status <id>|tail <id> [--lines N]`.
 - `DG arch-map --path . [--symbol N | --dependents F] [--json]`.

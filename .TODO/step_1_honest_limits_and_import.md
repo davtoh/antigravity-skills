@@ -60,11 +60,11 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/scripts/observation_cli.py**: the "20 of 58 shown" note, on stderr with `--json`.
-- [ ] **system-diagnostics/scripts/observation_routes.py** and the contract: additive `total` in the list answer.
-- [ ] **system-diagnostics/assets/hud_drawer.js**: show "50 of N" and use `total` for the count badge; an older store without `total` shows "50+" when `truncated` is true. Filtering the whole store is Milestone 4 of the parent.
-- [ ] **system-diagnostics/scripts/static_auditor.py**: leave out what git ignores (one `git ls-files --cached --others --exclude-standard` call), and keep the fixed list when git is missing.
-- [ ] **system-diagnostics/tests/**: a test for each row of the table that belongs to this milestone.
-- [ ] **ARCHITECTURE.md**: the new module and the changed limits.
+- [x] **system-diagnostics/scripts/observation_cli.py**: the "20 of 58 shown" note, on stderr with `--json`.
+- [x] **system-diagnostics/scripts/observation_routes.py** and the contract: additive `total` in the list answer.
+- [x] **system-diagnostics/assets/hud_drawer.js**: show "50 of N" and use `total` for the count badge; an older store without `total` shows "50+" when `truncated` is true. Filtering the whole store is Milestone 4 of the parent.
+- [x] **system-diagnostics/scripts/static_auditor.py**: leave out what git ignores (one `git ls-files --cached --others --exclude-standard` call), and keep the fixed list when git is missing.
+- [x] **system-diagnostics/tests/**: a test for each row of the table that belongs to this milestone.
+- [x] **ARCHITECTURE.md**: the new module and the changed limits.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

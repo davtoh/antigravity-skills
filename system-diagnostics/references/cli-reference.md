@@ -87,7 +87,7 @@ python skills/system-diagnostics/scripts/diagnose.py probe {list,run,new,save} [
 ```bash
 python skills/system-diagnostics/scripts/diagnose.py audit [OPTIONS]
 ```
-- `--path <PATHS...>`: Target root directory/directories or files to audit (default: current directory).
+- `--path <PATHS...>`: Target root directory/directories or files to audit (default: current directory). In a git repository, files that git ignores are neither read nor imported (`mypy` older than 1.16 still reads them); name an ignored folder or file here to audit it.
 - `--typecheck`: Runs virtualenv-detected static type checkers (`ruff`, `mypy`) (runs by default when no stage flag is passed).
 - `--no-typecheck`: Skips typecheckers.
 - `--smells`: Scans for dynamic platform import ladders (`try...except ImportError`) and recommends static guards.
@@ -241,7 +241,7 @@ python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--ma
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
 - Positional `obs_ids`: Optional `OBS-NNN` IDs for batch actions (repeatable `--id OBS-NNN` also supported).
-- `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`. Without `--path`, both read the [linked store](./observations.md#link-a-store); exit `2` when it cannot be read.
+- `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit` (default 20, `0` for all; a cut list ends with "20 of 58 shown", on stderr with `--json`), `--json`. `show`: `--id`, `--full`. Without `--path`, both read the [linked store](./observations.md#link-a-store); exit `2` when it cannot be read.
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
 - `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).

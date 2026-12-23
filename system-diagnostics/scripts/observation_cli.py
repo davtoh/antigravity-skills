@@ -46,7 +46,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--id", dest="obs_id", action="append", default=None, help="OBS-NNN or fingerprint (repeatable)")
     p.add_argument("--status", default=None, help="list: active|all|<status>; triage: triaged|in_progress")
     p.add_argument("--kind", default=None, choices=list(store.KINDS))
-    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--limit", type=int, default=20, help="list: most rows to print (default 20, 0 for all)")
     p.add_argument("--full", action="store_true", help="show: include full history; capture/request-capture: whole page instead of the stored selector")
     p.add_argument("--page", default="", help="add: page path")
     p.add_argument("--selector", default="", help="add: CSS selector; request-capture: element to shoot instead of the picked ones")
@@ -108,7 +108,8 @@ def _list(ws: Path, a: Any) -> int:
     if status not in valid:
         return _err("list", f"invalid --status {status!r}", 2)
     ws = _store_to_read(ws, a)
-    items = store.list_observations(ws, status=status, limit=a.limit, kind=a.kind)
+    found = store.list_observations(ws, status=status, limit=0, kind=a.kind)
+    items = found[:a.limit] if a.limit > 0 else found
     if a.json:
         print(json.dumps([_compact(e) for e in items], indent=2, ensure_ascii=False))
     elif not items:
@@ -116,6 +117,8 @@ def _list(ws: Path, a: Any) -> int:
     else:
         for e in items:
             print(format_line(e))
+    if len(items) < len(found):  # with --json stdout stays the plain list
+        print(f"{len(items)} of {len(found)} shown; use --limit 0 for all", file=sys.stderr if a.json else sys.stdout, flush=True)
     return 0
 
 

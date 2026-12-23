@@ -19,7 +19,7 @@ H.drawerUi = {
   },
   updateCounts: function (n) {
     if (!H.panelEl) return;
-    var txt = typeof n === 'number' ? '(' + n + ')' : '';
+    var txt = n || n === 0 ? '(' + n + ')' : ''; /* a number, or "50+" from a store that sends no total */
     var c = H.panelEl.querySelector('[data-a=qcount]');
     if (c) c.textContent = txt;
   },
@@ -288,11 +288,11 @@ H.drawerUi = {
     var shown = H.drawerUi.visibleItems(state), narrowed = !!(state.query || (state.page && state.page !== 'all'));
     if (!shown.length) {
       list.innerHTML = '<div class="fh-muted">' + (narrowed ? 'No matching observations.' : 'No observations in this view.') + '</div>';
-      if (st && narrowed) st.textContent = '0/' + state.items.length + ' matching';
+      if (st && narrowed) st.textContent = '0/' + state.items.length + ' matching' + (state.partial || '');
       return;
     }
     list.innerHTML = shown.map(function (it) { return H.drawerUi.renderCard(it, state); }).join('');
-    if (st && narrowed) st.textContent = shown.length + '/' + state.items.length + ' matching';
+    if (st && narrowed) st.textContent = shown.length + '/' + state.items.length + ' matching' + (state.partial || '');
     else if (st && !st.textContent) st.textContent = shown.length + ' loaded';
   }
 };

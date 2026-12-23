@@ -30,7 +30,7 @@ Related plans: `obs_hud_shots_recording_and_extension_master_roadmap`, `obs_hud_
 
 ## Milestone 1: Honest limits and a working import (OBS-053, A1 to A4, part of OBS-056)
 
-- [ ] **.TODO/step_1_honest_limits_and_import.md**: complete the child plan.
+- [x] **.TODO/step_1_honest_limits_and_import.md**: complete the child plan.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

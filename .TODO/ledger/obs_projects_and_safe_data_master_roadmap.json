@@ -2,28 +2,31 @@
   "retrospectives": {
     "obs_projects_and_safe_data_master_roadmap#1": {
       "child_slug": "step_1_honest_limits_and_import",
-      "hypotheses_tested": 2,
+      "hypotheses_tested": 3,
       "learn_candidates": [],
       "milestone_index": 1,
       "refuted_by": [],
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 121,
+      "steps": 214,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min"
+        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min",
+        "Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones"
       ],
       "tool_reliability_scores": {
-        "overall": 5
+        "overall": 4
       },
       "went_well": [
         "Tests first by route and by three bridges; limits moved to one small module, so both full files stayed under budget",
-        "Tests written first; running the suites with a bogus store in the environment exposed three test files that would read the developer's real store"
+        "Tests written first; running the suites with a bogus store in the environment exposed three test files that would read the developer's real store",
+        "Tests for the git filter were shown to fail without it, and the mypy flag was checked with a real mypy"
       ],
       "went_wrong": [
         "Better: Check the last GitHub run before the first edit: it was already failing on this branch",
-        "Doc text exceeded the audit token baseline and was only caught by Checks at advance | Better: Run ci --checks before advance when reference docs changed"
+        "Doc text exceeded the audit token baseline and was only caught by Checks at advance | Better: Run ci --checks before advance when reference docs changed",
+        "Cheatsheet trims removed phrases the evals require, which cost two extra verifier runs; first fixtures used scratch/, already on the fixed ignore list | Better: Run test_token_baseline and test_skill_evals together after any cheatsheet edit, before the full run"
       ]
     }
   },

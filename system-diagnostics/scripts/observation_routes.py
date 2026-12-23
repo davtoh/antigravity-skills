@@ -133,7 +133,7 @@ def _list(query: dict[str, list[str]], workspace: Path) -> Response:
     limit = min(max(limit, 1), MAX_LIMIT)
     entries = store.list_observations(workspace, status=status, limit=0, kind=kind, sort=sort)
     shown = [_list_row(e) for e in entries[:limit]]
-    return _json(200, {"schema": 1, "count": len(shown), "truncated": len(entries) > limit, "observations": shown})
+    return _json(200, {"schema": 1, "count": len(shown), "total": len(entries), "truncated": len(entries) > limit, "observations": shown})
 
 
 def _patch(id_or_fp: str, body: bytes, headers: dict[str, str], workspace: Path) -> Response:

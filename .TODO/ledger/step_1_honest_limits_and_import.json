@@ -49,6 +49,33 @@
       "went_wrong": [
         "Doc text exceeded the audit token baseline and was only caught by Checks at advance | Better: Run ci --checks before advance when reference docs changed"
       ]
+    },
+    "step_1_honest_limits_and_import#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 93,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Tests for the git filter were shown to fail without it, and the mypy flag was checked with a real mypy"
+      ],
+      "went_wrong": [
+        "Cheatsheet trims removed phrases the evals require, which cost two extra verifier runs; first fixtures used scratch/, already on the fixed ignore list | Better: Run test_token_baseline and test_skill_evals together after any cheatsheet edit, before the full run"
+      ]
     }
   },
   "schema": 2,
