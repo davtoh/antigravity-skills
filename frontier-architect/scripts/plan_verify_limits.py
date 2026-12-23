@@ -37,7 +37,7 @@ def record_duration(root: Path, command: str, seconds: float) -> None:
     with ledger_lock(path):
         data = load_json(path, {})
         data = data if isinstance(data, dict) else {}
-        data[_key(command)] = round(seconds, 1)
+        data[_key(command)] = max(round(seconds, 1), 0.1)  # 0 would read back as "no passing run"
         save_json(path, data)
 
 

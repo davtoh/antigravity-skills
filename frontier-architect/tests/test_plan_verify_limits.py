@@ -70,6 +70,11 @@ class TestVerifyRecords(unittest.TestCase):
         self.assertGreater(limits.last_duration(self.root, passing), 0)
         self.assertIn("the last passing run took", self.verify("pass")[1])
 
+    def test_a_run_too_fast_to_measure_still_counts_as_passing(self) -> None:
+        for seconds in (0.0, 0.04):
+            limits.record_duration(self.root, UNIT, seconds)
+            self.assertEqual(limits.last_duration(self.root, UNIT), 0.1)
+
     def test_timeout_message_names_the_limit_and_its_source(self) -> None:
         rc, out, _ = self.verify("import time; time.sleep(5)", timeout=0.3)
         self.assertEqual(rc, 124)

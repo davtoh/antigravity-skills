@@ -32,7 +32,7 @@ def make_repo(branch: str = "main") -> Path:
 def write(root: Path, rel: str, text: str) -> None:
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")  # the same bytes on Windows
 
 
 def commit(root: Path, msg: str = "c") -> str:
