@@ -10,6 +10,7 @@ try:
     import observation_store as store
     import observation_commit_repo as commit_repo
     import observation_correlate as correlate
+    import observation_link as store_link
     import observation_cli_remote as remote
     import observation_cli_capture as capture
     import observation_cli_request as request_capture
@@ -21,6 +22,7 @@ except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
     from . import observation_commit_repo as commit_repo
     from . import observation_correlate as correlate
+    from . import observation_link as store_link
     from . import observation_cli_remote as remote
     from . import observation_cli_capture as capture
     from . import observation_cli_request as request_capture
@@ -39,7 +41,7 @@ def register_parser(sub: Any) -> None:
     p.set_defaults(subcommand="observations")
     p.add_argument("action", nargs="?", choices=ACTIONS, default="list")
     p.add_argument("obs_ids", nargs="*", help="Optional positional OBS-NNN IDs for batch actions")
-    p.add_argument("--path", "--root", dest="path", default=None, help="Workspace root (default: current directory)")
+    p.add_argument("--path", "--root", dest="path", default=None, help="Folder that holds the store (default: current directory; there, list and show follow its store link)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
     p.add_argument("--id", dest="obs_id", action="append", default=None, help="OBS-NNN or fingerprint (repeatable)")
     p.add_argument("--status", default=None, help="list: active|all|<status>; triage: triaged|in_progress")
@@ -88,11 +90,24 @@ def _err(action: str, msg: str, code: int) -> int:
     return code
 
 
+def _store_to_read(ws: Path, a: Any) -> Path:
+    """The linked store, named in the output; an explicit --path is always that folder. Raises StoreLinkError."""
+    if getattr(a, "path", None):
+        if other := store_link.linked_elsewhere(ws):
+            print(f"[diagnose observations] Note: reading {ws.as_posix()}, not the {store_link.describe(*other)}", file=sys.stderr, flush=True)
+        return ws
+    folder, source = store_link.open_store(ws)
+    if source:  # with --json stdout stays the plain list
+        print(store_link.describe(folder, source), file=sys.stderr if a.json else sys.stdout, flush=True)
+    return folder
+
+
 def _list(ws: Path, a: Any) -> int:
     status = a.status or "active"
     valid = ("active", "all") + store.ACTIVE_STATUSES + store.CLOSED_STATUSES
     if status not in valid:
         return _err("list", f"invalid --status {status!r}", 2)
+    ws = _store_to_read(ws, a)
     items = store.list_observations(ws, status=status, limit=a.limit, kind=a.kind)
     if a.json:
         print(json.dumps([_compact(e) for e in items], indent=2, ensure_ascii=False))
@@ -115,10 +130,13 @@ def _trace_summary(ws: Path, fp: str) -> str:
     return fp
 
 
-def _refresh_correlation(ws: Path, entry: dict[str, Any]) -> dict[str, Any]:
+def _refresh_correlation(ws: Path, entry: dict[str, Any], save: bool = True) -> dict[str, Any]:
+    """Recompute the traces of *entry*; ``save=False`` (a linked store) never writes and keeps the stored ones if none match."""
     if not (entry.get("recording_id") or entry.get("window")):
         return entry
     traces = correlate.correlate(entry, ws / ".diagnostics" / "traces")
+    if not save:
+        return {**entry, "correlated_traces": traces or entry.get("correlated_traces") or []}
     catalog = store.load_catalog(ws)
     live = next((e for e in catalog["observations"] if e["id"] == entry["id"]), None)
     if live is not None and live.get("correlated_traces") != traces:
@@ -168,6 +186,7 @@ def _show(ws: Path, a: Any) -> int:
     ids = _collect_ids(a)
     if not ids:
         return _err("show", "--id is required", 2)
+    here, ws = ws, _store_to_read(ws, a)
     entries: list[dict[str, Any]] = []
     rc = 0
     for oid in ids:
@@ -175,7 +194,7 @@ def _show(ws: Path, a: Any) -> int:
         if entry is None:
             rc = rc or _err("show", f"'{oid}' not found", 1)
             continue
-        entries.append(_refresh_correlation(ws, entry))
+        entries.append(_refresh_correlation(ws, entry, save=ws == here))
     if a.json:
         if entries:
             payload = entries[0] if len(ids) == 1 else entries
@@ -210,7 +229,7 @@ def _transition(ws: Path, a: Any, ids: list[str], action: str, status: str, note
         try:
             entry = store.update_status(ws, oid, status, note=note, **meta)
         except KeyError:
-            err_rc = _err(action, f"'{oid}' not found", 1)
+            err_rc = _err(action, store_link.not_found(ws, oid), 1)
             rc = rc or err_rc
             continue
         except ValueError as exc:
@@ -278,4 +297,11 @@ def cmd_observations(args: Any) -> int:
         **request_capture.HANDLERS, **perf_cli.HANDLERS, **install_cli.HANDLERS, **extension_cli.HANDLERS,
         **relink_cli.HANDLERS,
     }
-    return handlers[getattr(args, "action", None) or "list"](ws, args)
+    action = getattr(args, "action", None) or "list"
+    try:
+        rc = handlers[action](ws, args)
+    except store_link.StoreLinkError as exc:
+        return _err(action, str(exc), 2)
+    if rc == 0 and action in ("add", "pull") and not getattr(args, "path", None) and (note := store_link.saved_here_note(ws)):
+        print(f"[diagnose observations {action}] Note: {note}", file=sys.stderr, flush=True)
+    return rc

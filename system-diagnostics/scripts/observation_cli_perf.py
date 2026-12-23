@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from typing import Any
 
+import observation_link
 import observation_perf
 import observation_store as store
 
@@ -45,7 +46,7 @@ def _attach_perf(ws: Path, a: Any) -> int:
         payload = _load_payload(a)
         entry = store.patch_observation(ws, ids[0], {"perf_snapshot": payload})
     except KeyError:
-        return _err(f"'{ids[0]}' not found", 1)
+        return _err(observation_link.not_found(ws, ids[0]), 1)
     except (OSError, ValueError) as exc:
         return _err(str(exc), 2)
     summary = observation_perf.format_perf_summary(entry.get("perf_snapshot"))

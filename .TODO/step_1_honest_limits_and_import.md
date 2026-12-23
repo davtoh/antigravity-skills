@@ -47,12 +47,12 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/tests/test_observation_link.py** (new): the link rows of the table, plus the same resolver cases run against `frontier-architect/scripts/plan_observations.py`.
-- [ ] **system-diagnostics/scripts/observation_link.py** (new): resolve the store, say where the link came from, raise a clear error when it cannot be read.
-- [ ] **system-diagnostics/scripts/brief_sections.py** and **audit_brief.py**: observations and counts come from the resolved store and name it.
-- [ ] **system-diagnostics/scripts/observation_cli.py**: `list` and `show` follow the link; write commands do not, and name the linked store when the ID is not found.
-- [ ] **system-diagnostics/scripts/audit_brief.py** and **tests/test_audit_brief.py**: the audit status rule above; replace the test that expects `unavailable` for `DEFECTS_FOUND`.
-- [ ] **system-diagnostics/references/observations.md**, **frontier-architect/references/connector-integration.md** and **audit-recipe.md**: which commands follow the link ("Only `advance` reads the link" is no longer true).
+- [x] **system-diagnostics/tests/test_observation_link.py** (new): the link rows of the table, plus the same resolver cases run against `frontier-architect/scripts/plan_observations.py`.
+- [x] **system-diagnostics/scripts/observation_link.py** (new): resolve the store, say where the link came from, raise a clear error when it cannot be read.
+- [x] **system-diagnostics/scripts/brief_sections.py** and **audit_brief.py**: observations and counts come from the resolved store and name it.
+- [x] **system-diagnostics/scripts/observation_cli.py**: `list` and `show` follow the link; write commands do not, and name the linked store when the ID is not found.
+- [x] **system-diagnostics/scripts/audit_brief.py** and **tests/test_audit_brief.py**: the audit status rule above; replace the test that expects `unavailable` for `DEFECTS_FOUND`.
+- [x] **system-diagnostics/references/observations.md**, **frontier-architect/references/connector-integration.md** and **audit-recipe.md**: which commands follow the link ("Only `advance` reads the link" is no longer true).
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*brief*.py" && sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py" && sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_engine_obs_gate.py"`
 

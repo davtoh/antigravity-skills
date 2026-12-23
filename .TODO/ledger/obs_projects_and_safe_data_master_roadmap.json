@@ -2,24 +2,28 @@
   "retrospectives": {
     "obs_projects_and_safe_data_master_roadmap#1": {
       "child_slug": "step_1_honest_limits_and_import",
-      "hypotheses_tested": 1,
+      "hypotheses_tested": 2,
       "learn_candidates": [],
       "milestone_index": 1,
       "refuted_by": [],
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 40,
-      "token_efficiency_grade": "A",
-      "tool_gaps": [],
+      "steps": 121,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min"
+      ],
       "tool_reliability_scores": {
         "overall": 5
       },
       "went_well": [
-        "Tests first by route and by three bridges; limits moved to one small module, so both full files stayed under budget"
+        "Tests first by route and by three bridges; limits moved to one small module, so both full files stayed under budget",
+        "Tests written first; running the suites with a bogus store in the environment exposed three test files that would read the developer's real store"
       ],
       "went_wrong": [
-        "Better: Check the last GitHub run before the first edit: it was already failing on this branch"
+        "Better: Check the last GitHub run before the first edit: it was already failing on this branch",
+        "Doc text exceeded the audit token baseline and was only caught by Checks at advance | Better: Run ci --checks before advance when reference docs changed"
       ]
     }
   },

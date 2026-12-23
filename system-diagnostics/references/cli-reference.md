@@ -168,7 +168,7 @@ python skills/system-diagnostics/scripts/diagnose.py package-skill [<SKILL_OR_AL
 ```bash
 python "<skill_dir>/scripts/diagnose.py" audit-brief [--path <DIR>] [--run-probes] [--pull URL] [--skip-audit] [--json]
 ```
-- One-call baseline for `/frontier-architect audit` composing `brief`, `observations_by_kind`, `audit` summary, and `plan_portfolio` (`--path`/`--root`, `--run-probes`, `--pull URL`, `--skip-audit`, `--json`; schema: [`audit-brief.schema.json`](./audit-brief.schema.json)). Failing or skipped sources emit `UNAVAILABLE(reason)` / `[UNVERIFIED]` and are never reported as passes.
+- One-call baseline for `/frontier-architect audit` composing `brief`, `observations_by_kind`, `audit` summary, and `plan_portfolio` (`--path`/`--root`, `--run-probes`, `--pull URL`, `--skip-audit`, `--json`; schema: [`audit-brief.schema.json`](./audit-brief.schema.json)). Failing or skipped sources emit `UNAVAILABLE(reason)` / `[UNVERIFIED]` and are never reported as passes. An audit with findings is `ok` and counts them by type; linters that did not run or finish are named on an `UNVERIFIED` line (`data.not_run`).
 
 ### Subcommand: `leak-scan`
 ```bash
@@ -241,7 +241,7 @@ python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--ma
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
 - Positional `obs_ids`: Optional `OBS-NNN` IDs for batch actions (repeatable `--id OBS-NNN` also supported).
-- `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`.
+- `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit`, `--json`. `show`: `--id`, `--full`. Without `--path`, both read the [linked store](./observations.md#link-a-store); exit `2` when it cannot be read.
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
 - `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).

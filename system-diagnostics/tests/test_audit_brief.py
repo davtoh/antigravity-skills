@@ -1,9 +1,12 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+os.environ.pop("FRONTIER_OBS_STORE", None)  # never read the developer's linked store
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -66,13 +69,44 @@ class AuditBriefTests(unittest.TestCase):
         with mock.patch.object(audit_brief, "audit_summary", side_effect=RuntimeError("boom")):
             self.assertEqual(self.by_key(audit_brief.build(self.ws))["audit"]["reason"], "boom")
 
-    def test_audit_summary_propagates_defects_and_typecheck_failures(self):
-        rep = {"status": "DEFECTS_FOUND", "issues": [], "typecheck_logs": ["[ruff] found 2 error(s)"]}
-        with mock.patch.object(audit_brief, "_json_cmd", return_value=rep):
-            sec = audit_brief.audit_summary(self.ws)
+    def test_pull_note_survives_an_unreadable_store(self):
+        with mock.patch("observation_pull.pull", return_value={"added": 1}), mock.patch.dict("os.environ", {"FRONTIER_OBS_STORE": str(self.ws / "gone")}):
+            sec = self.by_key(audit_brief.build(self.ws, pull_url="http://127.0.0.1:9", skip_audit=True))["observations"]
         self.assertEqual(sec["status"], "unavailable")
-        self.assertIn("DEFECTS_FOUND", sec["reason"])
-        self.assertIn("typecheck failure", sec["reason"])
+        self.assertIn("gone", sec["reason"])
+        self.assertIn("pull: {'added': 1}", sec["lines"])
+
+
+class AuditStatusTests(unittest.TestCase):
+    """`unavailable` means the audit did not run; findings are findings."""
+
+    def summary(self, **rep):
+        full = {"status": "DEFECTS_FOUND", "issues": [], "typecheck_logs": [], **rep}
+        with mock.patch.object(audit_brief, "_json_cmd", return_value=full):
+            return audit_brief.audit_summary(Path("."))
+
+    def test_audit_with_findings_is_ok_and_counts_them_by_type(self):
+        issues = [{"type": "file_budget_overrun"}] * 6 + [{"type": "function_budget_overrun"}] * 30
+        sec = self.summary(issues=issues, typecheck_logs=["[ruff] SKIPPED (tool missing in py).", "[mypy] PASS: 0 type errors found.", "[typecheck] SKIPPED (tool missing): ruff not runnable with py."])
+        self.assertEqual(sec["status"], "ok")
+        self.assertNotIn("reason", sec)
+        self.assertEqual(sec["lines"], ["36 static audit finding(s)", "  function_budget_overrun: 30", "  file_budget_overrun: 6", "UNVERIFIED (did not run or finish): ruff"])
+        self.assertEqual(sec["data"], {"findings": 36, "audit_status": "DEFECTS_FOUND", "by_type": {"function_budget_overrun": 30, "file_budget_overrun": 6}, "not_run": ["ruff"]})
+
+    def test_linter_findings_are_counted_and_a_pass_line_is_not_one(self):
+        logs = ["[ruff] Flagged 7 lint issue(s) (top 5 shown):", "  a.py:1:1 F401 error: x", "[mypy] PASS: 0 type errors found."]
+        sec = self.summary(typecheck_logs=logs)
+        self.assertEqual((sec["status"], sec["lines"]), ("ok", ["7 static audit finding(s)", "  ruff: 7"]))
+
+    def test_linter_that_timed_out_or_crashed_is_unverified(self):
+        sec = self.summary(typecheck_logs=["[ruff] TIMEOUT: exceeded 120s.", "[mypy] ERROR: exit 2 with no output."])
+        self.assertEqual((sec["status"], sec["lines"]), ("ok", ["0 static audit finding(s)", "UNVERIFIED (did not run or finish): ruff, mypy"]))
+
+    def test_audit_that_prints_no_json_stays_unavailable(self):
+        with mock.patch.object(audit_brief.subprocess, "run", return_value=mock.Mock(stdout="Traceback", returncode=1)):
+            sec = audit_brief._guard("audit", audit_brief.audit_summary, Path("."))
+        self.assertEqual(sec["status"], "unavailable")
+        self.assertIn("no JSON output", sec["reason"])
 
 
 class BriefCompactTests(unittest.TestCase):

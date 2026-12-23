@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """`diagnose.py audit-brief`: one-call audit baseline composed from existing collectors (no new data collection)."""
 
+from collections import Counter
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -9,10 +11,12 @@ from typing import Any
 
 import brief
 import brief_sections as sec
+import observation_link
 import observation_store as store
 
 SCHEMA_VERSION = 1
 AUDIT_TIMEOUT = 120.0
+_LINTER_LINE = re.compile(r"\[(?P<tool>ruff|mypy)\] (?:Flagged (?P<count>\d+)|SKIPPED|TIMEOUT|ERROR)")
 _HERE = Path(__file__).resolve().parent
 
 
@@ -30,12 +34,15 @@ def _unavailable(key: str, reason: str) -> dict[str, Any]:
 
 
 def observations_by_kind(ws: Path) -> dict[str, Any]:
-    if not (ws / ".diagnostics" / store.CATALOG_NAME).is_file():
+    folder, source = observation_link.open_store(ws)
+    if not (folder / ".diagnostics" / store.CATALOG_NAME).is_file():
         return {"key": "observations_by_kind", "status": "ok", "lines": ["no observation catalog (nothing logged)"], "data": {}}
     counts: dict[str, int] = {}
-    for e in store.list_observations(ws, status="active", limit=0):
+    for e in store.list_observations(folder, status="active", limit=0):
         counts[e["kind"]] = counts.get(e["kind"], 0) + 1
     lines = [f"{k}: {n}" for k, n in sorted(counts.items())] or ["no active observations"]
+    if source:
+        lines.insert(0, observation_link.describe(folder, source))
     return {"key": "observations_by_kind", "status": "ok", "lines": lines, "data": counts}
 
 
@@ -59,35 +66,36 @@ def plan_portfolio(ws: Path) -> dict[str, Any]:
     return {"key": "plan_portfolio", "status": "ok", "lines": lines, "data": {"total": rep.get("total"), "counts": counts, "drifted": rep.get("drifted", 0)}}
 
 
-def _typecheck_failures(rep: dict[str, Any]) -> list[str]:
-    raw_logs = rep.get("typecheck_logs", [])
-    if not isinstance(raw_logs, list):
-        return []
-    markers = ("fail", "error", "found ", "timed out", "timeout")
-    return [str(entry).strip() for entry in raw_logs if str(entry).strip() and any(m in str(entry).lower() for m in markers)]
+def _linter_results(rep: dict[str, Any]) -> tuple[dict[str, int], list[str]]:
+    """``({tool: findings}, [tools that did not run or finish])`` from the head lines `audit_stages.run_linter` writes."""
+    logs = rep.get("typecheck_logs")
+    flagged: dict[str, int] = {}
+    not_run: list[str] = []
+    for entry in logs if isinstance(logs, list) else []:
+        m = _LINTER_LINE.match(str(entry))
+        if m and m["count"]:
+            flagged[m["tool"]] = int(m["count"])
+        elif m:
+            not_run.append(m["tool"])
+    return flagged, not_run
 
 
 def audit_summary(ws: Path) -> dict[str, Any]:
+    """An audit that ran is `ok` whatever it found; the tools that did not run are named as UNVERIFIED."""
     rep = _json_cmd([sys.executable, str(_HERE / "diagnose.py"), "audit", "--json", "--path", str(ws)], ws, "audit", AUDIT_TIMEOUT)
     if not isinstance(rep, dict):
         return _unavailable("audit", "audit output was not a JSON object")
-    findings = rep.get("findings", rep.get("issues", []))
-    n = len(findings) if isinstance(findings, list) else 0
-    audit_status = str(rep.get("status") or "PASS")
-    tc_failures = _typecheck_failures(rep)
-    if audit_status == "DEFECTS_FOUND" or tc_failures:
-        parts = [f"{n} static audit finding(s)"]
-        if tc_failures:
-            parts.append(f"{len(tc_failures)} typecheck failure(s)")
-        reason = f"{audit_status}: " + ", ".join(parts)
-        return {
-            "key": "audit",
-            "status": "unavailable",
-            "reason": reason,
-            "lines": [f"UNAVAILABLE({reason})"],
-            "data": {"findings": n, "audit_status": audit_status, "typecheck_failures": len(tc_failures)},
-        }
-    return {"key": "audit", "status": "ok", "lines": [f"{n} static audit finding(s)"], "data": {"findings": n, "audit_status": audit_status}}
+    issues = rep.get("findings", rep.get("issues", []))
+    flagged, not_run = _linter_results(rep)
+    counts = Counter(str(i.get("type", "other")) if isinstance(i, dict) else "other" for i in (issues if isinstance(issues, list) else []))
+    counts.update(flagged)
+    by_type = dict(counts.most_common())
+    n = sum(by_type.values())
+    lines = [f"{n} static audit finding(s)", *(f"  {kind}: {count}" for kind, count in by_type.items())]
+    if not_run:
+        lines.append(f"UNVERIFIED (did not run or finish): {', '.join(not_run)}")
+    data = {"findings": n, "audit_status": str(rep.get("status") or "PASS"), "by_type": by_type, "not_run": not_run}
+    return {"key": "audit", "status": "ok", "lines": lines, "data": data}
 
 
 def _guard(key: str, fn: Any, *a: Any) -> dict[str, Any]:
@@ -102,8 +110,9 @@ def build(ws: Path, run_probes: bool = False, pull_url: str | None = None, skip_
     sections = []
     for s in base["sections"]:
         if s["status"] == "unavailable":
-            reason = s["lines"][0].removeprefix("UNAVAILABLE (").removesuffix(")")
-            s = {**s, "reason": reason, "lines": [f"UNAVAILABLE({reason})"]}
+            at = next((i for i, ln in enumerate(s["lines"]) if ln.startswith("UNAVAILABLE (")), 0)  # a pull note can come first
+            reason = s["lines"][at].removeprefix("UNAVAILABLE (").removesuffix(")")
+            s = {**s, "reason": reason, "lines": [f"UNAVAILABLE({reason})", *s["lines"][:at]]}
         sections.append(s)
     sections.append(_guard("observations_by_kind", observations_by_kind, ws))
     sections.append(_unavailable("audit", "skipped (--skip-audit)") if skip_audit else _guard("audit", audit_summary, ws))

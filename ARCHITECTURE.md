@@ -8,7 +8,7 @@
 
 | Skill | Python scripts | Lines |
 | :--- | ---: | ---: |
-| `system-diagnostics` | 136 | 22102 |
+| `system-diagnostics` | 137 | 22242 |
 | `frontier-architect` | 47 | 7388 |
 | `app-debugger` | 1 | 111 |
 | `refactor-monolith` | 19 | 3556 |

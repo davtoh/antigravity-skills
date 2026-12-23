@@ -14,6 +14,7 @@ from typing import Any
 
 import observation_store as store
 import observation_correlate as correlate
+import observation_link
 import probe_history
 import probe_runner
 
@@ -116,10 +117,11 @@ def _obs_line(entry: dict[str, Any], traces: list[str]) -> str:
 
 
 def observations(ws: Path, _ctx: dict) -> dict[str, Any]:
-    if not (ws / ".diagnostics" / store.CATALOG_NAME).is_file():  # load_catalog would create .diagnostics/
+    folder, source = observation_link.open_store(ws)
+    if not (folder / ".diagnostics" / store.CATALOG_NAME).is_file():  # load_catalog would create .diagnostics/
         return {"lines": ["No active observations."], "data": {"findings": [], "ideas": []}}
-    active = store.list_observations(ws, status="active", limit=0)
-    traces_dir = ws / ".diagnostics" / "traces"
+    active = store.list_observations(folder, status="active", limit=0)
+    traces_dir = folder / ".diagnostics" / "traces"
     findings, ideas = [], []
     for entry in active:
         ids = entry.get("correlated_traces") or (correlate.correlate(entry, traces_dir) if traces_dir.is_dir() else [])
@@ -128,6 +130,8 @@ def observations(ws: Path, _ctx: dict) -> dict[str, Any]:
     lines += [f"Ideas ({len(ideas)}):"] + [f"  {_obs_line(e, t)}" for e, t in ideas]
     if not active:
         lines = ["No active observations."]
+    if source:
+        lines.insert(0, observation_link.describe(folder, source))
     return {"lines": lines, "data": {"findings": [dict(e, correlated_traces=t) for e, t in findings], "ideas": [e for e, _ in ideas]}}
 
 

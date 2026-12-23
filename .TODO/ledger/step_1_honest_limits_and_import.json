@@ -25,6 +25,30 @@
       "went_wrong": [
         "Better: Check the last GitHub run before the first edit: it was already failing on this branch"
       ]
+    },
+    "step_1_honest_limits_and_import#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 81,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Tests written first; running the suites with a bogus store in the environment exposed three test files that would read the developer's real store"
+      ],
+      "went_wrong": [
+        "Doc text exceeded the audit token baseline and was only caught by Checks at advance | Better: Run ci --checks before advance when reference docs changed"
+      ]
     }
   },
   "schema": 2,
