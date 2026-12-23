@@ -36,13 +36,13 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **.claude/hooks/block_piped_verifiers.py**: allow `--help` calls, and ignore verifier names that appear only inside a quoted argument (for example `init --verify '...unittest...' | tail`). Keep denying a real piped verifier.
-- [ ] **.claude/hooks/block_piped_verifiers.py**: deny a background verifier followed by `echo "exit $?"` as the last command, because the task then reports exit 0. The message shows a form that keeps the code (`rc=$?; echo "exit $rc"; exit $rc`).
-- [ ] **system-diagnostics/scripts/mini_ci_checks.py**: flag a changed tracked file whose working copy has CRLF or mixed line endings where `.gitattributes` asks for LF (`git ls-files --eol`). It checks the result, whichever tool wrote the file.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: when a message saved by `advance` exists for the same changes, `--verify` and `--why` replace only their own lines and keep the subject and `Plan-Milestone:`; only `--title` or another `--plan` starts a new message.
-- [ ] **AGENTS.md** and **frontier-architect/references/claude-adapter.md**: remove the co-author trailer instruction for this repository; the `--trailer` flag stays for others.
-- [ ] **AGENTS.md** Rule 8 area: one line for D2. Tracked files are changed with the edit tools; scripts may write scratch files only; a bulk change by script needs the user's yes, an exact match count for each replacement, and `newline="\n"`.
-- [ ] **system-diagnostics/tests/test_block_piped_verifiers_hook.py** (move it if it lives elsewhere), **test_commit_hint.py**, **test_mini_ci_checks.py**: one test for each case above.
+- [x] **.claude/hooks/block_piped_verifiers.py**: allow `--help` calls, and ignore verifier names that appear only inside a quoted argument (for example `init --verify '...unittest...' | tail`). Keep denying a real piped verifier.
+- [x] **.claude/hooks/block_piped_verifiers.py**: deny a background verifier followed by `echo "exit $?"` as the last command, because the task then reports exit 0. The message shows a form that keeps the code (`rc=$?; echo "exit $rc"; exit $rc`).
+- [x] **system-diagnostics/scripts/mini_ci_checks.py**: flag a changed tracked file whose working copy has CRLF or mixed line endings where `.gitattributes` asks for LF (`git ls-files --eol`). It checks the result, whichever tool wrote the file.
+- [x] **system-diagnostics/scripts/commit_hint.py**: when a message saved by `advance` exists for the same changes, `--verify` and `--why` replace only their own lines and keep the subject and `Plan-Milestone:`; only `--title` or another `--plan` starts a new message.
+- [x] **AGENTS.md** and **frontier-architect/references/claude-adapter.md**: remove the co-author trailer instruction for this repository; the `--trailer` flag stays for others.
+- [x] **AGENTS.md** Rule 8 area: one line for D2. Tracked files are changed with the edit tools; scripts may write scratch files only; a bulk change by script needs the user's yes, an exact match count for each replacement, and `newline="\n"`.
+- [x] **system-diagnostics/tests/test_block_piped_verifiers_hook.py** (move it if it lives elsewhere), **test_commit_hint.py**, **test_mini_ci_checks.py**: one test for each case above.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

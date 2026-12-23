@@ -197,6 +197,60 @@ class TestCliWithGit(unittest.TestCase):
             self.assertEqual(ch.cmd_commit_hint(ns), 2)
 
 
+@needs_git
+class TestSavedPlanMessage(RepoCase):
+    """`--why` / `--verify` edit the message `advance` saved; `--title` or another `--plan` starts a new one."""
+
+    SUBJECT = "feat(my-plan): [M2/3] faster checks"
+
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, "s/a.py", "x = 1\n")
+        commit(self.root, "base")
+        write(self.root, "s/a.py", "x = 2\n")
+        self._save(f"{self.SUBJECT}\n\nold reason\n\nVerification: not run\nPlan-Milestone: my_plan#2")
+
+    def _save(self, message: str) -> None:
+        changes, staged = ch.commit_apply.change_set(self.root)
+        ch.commit_apply.save(self.root, ch.commit_apply.make_record(self.root, message, changes, staged, ch.commit_apply.PLAN_SOURCE))
+
+    def _hint(self, **kw: object) -> str:
+        ns = argparse.Namespace(**{"root": str(self.root), "plan": None, "title": None, "verify": None, "json": False,
+                                   "no_regress": True, "message_only": True, **kw})
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()), mock.patch.object(ch, "push_status", return_value={}), \
+                mock.patch.object(ch, "render", return_value=[]):
+            self.assertEqual(ch.cmd_commit_hint(ns), 0, out.getvalue())
+        return out.getvalue().rstrip("\n")
+
+    def test_verify_replaces_only_its_line(self) -> None:
+        self.assertEqual(self._hint(verify="pytest -q"), f"{self.SUBJECT}\n\nold reason\n\nVerification: pytest -q\nPlan-Milestone: my_plan#2")
+
+    def test_why_replaces_only_the_reason_and_edits_add_up(self) -> None:
+        self._hint(verify="pytest -q")
+        want = f"{self.SUBJECT}\n\nnew reason\n\nVerification: pytest -q\nPlan-Milestone: my_plan#2"
+        self.assertEqual(self._hint(why="new reason"), want)
+        self.assertEqual(self._hint(), want)
+
+    def test_missing_reason_and_verification_are_added(self) -> None:
+        self._save(f"{self.SUBJECT}\n\nPlan-Milestone: my_plan#2")
+        self.assertEqual(self._hint(why="w", verify="v"), f"{self.SUBJECT}\n\nw\n\nVerification: v\nPlan-Milestone: my_plan#2")
+        self._save("docs(my-plan): register the plan")
+        self.assertEqual(self._hint(verify="v"), "docs(my-plan): register the plan\n\nVerification: v")
+
+    def test_same_plan_keeps_the_message(self) -> None:
+        self.assertIn("Plan-Milestone: my_plan#2", self._hint(plan=".TODO/my_plan.md", verify="v"))
+
+    def test_title_or_another_plan_starts_a_new_message(self) -> None:
+        saved = ch.commit_apply.load(self.root)
+        for kw in ({"title": "t"}, {"plan": ".TODO/other.md", "title": "t"}):
+            ch.commit_apply.save(self.root, saved)
+            self.assertNotIn("Plan-Milestone", self._hint(**kw))
+        ch.commit_apply.save(self.root, saved)
+        write(self.root, ".TODO/other.md", "# Other work\n")
+        self.assertIn("other work", self._hint(plan=".TODO/other.md"))
+
+
 class _Tty(io.StringIO):
     def isatty(self) -> bool:
         return True

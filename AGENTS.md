@@ -54,6 +54,7 @@ Authoritative Plan: [`.TODO/latent_defect_and_smell_protocol_plan.md`](.TODO/lat
 7. **Tests resolve temp paths:** build workspaces with `Path(tempfile.mkdtemp()).resolve()` (or `TemporaryDirectory().name` wrapped in `.resolve()`) and compare paths with `.resolve()` on both sides; macOS temp dirs are symlinks (`/var` -> `/private/var`). Tests needing `node` or Chrome must skip, not fail, when absent.
 
 8. **zsh globs:** quote glob patterns (`--include='*.py'`) or use `Glob`; unquoted globs abort with `no matches found` on POSIX zsh. Never keep a multi-word command in a shell variable (`$P`); zsh does not word-split it, so use a function or call the launcher inline.
+   - **Editing tracked files:** use the edit tools; scripts may write scratch files only. A bulk change by script needs the user's yes, an exact match count for each replacement, and `newline="\n"`.
 9. **No sleep-waits:** never `sleep N; cat <log>` or `Start-Sleep`; use reactive background execution (`WaitMsBeforeAsync` in Antigravity; `run_in_background` or `Monitor` in Claude) and read on completion.
 10. **Python launcher:** in repos with `.venv`, prefer `.venv\Scripts\python.exe` (Windows) / `.venv/bin/python` (POSIX); run skill CLI scripts via `sh "<skill_dir>/scripts/py.sh"` (POSIX) or `& "<skill_dir>/scripts/py.cmd"` (Windows PowerShell), never an unverified bare `python` or `python3`.
 11. **Backlogs & commit hints:** register any `.TODO/*.md` backlog with `plan_engine.py init <path> --backlog --verify "<cmd>"` before working it (never hand-write `[x]` status blocks); each top-level `- [ ]` item becomes its own milestone, and a backlog is exempt from the `>= 4` milestones master-roadmap rule; when code changed and no `advance` ran, still run `commit-hint` and follow the commit contract (§5): show the message, ask, and commit only on yes.
@@ -68,7 +69,7 @@ Run each tier at its moment; do not run the full suites on every milestone or co
 
 | Tier | Runs | When | Time |
 | :-- | :-- | :-- | :-- |
-| Checks | `ci --checks`: validator, record checks, contract tests of changed skill docs and workflows, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 10 s |
+| Checks | `ci --checks`: validator, record checks, line endings, contract tests of changed skill docs and workflows, `regress-audit --no-tests` | every milestone, inside `plan_engine.py advance`; by hand before a commit made without `advance` | about 10 s |
 | Milestone tests | the milestone's own `Verifier:` command | every milestone, through `plan_engine.py verify` | depends on the milestone |
 | Full | `ci --fast`: Checks, then all four test suites in parallel parts | last milestone of a plan, before opening a PR, or on request | about 3 min |
 | GitHub | Validator and all suites on Linux and Windows; `regress-audit` on pull requests only | every push to `main` or `feature/**`, and every pull request | outside the session |
@@ -108,6 +109,6 @@ Plan-Milestone: <slug>#<n>      (only from `advance`)
 **Commit contract (the tool makes the commit):** `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--why`, `--verify`, `--commit`, `--trailer`, `--message-only`, `--copy`, `--json`) print the message, then `files: N (k new: ...)`, then `commit: commit-hint --commit <id>`. No heredoc. Both work with zero arguments when a plan names the change; without one, `commit-hint` exits 2 and asks for `--title`. `advance --note` / `commit-hint --why` fill the reason. The agent:
 1. shows the message unchanged in a ` ```text ` block, with the `files:` line under it;
 2. asks "Commit these N files with this message?" (`AskUserQuestion` in Claude);
-3. on yes runs `commit-hint --commit <id>` (Claude adds `--trailer "Co-Authored-By: ..."`; Gemini adds nothing); on no, stops.
+3. on yes runs `commit-hint --commit <id>`; on no, stops.
 
 Never rewrite the message, never give `git add` advice (`--commit` stages the listed paths itself) and never print a `git commit -F` / `<<'EOF'` wrapper. If `--commit` refuses because something changed, show the new hint and ask again. `regress-audit` (so `ci --checks`, `commit-hint` and `advance`) flags an unpushed commit whose message holds that wrapper (`RA-HEREDOC-IN-MESSAGE-*`). `commit-hint` also prints a `Next:` line on stderr (`/frontier-architect continue <slug>` for plan work, a register/retro nudge otherwise).

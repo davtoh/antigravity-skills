@@ -2,7 +2,7 @@
 """The Checks tier of `diagnose.py ci`: every CI step that is not a test suite, in about 10 seconds.
 
 `ci --checks` runs only this tier. `ci --fast` runs it first, then the suites. `build_fast_plan` adds
-the contract tests of changed skill docs, `leak-scan --all-files`, the local plan ledger/checkbox drift check (`plan-doctor --check ledger`) and the
+the contract tests of changed skill docs, `leak-scan --all-files`, the line-ending check, the local plan ledger/checkbox drift check (`plan-doctor --check ledger`) and the
 `regress-audit --no-tests` step that GitHub runs on pull requests, reading
 uncommitted files too.
 """
@@ -24,6 +24,7 @@ _DIAGNOSE = "system-diagnostics/scripts/diagnose.py"
 _PLAN_ENGINE = "frontier-architect/scripts/plan_engine.py"
 REGRESS_CHILD_ENV = "DIAGNOSE_REGRESS_CHILD"
 _PARALLEL = "system-diagnostics/scripts/mini_ci_parallel.py"
+_LINE_ENDINGS = "system-diagnostics/scripts/line_endings.py"
 # Fast tests that read a file as data: a changed doc breaks them, and no code test would say so.
 _DOC_TESTS = ("test_skill_evals.py", "test_*_skill_evals.py", "test_eval_cases.py", "test_token_baseline.py")
 _WORKFLOW_TESTS = ("test_mini_ci_checks.py",)
@@ -90,6 +91,11 @@ def contract_step(root: Path, python_bin: str, base: str | None = None) -> list[
     return [[python_bin, _PARALLEL, "--root", ".", *files]] if files else []
 
 
+def line_ending_step(root: Path, python_bin: str) -> list[list[str]]:
+    """`line_endings.py`: a tracked file rewritten with CRLF where `.gitattributes` asks for LF, whichever tool wrote it."""
+    return [[python_bin, _LINE_ENDINGS, "--root", "."]] if (root / _LINE_ENDINGS).is_file() else []
+
+
 def plan_drift_step(root: Path, python_bin: str) -> list[list[str]]:
     """`plan-doctor --check ledger`: a ledger that disagrees with its plan's checkboxes; prose headers never fail. The ledgers live only on the
     local machine (`.frontier/plans/`, git-ignored), so on GitHub this step is skipped."""
@@ -107,7 +113,8 @@ def build_fast_plan(root: Path, python_bin: str, config: Mapping[str, Any], args
     suites = [] if getattr(args, "checks", False) else [s for s in steps if is_suite_step(s)]
     if not config.get("steps"):
         base = getattr(args, "base", None)
-        checks += contract_step(root, python_bin, base) + leak_step(root, python_bin) + plan_drift_step(root, python_bin) + regress_step(root, python_bin, base)
+        checks += contract_step(root, python_bin, base) + leak_step(root, python_bin) + line_ending_step(root, python_bin)
+        checks += plan_drift_step(root, python_bin) + regress_step(root, python_bin, base)
     return checks, suites
 
 

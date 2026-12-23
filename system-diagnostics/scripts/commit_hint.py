@@ -178,6 +178,14 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
+def _saved_plan_message(root: Path, args: argparse.Namespace) -> str:
+    """The message ``advance`` saved, with ``--why`` / ``--verify`` applied to it; '' when ``--title`` or another ``--plan`` asks for a new one."""
+    saved = commit_apply.plan_message(root)
+    if not saved or args.title or (args.plan and not commit_apply.names_plan(saved, args.plan)):
+        return ""
+    return commit_apply.revise(saved, getattr(args, "why", None), args.verify)
+
+
 def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
     """Message, paths and id for the current changes (saved for ``--commit``), or the exit code that stops here."""
     found = commit_apply.change_set(root)
@@ -189,8 +197,7 @@ def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
     plan_ref = _plan_ref(changes, args.plan, root)
-    explicit = any(getattr(args, k, None) for k in ("title", "why", "plan", "verify"))
-    reused = "" if explicit else commit_apply.plan_message(root)
+    reused = _saved_plan_message(root, args)
     if not reused and not args.title and not infer_title(root, plan_ref):
         print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
         return 2

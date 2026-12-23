@@ -195,6 +195,7 @@ python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>]
 ```
 - Builds the commit message for a dirty tree. Agent layout (`--for agent`, or detected from `CLAUDECODE` / `FRONTIER_AGENT=1` / no terminal): the message, `files: N (k new: ...)`, `commit: commit-hint --commit <id>`. Human layout: the same message, then `Commit N files with this message? [y/e/N]` (`e` opens the editor prefilled).
 - `--commit <id>`: commits the hint shown with that id; with an empty index it stages exactly the listed paths first. Refuses with a fresh hint when the message, a listed path or its contents changed; also on a placeholder title, a leak-scan hit, a merge/rebase in progress or a clean tree. Git hook failures pass through with git's exit code.
+- After `plan_engine advance`, its saved message is reused: `--why` and `--verify` replace only their own lines; `--title` or another `--plan` starts a new message.
 - `--trailer`: repeatable, added after the id check and leak-scanned (harness attribution such as `Co-Authored-By`). Agents follow the commit contract in `AGENTS.md` §5 and run `--commit` only after the user said yes.
 - `--message-only`: Prints only the commit message text. No output ever contains a `git commit -F` heredoc.
 - `--copy`: Copies only the commit message text to the OS clipboard.
@@ -206,7 +207,7 @@ python "<skill_dir>/scripts/diagnose.py" ci [--path <DIR>] [--fast | --checks | 
 ```
 - `--path` / `--root <DIR>`: Target repository root (default: `.`).
 - `--fast`: Run checks then test suites on host virtualenv Python (default); writes `.diagnostics/ci_full.json` in this repo.
-- `--checks`: Run only quick checks (validator, record checks, `leak-scan`, `plan-doctor --check`, `regress-audit --no-tests --uncommitted`), plus the fast contract tests when their inputs differ from the base: skill evals and token baseline for `SKILL.md`, `references/`, `evals/`; workflow parity for `.github/workflows/`.
+- `--checks`: Run only quick checks (validator, record checks, `leak-scan`, line endings against `.gitattributes`, `plan-doctor --check`, `regress-audit --no-tests --uncommitted`), plus the fast contract tests when their inputs differ from the base: skill evals and token baseline for `SKILL.md`, `references/`, `evals/`; workflow parity for `.github/workflows/`.
 - `--jobs <N>`: Test files run at a time in the unittest suites (default: half the CPU cores in a skills repo, else 1; at most 4 files that start Chrome). A failed file runs again alone; if it passes it is reported as `FLAKY` and the run passes. Failed logs: `.diagnostics/ci_parts/<run>/`. Ends with one `[mini-ci] TOTAL:` line. `--repeat` and `--stress` never retry.
 - `--base <REF>`: Base ref for `regress-audit` (e.g. stacked PR parent branch; default: merge-base with `main` / `origin/main`).
 - `--linux [--backend {auto,wsl,docker}] [--wsl-distro D] [--docker-image IMG] [--clean-snapshot]`: Run inside isolated Linux environment.

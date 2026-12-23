@@ -48,6 +48,27 @@
       "went_wrong": [
         "First code edits to tracked files were made with a script although the user's rule is Edit/Write only | Better: Use the edit tools for tracked files from the first change"
       ]
+    },
+    "retro_30sess_1222_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 58,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5
+      },
+      "went_well": [
+        "failing tests first for every case; the full run passed on the first try"
+      ],
+      "went_wrong": [
+        "Better: the line-ending check reads all tracked files, because git diff hides a change that is only line endings"
+      ]
     }
   },
   "schema": 2,

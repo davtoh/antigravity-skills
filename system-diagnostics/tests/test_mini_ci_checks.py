@@ -194,6 +194,51 @@ class TestPlanDriftStep(unittest.TestCase):
         self.assertEqual(suites, [])
 
 
+@needs_git
+class TestLineEndingStep(RepoCase):
+    """The working copy is compared with `.gitattributes`: git normalizes CRLF on add, so no diff ever shows it."""
+
+    SCRIPT = REPO / "system-diagnostics" / "scripts" / "line_endings.py"
+
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, ".gitattributes", "* text=auto eol=lf\n*.cmd text eol=crlf\n*.png binary\n")
+        for name in ("a.py", "b.py", "ok.py", "run.cmd", "p.png"):
+            write(self.root, name, "x\ny\n")
+        commit(self.root)
+
+    def _check(self) -> tuple[int, str]:
+        res = subprocess.run([sys.executable, str(self.SCRIPT), "--root", str(self.root)], capture_output=True, text=True, check=False)
+        return res.returncode, res.stdout
+
+    def test_flags_crlf_and_mixed_only_where_lf_is_asked_for(self) -> None:
+        for name in ("run.cmd", "p.png", "untracked.py"):
+            (self.root / name).write_bytes(b"x\r\ny\r\n")
+        self.assertEqual(self._check()[0], 0)
+        (self.root / "a.py").write_bytes(b"x\r\ny\r\n")  # same content for git: only the endings changed
+        (self.root / "b.py").write_bytes(b"x\r\nz\n")
+        code, out = self._check()
+        self.assertEqual(code, 1)
+        self.assertIn("a.py: crlf", out)
+        self.assertIn("b.py: mixed", out)
+        for name in ("ok.py", "run.cmd", "p.png", "untracked.py"):
+            self.assertNotIn(name, out)
+
+    def test_deleted_file_passes_and_a_non_repo_is_an_error(self) -> None:
+        (self.root / "a.py").unlink()
+        self.assertEqual(self._check()[0], 0)
+        with tempfile.TemporaryDirectory() as other:
+            res = subprocess.run([sys.executable, str(self.SCRIPT), "--root", other], capture_output=True, check=False)
+        self.assertEqual(res.returncode, 2)
+
+    def test_is_part_of_the_checks_tier_where_the_script_ships(self) -> None:
+        self.assertEqual(tiers.line_ending_step(self.root, "py"), [])
+        write(self.root, "system-diagnostics/scripts/line_endings.py", "")
+        with mock.patch.object(tiers, "build_ci_steps", return_value=[]):
+            checks, _ = tiers.build_fast_plan(self.root, "py", {}, parse("--checks"))
+        self.assertIn(["py", "system-diagnostics/scripts/line_endings.py", "--root", "."], checks)
+
+
 @unittest.skipUnless(WORKFLOW.is_file(), "workflow not shipped with this copy")
 class TestWorkflowParity(unittest.TestCase):
     def setUp(self) -> None:
