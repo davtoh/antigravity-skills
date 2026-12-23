@@ -36,10 +36,10 @@ Rules: write the failing test before each fix. No script over 350 lines and no f
 
 *Active Execution Target.*
 
-- [ ] **system-diagnostics/tests/test_observation_import_size.py** (new): the import rows of the table, by route and by each generated bridge.
-- [ ] **system-diagnostics/scripts/observation_routes.py** and **observation_fields.py**: bundle limit and entry limit; the error names the limit and, for one large entry, its ID. `observation_fields.py` is at 348 lines: change values in place or move code out first.
-- [ ] **system-diagnostics/scripts/connector_templates_obs.py**: `_max_body_read` allows the bundle size for `POST /observations/import` only.
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and **observations.md**: the new limit, and that older bridges must be generated again.
+- [x] **system-diagnostics/tests/test_observation_import_size.py** (new): the import rows of the table, by route and by each generated bridge.
+- [x] **system-diagnostics/scripts/observation_routes.py** and **observation_fields.py**: bundle limit and entry limit; the error names the limit and, for one large entry, its ID. `observation_fields.py` is at 348 lines: change values in place or move code out first.
+- [x] **system-diagnostics/scripts/connector_templates_obs.py**: `_max_body_read` allows the bundle size for `POST /observations/import` only.
+- [x] **system-diagnostics/references/observation-connector-contract.md** and **observations.md**: the new limit, and that older bridges must be generated again.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py" && sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_connector_*.py"`
 

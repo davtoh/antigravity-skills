@@ -11,6 +11,7 @@ from typing import Any
 import observation_identity
 import observation_perf
 import observation_revisions
+from observation_import import MAX_IMPORT_ITEMS, MAX_RECORD_BYTES, validate_import_payload  # noqa: F401
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace, trim_timeline,
 )
@@ -18,7 +19,6 @@ from observation_traces import (  # noqa: F401
 MAX_ELEMENTS = 20
 MAX_RELATED = 30
 MAX_FOLLOWUPS = 50
-MAX_IMPORT_ITEMS = 200
 OBS_ID_RE = re.compile(r"^OBS-\d+$")
 TRIAGE_FIELDS = ("root_cause", "linked_plan", "resolution", "linked_commit", "proposed_guard")
 PROVENANCE_FIELDS = (
@@ -246,19 +246,6 @@ def apply_patch_fields(
     for field in PROVENANCE_FIELDS:
         if field in clean:
             entry[field] = str(clean[field] or "")
-
-
-def validate_import_payload(payload: Any) -> list[dict[str, Any]]:
-    """Validate an observation import bundle and return its object items."""
-    if not isinstance(payload, dict) or not isinstance(payload.get("observations"), list):
-        raise ValueError("import payload must be an object with an 'observations' array")
-    items = payload["observations"]
-    if len(items) > MAX_IMPORT_ITEMS:
-        raise ValueError(f"import exceeds {MAX_IMPORT_ITEMS} observations")
-    for idx, item in enumerate(items):
-        if not isinstance(item, dict):
-            raise ValueError(f"observation at index {idx} must be an object")
-    return items
 
 
 def apply_import_metadata(

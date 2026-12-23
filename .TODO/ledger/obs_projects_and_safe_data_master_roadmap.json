@@ -1,0 +1,28 @@
+{
+  "retrospectives": {
+    "obs_projects_and_safe_data_master_roadmap#1": {
+      "child_slug": "step_1_honest_limits_and_import",
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "refuted_by": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 40,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Tests first by route and by three bridges; limits moved to one small module, so both full files stayed under budget"
+      ],
+      "went_wrong": [
+        "Better: Check the last GitHub run before the first edit: it was already failing on this branch"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "obs_projects_and_safe_data_master_roadmap"
+}

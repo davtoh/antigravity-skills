@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_import
 import observation_open
 import observation_requests
 import observation_screenshots
@@ -175,8 +176,8 @@ def _export(query: dict[str, list[str]], workspace: Path) -> Response:
 def _import(body: bytes, headers: dict[str, str], workspace: Path) -> Response:
     if not headers.get("content-type", "").lower().startswith("application/json"):
         return _error(415, "unsupported_media_type", "Content-Type must be application/json")
-    if len(body) > store.MAX_RECORD_BYTES:
-        return _error(413, "payload_too_large", f"body exceeds {store.MAX_RECORD_BYTES} bytes")
+    if len(body) > observation_import.MAX_BUNDLE_BYTES:
+        return _error(413, "payload_too_large", f"import bundle exceeds {observation_import.MAX_BUNDLE_BYTES} bytes")
     try:
         raw = json.loads(body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):

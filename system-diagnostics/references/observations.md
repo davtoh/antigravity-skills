@@ -24,6 +24,8 @@ python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url htt
 
 Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write`, `--force`, `--url <url>`, `--json`. It never overwrites an existing `diagnostic_bridge.py` without `--force` and never mutates `.gitignore` silently. Framework mount snippets (including Django `urls.py` catch-all/Wagtail ordering, `@csrf_exempt`, and `APPEND_SLASH`) are in [`observation-connector-contract.md`](./observation-connector-contract.md#tier-a-python-apps-uses-the-skill).
 
+**Import fails above 64 KB with an older bridge**: an import bundle can be up to 8 MiB, but a `diagnostic_bridge.py` generated before that limit existed reads only the first 64 KB, so the import answers `invalid_json`. Generate it again with `observations install --path . --write --force` (add `--vendor` if the app uses a vendored copy); this replaces the file, so save any edits you made to it first.
+
 ## Workflow
 
 1. **Enable** (app owner, local dev only): start the app with `FRONTIER_DEBUG_OBSERVATIONS=1`; the HUD loads when `window.__FRONTIER_DEBUG__ === true`.
