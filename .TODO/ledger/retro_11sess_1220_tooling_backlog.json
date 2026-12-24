@@ -11,7 +11,7 @@
       "steps": 104,
       "token_efficiency_grade": "C",
       "tool_gaps": [
-        "plan_commit_resolve.py:40 still uses slug.replace('_plan', '') instead of .removesuffix('_plan')."
+        "[fixed] plan_commit_resolve.py:40 still uses slug.replace('_plan', '') instead of .removesuffix('_plan'). (06bc04d)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
@@ -42,7 +42,7 @@
       "steps": 135,
       "token_efficiency_grade": "C",
       "tool_gaps": [
-        "Pre-existing header-sync drift in retro_18sess_dec08_dec19_tooling_backlog and system_diagnostics_django_connector_and_install_ux blocks ci --fast step 6 before suites run."
+        "[fixed] Pre-existing header-sync drift in retro_18sess_dec08_dec19_tooling_backlog and system_diagnostics_django_connector_and_install_ux blocks ci --fast step 6 before suites run. (51f599a)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
