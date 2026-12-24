@@ -33,11 +33,11 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/scripts/push_status.py**: a command records that a failed GitHub run is explained by a commit. The record is local, belongs to that run id only, and is ignored when the commit is not an ancestor of HEAD. It never turns a failed run into a passed one.
-- [ ] **frontier-architect/scripts/plan_checks.py**: for a recorded run, `plan_engine.py next` prints one line with the run, the commit and "not confirmed until pushed", instead of the full warning. A newer failed run gets the full warning again.
-- [ ] **frontier-architect/references/phase-protocols.md**: after finding the cause of a red run, record it. Stay inside the `continue` size budget.
-- [ ] **frontier-architect/references/regress-audit-recipe.md** and **frontier-architect/references/retrospective-recipe.md**: when registering a backlog, put doc-only items with the same verifier in one milestone. Code changes keep one milestone each.
-- [ ] **system-diagnostics/tests/test_push_status.py** and **frontier-architect/tests/test_plan_checks.py**: a recorded run, a newer failed run, a commit that is no longer an ancestor, and `gh` missing.
+- [x] **system-diagnostics/scripts/push_status.py**: a command records that a failed GitHub run is explained by a commit. The record is local, belongs to that run id only, and is ignored when the commit is not an ancestor of HEAD. It never turns a failed run into a passed one.
+- [x] **frontier-architect/scripts/plan_checks.py**: for a recorded run, `plan_engine.py next` prints one line with the run, the commit and "not confirmed until pushed", instead of the full warning. A newer failed run gets the full warning again.
+- [x] **frontier-architect/references/phase-protocols.md**: after finding the cause of a red run, record it. Stay inside the `continue` size budget.
+- [x] **frontier-architect/references/regress-audit-recipe.md** and **frontier-architect/references/retrospective-recipe.md**: when registering a backlog, put doc-only items with the same verifier in one milestone. Code changes keep one milestone each.
+- [x] **system-diagnostics/tests/test_push_status.py** and **frontier-architect/tests/test_plan_checks.py**: a recorded run, a newer failed run, a commit that is no longer an ancestor, and `gh` missing.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

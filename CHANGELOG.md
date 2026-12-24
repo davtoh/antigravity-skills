@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026-12-24] feat: Finish the 9-session retrospective tooling backlog
+- **Type**: feat
+- **Summary**: Whole commit subjects, learning records that stay true, push_status.py --explain for a failed GitHub run that a later commit fixes, and one backlog item for doc-only edits
+- **Files** (6):
+  - `system-diagnostics/scripts/push_status.py`
+  - `frontier-architect/scripts/plan_checks.py`
+  - `frontier-architect/references/phase-protocols.md`
+  - `frontier-architect/references/regress-audit-recipe.md`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `system-diagnostics/references/cli-reference.md`
+- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+
 ## [2026-12-24] refactor: Finish tools-and-planning-6 regress-audit backlog
 - **Type**: refactor
 - **Files** (3):
@@ -129,18 +141,3 @@
   - `system-diagnostics/evals/evals.json`
   - `system-diagnostics/references/cli-reference.md`
   - `system-diagnostics/scripts/expose_cli.py`
-
-## [2026-12-19] refactor: Regress-Audit Backlog M3: Test Class Splits, Eval Parity & Doc Sync
-- **Type**: refactor
-- **Summary**: Split 6 over-budget TestCase classes to <=12 methods, added 5 evals covering ci/runs/leak-scan/observations/plan-doctor/reconcile/linked observation store with explicit skill eval rules, and synced AGENTS.md, ARCHITECTURE.md, SKILL.md, cli-reference.md, leak-scrub-recipe.md, observations.md, cli-cheatsheet.md, and regress-audit-recipe.md.
-- **Files** (18):
-  - `AGENTS.md`
-  - `ARCHITECTURE.md`
-  - `frontier-architect/evals/evals.json`
-  - `frontier-architect/references/cli-cheatsheet.md`
-  - `frontier-architect/references/regress-audit-recipe.md`
-  - `frontier-architect/tests/test_plan_checks.py`
-  - `frontier-architect/tests/test_plan_engine_obs_gate.py`
-  - `frontier-architect/tests/test_plan_ledger_export.py`
-  - ... (+10 more)
-- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """``push_status`` with real git and a fake ``gh``: these tests never use the network."""
 
+import contextlib
+import io
 import json
 import subprocess
 import unittest
@@ -142,6 +144,77 @@ class TestRedOnly(_PushStatusBase):
         for kw in ({"error": FileNotFoundError("gh")}, {"error": subprocess.TimeoutExpired("gh", 3)}, {"code": 1, "stderr": "offline"}):
             self.assertEqual(ps.render_red(self.status(**kw)), [])
         self.assertEqual(ps.render_red(None), [])
+
+
+@needs_git
+class TestExplainedRun(_PushStatusBase):
+    """A failed run whose cause a later commit fixes: recorded once, never shown as passed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.red_sha = self.commits(1)
+        self.fix = self.commits(1, "fix")
+        self.red = {**run_of(self.red_sha, "failure"), "databaseId": 42}
+
+    def explain(self, run_id: str, rev: str) -> int:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return ps.main(["--root", str(self.root), "--explain", run_id, "--commit", rev])
+
+    def red_line(self, *runs: dict) -> str:
+        lines = ps.render_red(self.status(list(runs)))
+        self.assertEqual(len(lines), 1)
+        return lines[0]
+
+    def test_a_recorded_run_is_one_line_and_still_failed(self) -> None:
+        self.assertIn("--explain 42 --commit", self.red_line(self.red))
+        self.assertEqual(self.explain("42", "HEAD"), 0)
+        line = self.red_line(self.red)
+        for part in ("run 42", "FAILED", self.fix[:10], "not confirmed until pushed", "1 commit(s)"):
+            self.assertIn(part, line)
+        self.assertNotIn("WARNING", line)
+        res = self.status([self.red]) or {}
+        self.assertEqual((res["last_result"], res["unchecked"]), ("FAILED", 1))
+        self.assertIn("last result FAILED", ps.render(res)[0])
+
+    def test_a_newer_failed_run_warns_again(self) -> None:
+        self.explain("42", "HEAD")
+        newer = {**run_of(self.fix, "failure", "2026-01-02"), "databaseId": 43}
+        self.assertIn("WARNING: the last GitHub run 43", self.red_line(newer, self.red))
+
+    def test_another_failed_run_of_the_same_commit_is_not_hidden(self) -> None:
+        self.explain("42", "HEAD")
+        other = {**run_of(self.red_sha, "failure", "2026-01-01"), "databaseId": 41}
+        self.assertIn("WARNING: the last GitHub run 41", self.red_line(self.red, other))
+
+    def test_a_commit_that_left_the_history_no_longer_explains(self) -> None:
+        self.explain("42", "HEAD")
+        git(self.root, "reset", "-q", "--hard", "HEAD~1")
+        self.assertIn("WARNING", self.red_line(self.red))
+
+    def test_a_commit_the_run_already_tested_does_not_explain_it(self) -> None:
+        self.explain("42", self.red_sha)
+        self.assertIn("WARNING", self.red_line(self.red))
+
+    def test_bad_input_records_nothing(self) -> None:
+        git(self.root, "checkout", "-q", "-b", "side", "main")
+        side = self.commits(1, "side")
+        git(self.root, "checkout", "-q", "feat")
+        for run_id, rev in (("42", side), ("42", "no-such-rev"), ("latest", "HEAD")):
+            self.assertEqual(self.explain(run_id, rev), 2)
+        self.assertFalse((self.root / ps.EXPLAINED).exists())
+
+    def test_an_unreadable_record_is_ignored_and_can_be_replaced(self) -> None:
+        for broken in ("{", "[]", '{"42": 7}'):
+            write(self.root, ps.EXPLAINED.as_posix(), broken)
+            self.assertIn("WARNING", self.red_line(self.red))
+        self.assertEqual(self.explain("42", "HEAD"), 0)
+        self.assertNotIn("WARNING", self.red_line(self.red))
+
+    def test_without_gh_recording_works_and_nothing_is_claimed(self) -> None:
+        self.assertEqual(self.explain("42", "HEAD"), 0)
+        res = self.status(error=FileNotFoundError("gh")) or {}
+        self.assertEqual(res["state"], "UNVERIFIED")
+        self.assertEqual(ps.render_red(res), [])
 
 
 @needs_git
