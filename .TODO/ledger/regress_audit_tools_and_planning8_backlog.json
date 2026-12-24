@@ -8,7 +8,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 12,
+      "steps": 14,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -33,7 +33,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 22,
+      "steps": 24,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -45,6 +45,33 @@
       ],
       "went_wrong": [
         "Independent checks (audit, brief tests, verifier) ran one after another in a single slow command. | Better: Run independent checks side by side."
+      ]
+    },
+    "regress_audit_tools_and_planning8_backlog#3": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "phase-protocols.md is in the continue load set and has no spare bytes: measure an edit before verify"
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 8,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Read the refusal code first and saw advance refuse live (exit 1, nothing changed) before documenting it"
+      ],
+      "went_wrong": [
+        "The first two wordings exceeded the continue load-set byte budget (+55, then +1), so verify failed twice | Better: Keep phase-protocols.md wording no longer than the text it replaces and put detail in cli-reference.md"
       ]
     }
   },

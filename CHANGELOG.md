@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026-12-24] fix: Finish the tools-and-planning-8 regress-audit backlog
+- **Type**: fix
+- **Summary**: verify records flaky test files by name, observation import and export refuse a damaged catalog (exit 2, file untouched), and the docs say that advance refuses after a failed verify
+- **Files** (6):
+  - `frontier-architect/scripts/plan_verify.py`
+  - `frontier-architect/scripts/plan_milestone_verify.py`
+  - `system-diagnostics/scripts/observation_store.py`
+  - `system-diagnostics/scripts/observation_cli_transfer.py`
+  - `frontier-architect/references/phase-protocols.md`
+  - `system-diagnostics/references/cli-reference.md`
+- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+
 ## [2026-12-24] feat: Finish the 9-session retrospective tooling backlog
 - **Type**: feat
 - **Summary**: Whole commit subjects, learning records that stay true, push_status.py --explain for a failed GitHub run that a later commit fixes, and one backlog item for doc-only edits
@@ -129,15 +141,3 @@
   - `system-diagnostics/evals/evals.json`
   - ... (+12 more)
 - **Verification**: python -m unittest discover -s system-diagnostics/tests -p test_*.py (1331 ok, 3 skipped)
-
-## [2026-12-19] docs: Sync Milestone 2 docs, cross-references, expose safety wording, and ARCHITECTURE.md
-- **Type**: docs
-- **Files** (8):
-  - `ARCHITECTURE.md`
-  - `frontier-architect/references/audit-recipe.md`
-  - `frontier-architect/references/cli-cheatsheet.md`
-  - `frontier-architect/references/retrospective-recipe.md`
-  - `system-diagnostics/SKILL.md`
-  - `system-diagnostics/evals/evals.json`
-  - `system-diagnostics/references/cli-reference.md`
-  - `system-diagnostics/scripts/expose_cli.py`

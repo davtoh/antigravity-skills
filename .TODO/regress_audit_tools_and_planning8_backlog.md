@@ -28,8 +28,8 @@
 
 ## Milestone 3: Correct the failed-verify sentence
 
-- [ ] **Correct the failed-verify sentence**: `advance` refuses after a failed `verify` and changes nothing; only a leak hit withholds the message but completes the milestone.
-  - **frontier-architect/references/phase-protocols.md**: fix the sentence in the `Verifier:` bullet.
-  - **system-diagnostics/references/cli-reference.md**: mention the refusal under `advance`.
+- [x] **Correct the failed-verify sentence**: `advance` refuses after a failed `verify` and changes nothing; only a leak hit withholds the message but completes the milestone.
+  - [x] **frontier-architect/references/phase-protocols.md**: fix the sentence in the `Verifier:` bullet.
+  - [x] **system-diagnostics/references/cli-reference.md**: mention the refusal under `advance`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
