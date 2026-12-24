@@ -16,9 +16,9 @@ Rules: write the failing test before each fix. No file over 350 lines, no functi
 
 *Active Execution Target.*
 
-- [ ] **system-diagnostics/tests/test_static_auditor.py**: a folder with two `tests` packages gives an mypy `ERROR` that names the blocking line, not a finding; normal type errors (exit 1) stay findings; `audit-brief` lists mypy under `UNVERIFIED`.
-- [ ] **system-diagnostics/scripts/audit_stages.py**: treat mypy exit 2 as `ERROR` (nothing was checked), show the blocking line and say to run `audit --path <folder>` per folder. The exit code stays 1.
-- [ ] **system-diagnostics/scripts/brief_sections.py** and **system-diagnostics/tests/test_brief.py**: the architecture line says that test files are not counted.
+- [x] **system-diagnostics/tests/test_static_auditor.py**: a folder with two `tests` packages gives an mypy `ERROR` that names the blocking line, not a finding; normal type errors (exit 1) stay findings; `audit-brief` lists mypy under `UNVERIFIED`.
+- [x] **system-diagnostics/scripts/audit_stages.py**: treat mypy exit 2 as `ERROR` (nothing was checked), show the blocking line and say to run `audit --path <folder>` per folder. The exit code stays 1.
+- [x] **system-diagnostics/scripts/brief_sections.py** and **system-diagnostics/tests/test_brief.py**: the architecture line says that test files are not counted.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_static_auditor*.py" && sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*brief*.py"`
 

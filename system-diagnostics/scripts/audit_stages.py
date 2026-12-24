@@ -88,6 +88,9 @@ def run_linter(py_bin: str, mod: str, args: list[str], cwd: Path, match_fn: Any,
     lines = [ln for ln in (proc.stdout or "").splitlines() if match_fn(ln)]
     if not lines:
         return "ERROR", 1, _unparsed_failure(mod, label, proc)
+    if mod == "mypy" and proc.returncode == 2:  # it stopped before checking: the line is the blocker, not a finding
+        return "ERROR", 1, [f"[{mod}] ERROR: exit 2, nothing was checked; stopped by:", *_top5(lines),
+                            "  Run `audit --path <folder>` once per folder (relative import: the folder above the file's), or fix that line."]
     return "FLAGGED", 1, [f"[{mod}] Flagged {len(lines)} {label}(s) (top 5 shown):", *_top5(lines)]
 
 
