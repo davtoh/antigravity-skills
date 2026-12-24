@@ -15,7 +15,7 @@
       "steps": 76,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit"
+        "[fixed] plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit (d5a6f3c)"
       ],
       "tool_reliability_scores": {
         "plan_engine": 4

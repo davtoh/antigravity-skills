@@ -37,7 +37,7 @@
       "steps": 84,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min"
+        "[fixed] The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min (d5a6f3c)"
       ],
       "tool_reliability_scores": {
         "diagnose": 4,

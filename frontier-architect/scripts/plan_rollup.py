@@ -164,3 +164,13 @@ def sync_and_rollup_plan(root: Path, ps: dict[str, Any]) -> None:
             _, child_ps = bootstrap_plan(root, child_p)
             sync_pending_commit_shas(root, child_ps)
         rollup_child_retrospective(root, ps, int(k), refresh=True)
+
+
+def refresh_exports(root: Path, ps: dict[str, Any]) -> None:
+    """Rewrite the exports (and rendered Outcomes) of the plan and its children after a backfill; a plan without one gets none."""
+    from plan_ledger_export import LEDGER_DIR, _read_json, apply_outcome, export_plan, plan_files
+    children = [c.get("slug") for c in (ps.get("child_plans") or {}).values() if isinstance(c, dict)]
+    for slug in filter(None, [ps["slug"], *children]):
+        out = root / LEDGER_DIR / f"{slug}.json"
+        if out.is_file() and export_plan(root, slug) and isinstance(doc := _read_json(out), dict) and (plan := plan_files(root).get(slug)):
+            apply_outcome(plan, doc)

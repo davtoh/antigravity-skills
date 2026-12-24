@@ -15,7 +15,7 @@
       "steps": 74,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message"
+        "[fixed] plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message (d5a6f3c)"
       ],
       "tool_reliability_scores": {
         "audit": 5,

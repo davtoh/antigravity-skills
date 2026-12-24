@@ -7,12 +7,22 @@ No shell heredoc: nothing in the block is meant to be pasted into a shell.
 """
 
 from pathlib import Path
+from typing import Any
 
 from plan_commit_hint import is_message, store_commit
 
 HEADER = "[plan_engine] Suggested Commit (show the message and the files: line, ask the user to commit them, run the commit: line only on yes):"
 REFRESH = "# After the retrospective or any other edit, run commit-hint: it keeps this message and prints a fresh id."
+_BASELINE_CHARS = 120
 NO_TOOL = "# No commit id (not a git repository, nothing changed, or system-diagnostics is missing); commit with the message above."
+
+
+def baseline_line(baseline: dict[str, Any]) -> str:
+    """The last recorded verify on one line; a long command is cut, ``status --json`` has all of it."""
+    command = " ".join(str(baseline.get("command")).split())
+    if len(command) > _BASELINE_CHARS:
+        command = command[:_BASELINE_CHARS].rsplit(" ", 1)[0] + " …"
+    return f"Baseline: {command} -> Exit: {baseline.get('last_exit_code')} ({baseline.get('passed_tests')} passed)"
 
 
 def commit_lines(root: Path | None, message: str, slug: str) -> str:

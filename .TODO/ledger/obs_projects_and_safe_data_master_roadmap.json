@@ -12,7 +12,7 @@
       "steps": 241,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min",
+        "[fixed] The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min (d5a6f3c)",
         "[fixed] Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones (cb59f72)"
       ],
       "tool_reliability_scores": {
@@ -41,7 +41,7 @@
       "steps": 143,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message",
+        "[fixed] plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message (d5a6f3c)",
         "plan_engine status prints the whole Baseline command: 66 test paths, most of the output"
       ],
       "tool_reliability_scores": {
@@ -68,7 +68,7 @@
       "steps": 171,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit",
+        "[fixed] plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit (d5a6f3c)",
         "diagnose.py audit on a folder with no Python files reports DEFECTS_FOUND because mypy exits 2"
       ],
       "tool_reliability_scores": {

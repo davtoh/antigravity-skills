@@ -24,6 +24,7 @@ except ImportError:
 
 STAGES = ("ruff", "mypy", "smells")
 DEFAULT_STAGE_TIMEOUT = 120.0
+_NO_PYTHON = "There are no .py[i] files in directory"
 
 _LINTERS: tuple[tuple[str, list[str], Callable[[str], bool], str], ...] = (
     ("ruff", ["check", "--no-cache", "--select", "E,F,W", "--ignore", "E501,E701,E402", "--output-format", "concise"],
@@ -85,6 +86,8 @@ def run_linter(py_bin: str, mod: str, args: list[str], cwd: Path, match_fn: Any,
         return "SKIPPED", 0, [f"[{mod}] SKIPPED ({type(exc).__name__}: {exc})."]
     if proc.returncode == 0:
         return "PASS", 0, [f"[{mod}] PASS: 0 {label}s found."]
+    if mod == "mypy" and _NO_PYTHON in (proc.stderr or "") + (proc.stdout or ""):  # exit 2, but nothing went unchecked
+        return "PASS", 0, ["[mypy] PASS: no Python files to check."]
     lines = [ln for ln in (proc.stdout or "").splitlines() if match_fn(ln)]
     if not lines:
         return "ERROR", 1, _unparsed_failure(mod, label, proc)
