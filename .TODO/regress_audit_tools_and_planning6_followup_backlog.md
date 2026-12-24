@@ -21,7 +21,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 3: document the timeout delta and the test-timeout finding (with last…
 
-- [ ] **frontier-architect/references/regress-audit-recipe.md**, **system-diagnostics/references/cli-reference.md**: document the `timeout` delta and the `test-timeout` finding (with `last running`), and state that a timeout gives `Unverified`, never `Regressed`.
+- [x] **frontier-architect/references/regress-audit-recipe.md**, **system-diagnostics/references/cli-reference.md**: document the `timeout` delta and the `test-timeout` finding (with `last running`), and state that a timeout gives `Unverified`, never `Regressed`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

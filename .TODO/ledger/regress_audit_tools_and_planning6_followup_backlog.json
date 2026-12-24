@@ -44,6 +44,27 @@
       "went_wrong": [
         "Better: Pass advance --title when the task text is long: the derived subject was cut mid-phrase and lowercased VIRTUAL_ENV."
       ]
+    },
+    "regress_audit_tools_and_planning6_followup_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 14,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "advance cuts a long backlog item title mid-phrase, so the suggested commit subject ends in 'with last'"
+      ],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Read the engine code first, so the docs cover the high severity conflict, partial counts and --due"
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,

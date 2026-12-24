@@ -234,6 +234,7 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit --due [--root <DIR>] [--j
 - `--test-cmd <CMD>`: Override discovered test command (shell-split). `--no-tests`: Skip test execution on both refs.
 - `--uncommitted`: Audit `HEAD` plus staged, unstaged, and untracked files (default: committed code only).
 - `--timeout <SEC>`: Per-ref test timeout in seconds (default: `900`). `--json`: Output full JSON report. Exit `0` clean/info-only, `1` findings, `2` ref/usage error.
+- When either ref reaches the timeout, `tests.status` and `tests.delta` are `timeout` and a `high` `test-timeout` finding names the timed-out refs and, after `last running`, the suites or command that had not finished (JSON: `tests.<ref>.last_running`). Counts are partial. A timeout gives the verdict `Unverified`, never `Regressed`, and is not recorded as a full audit for `--due`.
 
 ### Subcommands: `observations` & `brief`
 ```bash
