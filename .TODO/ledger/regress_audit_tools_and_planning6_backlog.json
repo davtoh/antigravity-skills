@@ -1,0 +1,35 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning6_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When running test_regress_*.py, use mini_ci_parallel.py so _regress_fixtures resolves from system-diagnostics/tests."
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 20,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 4.75,
+        "token_efficiency": 5,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Parallel runner, timeout subprocess termination, and distinct timeout delta/skip_delta reporting implemented cleanly under 350L and 40 code-line budgets; 51/51 regress tests passed."
+      ],
+      "went_wrong": [
+        "diagnose.py tests failed on direct paths lacking _regress_fixtures on sys.path; plan Verifier using sh failed on Windows PowerShell without sh on PATH. | Better: Use mini_ci_parallel.py for test_regress_*.py and pass py.cmd equivalent via verify --command on Windows."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning6_backlog"
+}

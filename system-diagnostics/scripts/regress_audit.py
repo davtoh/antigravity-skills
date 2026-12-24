@@ -12,13 +12,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
 import commit_message_guard
 import mini_ci_checks
 import mini_ci_detect
+import mini_ci_parallel
 import regress_checks as checks
 import regress_origin as origin
 import regress_profile as profile_mod
@@ -62,28 +65,140 @@ def _run_tree_tests(tree: Path, command: list[str] | None, log_path: Path, timeo
     return _run_suites(tree, suites, log_path, timeout, child_env)
 
 
+_NO_TESTS_RAN = 5  # unittest exit code (Python 3.12+) for a file with zero tests
+
+
+def _terminate_proc(proc: subprocess.Popen[bytes]) -> None:
+    """Stop a timed-out test subprocess cleanly without leaving cwd locks on Windows."""
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+
+
+def _run_part_proc(part: mini_ci_parallel.Part, cwd: Path, env: dict[str, str], log_file: Path, deadline: float,
+                   chrome_sem: threading.Semaphore, cancel: threading.Event, lock: threading.Lock,
+                   active: dict[str, subprocess.Popen[bytes]]) -> int:
+    acquired = False
+    try:
+        while part.chrome and not acquired:
+            if cancel.is_set() or time.monotonic() >= deadline:
+                return -1
+            acquired = chrome_sem.acquire(timeout=0.1)
+        if cancel.is_set() or time.monotonic() >= deadline:
+            return -1
+        with log_file.open("wb") as fh:
+            fh.write(f"=== {' '.join(part.command)} ===\n".encode("utf-8"))
+            fh.flush()
+            try:
+                proc = subprocess.Popen(part.command, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, env=env)
+            except OSError as exc:
+                fh.write(f"cannot run suite: {exc}\n".encode("utf-8"))
+                return 127
+            with lock:
+                cancelled = cancel.is_set()
+                if not cancelled:
+                    active[part.name] = proc
+            if cancelled:
+                _terminate_proc(proc)
+                return -1
+            try:
+                rc = proc.wait(timeout=max(0.1, deadline - time.monotonic()))
+                return 0 if rc == _NO_TESTS_RAN else rc
+            except subprocess.TimeoutExpired:
+                _terminate_proc(proc)
+                return -1
+            finally:
+                with lock:
+                    active.pop(part.name, None)
+    finally:
+        if acquired:
+            chrome_sem.release()
+
+
+def _run_parts_parallel(cwd: Path, parts: list[mini_ci_parallel.Part], deadline: float, env: dict[str, str],
+                        part_dir: Path) -> tuple[int, bool, list[str], list[Path]]:
+    jobs = mini_ci_parallel.default_jobs()
+    chrome_sem = threading.Semaphore(mini_ci_parallel.MAX_CHROME_PARTS)
+    lock, cancel = threading.Lock(), threading.Event()
+    active: dict[str, subprocess.Popen[bytes]] = {}
+    ordered_logs = [(p.name, part_dir / f"{p.name.replace('/', '__')}.log") for p in parts]
+    code, timed_out, last_running = 0, False, []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures: dict[Future[int], str] = {
+            pool.submit(_run_part_proc, p, cwd, env, log, deadline, chrome_sem, cancel, lock, active): p.name
+            for p, (_, log) in zip(parts, ordered_logs)
+        }
+        pending = set(futures)
+        while pending:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                break
+            done, pending = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+            if not done:
+                timed_out = True
+                break
+            for fut in done:
+                rc = fut.result()
+                code = rc if code == 0 and rc != 0 else code
+        if timed_out:
+            cancel.set()
+            with lock:
+                procs = list(active.values())
+                last_running = sorted({*(futures[f] for f in pending), *active.keys()})
+            for proc in procs:
+                _terminate_proc(proc)
+    return code, timed_out, last_running, [log for _, log in ordered_logs if log.is_file()]
+
+
+def _run_serial_steps(cwd: Path, steps: list[list[str]], deadline: float, env: dict[str, str],
+                      fh: Any) -> tuple[int, bool, list[str]]:
+    code = 0
+    for step in steps:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return -1, True, [" ".join(step)]
+        fh.write(f"=== {' '.join(step)} ===\n".encode("utf-8"))
+        fh.flush()
+        try:
+            rc = subprocess.run(step, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, timeout=remaining, env=env).returncode
+        except subprocess.TimeoutExpired:
+            return -1, True, [" ".join(step)]
+        except OSError as exc:
+            fh.write(f"cannot run suite: {exc}\n".encode("utf-8"))
+            rc = 127
+        code = rc if code == 0 and rc != 0 else code
+    return code, False, []
+
+
 def _run_suites(cwd: Path, suites: list[list[str]], log_path: Path, timeout: int, env: dict[str, str]) -> dict[str, Any]:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + timeout
-    code, status = 0, "pass"
+    parts, rest = mini_ci_parallel.split_suites(suites, cwd)
+    code, timed_out, last_running, part_logs = 0, False, [], []
+    part_dir = Path(tempfile.mkdtemp(prefix="ra-parts-", dir=log_path.parent))
     try:
+        if parts:
+            code, timed_out, last_running, part_logs = _run_parts_parallel(cwd, parts, deadline, env, part_dir)
         with log_path.open("wb") as fh:
-            for step in suites:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise subprocess.TimeoutExpired(step, timeout)
-                fh.write(f"=== {' '.join(step)} ===\n".encode("utf-8"))
-                fh.flush()
-                rc = subprocess.run(step, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, timeout=remaining, env=env).returncode
-                code = rc if code == 0 and rc != 0 else code
-        status = "pass" if code == 0 else "fail"
-    except subprocess.TimeoutExpired:
-        status, code = "timeout", -1
-    except OSError as exc:
-        log_path.write_text(f"cannot run suite: {exc}\n", encoding="utf-8")
-        status, code = "fail", 127
+            for plog in part_logs:
+                fh.write(plog.read_bytes())
+            if rest and not timed_out:
+                rc, timed_out, last_running = _run_serial_steps(cwd, rest, deadline, env, fh)
+                code = rc if timed_out or (code == 0 and rc != 0) else code
+    finally:
+        shutil.rmtree(part_dir, ignore_errors=True)
+    status = "timeout" if timed_out else ("pass" if code == 0 else "fail")
     text = log_path.read_text(encoding="utf-8", errors="replace")
-    return {"status": status, "exit": code, "counts": wt.parse_counts(text), "failed_tests": wt.failed_tests(text), "log": str(log_path)}
+    result: dict[str, Any] = {"status": status, "exit": -1 if timed_out else code, "counts": wt.parse_counts(text), "failed_tests": wt.failed_tests(text), "log": str(log_path)}
+    if timed_out and last_running:
+        result["last_running"] = last_running
+    return result
 
 
 def _run_both(root: Path, resolved: dict[str, Any], command: list[str] | None, timeout: int) -> dict[str, Any]:
@@ -118,9 +233,25 @@ def _name_failures(item: dict[str, Any], result: dict[str, Any]) -> dict[str, An
     return item
 
 
+def _timeout_detail(item: dict[str, Any], result: dict[str, Any], timed_out_refs: list[str]) -> dict[str, Any]:
+    """Attach last-running suite/test and partial skip delta after the finding id is hashed."""
+    running = [f"{name}: {', '.join(result[name]['last_running'])}" for name in timed_out_refs if result.get(name, {}).get("last_running")]
+    if running:
+        item["detail"] += f"; last running: {'; '.join(running)}"
+    if result.get("skip_delta"):
+        b_skip = result.get("base", {}).get("counts", {}).get("skipped", 0)
+        h_skip = result.get("head", {}).get("counts", {}).get("skipped", 0)
+        item["detail"] += f"; partial skip delta: {b_skip} -> {h_skip}"
+    return item
+
+
 def _test_findings(result: dict[str, Any], head: str) -> list[dict[str, Any]]:
     out = []
-    if result["delta"] == "new failure":
+    if result["delta"] == "timeout":
+        timed_out_refs = [name for name in ("base", "head") if result.get(name, {}).get("status") == "timeout"]
+        item = checks.finding("tests", "(repo)", "test-timeout", "high", "(test command)", 0, head, f"test run timed out at {', '.join(timed_out_refs) or 'unknown'}")
+        out.append(_timeout_detail(item, result, timed_out_refs))
+    elif result["delta"] == "new failure":
         item = checks.finding("tests", "(repo)", "new-failure", "high", "(test command)", 0, head, "tests pass at base but fail at head")
         out.append(_name_failures(item, result))
     elif result["delta"] == "still failing":
@@ -140,7 +271,9 @@ def _test_section(root: Path, resolved: dict[str, Any], args: argparse.Namespace
     tests: dict[str, Any] = {"status": "UNVERIFIED", "reason": "skipped (--no-tests)" if args.no_tests else "no test command discovered"}
     if not discovered["command"] or args.no_tests:
         return discovered, tests, []
-    tests = {"status": "ran", **_run_both(root, resolved, discovered["command"], args.timeout)}
+    both = _run_both(root, resolved, discovered["command"], args.timeout)
+    status = "timeout" if both["delta"] == "timeout" else "ran"
+    tests = {"status": status, **both}
     return discovered, tests, _test_findings(tests, resolved["head_sha"])
 
 

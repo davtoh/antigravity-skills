@@ -7,7 +7,7 @@
 
 ## Milestone 1: regress_audit.py (RA-NEW-FAILURE-d58643, RA-WEAKENED-TESTS-53d738): run…
 
-- [ ] **system-diagnostics/scripts/regress_audit.py** (`RA-NEW-FAILURE-d58643`, `RA-WEAKENED-TESTS-53d738`): run `ci --fast` suites in parallel (or preserve last running suite/test and skip delta when a run times out) and report `status: "timeout"` distinctly instead of `"tests pass at base but fail at head"`; cover timeout reporting and skip-diff capture in `system-diagnostics/tests/test_regress_audit_runs.py`.
+- [x] **system-diagnostics/scripts/regress_audit.py** (`RA-NEW-FAILURE-d58643`, `RA-WEAKENED-TESTS-53d738`): run `ci --fast` suites in parallel (or preserve last running suite/test and skip delta when a run times out) and report `status: "timeout"` distinctly instead of `"tests pass at base but fail at head"`; cover timeout reporting and skip-diff capture in `system-diagnostics/tests/test_regress_audit_runs.py`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 
