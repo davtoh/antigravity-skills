@@ -90,13 +90,18 @@ def run_tests(cwd: Path, command: list[str] | None, log_path: Path, timeout: int
         log_path.write_text(f"cannot run {command[0]}: {exc}\n", encoding="utf-8")
         status, code = "fail", 127
     text = log_path.read_text(encoding="utf-8", errors="replace")
-    return {"status": status, "exit": code, "counts": parse_counts(text), "failed_tests": failed_tests(text), "log": str(log_path)}
+    result: dict[str, Any] = {"status": status, "exit": code, "counts": parse_counts(text), "failed_tests": failed_tests(text), "log": str(log_path)}
+    if status == "timeout":
+        result["last_running"] = [" ".join(command)]
+    return result
 
 
 def classify_delta(base: dict[str, Any], head: dict[str, Any]) -> str:
-    """``fixed`` / ``new failure`` / ``still failing`` / ``unchanged`` / ``unverified`` from two run results."""
+    """``fixed`` / ``new failure`` / ``still failing`` / ``unchanged`` / ``timeout`` / ``unverified`` from two run results."""
     if "UNVERIFIED" in (base["status"], head["status"]):
         return "unverified"
+    if "timeout" in (base["status"], head["status"]):
+        return "timeout"
     b_ok, h_ok = base["status"] == "pass", head["status"] == "pass"
     if b_ok and not h_ok:
         return "new failure"
@@ -157,14 +162,17 @@ def compute_delta(base_tests: set[str], head_tests: set[str], base_run: dict[str
     base_counts = base_run.get("counts", {})
     head_counts = head_run.get("counts", {})
     skip_delta = head_counts.get("skipped", 0) - base_counts.get("skipped", 0)
+    timed_out = "timeout" in (base_run.get("status"), head_run.get("status"))
     passed_dropped = head_counts.get("passed", 0) < base_counts.get("passed", 0)
     # Brand-new @skipUnless tests increase skipped without lowering passed or exceeding len(added).
-    more_skips = skip_delta > 0 and (passed_dropped or skip_delta > len(added))
+    # On timeout, partial passed counts drop because a ref stopped early, so preserve skip_delta without flagging more_skips.
+    more_skips = (not timed_out) and skip_delta > 0 and (passed_dropped or skip_delta > len(added))
     return {
         "delta": classify_delta(base_run, head_run),
         "tests_added": added,
         "tests_removed": removed,
         "tests_relocated": relocated,
+        "skip_delta": skip_delta,
         "weakened": bool(removed) or more_skips,
         "more_skips": more_skips,
     }

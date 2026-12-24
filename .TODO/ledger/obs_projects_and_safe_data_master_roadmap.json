@@ -13,7 +13,7 @@
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min",
-        "Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones"
+        "[fixed] Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones (cb59f72)"
       ],
       "tool_reliability_scores": {
         "overall": 4

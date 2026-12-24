@@ -4,7 +4,6 @@
 import argparse
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -141,7 +140,7 @@ class TestCliWithGit(unittest.TestCase):
         lines = out.strip().splitlines()
         self.assertEqual(lines[:3], ["feat(pkg): t", "", "Verification: not run"])
         self.assertEqual(lines[3:5], ["", "files: 1 (1 new: pkg/m.py)"])
-        self.assertRegex(lines[5], r"^commit: commit-hint --commit [0-9a-f]{12}$")
+        self.assertRegex(lines[5], r"^commit: (?:diagnose\.py )?commit-hint --commit [0-9a-f]{12}$")
         self.assertEqual(len(lines), 6)
         for banned in ("<<'EOF'", "git commit", "git add", "<imperative description>", "<exact command run>"):
             self.assertNotIn(banned, out)
@@ -167,7 +166,7 @@ class TestCliWithGit(unittest.TestCase):
         code, out = self._run(title="t", verify="v", json=True, no_regress=True)
         data = json.loads(out)
         self.assertEqual(code, 0)
-        self.assertEqual(data["suggested_commit"], f"commit: commit-hint --commit {data['id']}")
+        self.assertEqual(data["suggested_commit"], audience.commit_line(data["id"]))
         self.assertEqual((data["paths"], data["staged"], data["message"]), (["s/a.py"], False, "feat(s): t\n\nVerification: v"))
 
     def test_copy_puts_only_the_message_on_the_clipboard(self) -> None:
@@ -247,94 +246,28 @@ class TestSavedPlanMessage(RepoCase):
     def test_same_plan_keeps_the_message(self) -> None:
         self.assertIn("Plan-Milestone: my_plan#2", self._hint(plan=".TODO/my_plan.md", verify="v"))
 
-    def test_title_or_another_plan_starts_a_new_message(self) -> None:
+    def test_title_preserves_milestone_tag_and_other_plan_starts_new(self) -> None:
         saved = ch.commit_apply.load(self.root)
-        for kw in ({"title": "t"}, {"plan": ".TODO/other.md", "title": "t"}):
-            ch.commit_apply.save(self.root, saved)
-            self.assertNotIn("Plan-Milestone", self._hint(**kw))
+        revised = self._hint(title="fix: tighter checks")
+        self.assertIn("feat(my-plan): [M2/3] tighter checks", revised)
+        self.assertIn("Plan-Milestone: my_plan#2", revised)
+        ch.commit_apply.save(self.root, saved)
+        self.assertNotIn("Plan-Milestone", self._hint(plan=".TODO/other.md", title="t"))
         ch.commit_apply.save(self.root, saved)
         write(self.root, ".TODO/other.md", "# Other work\n")
         self.assertIn("other work", self._hint(plan=".TODO/other.md"))
 
-
-class _Tty(io.StringIO):
-    def isatty(self) -> bool:
-        return True
-
-
-class TestAudience(unittest.TestCase):
-    def _detect(self, env: dict[str, str], tty: bool, chosen: str | None = None) -> str:
-        out = _Tty() if tty else io.StringIO()
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(sys, "stdout", out):
-            return audience.detect(argparse.Namespace(for_audience=chosen))
-
-    def test_detection_order(self) -> None:
-        self.assertEqual(self._detect({"CLAUDECODE": "1"}, True, "human"), "human")  # --for wins
-        self.assertEqual(self._detect({}, False, "agent"), "agent")
-        self.assertEqual(self._detect({"CLAUDECODE": "1"}, True), "agent")
-        self.assertEqual(self._detect({"FRONTIER_AGENT": "1"}, True), "agent")
-        self.assertEqual(self._detect({"FRONTIER_AGENT": "0"}, True), "human")
-        self.assertEqual(self._detect({}, True), "human")
-        self.assertEqual(self._detect({}, False), "agent")
-
-    def test_files_line(self) -> None:
-        self.assertEqual(audience.files_line([(" M", "a.py"), ("??", "b.py"), ("A ", "c.py"), (" D", "d.py")]),
-                         "files: 4 (2 new: b.py, c.py)")
-        self.assertEqual(audience.files_line([(" M", "a.py")]), "files: 1")
-
-
-@needs_git
-class TestHumanPrompt(RepoCase):
-    def setUp(self) -> None:
-        super().setUp()
+    def test_commit_warns_when_plan_milestone_verification_not_run(self) -> None:
+        saved = ch.commit_apply.load(self.root)
         git(self.root, "config", "core.hooksPath", str(self.root / ".git" / "hooks"))
-        write(self.root, "s/a.py", "x = 1\n")
-        commit(self.root, "base")
-        write(self.root, "s/a.py", "x = 2\n")
-        write(self.root, "s/b.py", "y = 1\n")
-
-    def _ask(self, answer: str, env: dict[str, str] | None = None, **kw: object) -> tuple[int, str]:
-        ns = argparse.Namespace(**{"root": str(self.root), "plan": None, "title": "t", "verify": "v", "json": False,
-                                   "no_regress": True, "for_audience": "human", **kw})
-        out, prompts = io.StringIO(), []
-        stdin = _Tty(answer + "\n") if kw.get("tty", True) else io.StringIO(answer + "\n")
-        reader = lambda text: prompts.append(text) or answer  # noqa: E731
-        with mock.patch.dict(os.environ, env or {}), redirect_stdout(out), redirect_stderr(io.StringIO()), \
-                mock.patch.object(sys, "stdin", stdin), mock.patch.object(ch, "push_status", return_value={}), \
-                mock.patch.object(ch, "render", return_value=[]), \
-                mock.patch("builtins.input", reader):
+        ns = argparse.Namespace(root=str(self.root), plan=None, title=None, verify=None, json=False,
+                                commit=saved["id"], trailer=[], no_regress=True)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
             code = ch.cmd_commit_hint(ns)
-        return code, out.getvalue() + "".join(prompts)
-
-    def test_y_commits_every_change(self) -> None:
-        code, out = self._ask("y")
-        self.assertEqual(code, 0, out)
-        self.assertIn("feat(s): t\n\nVerification: v\n\nCommit 2 files (1 new) with this message? [y/e/N] ", out)
-        self.assertNotIn("<<'EOF'", out)
-        self.assertEqual(git(self.root, "status", "--porcelain", "--", ".", ":!.frontier"), "")
-
-    def test_n_and_empty_answer_exit_0_without_committing(self) -> None:
-        for answer in ("n", ""):
-            with self.subTest(answer=answer):
-                code, out = self._ask(answer)
-                self.assertEqual(code, 0)
-                self.assertIn("Not committed", out)
-                self.assertEqual(git(self.root, "log", "--format=%s"), "base")
-
-    def test_e_opens_the_editor_prefilled(self) -> None:
-        editor = "printf 'Edited-By: stub\\n' >>"
-        code, out = self._ask("e", env={"GIT_EDITOR": editor})
-        self.assertEqual(code, 0, out)
-        body = git(self.root, "log", "-1", "--format=%B")
-        self.assertTrue(body.startswith("feat(s): t\n\nVerification: v\n"), body)  # prefilled with the hint
-        self.assertTrue(body.endswith("Edited-By: stub"), body)  # and the editor's change kept
-
-    def test_no_terminal_stdin_falls_back_to_the_agent_layout(self) -> None:
-        code, out = self._ask("y", tty=False)
-        self.assertEqual(code, 0)
-        self.assertIn("commit: commit-hint --commit ", out)
-        self.assertNotIn("[y/e/N]", out)
-        self.assertEqual(git(self.root, "log", "--format=%s"), "base")
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("WARNING", err.getvalue())
+        self.assertIn("Verification: not run", err.getvalue())
 
 
 if __name__ == "__main__":

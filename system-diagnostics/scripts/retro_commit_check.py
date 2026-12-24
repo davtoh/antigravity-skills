@@ -207,10 +207,14 @@ def _log_path(row: dict[str, Any], brain: Path, claude_dir: Path) -> Path | None
     return path if path.is_file() else None
 
 
+_BACKSLASH_RUN_RE = re.compile(r"(?:\\\\)+")
+
+
 def _blob(log: Path) -> str:
     """The session log as one string with JSON escapes of paths and quotes undone; '' when unreadable."""
     try:
-        return log.read_text(encoding="utf-8", errors="replace").replace("\\\\", "/").replace('\\"', '"')
+        raw = log.read_text(encoding="utf-8", errors="replace")
+        return _BACKSLASH_RUN_RE.sub("/", raw).replace('\\"', '"')
     except OSError:
         return ""
 

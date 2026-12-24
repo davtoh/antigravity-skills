@@ -25,7 +25,7 @@ import plan_engine  # noqa: E402
 DIAG = SCRIPTS_DIR.parents[1] / "system-diagnostics" / "scripts"
 PLAN = ("# Demo Plan\n\nTests: `pytest tests/`\n\n### Milestone 1: Initial Slice\n- [ ] Task 1.1\n\n"
         "### Milestone 2: Second Slice\n- [ ] Task 2.1\n\n```bash\n.venv/bin/python -m unittest discover tests\n```\n")
-ID_RE = re.compile(r"^commit: commit-hint --commit ([0-9a-f]{12})$", re.M)
+ID_RE = re.compile(r"^commit: (?:diagnose\.py )?commit-hint --commit ([0-9a-f]{12})$", re.M)
 ENV = {"CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": "", "FRONTIER_NO_PORT_PROBE": "1", "FRONTIER_PRIVATE_TERMS": ""}
 
 
@@ -78,7 +78,7 @@ class CommitBlock(unittest.TestCase):
         (self.root / ".TODO").mkdir()
         (self.root / ".TODO" / "demo.md").write_text(PLAN, encoding="utf-8")
         out = self._engine("init", "demo")
-        self.assertIn("\ndocs(demo): register demo plan\n", out)
+        self.assertIn("\ndocs(demo): register demo Plan\n", out)
         self.assertIn("files: 1 (1 new: .TODO/demo.md)", out)
         self.assertEqual(ID_RE.search(out).group(1), self._stored()["id"])
         self.assertNotIn("<<'EOF'", out)
@@ -86,7 +86,7 @@ class CommitBlock(unittest.TestCase):
     def test_advance_layout_stores_id_and_commit_reuses_the_message(self) -> None:
         out, commit_id = self._advance_m1()
         tail = out[out.rfind("[plan_engine] Suggested Commit ("):]
-        self.assertIn("\nfeat(demo): [M1/2] initial slice\n", tail)
+        self.assertIn("\nfeat(demo): [M1/2] initial Slice\n", tail)
         self.assertRegex(tail, r"\nfiles: \d+ \(1 new: \.TODO/demo\.md\)\n")
         for gone in ("PASTE VERBATIM", "<<'EOF'", "git commit -F", "git add"):
             self.assertNotIn(gone, out)

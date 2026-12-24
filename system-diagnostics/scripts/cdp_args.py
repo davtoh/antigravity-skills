@@ -44,5 +44,5 @@ def build_parser() -> argparse.ArgumentParser:
     parser.set_defaults(fallback_headless=True)
     parser.add_argument("--window-size", dest="viewport", type=parse_viewport, default=(1440, 900), help="Headless viewport (default: 1440x900)")
     parser.add_argument("--viewports", default=None, help="Comma-separated viewports for multi-viewport --audit-layout (e.g. 960x720,1280x800,1920x1080)")
-    parser.add_argument("--port", type=int, default=0, help="Headless debugging port (default: 0 = OS-assigned free port)")
+    parser.add_argument("--port", type=int, default=0, help="Debugging port: connects to http://127.0.0.1:<port>/json/version in live mode, or binds headless Chrome (default: 0 = OS-assigned free port)")
     return parser

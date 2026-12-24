@@ -3,6 +3,8 @@
 
 import contextlib
 import io
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -25,6 +27,14 @@ with open('calls.txt', 'a') as fh:
     fh.write(' '.join(sys.argv[1:]) + '|' + str('[x]' in pathlib.Path('.TODO/p.md').read_text()) + '\\n')
 print({text!r})
 sys.exit({code})
+"""
+
+# The real push_status.py with a fixed `gh` answer, so `next` is tested against what it really prints.
+REAL_STATUS = """import sys
+sys.path.insert(0, {scripts!r})
+import push_status
+push_status._gh_runs = lambda *_: {runs!r}
+sys.exit(push_status.main(sys.argv[1:]))
 """
 
 
@@ -158,6 +168,37 @@ class TestNextShowsARedBranch(_AdvanceTiersBase):
         self.assertNotIn("GitHub", self.next())
         self.push_status("print('WARNING: run 4242 FAILED')\n")
         self.assertNotIn("4242", self.next("--json"))
+
+    def git(self, *args: str) -> str:
+        identity = ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        return subprocess.run(["git", *identity, *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+
+    def fake_github(self, *runs: tuple[int, str], problem: str = "") -> None:
+        """Failed runs as ``(id, sha)``, newest first, or the reason ``gh`` gives no answer."""
+        answer = problem or [
+            {"databaseId": i, "headSha": sha, "conclusion": "failure", "status": "completed", "createdAt": f"2026-01-{i:02d}"} for i, sha in runs]
+        scripts = SCRIPTS.parents[1] / "system-diagnostics" / "scripts"
+        self.push_status(REAL_STATUS.format(scripts=str(scripts), runs=answer))
+
+    @unittest.skipUnless(shutil.which("git"), "git not available")
+    def test_an_explained_run_is_one_line_until_a_newer_run_fails(self) -> None:
+        self._write(".github/workflows/ci.yml", "on: push\n")
+        self.git("init", "-q", "-b", "main")
+        for message in ("red", "fix"):
+            self.git("add", "-A")
+            self.git("commit", "-q", "--allow-empty", "-m", message)
+        red, fix = self.git("rev-parse", "HEAD~1"), self.git("rev-parse", "HEAD")
+        self._write(".diagnostics/ci_explained.json", f'{{"7": "{fix}"}}')
+        with mock.patch.object(plan_checks, "_RED_TIMEOUT", 60):
+            self.fake_github((7, red))
+            line = next(ln for ln in self.next().splitlines() if "GitHub" in ln)
+            for part in ("run 7", fix[:10], "not confirmed until pushed"):
+                self.assertIn(part, line)
+            self.assertNotIn("WARNING", line)
+            self.fake_github((8, fix), (7, red))
+            self.assertIn("WARNING: the last GitHub run 8", self.next())
+            self.fake_github(problem="gh is not installed")
+            self.assertNotIn("GitHub", self.next())
 
 
 if __name__ == "__main__":

@@ -219,7 +219,7 @@ class CommitHintRefusal(RepoCase):
         write(self.root, "page.md", "neutral\n")
         code, out = self._run()
         self.assertEqual(code, 0)
-        self.assertIn("commit: commit-hint --commit ", out)
+        self.assertRegex(out, r"commit: (?:diagnose\.py )?commit-hint --commit ")
         self.assertNotIn("<<'EOF'", out)
 
     def test_tool_error_reports_fix_guidance_not_placeholders(self) -> None:

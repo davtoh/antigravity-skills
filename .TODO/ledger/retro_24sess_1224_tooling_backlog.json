@@ -1,0 +1,87 @@
+{
+  "retrospectives": {
+    "retro_24sess_1224_tooling_backlog#1": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "When tightening commit-hint or verify-command normalization, grep tests/ for old literal output expectations and check CI-absent PATH shims (shutil.which) before running full ci --fast."
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 122,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "Starting in config/ (non-git parent of skills/) caused plan_engine status to create config/.frontier/ before switching into skills/."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Failing-first tests reproduced all 5 bugs cleanly; new Windows sh py.sh rewrite dogfooded live inside plan_engine verify; full ci --fast passed 2419 tests with 0 failures."
+      ],
+      "went_wrong": [
+        "Initial edits pushed test_commit_hint.py to 361 lines and did not proactively run the two legacy test modules affected by changed contracts (test_retro_12sess_guards.py, test_plan_milestone_verify.py). | Better: Check test file line counts before adding tests and grep all test assertions referencing changed helpers before running the 4-minute full ci --fast suite."
+      ]
+    },
+    "retro_24sess_1224_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When storing stringified JSON Windows paths in JSONL fixtures, normalize runs of two or more backslashes in _blob() rather than replacing pairs one-for-one."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 3,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: 1 parallel same-file edit(s) (test_retro_commit_check.py)"
+      ],
+      "steps": 113,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Failing-first tests caught double-escaped Windows backslash normalization (\\\\\\\\\\\\\\\\ -> //) in retro_commit_check._blob; ci --fast passed 2425/2425 tests with regress-audit clean."
+      ],
+      "went_wrong": [
+        "Initial audit_conversation edit hit 42L and test_retro_commit_check.py hit 394L before splitting into test_retro_commit_gemini.py. | Better: Check target file line count before appending tests to keep files under 350L on the first pass."
+      ]
+    },
+    "retro_24sess_1224_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 45,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "ci --fast took 261 s (over its 120 s target) on a docs-only milestone; running test_token_baseline.py + test_retrospective_recipes.py before ci --fast gives faster feedback."
+      ],
+      "tool_reliability_scores": {
+        "ci_fast": 4,
+        "diagnose_audit": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Windows py.sh->py.cmd verify normalization worked automatically, and trimming duplicate wording kept retrospective-recipe.md within the 24683-byte retro load-set ceiling."
+      ],
+      "went_wrong": []
+    }
+  },
+  "schema": 2,
+  "slug": "retro_24sess_1224_tooling_backlog"
+}

@@ -14,6 +14,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_cli_helpers import print_retrospective_summary
 from plan_gap_close import close_gap, is_closed_gap
 from plan_proposals import clean_proposals
+from plan_retro_integrity import _GRADE_ORDER, _grade_cap
 from plan_retro_signals import apply_went_wrong, mark_refuted
 from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 from plan_verify import (  # noqa: F401
@@ -91,24 +92,24 @@ def get_prior_tool_gaps(root: Path, slug: str) -> list[str]:
 
 
 def _cap_grade_by_rubric(grade: str, retries: int | None, steps: int | None) -> str:
-    """Cap retrospective Token Efficiency Grade against --retries and --steps thresholds."""
+    """Cap retrospective Token Efficiency Grade via plan_retro_integrity._grade_cap (SSOT)."""
     norm = (grade or "A").strip().upper()[:1]
-    grade = norm if norm in ("A", "B", "C", "D", "F") else "A"
-    if retries is not None:
-        if retries > 3 and grade in ("A", "B"):
-            print(f"[plan_engine] Rubric Guard: {retries} retries > 3 -> capping Token Grade '{grade}' to 'C'.")
-            grade = "C"
-        elif retries >= 2 and grade == "A":
-            print(f"[plan_engine] Rubric Guard: {retries} retries >= 2 -> capping Token Grade 'A' to 'B'.")
-            grade = "B"
-    if steps is not None:
-        if steps > 100 and grade in ("A", "B"):
-            print(f"[plan_engine] Rubric Guard: {steps} steps > 100 -> capping Token Grade '{grade}' to 'C'.")
-            grade = "C"
-        elif steps > 60 and grade == "A":
-            print(f"[plan_engine] Rubric Guard: {steps} steps > 60 -> capping Token Grade 'A' to 'B'.")
-            grade = "B"
-    return grade
+    grade = norm if norm in _GRADE_ORDER else "A"
+    cap = _grade_cap(steps, retries)
+    if _GRADE_ORDER.index(grade) >= _GRADE_ORDER.index(cap):
+        return grade
+    if retries is not None and retries > 3:
+        reason = f"{retries} retries > 3"
+    elif steps is not None and steps > 140:
+        reason = f"{steps} steps > 140"
+    elif steps is not None and steps > 100 and retries is not None and retries >= 2:
+        reason = f"{steps} steps > 100 with {retries} retries"
+    elif retries is not None and retries >= 2:
+        reason = f"{retries} retries >= 2"
+    else:
+        reason = f"{steps} steps > 60"
+    print(f"[plan_engine] Rubric Guard: {reason} -> capping Token Grade '{grade}' to '{cap}'.")
+    return cap
 
 
 def _cap_tri_by_grade(tri_scores: dict[str, Any], grade: str) -> dict[str, Any]:
@@ -269,10 +270,17 @@ def _refute_milestone(root: Path, ps: dict[str, Any], milestone_idx: int, args: 
     """Amend a logged retrospective with ``--refuted-by`` and refresh the scaffold and parent rollup."""
     if not mark_refuted(root, ps["slug"], milestone_idx, args):
         return 1
-    from plan_digest import write_learning_scaffold
-    write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
-    _refresh_parent_rollup(root, ps, getattr(args, "brain_dir", None))
+    _refresh_records(root, ps, getattr(args, "brain_dir", None))
     return 0
+
+
+def _refresh_records(root: Path, ps: dict[str, Any], brain_dir: str | None) -> str | None:
+    """Rewrite the plan's scaffold, its parent's rollup, then the learn queue, which reads both. Returns the scaffold path."""
+    from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
+    scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=brain_dir)
+    _refresh_parent_rollup(root, ps, brain_dir)
+    write_workspace_scaffold(root, build_workspace_digest(root, brain_dir, backfill=False))
+    return scaffold_rel
 
 
 def _save_retro_entry(root: Path, slug: str, entry: dict[str, Any]) -> None:
@@ -290,7 +298,7 @@ def _save_retro_entry(root: Path, slug: str, entry: dict[str, Any]) -> None:
 
 
 def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
-    """Record Token Efficiency Grade, TRI, /learn candidates, and refresh LEARNING_SCAFFOLD.md."""
+    """Record Token Efficiency Grade, TRI, /learn candidates, and refresh LEARNING_SCAFFOLD.md and LEARN_QUEUE.md."""
     if getattr(args, "close_gap", None) is not None:
         return close_gap(root, args)
     plan_p = resolve_plan_path(root, args.plan)
@@ -315,11 +323,7 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     _save_retro_entry(root, ps["slug"], entry)
     from plan_sessions import current_session, record_session
     record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid, inferred=bool(cid and not raw_cid and cid != current_session()[1]))
-    from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
-    scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
-    if ps.get("status") == "completed":
-        write_workspace_scaffold(root, build_workspace_digest(root, getattr(args, "brain_dir", None), backfill=False))
-    _refresh_parent_rollup(root, ps, getattr(args, "brain_dir", None))
+    scaffold_rel = _refresh_records(root, ps, getattr(args, "brain_dir", None))
     print_retrospective_summary(entry, ps["slug"], scaffold_rel)
     return 0
 

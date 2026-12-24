@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """CDP browser discovery, URL matching, and runtime telemetry helpers."""
 
+import json
 import os
 import platform
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+from urllib.request import urlopen
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
 
@@ -50,6 +52,19 @@ def find_devtools_active_port() -> tuple[int, str] | None:
             except Exception:
                 pass
     return None
+
+
+def resolve_port_ws_url(port: int, timeout: float = 5.0) -> str:
+    """Resolve the browser WebSocket URL from http://127.0.0.1:<port>/json/version."""
+    port_num = int(port)
+    if not (1 <= port_num <= 65535):
+        raise ValueError(f"Invalid debugging port: {port}")
+    with urlopen(f"http://127.0.0.1:{port_num}/json/version", timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    ws_url = data.get("webSocketDebuggerUrl") if isinstance(data, dict) else None
+    if not isinstance(ws_url, str) or not ws_url.startswith(("ws://", "wss://")):
+        raise RuntimeError(f"Invalid webSocketDebuggerUrl returned by port {port_num}")
+    return ws_url
 
 
 def urls_match(target_url: str, page_url: str) -> bool:

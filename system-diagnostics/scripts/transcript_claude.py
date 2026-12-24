@@ -21,7 +21,10 @@ import re
 from pathlib import Path
 from typing import Any, Iterator
 
-from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_exempt_exit, is_user_rejected
+from transcript_checks import (
+    classify_result, failure_snippet, has_commit_hint_marker, is_cli_usage_error, is_debug_retro_cmd,
+    is_exempt_exit, is_hook_block_text, is_user_rejected,
+)
 from transcript_proposals import extract_proposals_from_text
 from transcript_user_text import free_answers, queued_prompt
 
@@ -157,7 +160,7 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("bg_launch")
     if fail and is_user_rejected(text):
         marks.append("user_rejected")
-    if fail and re.search(r"PreToolUse:\w+ hook (?:error|blocked)", text[:400]):
+    if fail and is_hook_block_text(text):
         marks.append("hook_block")  # the harness hook denied the call: a deny to classify, not a command failure
     if fail:
         marks += [name for name, pattern in _NOT_RUN if pattern.match(text)]
@@ -184,8 +187,11 @@ def _base(rec: dict[str, Any], role: str, kind: str, agent: str | None) -> dict[
 
 
 def _text_markers(role: str, raw: str) -> list[str]:
-    marks = [name for name, needle in (("commit_hint", "git commit"), ("commit_hint", "Suggested Commit"), ("learning_block", "Continuous Learning & Introspective Options")) if role == "assistant" and needle in raw]
-    marks = list(dict.fromkeys(marks))
+    marks: list[str] = []
+    if role == "assistant" and has_commit_hint_marker(raw):
+        marks.append("commit_hint")
+    if role == "assistant" and "Continuous Learning & Introspective Options" in raw:
+        marks.append("learning_block")
     if role == "user" and _TYPED_DEBUGGER_RE.search(raw):
         marks.append("debug_session")  # typed command; a mention inside pasted text does not count
     if role == "user" and "<task-notification" in raw:

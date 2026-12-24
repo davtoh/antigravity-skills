@@ -35,7 +35,7 @@ class TestCommitSlugAndSubjectDedup(unittest.TestCase):
         ps = {"slug": "demo_plan", "total_milestones": 2, "milestones": [{"index": 1, "title": "Update apps/alpha.py & apps/beta.py"}]}
         self.assertEqual(
             pch.build_commit_suggestion(ps, 1, changed_files=["apps/alpha.py", "apps/beta.py"]),
-            'git commit -m "feat(demo): [M1/2] update apps/"',
+            'git commit -m "feat(demo): [M1/2] update"',
         )
         ps_plain = {"slug": "demo_plan", "total_milestones": 2, "milestones": [{"index": 2, "title": "Tidy apps/sub and apps/sub"}]}
         self.assertEqual(

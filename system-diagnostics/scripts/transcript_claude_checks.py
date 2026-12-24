@@ -16,11 +16,10 @@ from collections import Counter
 from typing import Any
 
 from transcript_auditor import _matches_any, _norm_path
-from transcript_checks import _PASTED_RE, detect_manual_regress_prompt, extract_user_correction
+from transcript_checks import SAID_MAX_CHARS, _INTERRUPT_RE, _PASTED_RE, detect_manual_regress_prompt, extract_user_correction
+from transcript_claude_time import github_runs, session_time
 
 NOT_RUN_LABELS = {"turn_paused": "skipped by a pause", "safety_denial": "safety denial"}
-SAID_MAX_CHARS = 300  # a complaint often comes last in a long message
-_INTERRUPT_RE = re.compile(r"\[Request interrupted by user[^\]]*\]")
 _CAT_RE = re.compile(r"^\s*cat\s+(?:--\s+)?(\S+)\s*$")
 _REJECTED_RE = re.compile(r"user doesn't want to proceed|tool use was rejected", re.I)
 _DOC_TOKENS = ("/.todo/", "/.frontier/", "/docs/", "/brain/", "/agents.md", "/.agents/", "/claude.md")
@@ -172,4 +171,8 @@ def derive(steps: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, Any]:
     edited = [str(s["args"].get("path") or "").lower() for s in calls if s["tool"] == "edit_file"]
     if edited and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/")) for ep in edited):
         extra["plan_only_edits"] = True  # plan/ledger writes only: the commit-hint FLAG is not owed (same rule as the Gemini reader)
+    if spent := session_time(main):
+        extra["session_time"] = spent
+    if runs := github_runs(steps):
+        extra["github_runs"] = runs
     return {**failure_metrics(main), **subagent_metrics(steps), **marker_metrics(main), **cue_metrics(main, cues), **extra}

@@ -75,7 +75,10 @@ def _print_push_status(root: Path) -> None:
 
 
 def print_red_branch(root: Path) -> None:
-    """In `next`: the last GitHub run when it FAILED, so it is read before work starts. Quiet without `gh`, a network or an answer in time."""
+    """In `next`: the last GitHub run when it FAILED, so it is read before work starts. Quiet without `gh`, a network or an answer in time.
+
+    A run recorded with `push_status.py --explain` is one line that names the commit; a newer failed run is the full warning again.
+    """
     if not (root / _SCRIPTS / "push_status.py").is_file():
         return
     code, output = _run(root, "push_status.py", "--root", ".", "--red-only", timeout=_RED_TIMEOUT)

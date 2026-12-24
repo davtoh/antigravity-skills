@@ -30,12 +30,12 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `audit` | Venv ruff/mypy, `--smells`, `--callable-smoke`, token-budget guard (top 5 per category), `--max-lines`, `--max-fn-lines`, `--only`, `--json`, `--strict` |
 | `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect` | Polyglot defect catalog (`.diagnostics/defect_catalog.json`) with Dual-Key IDs; Track A red test (`--branch`) or Track B brief (`--elevate`) |
 | `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
-| `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
+| `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps (`B`: `>=2` fails or `>60` steps; `C`: `>3`, `>140`, or `>100` w/ `>=2`) |
 | `commit-hint`, `expose`, `debug-retro` | Commit message + `--commit <id>` after consent; PATH shims; post-debug retrospective |
 | `runs` | Tracked background/long runs (`list`, `status <id>`, `tail <id> --lines N`) from `.diagnostics/runs/<id>/state.json` |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |
 | `observations` / `brief` / `audit-brief` | HUD observation connector (`install` auto-detects Django/FastAPI/Flask/generic; `verify-connector`; `capture` CDP screenshots, 5-tier cascade), summary, and one-call audit baseline (`audit-brief`; `references/observations.md`) |
-| `ci` | Project-agnostic mini-CI (`--checks`, `--fast`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
+| `ci` | Project-agnostic mini-CI (`--checks`, `--fast`, `--jobs`, `--linux`, `--init`, `--repeat`, `--stress`); stack auto-detect or `.diagnostics/mini_ci.json` |
 | `regress-audit` | Branch-vs-base regression audit (exit `0` clean, `1` findings, `2` error) |
 | `leak-scan` | Client data guard: home paths, internal hosts, private terms (env `FRONTIER_PRIVATE_TERMS`, `.diagnostics/private_terms.txt`, `!term` allows) in `--all-files`, `--staged`, `--pending`, `--range a..b [--messages]`; reports `file:line` or `commit:<sha>` with rule `G<n>` or the private entry's location, never the private term itself; `ci --checks` and `commit-hint` refuse on a hit, `advance` prints no message; `--range A..B --rewrite-kit .diagnostics/<dir> [--branches b1,b2]` writes a guided history-scrub kit (drafts for `git filter-repo`, `run.sh` that rewrites a clone only) and `--check-kit <dir>` verifies the result; recipe and the GitHub old-SHA caveat in [`references/leak-scrub-recipe.md`](./references/leak-scrub-recipe.md) |
 
@@ -54,7 +54,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | :--- | :--- | :--- | :--- |
 | **Quick 3-Tier Health Audit** | Dev server / repo | Auto-probes ports & containers | `diagnose.py all` |
 | **Inspect Active Buggy Chrome Tab** | Live visible tab | Brings tab to front; fails loud unless fallback allowed | `diagnose.py ui --live --capture-runtime --audit-layout` |
-| **Log Debug Retrospective** | Post-fix debug session | Records `DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, & `--- Turn-End Echo ---` (`--plan`, `--learn`, `--skill-learn`) | `diagnose.py debug-retro --symptom "..." --cause "..." --status verified --cid <cid>` |
+| **Log Debug Retrospective** | Post-fix debug session | Records `DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, & `--- Turn-End Echo ---` (`--status verified\|unconfirmed\|escalated`, `--plan`, `--learn`, `--skill-learn`) | `diagnose.py debug-retro --symptom "..." --cause "..." --status verified --cid <cid>` |
 | **Capture Headless Visual Proof** | Headless sandbox | Viewport render to file | `diagnose.py ui --screenshot scratch/bug.jpg` |
 | **Inspect Target Selectors** | Specific elements | Measures bounding box & styles | `diagnose.py ui --selectors "#app,#main-canvas,video"` |
 | **Hard Reload & Verify Post-Fix** | Fresh assets reload | Forces page refresh before audit | `diagnose.py ui --navigate --audit-layout` |
@@ -94,7 +94,7 @@ python -m unittest discover -s skills/system-diagnostics/tests -p "test_*.py"
 | **Generate PR Description** | Changelog, plans & git | `--base --plan --recent` | `diagnose.py changelog pr-description --base main --recent 5` |
 | **Evaluate Multi-Statement JS in Page** | Live or headless CDP | `--eval-file <js_path>` | `diagnose.py ui --live --eval-file scratch/check_dom.js` |
 | **Package Standalone `.skill` Bundle** | Distribution / `/skill-creator` | Resolves SSOT shims & strips `tests/` | `diagnose.py package-skill all --out dist/` |
-| **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --json --full --include-tests --out` | `diagnose.py arch-map --path . --json` |
+| **Generate Compact Architecture Map** | Single root or multi-subpath | `--path <paths...> --symbol --dependents --json --full --include-tests --out` | `diagnose.py arch-map --path . --json` |
 | **Branch-vs-Base Regression Audit** | Git branch vs base (detached worktrees) | `--test-cmd --no-tests --uncommitted --timeout --json` (exit `0` clean/info-only, `1` findings, `2` error; eval parity, contract diff, budget delta) | `diagnose.py regress-audit [<branch>] [<base>] --root . --json` |
 | **One-Call Audit Baseline (`audit-brief`)** | Repo / optional `--pull URL` | Composes `brief`, `observations_by_kind`, `audit`, `plan_portfolio`; `--json`, `--run-probes`, `--skip-audit`; `UNAVAILABLE(reason)` = `[UNVERIFIED]` | `diagnose.py audit-brief --json` |
 | **Install Observation Connector** | Django / FastAPI / Flask / generic | Auto-detects framework, checks `.gitignore`; dry-run by default (`--write`, `--vendor`, `--force`, `--framework`, `--dest`, `--url`, `--json`); `--vendor` bundles stdlib runtime + `hud_*.js` into `<dest>/_diagnostics_vendor/` (external-first fallback; place redirect guard ahead of CMS redirects, avoid `disable_existing_loggers: True`) | `diagnose.py observations install --path .` |

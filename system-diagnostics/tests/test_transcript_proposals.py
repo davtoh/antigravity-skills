@@ -46,6 +46,11 @@ class TestRetroNotes(unittest.TestCase):
         body = "### Continuous Learning & Introspective Options\n" + "\n".join((*notes, kept))
         self.assertEqual([p["text"] for p in tp.extract_proposals_from_text(body)], [kept[2:]])
 
+    def test_a_registered_backlog_is_a_status_and_not_a_proposal(self) -> None:
+        kept = "**Backlog:** check that the plan is registered before `advance` runs"
+        body = f"- **Backlog:** `demo_tooling_backlog` is registered with three milestones. None of it is built yet.\n- {kept}"
+        self.assertEqual([p["text"] for p in tp.extract_proposals_from_text(body)], [kept])
+
 
 class TestTranscriptProposals(unittest.TestCase):
     def setUp(self) -> None:

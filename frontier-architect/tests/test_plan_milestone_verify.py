@@ -117,12 +117,12 @@ class TestVerify(EngineCase):
         self.pe("advance", "demo", "--milestone", "1")
         self.assertEqual(self.pe("verify", "demo")[0], 0)
         self.assertEqual(self.pe("verify", "demo", "--milestone", "1")[0], 0)
-        self.assertEqual(self.ran, [M1, M2, M1])
+        self.assertEqual(self.ran, [plan_verify._normalize_verify_cmd(c, self.root) for c in (M1, M2, M1)])
 
     def test_another_plans_last_command_is_never_reused(self) -> None:
         self.pe("verify", "demo")
         code, out = self.pe("verify", "bare")
-        self.assertEqual((code, self.ran), (1, [M1]))
+        self.assertEqual((code, self.ran), (1, [plan_verify._normalize_verify_cmd(M1, self.root)]))
         self.assertIn("--command", out)
 
     def test_same_milestone_reuses_its_own_recorded_command(self) -> None:

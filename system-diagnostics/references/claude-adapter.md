@@ -16,7 +16,7 @@
 
 Sibling skills point here instead of repeating this; a packaged skill carries it as `references/claude-adapter-shared.md`.
 
-- **Python interpreter**: bare `python` is Python 2 on some older macOS and `python3` may be the Microsoft Store stub on Windows. Use the skill's launcher (`py.sh` / `py.cmd`), which checks `$VIRTUAL_ENV`, then `python3`, `python`, `py -3` for Python 3.10+ (`py.cmd`: `py -3` before `python`). Both `system-diagnostics` launchers and the `frontier-architect` `py.sh` try `.venv` in the current folder first. Scripts that launch scripts already use `sys.executable`, so this only matters for the first command typed.
+- **Python interpreter**: bare `python` is Python 2 on some older macOS and `python3` may be the Microsoft Store stub on Windows. Use the skill's launcher (`py.sh` / `py.cmd`), which checks `.venv` in the current folder, then `$VIRTUAL_ENV`, `python3`, `python`, `py -3` for Python 3.10+ (`py.cmd`: `py -3`, `python`, `python3`). The launchers are the same in all four skills. Scripts that launch scripts already use `sys.executable`, so this only matters for the first command typed.
 - **`<skill_dir>`**: the folder holding that skill's `SKILL.md` (`.claude/skills/<name>/`, `~/.claude/skills/<name>/` or `skills/<name>/`); never assume the repo sits at `./skills/`.
 - **Shared engine lookup** (shims): `SYSTEM_DIAGNOSTICS_DIR`, the sibling folder, `.claude/skills/`, `~/.claude/skills/`, then legacy `~/.gemini/...`.
 - **Tools**: `read_file`/`view_file` is `Read`, `edit_file` is `Edit` (never parallel edits to one file), a `research` subagent is `Agent` with `subagent_type: Explore`, `AGENTS.md` is `CLAUDE.md`.

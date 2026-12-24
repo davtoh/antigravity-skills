@@ -37,6 +37,7 @@ try:
         collect_runtime_report,
         enable_runtime_capture,
         find_devtools_active_port,
+        resolve_port_ws_url,
         urls_match,
     )
     from cdp_viewport import build_generic_audit_js, execute_layout_audit, parse_viewport  # noqa: F401
@@ -48,6 +49,7 @@ except ImportError:
         collect_runtime_report,
         enable_runtime_capture,
         find_devtools_active_port,
+        resolve_port_ws_url,
         urls_match,
     )
     from scripts.cdp_viewport import (  # type: ignore[no-redef] # noqa: F401
@@ -193,8 +195,33 @@ async def read_port_file(profile_dir: Path, timeout_s: float = 25.0) -> tuple[in
         await asyncio.sleep(0.2)
     return None
 
+def _handle_live_failure(args, port: int, timeout_s: float, exc: Exception, *, explicit_port: bool) -> int | None:
+    reason = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+    hint = (
+        f"Ensure Chrome was started with --remote-debugging-port={port}."
+        if explicit_port
+        else "Likely causes: 'Allow remote debugging?' prompt missed, multiple Chrome profiles/prompts, or DevToolsActivePort is stale from an earlier session."
+    )
+    print(
+        f"[CDP] Live connection failed on port {port} after up to {timeout_s:.0f}s ({reason}). {hint}",
+        file=sys.stderr,
+    )
+    if getattr(args, "fallback_headless", True):
+        print("[CDP] Falling back to isolated headless browser...", file=sys.stderr)
+        return None
+    return 2
+
 async def run_live(args) -> int | None:
     """Try the user's live browser. Returns None to signal 'fall back to headless'."""
+    explicit_port = int(getattr(args, "port", 0) or 0)
+    timeout_s = float(getattr(args, "connect_timeout", 30.0) or 30.0)
+    if explicit_port:
+        try:
+            browser_ws_url = resolve_port_ws_url(explicit_port, timeout=min(timeout_s, 5.0))
+            print(f"[CDP] Connecting to live browser on port {explicit_port} ({browser_ws_url})...", file=sys.stderr)
+            return await attach_and_run(browser_ws_url, args)
+        except Exception as e:
+            return _handle_live_failure(args, explicit_port, timeout_s, e, explicit_port=True)
     active_port = find_devtools_active_port()
     if not active_port:
         if not getattr(args, "fallback_headless", True):
@@ -203,7 +230,6 @@ async def run_live(args) -> int | None:
         return None
     port, ws_path = active_port
     browser_ws_url = f"ws://127.0.0.1:{port}{ws_path}"
-    timeout_s = float(getattr(args, "connect_timeout", 30.0) or 30.0)
     try:
         print(f"[CDP] Connecting to live browser ({browser_ws_url})...", file=sys.stderr)
         print(
@@ -213,17 +239,7 @@ async def run_live(args) -> int | None:
         )
         return await attach_and_run(browser_ws_url, args)
     except Exception as e:
-        reason = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
-        print(
-            f"[CDP] Live connection failed on port {port} after up to {timeout_s:.0f}s ({reason}). "
-            "Likely causes: 'Allow remote debugging?' prompt missed, multiple Chrome profiles/prompts, "
-            "or DevToolsActivePort is stale from an earlier session.",
-            file=sys.stderr,
-        )
-        if args.fallback_headless:
-            print("[CDP] Falling back to isolated headless browser...", file=sys.stderr)
-            return None
-        return 2
+        return _handle_live_failure(args, port, timeout_s, e, explicit_port=False)
 
 async def run_headless(args) -> int:
     """Launch an isolated, auto-cleaned headless browser on an OS-assigned free port."""

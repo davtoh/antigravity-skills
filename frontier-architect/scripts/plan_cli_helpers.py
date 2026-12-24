@@ -69,13 +69,14 @@ def resolve_commit_hint(
     code_changes: list[str],
     is_git: bool,
     commit_arg: str | None,
+    title: str | None = None,
 ) -> tuple[str, bool]:
     """Return (commit_hint, has_code_diff) without misreporting pre-committed milestones."""
     if is_git and not code_changes:
         if commit_arg:
             return f"(Already committed as {commit_arg})", True
         return "(None - Milestone was verification/audit only; no application code changes)", False
-    return build_commit_suggestion(ps, target_idx, changed_files=code_changes), True
+    return build_commit_suggestion(ps, target_idx, changed_files=code_changes, title=title), True
 
 
 def _module_subsystem(path: str) -> str | None:
@@ -282,6 +283,12 @@ def _print_missing_prior_retros(ps: dict[str, Any], missing_prior_retro: int | l
         print(f"[plan_engine] RETROSPECTIVE REMINDER: Milestone(s) {joined} have no retrospective logged yet (run `plan_engine.py retrospective {ps['slug']} --milestone <N> ...`).")
 
 
+def cid_arg() -> str:
+    """`` --cid <cid>`` for a printed ``retrospective`` command; '' when the tool finds the running session itself."""
+    from plan_sessions import current_session
+    return "" if current_session()[1] else " --cid <cid>"
+
+
 def print_advance_summary(
     ps: dict[str, Any], target_idx: int, sha: str | None, commit_hint: str, has_code_diff: bool, patched: int,
     missing_prior_retro: int | list[int] | None = None, scaffold_rel: str | None = None,
@@ -300,7 +307,7 @@ def print_advance_summary(
     print_observation_gate(obs_gate, ps["slug"], target_idx)
     _print_missing_prior_retros(ps, missing_prior_retro)
     if ps["status"] == "completed":
-        print(f"[plan_engine] MANDATORY BEFORE SIGN-OFF: Log Milestone {target_idx} telemetry via `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri \"5,5,5,5\" ...`.")
+        print(f"[plan_engine] MANDATORY BEFORE SIGN-OFF: Log Milestone {target_idx} telemetry via `plan_engine.py retrospective {ps['slug']} --milestone {target_idx}{cid_arg()} --tri \"5,5,5,5\" ...`.")
         print(f"[plan_engine] All milestones COMPLETED! Enforce Final Sign-Off Gate (`diagnose.py scan --path .` + `plan_engine.py digest {ps['slug']} --cids <all_cids> --backfill --write-scaffold`).")
         if scaffold_rel:
             print(f"[plan_engine] Learning Scaffold: {scaffold_rel}")
@@ -310,7 +317,7 @@ def print_advance_summary(
         print(f"  Status: in_progress | Next Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
         print("=" * 72)
         print(f"[plan_engine] TURN GATE: Milestone {target_idx} COMPLETE!")
-        print(f"MANDATORY NEXT STEP: Run `diagnose.py scan --path <modified_paths>` then `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri \"5,5,5,5\" ...`, then STOP. DO NOT execute Milestone {ps['active_milestone_index']} in this turn.")
+        print(f"MANDATORY NEXT STEP: Run `diagnose.py scan --path <modified_paths>` then `plan_engine.py retrospective {ps['slug']} --milestone {target_idx}{cid_arg()} --tri \"5,5,5,5\" ...`, then STOP. DO NOT execute Milestone {ps['active_milestone_index']} in this turn.")
         if has_code_diff:
             print(f"Present milestone verification and Suggested Commit to user, then prompt '/frontier-architect continue {ps['slug']}'.")
         else:

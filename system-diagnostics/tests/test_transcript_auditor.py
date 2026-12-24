@@ -645,6 +645,43 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
             self.assertEqual(ta.cmd_transcript_audit(ns_both), 0)
         self.assertEqual([r["cid"] for r in json.loads(out_both.getvalue())], ["pos-1111-aaaa", "flag-2222-bbbb"])
 
+    def test_message_first_commit_hint_detected_for_gemini_and_claude(self) -> None:
+        import transcript_claude as tc
+
+        samples = (
+            "feat(demo): ship fix\n\nVerification: sh py.sh diagnose.py tests (exit 0)\n\nfiles: 2 (1 new: a.py)\ncommit: diagnose.py commit-hint --commit deadbeef",
+            "feat(demo): ship fix\n\nfiles: 1\nVerification: make test",
+            "Suggested Commit: feat(demo): ship fix",
+            "Run commit-hint --commit cafe1234 after review.",
+            "Run commit-hint --root . --commit cafe1234 after review.",
+            'Run commit-hint --why "two words" --json --commit cafe1234 after review.',
+            "feat(demo): ship fix\n\ncommit: commit-hint --commit 0123abcd",
+        )
+        for idx, msg in enumerate(samples):
+            cid = f"mf-hint-{idx}"
+            _write(self.brain, cid, [
+                _planner(("edit_file", {"Path": "src/app.py"})),
+                {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+                {"type": "PLANNER_RESPONSE", "content": msg},
+            ])
+            row = ta.audit_conversation(self.brain, cid)
+            self.assertTrue(row["has_commit_hint"], msg)
+            self.assertNotIn("without commit-hint block", ta.format_markdown([row]), msg)
+            self.assertIn("commit_hint", tc._text_markers("assistant", msg), msg)
+            self.assertNotIn("commit_hint", tc._text_markers("user", msg), msg)
+
+        self.assertNotIn("commit_hint", tc._text_markers("assistant", "commit-hint prints the text; other-tool --commit is unrelated"))
+        plain = "Updated profiles: everything passed and I can commit later."
+        _write(self.brain, "mf-hint-neg", [
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "PLANNER_RESPONSE", "content": plain},
+        ])
+        row_neg = ta.audit_conversation(self.brain, "mf-hint-neg")
+        self.assertFalse(row_neg["has_commit_hint"])
+        self.assertIn("without commit-hint block", ta.format_markdown([row_neg]))
+        self.assertNotIn("commit_hint", tc._text_markers("assistant", plain))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@
       "steps": 44,
       "token_efficiency_grade": "A",
       "tool_gaps": [
-        "regress-audit deletes the log that names the failing tests"
+        "[fixed] regress-audit deletes the log that names the failing tests (9b0bbdc)"
       ],
       "tool_reliability_scores": {
         "regress-audit": 3

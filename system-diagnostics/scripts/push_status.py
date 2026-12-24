@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """How many commits GitHub CI has not checked, and its last result, for ``plan_engine advance`` and ``commit-hint``.
 
-Read-only: it suggests a push and never runs one. Anything it cannot find out is printed as ``UNVERIFIED``.
-Run as a script it prints the same lines; it always exits 0, because the result is advice.
+It suggests a push and never runs one. Anything it cannot find out is printed as ``UNVERIFIED``.
+Run as a script it prints the same lines and exits 0, because the result is advice. ``--explain <run id> --commit <sha>``
+records (local, git-ignored) that a later commit fixes a failed run, so its warning becomes one line; the run stays FAILED.
 """
 
 from __future__ import annotations
@@ -11,12 +12,14 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 from regress_refs import MAIN_CANDIDATES, git, rev_parse
 
 PUSH_AT = 5
+EXPLAINED = Path(".diagnostics") / "ci_explained.json"
 _GH_TIMEOUT = 15.0
 _RED_GH_TIMEOUT = 3.0  # ``plan_engine next`` waits for this answer
 _FIELDS = "headSha,headBranch,status,conclusion,createdAt,url,workflowName,databaseId"
@@ -42,21 +45,54 @@ def _gh_runs(root: Path, branch: str | None, timeout: float) -> list[dict[str, A
     return runs
 
 
-def _last_checked(runs: list[dict[str, Any]]) -> dict[str, str] | None:
-    """Newest commit with a finished run: sha, verdict, url, workflow and run id. One failed run makes that commit FAILED."""
+def _is_ancestor(root: Path, sha: str, of: str = "HEAD") -> bool:
+    return git(root, "merge-base", "--is-ancestor", sha, of)[0] == 0
+
+
+def _explanations(root: Path) -> dict[str, str]:
+    """``{run id: commit}`` as recorded by ``explain``; empty when there is no readable record."""
+    try:
+        data = json.loads((root / EXPLAINED).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, str)} if isinstance(data, dict) else {}
+
+
+def _explained_by(root: Path, run: dict[str, Any], records: dict[str, str]) -> str:
+    """The recorded commit when it is in this history and was not in the failed run, else ``""``."""
+    sha = records.get(str(run.get("databaseId") or ""), "")
+    return sha if sha and _is_ancestor(root, sha) and not _is_ancestor(root, sha, run["headSha"]) else ""
+
+
+def explain(root: Path, run_id: str, rev: str) -> str | None:
+    """Record that commit ``rev`` fixes the cause of failed run ``run_id``. Returns an error, or ``None`` when it was saved."""
+    if not (run_id.isascii() and run_id.isdigit()):
+        return f"'{run_id}' is not a GitHub run id (the number in the run's URL)"
+    sha = rev_parse(root, rev)
+    if not sha or not _is_ancestor(root, sha):
+        return f"'{rev}' is not a commit in the history of HEAD"
+    path = root / EXPLAINED
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({**_explanations(root), run_id: sha}, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return None
+
+
+def _last_checked(root: Path, runs: list[dict[str, Any]]) -> dict[str, str] | None:
+    """Newest commit with a finished run: sha, verdict, url, workflow and run id. One failed run makes that commit FAILED.
+
+    With several failed runs, one that nobody explained comes first, so an explained run never hides it.
+    """
     done = [r for r in runs if r.get("conclusion") in _VERDICTS]
     if not done:
         return None
     done.sort(key=lambda r: str(r.get("createdAt")), reverse=True)
     same = [r for r in done if r["headSha"] == done[0]["headSha"]]
-    worst = next((r for r in same if _VERDICTS[r["conclusion"]] == "FAILED"), same[0])
+    records = _explanations(root)
+    failed = [(r, _explained_by(root, r, records)) for r in same if _VERDICTS[r["conclusion"]] == "FAILED"]
+    worst, explained = min(failed, key=lambda pair: bool(pair[1])) if failed else (same[0], "")
     return {"last_sha": worst["headSha"], "last_result": _VERDICTS[worst["conclusion"]], "url": str(worst.get("url", "")),
             "workflow": str(worst.get("workflowName") or ""), "run_id": str(worst.get("databaseId") or ""),
-            "run_branch": str(worst.get("headBranch") or "")}
-
-
-def _is_ancestor(root: Path, sha: str) -> bool:
-    return git(root, "merge-base", "--is-ancestor", sha, "HEAD")[0] == 0
+            "run_branch": str(worst.get("headBranch") or ""), "explained_by": explained}
 
 
 def _below(root: Path, runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -93,12 +129,12 @@ def push_status(root: Path, timeout: float = _GH_TIMEOUT) -> dict[str, Any] | No
     runs = _gh_runs(root, branch.strip(), timeout) if rc == 0 and branch.strip() else "no branch is checked out"
     if isinstance(runs, str):
         return {"state": "UNVERIFIED", "reason": runs}
-    last, borrowed = _last_checked(runs), ""
+    last, borrowed = _last_checked(root, runs), ""
     if not last:
         everyone = _gh_runs(root, None, timeout)
         if isinstance(everyone, str):
             return {"state": "UNVERIFIED", "reason": everyone}
-        if last := _last_checked(_below(root, everyone)):
+        if last := _last_checked(root, _below(root, everyone)):
             borrowed = f"this branch has no finished run of its own; using the newest one below it (branch {last['run_branch'] or 'unknown'})"
     count, note = _unchecked(root, last["last_sha"] if last else None)
     if count is None:
@@ -109,11 +145,16 @@ def push_status(root: Path, timeout: float = _GH_TIMEOUT) -> dict[str, Any] | No
 
 
 def _failed_warning(status: dict[str, Any]) -> str:
-    """Names the red run, so it is read before more commits are stacked on top of it."""
-    run = " ".join(filter(None, ["run", status.get("run_id"), f"({status['workflow']})" if status.get("workflow") else ""]))
-    view = f"gh run view {status['run_id']} --log-failed" if status.get("run_id") else "gh run list"
-    return (f"  WARNING: the last GitHub {run} on {status.get('run_branch') or status.get('branch') or 'this branch'} FAILED: {status['url'] or 'no url'}. "
-            f"Read why ({view}) before adding commits on top.")
+    """Names the red run, so it is read before more commits are stacked on top of it; shorter when a commit already explains it."""
+    run_id = status.get("run_id")
+    run = " ".join(filter(None, ["run", run_id, f"({status['workflow']})" if status.get("workflow") else ""]))
+    where = status.get("run_branch") or status.get("branch") or "this branch"
+    if status.get("explained_by"):
+        return f"  GitHub {run} on {where} FAILED; explained by commit {status['explained_by'][:10]}, not confirmed until pushed."
+    view = f"gh run view {run_id} --log-failed" if run_id else "gh run list"
+    record = f" If a later commit fixes it, record that: push_status.py --explain {run_id} --commit <sha>." if run_id else ""
+    return (f"  WARNING: the last GitHub {run} on {where} FAILED: {status['url'] or 'no url'}. "
+            f"Read why ({view}) before adding commits on top.{record}")
 
 
 def render(status: dict[str, Any] | None) -> list[str]:
@@ -141,11 +182,25 @@ def render_red(status: dict[str, Any] | None) -> list[str]:
     return [f"{_failed_warning(status).strip()} {status['unchecked']} commit(s) were added since that run."]
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Print how many commits GitHub CI has not checked (never pushes)")
     parser.add_argument("--root", default=".", help="Repository root (default: .)")
     parser.add_argument("--red-only", action="store_true", help="Print only the warning of a FAILED last run, and wait less for gh")
-    opts = parser.parse_args()
+    parser.add_argument("--explain", metavar="RUN_ID", help="Record that --commit fixes the cause of this failed run")
+    parser.add_argument("--commit", metavar="SHA", help="With --explain: the commit with the fix; it must be newer than the one the run tested")
+    opts = parser.parse_args(argv)
     where = Path(opts.root).resolve()
+    if bool(opts.explain) != bool(opts.commit):
+        parser.error("--explain and --commit go together")
+    if opts.explain:
+        problem = explain(where, opts.explain, opts.commit)
+        print(f"Not recorded: {problem}." if problem else f"Recorded: run {opts.explain} is explained by {opts.commit}. It stays FAILED until a newer run passes.",
+              file=sys.stderr if problem else sys.stdout)
+        return 2 if problem else 0
     for text in render_red(push_status(where, _RED_GH_TIMEOUT)) if opts.red_only else render(push_status(where)):
         print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

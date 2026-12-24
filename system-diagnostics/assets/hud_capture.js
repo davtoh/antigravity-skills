@@ -51,7 +51,7 @@ function capSwap(pairs, dpr, allowCors, acc) {
       d.parentNode.replaceChild(img, d);
     }, function (f) {
       acc.failures.push((f.taint ? 'tainted ' : 'raster_failed ') + f.tag.toLowerCase() + (f.src ? ' ' + String(f.src).slice(0, 120) : ''));
-      if (f.taint) acc.tainted = true;
+      if (f.taint) { acc.tainted = true; if (s === acc.rootEl) acc.rootTainted = true; }
       d.removeAttribute('src');
     });
   }
@@ -76,32 +76,37 @@ function capPaint(svg, w, h, scale) {
   });
 }
 // fonts: @font-face CSS (hud_capture_look.js) and pseudo-element rules (hud_capture_pseudo.js); back: markup painted behind the clone.
-function capSvg(clone, w, h, fonts, back) {
+function capSvg(clone, w, h, fonts, back, crop) {
   // XMLSerializer already writes the root xmlns; adding another is malformed XML that strict Chrome parsers reject.
-  var xml = new win.XMLSerializer().serializeToString(clone);
+  var xml = new win.XMLSerializer().serializeToString(clone), fo;
   if (!xml) throw new Error('serialize_empty'); // seen at 50k nodes: would paint a blank page as tier 1
-  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '">' + (fonts ? '<style>' + capXmlEscape(fonts) + '</style>' : '') + back +
-    '<foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+  fo = crop ? '<foreignObject x="' + (-crop.dx) + '" y="' + (-crop.dy) + '" width="' + crop.w + '" height="' + crop.h + '">' + xml + '</foreignObject>'
+    : '<foreignObject width="100%" height="100%">' + xml + '</foreignObject>';
+  return '<svg xmlns="' + CAP_NS + '" width="' + w + '" height="' + h + '">' + (fonts ? '<style>' + capXmlEscape(fonts) + '</style>' : '') + back + fo + '</svg>';
 }
-function capSubtree(root, rect, full, opts, allowCors, acc) {
-  var w = Math.ceil(rect.width), h = Math.ceil(rect.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg, fonts, back = '';
+function capSubtree(root, rect, full, opts, allowCors, acc, cropRect) {
+  var out = cropRect || rect, w = Math.ceil(out.width), h = Math.ceil(out.height), dpr = win.devicePixelRatio || 1, clone, pairs, svg, fonts, back = '';
+  var crop = cropRect ? { dx: cropRect.left - rect.left, dy: cropRect.top - rect.top, w: Math.ceil(rect.width), h: Math.ceil(rect.height) } : null;
   function step(name, pct) { if (opts.onStep) opts.onStep(name, pct, allowCors ? 2 : 1); }
   step('clone');
   return capPainted().then(function () {
-    if (!full) back = capBackdrop(root, rect, w, h, acc);
+    if (!full) back = capBackdrop(root, out, w, h, acc);
     clone = root.cloneNode(true); pairs = capPairs(root, clone);
     step('inline', 0);
     return capInlineAll(pairs, function (pct) { step('inline', pct); }, acc);
-  }).then(function () { return Promise.all([capFonts(acc), capSwap(pairs, dpr, allowCors, acc)]); }).then(function (got) {
+  }).then(function () {
+    if (crop) capPinFixed(pairs, rect);
+    return Promise.all([capFonts(acc), capSwap(pairs, dpr, allowCors, acc)]);
+  }).then(function (got) {
     fonts = got[0] + '\n' + capPseudoSheet(acc);
     step('serialize');
     return capPainted();
   }).then(function () {
-    clone.style.margin = '0'; if (!full) clone.style.position = 'static';
+    clone.style.margin = '0'; if (crop) capApplyCropRoot(clone, rect); else if (!full) clone.style.position = 'static';
     capCleanClone(clone);
     return capYield();
   }).then(function () {
-    svg = capSvg(clone, w, h, fonts, back);
+    svg = capSvg(clone, w, h, fonts, back, crop);
     step('paint');
     return capPainted();
   }).then(function () { return capPaint(svg, w, h, capScale(w, h, dpr, opts.maxPixels || CAP_MAX_PIXELS)); });
@@ -121,15 +126,22 @@ function capPlaceholder(el, rect, dpr, failures) {
            capture_failed: failures.length ? failures[failures.length - 1] : 'unknown' };
 }
 function capAttempt(el, rect, full, opts, allowCors) {
-  var acc = { tier: 1, failures: [], tainted: false }, dpr = win.devicePixelRatio || 1;
-  if (!full && el && CAP_MEDIA.test(el.tagName)) {
+  var acc = { tier: 1, failures: [], tainted: false, rootEl: el }, dpr = win.devicePixelRatio || 1;
+  var anc = !full && el ? capOverlayAncestor(el, rect) : null, isMedia = !full && el && CAP_MEDIA.test(el.tagName);
+  function mediaOnly() {
     return capMedia(el, dpr, allowCors).then(function (res) {
       return { png: res.url, tier: res.tier, size: { w: Math.ceil(rect.width * dpr), h: Math.ceil(rect.height * dpr) }, acc: acc };
     });
   }
-  return capSubtree(full ? doc.documentElement : el, rect, full, opts, allowCors, acc).then(function (res) {
+  function fallback(e) {
+    acc.failures.push('overlay composite failed: ' + capErrText(e) + '; fell back to ' + (isMedia ? 'media' : 'element'));
+    return isMedia ? mediaOnly() : capSubtree(el, rect, false, opts, allowCors, acc).then(function (r) { return { png: r.png, tier: acc.tier, size: r.size, acc: acc }; });
+  }
+  if (isMedia && !anc) return mediaOnly();
+  return capSubtree(anc || (full ? doc.documentElement : el), anc ? anc.getBoundingClientRect() : rect, full, opts, allowCors, acc, anc ? rect : null).then(function (res) {
+    if (anc && isMedia && allowCors && acc.rootTainted) return mediaOnly();
     return { png: res.png, tier: acc.tier, size: res.size, acc: acc };
-  });
+  }, function (e) { if (!anc) throw e; return fallback(e); });
 }
 // Readable reason for a failure record: plain Errors carry it in .message (e.g. svg_decode_failed), not .name.
 function capErrText(e) {

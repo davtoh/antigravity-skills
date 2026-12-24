@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from transcript_checks import (
-    classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_user_rejected,
+    classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_hook_block_text, is_user_rejected,
 )
 from transcript_io import _SENDER_RE, _SUB_CID_RE, _TASK_ID_RE, _norm_path, _tool_args
 
@@ -122,6 +122,12 @@ def _apply_result_step(content: str, status: str, kind: str, idx: int, acc: dict
     if fail == "audit_catch":
         acc["audit_catches"] += 1
     elif fail:
+        is_pretool_block = is_hook_block_text(content)
+        if fail == "hook_fail" or is_pretool_block:
+            detail = " ".join((call_cmd or call_target or "tool").split())[:400]
+            acc.setdefault("hook_blocks", []).append(f"step {idx}: {detail}")
+            if is_pretool_block and fail != "hook_fail":
+                return
         acc["failures"][fail] += 1
         if fail == "cmd_fail" and is_cli_usage_error(content):
             acc["tooling_cli_fails"] += 1

@@ -27,14 +27,15 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_approval import approval_refusal
-from plan_backlog import add_backlog_args, init_backlog
+from plan_backlog import add_backlog_args, init_backlog, print_shortened
 from plan_checks import print_red_branch, print_tier_notes, run_checks
 from plan_cli_helpers import (
-    add_retrospective_parser, assess_plan_scope,
+    add_retrospective_parser, assess_plan_scope, cid_arg,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_commit_hint import advance_commit_context
 from plan_commit_resolve import reused_sha
+from plan_gap_close import print_matching_gaps
 from plan_lint import lint_gate
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
 from plan_milestone_verify import print_ready_commands, resolve_command
@@ -107,6 +108,7 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     print(f"  Slug: {ps['slug']} | Active Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
     print(f"  Status: {ps['status']} | Path: {ps['plan_path']}")
     print_child_init_gate(ps)
+    print_shortened(args)
     raw_text = target.read_text(encoding="utf-8")
     parsed = parse_plan_markdown(raw_text)
     if scope_msg := assess_plan_scope(parsed, ps, parent_arg, getattr(args, "backlog", False)):
@@ -247,7 +249,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     fdir = get_frontier_dir(root)
     ps = record_milestone_advance(fdir, ps, target_idx, sha, now_iso, note=getattr(args, "note", None))
     from plan_sessions import record_session; record_session(root, ps["slug"], target_idx, "advance")  # noqa: E702
-    commit_hint, has_code_diff = resolve_commit_hint(ps, target_idx, code_changes, is_git, args.commit)
+    commit_hint, has_code_diff = resolve_commit_hint(ps, target_idx, code_changes, is_git, args.commit, title=getattr(args, "title", None))
 
     from plan_telemetry import rollup_child_retrospective
     rollup_child_retrospective(root, ps, target_idx)
@@ -256,13 +258,14 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     logged = {r.get("milestone_index") for r in retros if isinstance(r, dict)}
     missing_prior_retro = [i for i in range(1, target_idx) if i not in logged] or None
     if ps.get("status") == "completed" and target_idx not in logged and not ps.get("child_plans"):
-        print(f"[plan_engine] Reminder: run `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri ...` before final handoff.")
+        print(f"[plan_engine] Reminder: run `plan_engine.py retrospective {ps['slug']} --milestone {target_idx}{cid_arg()} --tri ...` before final handoff.")
 
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False) if (ps["status"] == "completed" or ps.get("child_plans")) else None
     parent_synced = _auto_sync_parent(root, ps, sha, now_iso, getattr(args, "no_sync_parent", False))
     if ps["status"] == "completed":
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
     print_tier_notes(root, checks, ps["status"] == "completed", code_changes, ps["slug"], target_idx)
+    print_matching_gaps(root, code_changes, sha)
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=True)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
@@ -295,6 +298,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_adv.add_argument("--milestone", type=int, help="Milestone number to complete")
     p_adv.add_argument("--commit", help="Commit SHA to record")
     p_adv.add_argument("--note", "--notes", "--summary", "--evidence", dest="note", default=None, help="Optional milestone completion summary note")
+    p_adv.add_argument("--title", default=None, help="Override commit subject description (keeps [M<i>/<n>] and Plan-Milestone)")
     p_adv.add_argument("--no-sync-parent", action="store_true", help="Skip auto-advancing parent master milestone when child plan completes")
     add_retrospective_parser(sub, plan_parent)
     p_look = sub.add_parser("lookup", parents=[root_parent], help="Search past plans and decisions")

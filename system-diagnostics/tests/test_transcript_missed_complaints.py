@@ -147,5 +147,55 @@ class NotRunTests(_Session):
         self.assertEqual((row["total_failures"], row.get("not_run")), (1, None))
 
 
+class GeminiParityTests(unittest.TestCase):
+    """Gemini sessions emit USER SAID and hook_blocks with the same rendering contract as Claude."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.brain = Path(tmp.name).resolve() / "brain"
+
+    def _audit(self, cid: str, steps: list[dict]) -> dict:
+        import json
+        log = self.brain / cid / ".system_generated" / "logs"
+        log.mkdir(parents=True, exist_ok=True)
+        (log / "transcript.jsonl").write_text("\n".join(json.dumps(s) for s in steps) + "\n", encoding="utf-8")
+        return tr.audit(cid, "gemini", self.brain)
+
+    def test_gemini_user_said_lists_messages_after_first_prompt(self) -> None:
+        import transcript_auditor as ta
+        row = self._audit("gemu1111", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>build the page</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE", "content": "done"},
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>are these suggestions shown for a reason?</USER_REQUEST>"},
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>the badge still looks off</USER_REQUEST>"},
+        ])
+        self.assertEqual(
+            [s.split(": ", 1)[1] for s in row["user_said"]],
+            ["are these suggestions shown for a reason?", "the badge still looks off"],
+        )
+        md = ta.format_markdown([row])
+        self.assertIn("- USER SAID gemu1111: 2 message(s) after the first prompt; judge each, no cue filter", md)
+        self.assertIn("are these suggestions shown for a reason?", md)
+        self.assertIn("the badge still looks off", md)
+
+    def test_gemini_hook_blocks_extracted_and_rendered(self) -> None:
+        import transcript_auditor as ta
+        row = self._audit("gemh1111", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>run tests</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "python -m unittest | tail -3"}}]},
+            {"type": "GENERIC", "content": "tool call denied by pre-tool hook", "status": "ERROR"},
+            {"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "rm -rf /tmp/x"}}]},
+            {"type": "GENERIC", "content": "Command exited with code 1.\nPreToolUse:Bash hook blocked: unsafe", "status": "DONE"},
+        ])
+        self.assertEqual(len(row["hook_blocks"]), 2)
+        self.assertIn("unittest | tail -3", row["hook_blocks"][0])
+        self.assertIn("rm -rf /tmp/x", row["hook_blocks"][1])
+        self.assertEqual(row["failures"].get("hook_fail"), 1)
+        md = ta.format_markdown([row])
+        self.assertIn("- NOTE gemh1111: 2 hook denial(s), 1 of them counted as hook_fail;", md)
+        self.assertIn("  - hook_block: step", md)
+
+
 if __name__ == "__main__":
     unittest.main()

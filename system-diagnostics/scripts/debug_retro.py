@@ -135,16 +135,18 @@ def _sync_learning_scaffold(root: Path, retro_path: Path, plan: str | None, cid:
         import sys
         if str(fa_scripts) not in sys.path:
             sys.path.insert(0, str(fa_scripts))
+        scaf: str | None = None
         try:
             import plan_digest as pd
             if plan:
                 pd.record_followup_cid(root, plan, cid, brain_dir=brain_dir)
-                if scaf := pd.write_learning_scaffold(root, plan, backfill=True, brain_dir=brain_dir):
-                    return scaf
+                scaf = pd.write_learning_scaffold(root, plan, backfill=True, brain_dir=brain_dir)
             wd = pd.build_workspace_digest(root, brain_dir=brain_dir, backfill=False)
-            return pd.write_workspace_scaffold(root, wd)
+            queue_rel = pd.write_workspace_scaffold(root, wd)
+            return scaf or queue_rel
         except Exception:
-            pass
+            if scaf:
+                return scaf
     return _write_standalone_scaffold(root, retro_path, cid, brain_dir)
 
 
@@ -196,7 +198,7 @@ def register_parser(subparsers: Any) -> None:
     p.add_argument("--cause", required=True, help="Verified root cause")
     p.add_argument("--status", choices=("verified", "unconfirmed", "escalated"), default="verified")
     p.add_argument("--cid", default=None, help="Conversation ID for transcript telemetry")
-    p.add_argument("--plan", default=None, help="Optional active .frontier plan slug to refresh LEARNING_SCAFFOLD.md")
+    p.add_argument("--plan", default=None, help="Optional active .frontier plan slug to refresh LEARNING_SCAFFOLD.md and LEARN_QUEUE.md")
     p.add_argument("--brain-dir", default=None, help="Optional brain dir override")
     p.add_argument("--vendor", choices=("auto", "gemini", "claude"), default="auto", help="Transcript format of --cid (default: auto-detect, else gemini)")
     p.add_argument("--baseline-commit", default=None, help="Pre-fix git commit SHA save point for diffing recurrences")

@@ -88,7 +88,7 @@ _RULES: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("arch-map",), (r"diagnose\.py\s+arch-map",), "arch-map"),
     (("--include-tests",), (r"--json", r"--full", r"--include-tests", r"--out"), "arch-map options"),
     (("diagnose.py run",), (r"diagnose\.py\s+run", r"zero-code runner"), "diagnose.py run"),
-    (("--scaffold fastapi|flask|generic",), (r"--scaffold fastapi\|flask\|generic", r"--clear"), "traces --scaffold and --clear"),
+    (("--scaffold fastapi|flask|django|generic",), (r"--scaffold fastapi\|flask\|django\|generic", r"--clear"), "traces --scaffold and --clear"),
     (("diagnose.py traces",), (r"diagnose\.py\s+traces",), "diagnose.py traces"),
     (("cmd /c npx",), (r"cmd\s+/c\s+npx\s+-y",), "cmd /c npx -y"),
     (("git grep",), (r"git grep -n",), "git grep -n"),

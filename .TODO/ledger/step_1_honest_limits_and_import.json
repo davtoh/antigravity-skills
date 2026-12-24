@@ -61,7 +61,7 @@
       "steps": 93,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones"
+        "[fixed] Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones (cb59f72)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 4,

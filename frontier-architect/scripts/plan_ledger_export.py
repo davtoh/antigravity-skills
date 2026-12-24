@@ -11,6 +11,8 @@ import json
 import re
 import sys
 
+from plan_ledger_marks import keep_closed, stale_reasons
+
 SCHEMA = 2
 READABLE_SCHEMAS = (1, 2)
 LEDGER_DIR = ".TODO/ledger"
@@ -115,7 +117,9 @@ def build_plan_doc(root: Path, slug: str) -> dict[str, Any] | None:
             local[key] = _join_retros(local[key], entry) if key in local else entry
     shared = _read_json(root / LEDGER_DIR / f"{slug}.json")
     shared = shared if isinstance(shared, dict) else {}
-    doc: dict[str, Any] = {"schema": SCHEMA, "slug": slug, "retrospectives": {**strip(shared.get("retrospectives") or {}), **local}}
+    theirs = strip(shared.get("retrospectives") or {})
+    local = {key: keep_closed(entry, theirs.get(key)) for key, entry in local.items()}
+    doc: dict[str, Any] = {"schema": SCHEMA, "slug": slug, "retrospectives": {**theirs, **local}}
     parent = state.get("parent_plan") or shared.get("parent")
     if isinstance(parent, dict) and parent.get("slug"):
         doc["parent"] = {"slug": parent["slug"], "milestone": parent.get("milestone")}
@@ -255,12 +259,14 @@ def stale_exports(root: Path) -> list[str]:
         if not isinstance(doc, dict):
             bad.append(f"{path.name}: malformed")
             continue
-        if isinstance(_read_json(root / ".frontier" / "plans" / path.stem / "state.json"), dict):
-            local = build_plan_doc(root, path.stem)
-            if local is None:
+        pdir = root / ".frontier" / "plans" / path.stem
+        if isinstance(_read_json(pdir / "state.json"), dict):
+            merged = build_plan_doc(root, path.stem)
+            if merged is None:
                 bad.append(f"{path.name}: adds nothing to its plan")
-            elif render(local) != render(doc):
-                bad.append(f"{path.name}: export differs from local ledger")
+            else:
+                retros = _read_json(pdir / "retrospectives.json")
+                bad += [f"{path.name}: {why}" for why in stale_reasons(f"{LEDGER_DIR}/{path.name}", doc, merged, retros)]
         plan = plans.get(path.stem)
         if plan and OUTCOME_BEGIN in plan.read_text(encoding="utf-8", errors="replace") and apply_outcome(plan, doc, write=False):
             bad.append(f"{plan.name}: rendered Outcome stale")

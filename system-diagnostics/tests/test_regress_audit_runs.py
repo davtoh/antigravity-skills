@@ -75,7 +75,16 @@ class TestDelta(unittest.TestCase):
         return {"status": status, "counts": {"skipped": skipped}}
 
     def test_classes(self) -> None:
-        cases = [("pass", "fail", "new failure"), ("fail", "pass", "fixed"), ("fail", "fail", "still failing"), ("pass", "pass", "unchanged")]
+        cases = [
+            ("pass", "fail", "new failure"),
+            ("fail", "pass", "fixed"),
+            ("fail", "fail", "still failing"),
+            ("pass", "pass", "unchanged"),
+            ("pass", "timeout", "timeout"),
+            ("timeout", "pass", "timeout"),
+            ("fail", "timeout", "timeout"),
+            ("timeout", "timeout", "timeout"),
+        ]
         for b, h, want in cases:
             self.assertEqual(wt.classify_delta(self.run_of(b), self.run_of(h)), want)
         self.assertEqual(wt.classify_delta(self.run_of("UNVERIFIED"), self.run_of("pass")), "unverified")
@@ -159,6 +168,130 @@ class TestDelta(unittest.TestCase):
         flipped = {"status": "pass", "counts": {"passed": 9, "skipped": 2, "failed": 0}}
         d2 = wt.compute_delta({"a::t1"}, {"a::t1"}, base_run, flipped)
         self.assertTrue(d2["more_skips"] and d2["weakened"])
+
+
+class TestTimeoutAndParallelSuites(unittest.TestCase):
+    def test_timeout_delta_preserves_skip_diff_without_new_failure_or_more_skips(self) -> None:
+        base_run = {"status": "pass", "counts": {"passed": 1224, "failed": 0, "skipped": 3}}
+        head_run = {"status": "timeout", "counts": {"passed": 712, "failed": 0, "skipped": 4},
+                    "last_running": ["system-diagnostics/tests/test_slow.py"]}
+        d = wt.compute_delta({"a::t1"}, {"a::t1"}, base_run, head_run)
+        self.assertEqual(d["delta"], "timeout")
+        self.assertEqual(d["skip_delta"], 1)
+        self.assertFalse(d["more_skips"])
+        self.assertFalse(d["weakened"])
+
+        findings = regress_audit._test_findings({**d, "base": base_run, "head": head_run}, "abc")
+        self.assertEqual(len(findings), 1)
+        item = findings[0]
+        self.assertTrue(item["id"].startswith("RA-TEST-TIMEOUT-"))
+        self.assertNotIn("tests pass at base but fail at head", item["detail"])
+        self.assertIn("last running: head: system-diagnostics/tests/test_slow.py", item["detail"])
+        self.assertIn("partial skip delta: 3 -> 4", item["detail"])
+
+        other = regress_audit._test_findings(
+            {**d, "skip_delta": 0, "base": base_run, "head": {"status": "timeout", "counts": {"skipped": 3}, "last_running": ["other.py"]}},
+            "def",
+        )[0]
+        self.assertEqual(item["id"], other["id"])
+
+    def test_test_section_reports_status_timeout_distinctly(self) -> None:
+        import argparse
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            args = argparse.Namespace(test_cmd=f'"{sys.executable}" -m unittest', no_tests=False, timeout=1)
+            both = {
+                "base": {"status": "pass", "exit": 0, "counts": {"passed": 10, "failed": 0, "skipped": 3}},
+                "head": {"status": "timeout", "exit": -1, "counts": {"passed": 5, "failed": 0, "skipped": 4},
+                         "last_running": ["pkg/tests/test_hang.py"]},
+                "delta": "timeout", "tests_added": [], "tests_removed": [], "tests_relocated": [],
+                "skip_delta": 1, "weakened": False, "more_skips": False,
+            }
+            with mock.patch.object(regress_audit, "_run_both", return_value=both):
+                _, tests, findings = regress_audit._test_section(root, {"base_sha": "aaa", "head_sha": "bbb"}, args)
+        self.assertEqual(tests["status"], "timeout")
+        self.assertEqual(tests["delta"], "timeout")
+        self.assertEqual(tests["skip_delta"], 1)
+        self.assertEqual(findings[0]["kind"], "test-timeout")
+
+    def test_run_suites_runs_parts_in_parallel(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            tests_dir = root / "s1" / "tests"
+            tests_dir.mkdir(parents=True)
+            marker_a = (root / "a.ready").as_posix()
+            marker_b = (root / "b.ready").as_posix()
+            (tests_dir / "test_a.py").write_text(
+                "import pathlib, time, unittest\n"
+                "class A(unittest.TestCase):\n"
+                "    def test_a(self):\n"
+                f"        pathlib.Path({marker_a!r}).write_text('1')\n"
+                f"        deadline = time.monotonic() + 3.0\n"
+                f"        while not pathlib.Path({marker_b!r}).exists() and time.monotonic() < deadline:\n"
+                "            time.sleep(0.02)\n"
+                f"        self.assertTrue(pathlib.Path({marker_b!r}).exists(), 'test_b did not run concurrently')\n",
+                encoding="utf-8",
+            )
+            (tests_dir / "test_b.py").write_text(
+                "import pathlib, time, unittest\n"
+                "class B(unittest.TestCase):\n"
+                "    def test_b(self):\n"
+                f"        pathlib.Path({marker_b!r}).write_text('1')\n"
+                f"        deadline = time.monotonic() + 3.0\n"
+                f"        while not pathlib.Path({marker_a!r}).exists() and time.monotonic() < deadline:\n"
+                "            time.sleep(0.02)\n"
+                f"        self.assertTrue(pathlib.Path({marker_a!r}).exists(), 'test_a did not run concurrently')\n",
+                encoding="utf-8",
+            )
+            suite = [sys.executable, "-m", "unittest", "discover", "-s", "s1/tests", "-p", "test_*.py"]
+            with mock.patch.object(regress_audit.mini_ci_parallel, "default_jobs", return_value=2):
+                out = regress_audit._run_suites(root, [suite], root / "run.log", 15, {})
+            self.assertEqual(out["status"], "pass")
+            self.assertEqual(out["counts"], {"passed": 2, "failed": 0, "skipped": 0})
+
+    def test_run_suites_timeout_preserves_last_running_and_completed_counts(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            tests_dir = root / "s1" / "tests"
+            tests_dir.mkdir(parents=True)
+            (tests_dir / "test_fast.py").write_text(
+                "import unittest\nclass F(unittest.TestCase):\n"
+                "    def test_ok(self): self.assertTrue(True)\n"
+                "    @unittest.skip('reason')\n"
+                "    def test_sk(self): pass\n",
+                encoding="utf-8",
+            )
+            (tests_dir / "test_hang.py").write_text(
+                "import time, unittest\nclass H(unittest.TestCase):\n"
+                "    def test_hang(self): time.sleep(30)\n",
+                encoding="utf-8",
+            )
+            suite = [sys.executable, "-m", "unittest", "discover", "-s", "s1/tests", "-p", "test_*.py"]
+            with mock.patch.object(regress_audit.mini_ci_parallel, "default_jobs", return_value=2):
+                # Allow 8s so test_fast finishes even when parallel CI saturates CPU.
+                out = regress_audit._run_suites(root, [suite], root / "run.log", 8, {})
+            self.assertEqual((out["status"], out["exit"]), ("timeout", -1))
+            self.assertEqual(out["last_running"], ["s1/tests/test_hang.py"])
+            self.assertEqual(out["counts"]["passed"], 1)
+            self.assertEqual(out["counts"]["skipped"], 1)
+
+    def test_a_part_that_sees_the_deadline_before_the_loop_is_still_a_timeout(self) -> None:
+        import tempfile
+        real_wait = regress_audit.wait
+
+        def late_wait(futures, timeout, return_when):  # the loop wakes after the worker has stopped its own process
+            return real_wait(futures, timeout=timeout + 20, return_when=return_when)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            write(root, "s1/tests/test_hang.py", "import time, unittest\nclass H(unittest.TestCase):\n    def test_hang(self): time.sleep(30)\n")
+            suite = [sys.executable, "-m", "unittest", "discover", "-s", "s1/tests", "-p", "test_*.py"]
+            with mock.patch.object(regress_audit, "wait", late_wait):
+                out = regress_audit._run_suites(root, [suite], root / "run.log", 1, {})
+        self.assertEqual((out["status"], out["exit"], out["last_running"]), ("timeout", -1, ["s1/tests/test_hang.py"]))
 
 
 if __name__ == "__main__":

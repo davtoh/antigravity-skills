@@ -328,7 +328,7 @@ class TestPlanEngineFixes(unittest.TestCase):
     def test_commit_suggestion_strips_changed_filenames(self):
         from plan_commit_hint import build_commit_suggestion
         cases = [
-            (1, "SSOT retro_commit_check.py & transcript_checks.py Fixes", None, "ssot fixes"),
+            (1, "SSOT retro_commit_check.py & transcript_checks.py Fixes", None, "SSOT Fixes"),
             (1, "Fix retro_commit_check.py parser", ["system-diagnostics/scripts/retro_commit_check.py"], "fix parser"),
             (2, "retro_commit_check.py", ["retro_commit_check.py"], "complete milestone 2"),
         ]

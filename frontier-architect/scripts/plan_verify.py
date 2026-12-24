@@ -93,6 +93,27 @@ def _split_compound_commands(cmd: str) -> list[str]:
     return [p for p in parts if p and not re.match(r"^if\s*\(\s*`?\$LASTEXITCODE\b", p, re.I)]
 
 
+def _rewrite_sh_py_cmd(rest: str) -> str | None:
+    """Rewrite leading ``<path>/py.sh`` arguments of ``sh`` to ``<path>\\py.cmd`` on Windows."""
+    s = rest.lstrip()
+    if not s:
+        return None
+    quote = s[0] if s[0] in ('"', "'") else ""
+    if quote:
+        end = s.find(quote, 1)
+        if end == -1:
+            return None
+        tok, tail = s[1:end], s[end + 1 :]
+    else:
+        parts = s.split(None, 1)
+        tok, tail = parts[0], (" " + parts[1] if len(parts) > 1 else "")
+    norm = tok.replace("\\", "/")
+    if norm != "py.sh" and not norm.endswith("/py.sh"):
+        return None
+    cmd_tok = (tok[:-3] + ".cmd").replace("/", "\\")
+    return f"{quote}{cmd_tok}{quote}{tail}"
+
+
 def _normalize_verify_cmd(cmd: str, root: Path) -> str:
     """Normalize leading python/pytest/venv paths for the host OS while preserving arguments."""
     if not cmd.strip():
@@ -117,6 +138,9 @@ def _normalize_verify_cmd(cmd: str, root: Path) -> str:
     if first_token == "pytest":
         venv_py = _resolve_venv_python(root)
         return f"{venv_py} -m pytest{rest}" if venv_py else cmd
+    if os.name == "nt" and first_token == "sh":
+        if rewritten := _rewrite_sh_py_cmd(rest):
+            return rewritten
     if os.name != "nt" or "/" not in first_token:
         return cmd
     clean = first_token.removeprefix("./")
