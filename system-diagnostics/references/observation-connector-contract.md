@@ -18,11 +18,11 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 
 | Route | Success | Errors |
 | :--- | :--- | :--- |
-| `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok","extension_build":"1a2b3c4d"}`; `extension_build` (additive, OBS-059) is the hash of the browser extension that the store's sources build, which the extension compares with its own; it is left out when those sources are absent (a vendored copy) and by older stores | n/a |
+| `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok","selective_transfer":true,"extension_build":"1a2b3c4d"}`; `selective_transfer` (additive, OBS-057) says that the store knows the [export and import choices](#choosing-what-to-move); `extension_build` (additive, OBS-059) is the hash of the browser extension that the store's sources build, which the extension compares with its own; it is left out when those sources are absent (a vendored copy) and by older stores | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); `count` is the rows sent, `total` (additive; older stores leave it out) is every entry that matches the filters, and `truncated` is `true` when `total` is over `limit`; the filters `project`, `page` and `q` and the fields they add are in [Projects](#projects); rows include `uid` (`null` on old records), `site` (additive, see [Site](#site); empty or `null` when unknown), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`, `group` and `part` for a recording in parts, and `slow` when clicks were timed) | `400 invalid_record`, `403` |
-| `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`); `site` and `project` are left out of every entry unless `?site=1` asks for them | `400 invalid_record`, `403` |
-| `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"dropped_links":[{"id":"OBS-014","link":"OBS-002"}],"total":T}` validated/redacted merge; the bundle is at most 8 MiB (`413` above that) and 5000 items, and each item at most 1 MiB, because a stored entry grows over several requests (`400` that names the item, nothing saved; older stores refuse an item over 64 KB) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
+| `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`); `site` and `project` are left out of every entry unless `?site=1` asks for them; `project`, `page` and `id` [choose entries](#choosing-what-to-move) | `400 invalid_record` (also a choice that is unknown or matches nothing), `403` |
+| `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"dropped_links":[{"id":"OBS-014","link":"OBS-002"}],"projects":[{"name":"My app","imported":N,"updated":M,"skipped":K}],"total":T}` validated/redacted merge; `dry_run=1` and `project` [preview and choose](#choosing-what-to-move); the bundle is at most 8 MiB (`413` above that) and 5000 items, and each item at most 1 MiB, because a stored entry grows over several requests (`400` that names the item, nothing saved; older stores refuse an item over 64 KB) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
 | `DELETE /observations/{id_or_fingerprint}` | `200 {"deleted":true,"id":"OBS-001"}` | `404`, `403` |
@@ -116,7 +116,20 @@ Additive (OBS-055, OBS-056). The project of an observation is its own label, els
 
 The answer adds `project` (the filter used, empty for every project), `projects` (`name` and `count` of each project for the `status` and `kind` asked, `Unsorted` last), `pages` (the page keys in the chosen project) and, only when the rules file cannot be read, `projects_error`; every observation counts as Unsorted then, unless it has its own label. Each row adds `project`. A store that sends no `projects` ignores the filters, so the client has to filter what it loaded.
 
-A project name can identify a client: an export leaves it out unless `?site=1`. `POST`, `PATCH`, import and pull ignore a `project` that is sent to them.
+A project name can identify a client: an export leaves it out unless `?site=1`. `POST`, `PATCH` and pull ignore a `project` that is sent to them; an import uses it for new entries only.
+
+### Choosing what to move
+
+Additive (OBS-057). **An older store ignores these parameters**: it would export everything, and save everything instead of showing a preview. Use them only when `GET /health` answers `"selective_transfer": true`.
+
+| Parameter | Request | Effect |
+| :--- | :--- | :--- |
+| `project=<name>`, `page=<key>` | export | only the entries that match both |
+| `id=<OBS-NNN>` (repeatable) | export | only these; not together with `project` or `page` |
+| `dry_run=1` | import | the same answer with `"dry_run": true`, and nothing is saved |
+| `project=<name>` (repeatable) | import | takes only these projects; one that the file does not have is `400` and nothing is saved |
+
+In the answer of an import, an entry that is already in the store counts under its project there and never changes project. A new one counts under the rule for its site, else the project name in the file, else `Unsorted`. The name in the file becomes the label of the new entry only when no rule covers its site. An entry that is not picked still keeps its match, so a picked one never merges into it. With `?site=1` an export writes the project that a rule gives, not only a label.
 
 ## Access token
 

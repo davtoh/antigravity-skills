@@ -83,13 +83,15 @@ class TestObservationTraceAndExportBackend(unittest.TestCase):
         bundle = json.loads(self._call("GET", "/observations/export")[2])
 
         same = self._call("POST", "/observations/import", headers=JSON_H, body=json.dumps(bundle).encode("utf-8"))
-        self.assertEqual((same[0], json.loads(same[2])), (200, {"schema": 1, "imported": 0, "updated": 0, "skipped": 1, "dropped_links": [], "total": 1}))
+        self.assertEqual((same[0], json.loads(same[2])), (200, {"schema": 1, "imported": 0, "updated": 0, "skipped": 1, "dropped_links": [],
+                         "projects": [{"name": "Unsorted", "imported": 0, "updated": 0, "skipped": 1}], "total": 1}))
 
         bundle["observations"][0]["message"] = "edited offline"
         bundle["observations"][0]["status"] = "triaged"
         bundle["observations"].append({"kind": "idea", "message": "added offline", "attrs": {"cookie": "bad", "tag": "div"}})
         edited = self._call("POST", "/observations/import", headers=JSON_H, body=json.dumps(bundle).encode("utf-8"))
-        self.assertEqual((edited[0], json.loads(edited[2])), (200, {"schema": 1, "imported": 1, "updated": 1, "skipped": 0, "dropped_links": [], "total": 2}))
+        self.assertEqual((edited[0], json.loads(edited[2])), (200, {"schema": 1, "imported": 1, "updated": 1, "skipped": 0, "dropped_links": [],
+                         "projects": [{"name": "Unsorted", "imported": 1, "updated": 1, "skipped": 0}], "total": 2}))
 
         obs1 = S.get_observation(self.ws, "OBS-001")
         obs2 = S.get_observation(self.ws, "OBS-002")

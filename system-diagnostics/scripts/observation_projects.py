@@ -71,6 +71,14 @@ def known_names(entries: Iterable[dict[str, Any]], rules: dict[str, str]) -> lis
     return sorted(names - {UNSORTED}, key=str.lower)
 
 
+def known_project(workspace: Path, entries: Iterable[dict[str, Any]], name: str) -> str:
+    """*name* in the spelling of the store; ValueError that lists the known ones when it does not have it."""
+    names = [*known_names(entries, load_rules(workspace)), UNSORTED]
+    if (found := clean_name(name, names)) not in names:
+        raise ValueError(f"no project {name!r}; known: {', '.join(names)}")
+    return found
+
+
 def _counts(entries: list[dict[str, Any]], rules: dict[str, str]) -> list[dict[str, Any]]:
     names = [*known_names(entries, rules), UNSORTED]
     return [{"name": n, "count": sum(e["project"] == n for e in entries)} for n in names]

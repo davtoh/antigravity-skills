@@ -238,13 +238,15 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit --due [--root <DIR>] [--j
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink|projects] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink|projects|export|import] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
 - Positional `obs_ids`: Optional `OBS-NNN` IDs for batch actions (repeatable `--id OBS-NNN` also supported).
 - `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit` (default 20, `0` for all; a cut list ends with "20 of 58 shown", on stderr with `--json`), `--project <name>`, `--page <path>`, `--search <text>`, `--json`. `show`: `--id`, `--full`. Without `--path`, both read the [linked store](./observations.md#link-a-store); exit `2` when it cannot be read or the project does not exist.
 - `projects`: without flags, lists the [projects](./observations.md#projects), their sites and the sites without a rule. `--project <name>` with `--site <url>` (repeatable) sets rules; with IDs or `--page <path>` it labels those entries; `Unsorted` removes the rule or label. Shows the change only, unless `--apply`. `--json`. Exit `0`, `1` unknown ID, `2` bad request, unreadable rules file, or `--apply` without `--path` when the folder links to another store.
+- `export`: `--out <file>` (never replaces a file), then `--project <name>`, `--page <path>`, or IDs; without a choice, everything. `--status` (default `all`), `--kind`, `--with-site` (site and project names, left out by default), `--json`. Exit `2` for an unknown project or ID, a choice that matches nothing, or a file it cannot write.
+- `import <file>`: `[--project <name>]`, `[--apply]`, `--json`; shows new, updated and skipped per project and saves only with `--apply`. Exit `2` for a bad file, a project that the file does not have, an unreadable rules file, or `--apply` without `--path` when the folder links to another store. Rules: [`observations.md`](./observations.md#export-and-import).
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
 - `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).
@@ -252,7 +254,7 @@ python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull 
 - `confirm`: `--id`, `[--note N]` (human-only transition `resolved -> confirmed`). `dismiss`: `--id`, `--reason`.
 - `capture`: `--id <OBS-NNN>` (or positional), `--url <page URL to match a tab>`, `--debug-port <N>`, `[--full]`; CDP clip screenshot (tier 4).
 - `request-capture`: `--id <OBS-NNN>`, `--url <app or sidecar>`, `[--selector S | --full]`, `--note N`, `--token`, `--timeout`, `--json`; asks the HUD user for a shot (default: the observation's picked elements) and waits until it is captured (exit 0), or denied, failed, expired or refused (exit 3). Server unreachable or not queued: exit 1. Limits: one request at a time, 5 a minute, none past 5 shots (`no_evict` prevents dropping existing shots; `409 shot_cap` on race).
-- `pull`/`verify-connector`: `--url`, `--allow-remote`, `--timeout`, `--token` (default env `FRONTIER_OBS_TOKEN`). `pull --resolve OBS-NNN=ours|theirs|both@<version>` (repeatable) decides a wording that pull listed as undecided. Workflow and privacy: [`observations.md`](./observations.md).
+- `pull`/`verify-connector`: `--url`, `--allow-remote`, `--timeout`, `--token` (default env `FRONTIER_OBS_TOKEN`). `pull --resolve OBS-NNN=ours|theirs|both@<version>` (repeatable) decides a wording that pull listed as undecided. `pull --project <name>` takes one project of the source (exit `1` when the source is too old to filter or does not have it). Workflow and privacy: [`observations.md`](./observations.md).
 - `extension`: `[--out DIR]` (default `<workspace>/.diagnostics/hud_extension`), `--json`; builds the unpacked browser extension that runs the HUD on strict pages. Rebuilds its own folder, refuses one that holds something else (exit 2). Setup: [`observations.md`](./observations.md#strict-pages-browser-extension).
 - `brief`: `--run-probes` (fresh probes, 60 s each), `--pull URL`, `--max-lines` (default 120), `--compact` (single capped session digest).
 

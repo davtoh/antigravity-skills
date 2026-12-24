@@ -21,6 +21,7 @@ import observation_requests
 import observation_screenshots
 import observation_store as store
 import observation_token
+import observation_transfer
 from observation_traces import trace_summary
 
 CONTRACT_VERSION = 1
@@ -172,12 +173,19 @@ def _export(query: dict[str, list[str]], workspace: Path) -> Response:
     kind = query.get("kind", [""])[0] or None
     if status not in valid or (kind and kind not in store.KINDS):
         return _error(400, "invalid_record", "invalid status or kind filter")
-    bundle = store.export_observations(workspace, status=status, kind=kind, include_site=query.get("site", [""])[0] == "1")
+    try:
+        bundle = observation_transfer.export_bundle(
+            workspace, status, kind, include_site=query.get("site", [""])[0] == "1",
+            project=query.get("project", [""])[0], page=query.get("page", [""])[0], ids=query.get("id", []))
+    except store.observation_queries.AmbiguousKey:
+        raise  # answered by handle()
+    except ValueError as exc:
+        return _error(400, "invalid_record", str(exc))
     extra = {"Content-Disposition": 'attachment; filename="observations-export.json"', "Cache-Control": "no-store"}
     return _json(200, bundle, extra)
 
 
-def _import(body: bytes, headers: dict[str, str], workspace: Path) -> Response:
+def _import(body: bytes, headers: dict[str, str], query: dict[str, list[str]], workspace: Path) -> Response:
     if not headers.get("content-type", "").lower().startswith("application/json"):
         return _error(415, "unsupported_media_type", "Content-Type must be application/json")
     if len(body) > observation_import.MAX_BUNDLE_BYTES:
@@ -187,10 +195,11 @@ def _import(body: bytes, headers: dict[str, str], workspace: Path) -> Response:
     except (ValueError, UnicodeDecodeError):
         return _error(400, "invalid_json", "body is not valid JSON")
     try:
-        res = store.import_observations(workspace, raw)
+        dry_run = query.get("dry_run", [""])[0] == "1"
+        res = store.import_observations(workspace, raw, query.get("project", []), dry_run)
     except ValueError as exc:
         return _error(400, "invalid_record", str(exc))
-    return _json(200, res)
+    return _json(200, {**res, "dry_run": True} if dry_run else res)
 
 
 def _dispatch_one(method: str, key: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response:
@@ -250,7 +259,7 @@ def handle(
 
 
 def _health() -> dict[str, Any]:
-    payload = {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"}
+    payload = {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok", "selective_transfer": True}
     try:
         payload["extension_build"] = observation_extension.extension_build()
     except (OSError, ValueError):
@@ -269,7 +278,7 @@ def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str
     if method == "GET" and path == "/observations/export":
         return _export(qs, ws)
     if method == "POST" and path == "/observations/import":
-        return _import(body, hdrs, ws)
+        return _import(body, hdrs, qs, ws)
     asked = observation_requests.route(method, path, body, hdrs, ws)
     if asked is not None:
         return _json(*asked)

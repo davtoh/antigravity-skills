@@ -18,6 +18,7 @@ try:
     import defect_catalog
     import observation_fields
     import observation_identity
+    import observation_import_apply
     import observation_queries
     import observation_revisions
     import observation_site
@@ -27,6 +28,7 @@ except ImportError:  # pragma: no cover - package-style import
     defect_catalog = importlib.import_module(".defect_catalog", __package__)
     observation_fields = importlib.import_module(".observation_fields", __package__)
     observation_identity = importlib.import_module(".observation_identity", __package__)
+    observation_import_apply = importlib.import_module(".observation_import_apply", __package__)
     observation_queries = importlib.import_module(".observation_queries", __package__)
     observation_revisions = importlib.import_module(".observation_revisions", __package__)
     observation_site = importlib.import_module(".observation_site", __package__)
@@ -320,9 +322,9 @@ def delete_observation(workspace: Path, id_or_fp: str) -> dict[str, Any]:
     return entry
 
 
-def export_observations(workspace: Path, status: str = "all", kind: str | None = None, include_site: bool = False) -> dict[str, Any]:
-    """Return a deep-redacted JSON export bundle; `site` and `project` can identify a client, so they are left out unless asked."""
-    found = list_observations(workspace, status=status, limit=0, kind=kind)
+def export_observations(workspace: Path, status: str = "all", kind: str | None = None, include_site: bool = False, chosen: Any = None) -> dict[str, Any]:
+    """A deep-redacted bundle of all entries or the *chosen* IDs; `site` and `project` can identify a client, so only when asked."""
+    found = [e for e in list_observations(workspace, status=status, limit=0, kind=kind) if chosen is None or e["id"] in chosen]
     clean = [_strip_forbidden({k: v for k, v in e.items() if include_site or k not in ("site", "project")}) for e in found]
     return {"schema": 1, "schema_version": SCHEMA_VERSION, "exported_at": _now(), "count": len(clean), "observations": clean}
 
@@ -331,19 +333,17 @@ def _import_candidate(raw: dict[str, Any]) -> dict[str, Any]:
     rec = sanitize_record(raw, observation_fields.MAX_ENTRY_BYTES)
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
     cand = _new_entry(rec, fp, str(raw.get("id") or "").strip().upper())
-    cand["uid"] = observation_identity.clean_uid(raw.get("uid"))
+    cand.update(uid=observation_identity.clean_uid(raw.get("uid")), project=raw.get("project"))
     observation_revisions.record(cand, observation_revisions.revisions(raw), observation_revisions.standing(raw))
     observation_fields.apply_import_metadata(cand, raw, ACTIVE_STATUSES + CLOSED_STATUSES, _parse_missed_by)
     return cand
 
 
-def import_observations(workspace: Path, payload: Any) -> dict[str, Any]:
-    """Validate and merge an exported JSON bundle into the local catalog."""
+def import_observations(workspace: Path, payload: Any, only: Any = (), dry_run: bool = False) -> dict[str, Any]:
+    """Validate and merge an exported bundle; *only* names the projects to take, *dry_run* counts without saving."""
     candidates = [_import_candidate(item) for item in observation_fields.validate_import_payload(payload)]
     catalog = load_catalog(workspace)
-    entries = catalog["observations"]
-    counts, changed = observation_fields.apply_import_candidates(
-        entries, candidates, lambda: _allocate_id(catalog), _now())
-    if changed:
+    answer, changed = observation_import_apply.run(workspace, catalog, candidates, _now(), only)
+    if changed and not dry_run:
         save_catalog(workspace, catalog)
-    return {"schema": 1, **counts, "total": len(entries)}
+    return answer

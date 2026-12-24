@@ -22,7 +22,7 @@ OUT_NAME = "hud_extension"
 
 
 def add_flags(p: Any) -> None:
-    p.add_argument("--out", default=None, help=f"extension: output folder (default: <workspace>/.diagnostics/{OUT_NAME})")
+    p.add_argument("--out", default=None, help=f"extension: output folder (default: <workspace>/.diagnostics/{OUT_NAME}); export: the file to write")
 
 
 def _text(path: Path) -> str:

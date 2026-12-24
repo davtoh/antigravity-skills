@@ -17,7 +17,7 @@ ACTIONS = ["projects"]
 
 
 def add_flags(p: Any) -> None:
-    p.add_argument("--project", default=None, help="projects: name to give (Unsorted removes it); list: only this project")
+    p.add_argument("--project", default=None, help="projects: name to give (Unsorted removes it); list/export/import/pull: only this project")
     p.add_argument("--site", action="append", default=None, help="projects: site that belongs to --project, e.g. http://localhost:3000 (repeatable)")
     p.add_argument("--search", default="", help="list: text in the ID, message, page or selectors")
 
@@ -27,10 +27,7 @@ def filtered(ws: Path, a: Any, entries: list[dict[str, Any]]) -> list[dict[str, 
     if not (a.project or a.page or a.search):
         return entries
     if a.project:
-        rules = projects.load_rules(ws)
-        names = projects.known_names(store.load_catalog(ws)["observations"], rules)
-        if projects.clean_name(a.project, names) not in (*names, projects.UNSORTED):
-            raise ValueError(f"no project {a.project!r}; known: {', '.join([*names, projects.UNSORTED])}")
+        projects.known_project(ws, store.load_catalog(ws)["observations"], a.project)
     return projects.narrow(ws, entries, project=a.project or "", page=a.page, text=a.search)[0]
 
 

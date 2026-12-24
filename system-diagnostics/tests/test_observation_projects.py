@@ -135,7 +135,7 @@ class Route(ProjectCase):
         self.assertEqual(self.ids(project="Secret"), [self.d])
         with tempfile.TemporaryDirectory() as other:
             store.import_observations(Path(other).resolve(), bundle)
-            self.assertNotIn("Secret", json.dumps(store.load_catalog(Path(other).resolve())))
+            self.assertEqual([e.get("project") for e in store.load_catalog(Path(other).resolve())["observations"]].count("Secret"), 1)  # OBS-057
         store.patch_observation(self.ws, self.a, {"project": "Hacked"})
         store.add_observation(self.ws, {"kind": "note", "message": "p", "project": "Hacked"})
         self.assertEqual(self.ids(project="Hacked"), [])

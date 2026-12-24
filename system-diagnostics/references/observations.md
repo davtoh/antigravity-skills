@@ -73,7 +73,22 @@ diagnose.py observations projects --project "My app" --site http://localhost:300
 - **Undo:** `--project Unsorted` with the same `--site`, `--page` or IDs removes the rule or the label.
 - **Read one project:** `observations list --project "My app"`; `--page` and `--search` narrow it more.
 - **In the drawer:** the list starts on the project of the page's site, or on all when no rule names it; **All** shows every project. The project, page and text filters search the whole store, not only the 50 entries shown. A card shows its host when the list has more than one site; the full address and the project are in its tooltip. The badge on the Observations button always counts every active entry.
+- **Move one project:** see [Export and import](#export-and-import).
 - **Confidential work:** labels only sort the list, they do not hide anything. Use a separate store when notes must stay apart.
+
+## Export and import
+
+```bash
+diagnose.py observations export --out shop.json --project "My app"      # or --page /app/page, or OBS-003 OBS-004; without a choice, everything
+diagnose.py observations import shop.json                               # new, updated and skipped per project; saves nothing
+diagnose.py observations import shop.json --project "My app" --apply    # saves only that project
+diagnose.py observations pull --url http://127.0.0.1:<port> --project "My app"
+```
+
+- **Names stay private:** an export leaves out site and project names, because they can identify a client. `--with-site` includes them, and then the import can group by project. Without them, new observations are Unsorted.
+- **Where imported entries go:** a new one follows the rule for its site here, else the project name in the file. One that is already here keeps its project.
+- **Links** to observations that were not moved are dropped and listed. Screenshot files are not in an export.
+- **Refused, nothing written:** an unknown project or ID, a choice that matches nothing, an `--out` file that exists, and `pull --project` from a source too old to filter.
 
 ## Link a store
 
@@ -92,7 +107,7 @@ mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_stor
 In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
 
 - The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
-- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list`, `observations show` and `observations projects` (with `--apply` it refuses and names the `--path` to add). Each names the linked store in its output; `list`, `show` and `projects` print the name on stderr with `--json`. For these three an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
+- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list`, `observations show`, `observations export`, and `observations projects` and `observations import` (with `--apply` they refuse and name the `--path` to add). Each names the linked store in its output; `list`, `show`, `projects`, `export` and `import` print the name on stderr with `--json`. For these five an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
 - **Do not follow it:** every other `observations` command (`add`, `triage`, `resolve`, `pull` and the rest). Pass `--path <store>`; the commands in the `advance` banner already carry it. When the ID is not in the repository, the error names the linked store and the `--path` to use. The same number can be a different observation in each store, so pass `--path` even when the ID exists here. `add` and `pull` without `--path` say on stderr that they saved in the repository.
 - **A linked store that is missing or unreadable** is never replaced by the local one, where the same number may be a different observation. `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues; the briefs show `UNAVAILABLE (reason)`; `list` and `show` exit 2.
 
