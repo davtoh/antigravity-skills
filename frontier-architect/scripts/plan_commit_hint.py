@@ -15,6 +15,7 @@ _STATUS_TAIL = re.compile(
     r"\s*(?:—|--)\s*\*?(?:Active Execution Target|Deferred to (?:Next|Future) Turn(?:\s*/\s*Milestone)?|Completed|Pending|In Progress)\*?\s*$",
     re.IGNORECASE,
 )
+_PLAIN_WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*$")  # letters and hyphens: no path, file name or identifier
 _BARE_ACTIVE = re.compile(r"\s+\*?Active\*?\s*$", re.IGNORECASE)
 _FILENAME_RE = re.compile(
     r"(?<![\w./-])(?:[\w.-]+/)*[\w.-]+\.(?:py|js|ts|tsx|jsx|mjs|cjs|md|json|sh|cmd|ps1|yaml|yml|toml|html|css|scss|sql|txt|cfg|ini|xml|csv|rs|go|dart|java|kt|rb|php|c|h|cpp)(?![\w./-])",
@@ -27,7 +28,8 @@ def clean_subject(title: str, fallback: str) -> str:
     """Make a milestone title shell- and commit-safe without gluing words together.
 
     Backticks and asterisks vanish; other punctuation (``&``, ``:``, quotes) becomes a space.
-    Dots, slashes, underscores and hyphens survive so ``spike_engine.py`` stays readable.
+    Dots, slashes, underscores and hyphens survive so ``spike_engine.py`` stays readable. The case is kept
+    (``VIRTUAL_ENV``, ``USER SAID``), except for an ordinary capitalized first word.
     """
     text = _STATUS_TAIL.sub("", title)
     text = re.sub(r"\*?\([^)]*\)\*?", "", text)
@@ -36,7 +38,9 @@ def clean_subject(title: str, fallback: str) -> str:
     text = re.sub(r"[^\w\s./-]", " ", text)
     tokens = [t.rstrip("./-") for t in text.split()]
     tokens = [t for t in tokens if t and t not in ("-", ".", "/")]
-    return " ".join(tokens).lower() or fallback
+    if tokens and _PLAIN_WORD.match(tokens[0]) and tokens[0][1:] == tokens[0][1:].lower():
+        tokens[0] = tokens[0].lower()
+    return " ".join(tokens) or fallback
 
 
 def _dedupe_path_tokens(tokens: list[str]) -> list[str]:

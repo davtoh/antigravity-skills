@@ -20,6 +20,9 @@ _FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
 _BOLD_PATH_ITEM = r"\*\*[^*]+(?:[\\/][^*]*|\.[A-Za-z0-9]{1,8})\*\*"
 _LEADING_PATHS_RE = re.compile(rf"^{_BOLD_PATH_ITEM}(?:\s*(?:,|and|&)\s*{_BOLD_PATH_ITEM})*\s*:\s*")
 _TITLE_CHARS = 72
+_MIN_TITLE_CHARS = 24  # a shorter clause ("OBS-1:", "say that after advance,") does not say what the item does
+_CLAUSE_END_RE = re.compile(r"[,;:](?=\s)|\s+(?=\()")
+_AND_RE = re.compile(r"\s+(?=and\s)")  # used only without a clause end: "and" may also join two nouns of one clause
 
 
 def add_backlog_args(p_init: argparse.ArgumentParser) -> None:
@@ -32,10 +35,18 @@ def init_backlog(args: argparse.Namespace, target: Path, root: Path) -> bool:
     """Run the ``--backlog`` wrap when requested; print any error and return ``False`` on failure."""
     if not getattr(args, "backlog", False):
         return True
-    err = wrap_backlog(target, root, args.verify)
+    args.shortened_titles = []
+    err = wrap_backlog(target, root, args.verify, args.shortened_titles)
     if err:
         print(err)
     return err is None
+
+
+def print_shortened(args: argparse.Namespace) -> None:
+    """List the titles ``--backlog`` shortened: each one becomes the subject of that milestone's commit."""
+    if titles := getattr(args, "shortened_titles", None):
+        print("[plan_engine] Shortened titles (each becomes a commit subject; edit the heading in the plan to change one):")
+        print("\n".join(f"  {title}" for title in titles))
 
 
 def _continues_item(line: str, previous: str) -> bool:
@@ -69,7 +80,7 @@ def _split_items(lines: list[str]) -> tuple[list[str], list[tuple[str, list[str]
 
 
 def _summary(block: list[str]) -> str:
-    """Milestone title: the item's first sentence without markup or folders, cut at a word."""
+    """The item's first sentence without bold or folders, at full length; backticks stay for ``_shorten``."""
     first = _ITEM_RE.match(block[0])
     text = first.group(2) if first else ""
     stripped = _LEADING_PATHS_RE.sub("", text, count=1)
@@ -77,10 +88,24 @@ def _summary(block: list[str]) -> str:
         text = stripped
     elif m := re.match(r"^\*\*([^*]+)\*\*(.*)$", text):
         text = re.sub(r"[\w.-]+/(?=[\w.])", "", m.group(1)) + m.group(2)
-    text = re.split(r"(?<=[.!?])\s+(?=[A-Z])", re.sub(r"\*\*|`", "", text).strip(), maxsplit=1)[0].rstrip(".")
+    return re.split(r"(?<=[.!?])\s+(?=`?[A-Z])", text.replace("**", "").strip(), maxsplit=1)[0].rstrip(".")
+
+
+def _shorten(summary: str) -> tuple[str, bool]:
+    """``(title, was cut)``: cut at the last clause boundary that fits, else at a word with an ellipsis.
+
+    Punctuation inside a code span or parentheses is not a boundary.
+    """
+    spans = summary.split("`")
+    text = "".join(spans)
     if len(text) <= _TITLE_CHARS:
-        return text
-    return text[:_TITLE_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+        return text, False
+    masked = "".join(re.sub(r"[^\w]", "_", span) if i % 2 else span for i, span in enumerate(spans))
+    for pattern in (_CLAUSE_END_RE, _AND_RE):
+        starts = [m.start() for m in pattern.finditer(masked, _MIN_TITLE_CHARS) if m.start() <= _TITLE_CHARS]
+        if fits := [s for s in starts if masked.count("(", 0, s) <= masked.count(")", 0, s)]:
+            return text[:fits[-1]], True
+    return text[:_TITLE_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:") + "…", True
 
 
 def _render_milestone(index: int, section: str, block: list[str], verifier: str) -> str:
@@ -89,14 +114,17 @@ def _render_milestone(index: int, section: str, block: list[str], verifier: str)
     if item and item.group(1) != " ":  # an open sub-bullet would reopen a finished item
         block = [block[0], *(BULLET_TASK_REGEX.sub(r"\g<1>[x] \g<2>", line) for line in block[1:])]
     body = "\n".join(block).rstrip()
-    parts = [f"## Milestone {index}: {_summary(block)}", f"Section: {section}" if section else "", body]
+    parts = [f"## Milestone {index}: {_shorten(_summary(block))[0]}", f"Section: {section}" if section else "", body]
     if not _line_commands(body):
         parts.append(f"Verifier: `{verifier}`")
     return "\n\n".join(p for p in parts if p)
 
 
-def wrap_backlog(target: Path, root: Path, verifier: str | None) -> str | None:
-    """Give every backlog item in ``target`` its own milestone. Returns an error string, or ``None`` on success/no-op."""
+def wrap_backlog(target: Path, root: Path, verifier: str | None, shortened: list[str] | None = None) -> str | None:
+    """Give every backlog item in ``target`` its own milestone. Returns an error string, or ``None`` on success/no-op.
+
+    ``shortened`` receives ``Milestone N: <title>`` for each item whose title had to be cut.
+    """
     text = target.read_text(encoding="utf-8")
     if parse_plan_markdown(text)["milestones"]:
         return None
@@ -109,4 +137,7 @@ def wrap_backlog(target: Path, root: Path, verifier: str | None) -> str | None:
     named = len({section for section, _ in items}) > 1  # one section for all items says nothing
     blocks = [_render_milestone(i, section if named else "", block, verifier.strip()) for i, (section, block) in enumerate(items, 1)]
     target.write_text("\n\n".join(["\n".join(prose).rstrip(), *blocks]).lstrip("\n") + "\n", encoding="utf-8", newline="\n")
+    if shortened is not None:
+        titles = [_shorten(_summary(block)) for _, block in items]
+        shortened.extend(f"Milestone {i}: {title}" for i, (title, cut) in enumerate(titles, 1) if cut)
     return None

@@ -26,14 +26,14 @@ class TestSuggestedCommit(unittest.TestCase):
     def test_garbled_title_regression(self) -> None:
         title = "Core `spike_engine.py` & `.frontier/spikes/` Ledger *(Active)*"
         subject = plan_commit_hint.clean_subject(title, "fallback")
-        self.assertEqual(subject, "core spike_engine.py .frontier/spikes ledger")
+        self.assertEqual(subject, "core spike_engine.py .frontier/spikes Ledger")
         self.assertNotIn("enginepy", subject)
 
     def test_shell_unsafe_characters_become_spaces(self) -> None:
         subject = plan_commit_hint.clean_subject('Fix "quoted" $VAR; rm -rf & more', "x")
         for ch in '"$;&':
             self.assertNotIn(ch, subject)
-        self.assertEqual(subject, "fix quoted var rm -rf more")
+        self.assertEqual(subject, "fix quoted VAR rm -rf more")
 
     def test_fallback_when_title_empty(self) -> None:
         self.assertEqual(plan_commit_hint.clean_subject("`*()*`", "complete milestone 2"), "complete milestone 2")
@@ -49,7 +49,7 @@ class TestSuggestedCommit(unittest.TestCase):
         ps = {"slug": "formalized_spike_lifecycle_plan", "plan_path": ".TODO/p.md", "total_milestones": 3,
               "milestones": [{"index": 1, "title": "Core `a.py` & Ledger"}]}
         self.assertEqual(plan_commit_hint.build_commit_suggestion(ps, 1),
-                         'git commit -m "feat(formalized-spike-lifecycle): [M1/3] core a.py ledger"')
+                         'git commit -m "feat(formalized-spike-lifecycle): [M1/3] core a.py Ledger"')
         trailers = plan_commit_hint.build_commit_trailers(ps, 1)
         self.assertEqual(trailers, ["Verification: not run",
                                     "Plan-Milestone: formalized_spike_lifecycle_plan#1"])
@@ -171,7 +171,7 @@ class TestPathHeuristics(unittest.TestCase):
         self.assertEqual(self._paths(*real), real)
 
     def test_bare_active_token_stripped_from_commit_subject(self) -> None:
-        self.assertEqual(plan_commit_hint.clean_subject("Edge Case Hardening Active", "x"), "edge case hardening")
+        self.assertEqual(plan_commit_hint.clean_subject("Edge Case Hardening Active", "x"), "edge Case Hardening")
 
 
 if __name__ == "__main__":

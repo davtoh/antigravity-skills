@@ -52,7 +52,7 @@ Measured twice.
 """
 
 
-class TestInitBacklog(unittest.TestCase):
+class _InitCase(unittest.TestCase):
     def _run(self, argv: list[str], text: str = _BACKLOG) -> tuple[int, str, Path]:
         root = Path(tempfile.mkdtemp()).resolve()
         plan = root / ".TODO" / "backlog.md"
@@ -64,6 +64,8 @@ class TestInitBacklog(unittest.TestCase):
             rc = plan_engine.cmd_init(root, args)
         return rc, buf.getvalue(), plan
 
+
+class TestInitBacklog(_InitCase):
     def test_without_flag_warns_and_keeps_file(self) -> None:
         rc, out, plan = self._run([])
         self.assertEqual(rc, 0)
@@ -160,6 +162,48 @@ class TestInitBacklog(unittest.TestCase):
         self.assertNotIn("first.py", titles[0])
         self.assertNotIn("second.py", titles[0])
         self.assertEqual(titles[1], "OBS-1: Keep non-path label")
+
+
+class TestShortenedTitles(_InitCase):
+    def _titles(self, *items: str) -> tuple[list[str], str]:
+        text = "# B\n\n" + "".join(f"- [ ] {item}\n" for item in items)
+        _rc, out, plan = self._run(["--backlog", "--verify", _VERIFY], text)
+        return [m["title"] for m in parse_plan_markdown(plan.read_text(encoding="utf-8"))["milestones"]], out
+
+    def test_long_items_are_cut_at_a_clause_boundary(self) -> None:
+        """The five items of ``regress_audit_tools_and_planning6_followup_backlog``, all cut mid-phrase before."""
+        titles, _out = self._titles(
+            "**a/ref.md**: say that after `advance`, `commit-hint --title` replaces only the subject description and keeps `[M<i>/<n>]`, the body.",
+            "**a/py.sh**, **b/py.sh**: try `./.venv/bin/python` before `$VIRTUAL_ENV`, as their `py.cmd` and the other two launchers do.",
+            "**a/r.md**, **b/c.md**: document the `timeout` delta and the `test-timeout` finding (with `last running`), and state the verdict.",
+            "**a/ref.md**: describe `USER SAID` for Gemini as well as Claude, and say when Gemini hook denials are counted.",
+            "**a/c.md**, **b/g.md**: document `plan_engine.py advance --title`, and that the `commit:` line prints the long form.",
+        )
+        self.assertEqual(titles, [
+            # its only boundary leaves "say that after advance", which says nothing: cut at a word instead
+            "say that after advance, commit-hint --title replaces only the subject…",
+            "try ./.venv/bin/python before $VIRTUAL_ENV",
+            "document the timeout delta and the test-timeout finding",
+            "describe USER SAID for Gemini as well as Claude",
+            "document plan_engine.py advance --title",
+        ])
+
+    def test_boundary_inside_parentheses_or_after_a_label_is_not_used(self) -> None:
+        titles, _out = self._titles(
+            "Accept every separator the parser knows (comma, semicolon, colon and one more) in the header row",
+            "**OBS-1**: " + "word " * 30,
+            "Keep the report readable for people and " + "word " * 20,
+        )
+        self.assertEqual(titles[0], "Accept every separator the parser knows")
+        self.assertTrue(titles[1].startswith("OBS-1: word") and titles[1].endswith("word…"), titles[1])
+        self.assertEqual(titles[2], "Keep the report readable for people")
+
+    def test_init_lists_only_the_shortened_titles(self) -> None:
+        _titles, out = self._titles("Short one", "Keep the report readable for people, " + "word " * 20)
+        self.assertIn("Milestone 2: Keep the report readable for people\n", out)
+        self.assertNotIn("Milestone 1: Short one", out)
+        self.assertIn("edit the heading", out)
+        self.assertNotIn("edit the heading", self._titles("Short one")[1])
 
 
 if __name__ == "__main__":

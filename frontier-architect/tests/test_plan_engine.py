@@ -322,7 +322,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.assertIn("checked 1 tasks", out)
         self.assertIn("Suggested Commit: (printed last: the message, its files and the commit line)", out)
         tail = out[out.rfind("[plan_engine] Suggested Commit ("):]
-        self.assertIn("\nfeat(sample): [M1/2] initial slice\n", tail)
+        self.assertIn("\nfeat(sample): [M1/2] initial Slice\n", tail)
         self.assertIn("\nPlan-Milestone: sample_plan#1\n", tail)
         self.assertIn("No commit id", tail)  # the temp dir is not a git repository
         for gone in ("PASTE VERBATIM", "<<'EOF'", "git commit -F", "\nPlan: ", "<exact command run>"):
@@ -360,7 +360,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         )
         code, out = self._run_cli(["advance", "sample_plan", "--milestone", "2"])
         self.assertEqual(code, 0)
-        self.assertIn("line only on yes):\nfeat(sample): [M2/2] second slice\n", out)
+        self.assertIn("line only on yes):\nfeat(sample): [M2/2] second Slice\n", out)
         self.assertNotIn("<<'EOF'", out)
 
     def test_cli_retrospective_and_lookup(self):

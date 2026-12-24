@@ -1,0 +1,33 @@
+{
+  "retrospectives": {
+    "retro_9sess_1224_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 77,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_regress_audit_runs timeout test is flaky under parallel load ('fail' instead of 'timeout')"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Failing tests first; the five real backlog items exposed two wrong cuts before the full run"
+      ],
+      "went_wrong": [
+        "The first cut rule stopped at an 'and' joining two nouns and at a colon inside a code span; one import was added with sed on a tracked file | Better: Mask code spans before looking for punctuation; use the edit tools for every tracked file"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_9sess_1224_tooling_backlog"
+}

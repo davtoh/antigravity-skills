@@ -8,11 +8,11 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 *Active Execution Target.*
 
-- [ ] **frontier-architect/scripts/plan_backlog.py**: when an item is longer than a title, cut it at the last clause boundary that fits (comma, semicolon, colon, opening parenthesis, or before "and"), never inside a clause. When no boundary fits, cut at a word as today. `init --backlog` lists each shortened title and says that the heading can be edited.
-- [ ] **frontier-architect/scripts/plan_commit_hint.py**: `clean_subject` keeps the case of the title, so `$VIRTUAL_ENV` and `USER SAID` stay readable. Only an ordinary capitalized first word is lowercased.
-- [ ] **frontier-architect/scripts/plan_cli_helpers.py** and **frontier-architect/scripts/plan_engine.py**: when the session id is known (`plan_sessions.current_session`), the `retrospective` command in the `advance` messages has no `--cid <cid>`. Without a known id the placeholder stays.
-- [ ] **frontier-architect/references/phase-protocols.md**: say that `--cid` is needed only when the tool cannot find the session itself. Stay inside the `continue` size budget.
-- [ ] **frontier-architect/tests/test_plan_backlog.py** and **frontier-architect/tests/test_plan_commit_hint.py**: the five items of `regress_audit_tools_and_planning6_followup_backlog` as cases, a title with no boundary, names in capitals, and the `advance` message with and without a known session.
+- [x] **frontier-architect/scripts/plan_backlog.py**: when an item is longer than a title, cut it at the last clause boundary that fits (comma, semicolon, colon, opening parenthesis, or before "and"), never inside a clause. When no boundary fits, cut at a word as today. `init --backlog` lists each shortened title and says that the heading can be edited.
+- [x] **frontier-architect/scripts/plan_commit_hint.py**: `clean_subject` keeps the case of the title, so `$VIRTUAL_ENV` and `USER SAID` stay readable. Only an ordinary capitalized first word is lowercased.
+- [x] **frontier-architect/scripts/plan_cli_helpers.py** and **frontier-architect/scripts/plan_engine.py**: when the session id is known (`plan_sessions.current_session`), the `retrospective` command in the `advance` messages has no `--cid <cid>`. Without a known id the placeholder stays.
+- [x] **frontier-architect/references/phase-protocols.md**: say that `--cid` is needed only when the tool cannot find the session itself. Stay inside the `continue` size budget.
+- [x] **frontier-architect/tests/test_plan_backlog.py** and **frontier-architect/tests/test_plan_commit_hint.py**: the five items of `regress_audit_tools_and_planning6_followup_backlog` as cases, a title with no boundary, names in capitals, and the `advance` message with and without a known session.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

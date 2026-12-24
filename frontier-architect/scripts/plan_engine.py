@@ -27,10 +27,10 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_approval import approval_refusal
-from plan_backlog import add_backlog_args, init_backlog
+from plan_backlog import add_backlog_args, init_backlog, print_shortened
 from plan_checks import print_red_branch, print_tier_notes, run_checks
 from plan_cli_helpers import (
-    add_retrospective_parser, assess_plan_scope,
+    add_retrospective_parser, assess_plan_scope, cid_arg,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_commit_hint import advance_commit_context
@@ -107,6 +107,7 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     print(f"  Slug: {ps['slug']} | Active Milestone: {ps['active_milestone_index']}/{ps['total_milestones']}")
     print(f"  Status: {ps['status']} | Path: {ps['plan_path']}")
     print_child_init_gate(ps)
+    print_shortened(args)
     raw_text = target.read_text(encoding="utf-8")
     parsed = parse_plan_markdown(raw_text)
     if scope_msg := assess_plan_scope(parsed, ps, parent_arg, getattr(args, "backlog", False)):
@@ -256,7 +257,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     logged = {r.get("milestone_index") for r in retros if isinstance(r, dict)}
     missing_prior_retro = [i for i in range(1, target_idx) if i not in logged] or None
     if ps.get("status") == "completed" and target_idx not in logged and not ps.get("child_plans"):
-        print(f"[plan_engine] Reminder: run `plan_engine.py retrospective {ps['slug']} --milestone {target_idx} --cid <cid> --tri ...` before final handoff.")
+        print(f"[plan_engine] Reminder: run `plan_engine.py retrospective {ps['slug']} --milestone {target_idx}{cid_arg()} --tri ...` before final handoff.")
 
     scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False) if (ps["status"] == "completed" or ps.get("child_plans")) else None
     parent_synced = _auto_sync_parent(root, ps, sha, now_iso, getattr(args, "no_sync_parent", False))

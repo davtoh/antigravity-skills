@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -57,6 +58,43 @@ class TestStripPathTokens(unittest.TestCase):
             text = out.getvalue()
             self.assertIn("feat(demo): [M1/1] tighten check subject", text)
             self.assertIn("Plan-Milestone: demo#1", text)
+
+
+class TestSubjectCase(unittest.TestCase):
+    def test_only_an_ordinary_first_word_is_lowercased(self) -> None:
+        cases = {
+            "Try ./.venv before $VIRTUAL_ENV": "try ./.venv before VIRTUAL_ENV",
+            "describe `USER SAID` for Gemini": "describe USER SAID for Gemini",
+            "Re-run the Checks tier": "re-run the Checks tier",
+            "A shorter title": "a shorter title",
+            "USER SAID is counted": "USER SAID is counted",
+            "GitHub runs are named": "GitHub runs are named",
+            "README.md says so": "README.md says so",
+            "Docs/Guide.md says so": "Docs/Guide.md says so",
+        }
+        for title, want in cases.items():
+            with self.subTest(title):
+                self.assertEqual(plan_commit_hint.clean_subject(title, "x"), want)
+
+
+class TestAdvanceCidPlaceholder(unittest.TestCase):
+    def _advance(self, session: tuple[str, str], milestone: int, total: int) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / ".TODO").mkdir()
+            body = "".join(f"\n## Milestone {i}: Step {i}\n- [ ] Task\n" for i in range(1, total + 1))
+            (root / ".TODO" / "demo.md").write_text(f"# Demo\n\nTests: `pytest tests/`\n{body}", encoding="utf-8")
+            out = io.StringIO()
+            with patch("plan_sessions.current_session", return_value=session), contextlib.redirect_stdout(out):
+                self.assertEqual(plan_engine.main(["init", ".TODO/demo.md"], root=root), 0)
+                self.assertEqual(plan_engine.main(["advance", "demo", "--milestone", str(milestone)], root=root), 0)
+            return out.getvalue()
+
+    def test_placeholder_only_without_a_known_session(self) -> None:
+        for total in (1, 2):  # the completed and the in-progress message
+            with self.subTest(total=total):
+                self.assertNotIn("--cid <cid>", self._advance(("claude", "abc-123"), 1, total))
+                self.assertIn("--milestone 1 --cid <cid> --tri", self._advance(("", ""), 1, total))
 
 
 if __name__ == "__main__":
