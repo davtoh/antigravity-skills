@@ -38,11 +38,11 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.* Depends on Milestone 1. Write the child plan first.
 
-- [ ] **system-diagnostics/scripts/observation_site.py** (new; `observation_store.py` and `observation_fields.py` are at 349 and 348 lines and must not grow): clean the `site` value (scheme, host, port; no user, path or query) and hold the matching rule. Two known, different sites never merge. An entry without a site still matches as today and takes the site of the new record. A record without a site matches the most recent entry with the same text.
-- [ ] **system-diagnostics/assets/hud_core.js**, **hud_requests.js** and **hud_capture_pick.js**: send `site`; an agent screenshot request is offered only on its own site when the site is known.
-- [ ] **system-diagnostics/scripts/observation_merge.py**, **observation_identity.py** and **observation_cdp_capture.py**: import, pull and tab matching use the same rule.
-- [ ] **system-diagnostics/scripts/observation_queries.py** and the export: leave `site` out of an export unless asked, because it can identify a client.
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and its schema: `site` as an additive field; a client that does not send it keeps working.
+- [x] **system-diagnostics/scripts/observation_site.py** (new; `observation_store.py` and `observation_fields.py` are at 349 and 348 lines and must not grow): clean the `site` value (scheme, host, port; no user, path or query) and hold the matching rule. Two known, different sites never merge. An entry without a site still matches as today and takes the site of the new record. A record without a site matches the most recent entry with the same text.
+- [x] **system-diagnostics/assets/hud_core.js**, **hud_requests.js** and **hud_capture_pick.js**: send `site`; an agent screenshot request is offered only on its own site when the site is known.
+- [x] **system-diagnostics/scripts/observation_merge.py**, **observation_identity.py** and **observation_cdp_capture.py**: import, pull and tab matching use the same rule.
+- [x] **system-diagnostics/scripts/observation_queries.py** and the export: leave `site` out of an export unless asked, because it can identify a client.
+- [x] **system-diagnostics/references/observation-connector-contract.md** and its schema: `site` as an additive field; a client that does not send it keeps working.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

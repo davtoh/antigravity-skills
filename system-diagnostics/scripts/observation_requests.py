@@ -18,6 +18,7 @@ from typing import Any
 
 import defect_catalog
 import observation_screenshots as shots
+import observation_site
 import observation_store as store
 
 FILE_NAME = "capture_requests.json"
@@ -179,7 +180,7 @@ def _new(entry: dict[str, Any], want: dict[str, Any], now: float) -> dict[str, A
         raise ValueError("the observation has no picked element; give a selector or full")
     return {
         "request_id": "REQ-" + secrets.token_hex(4), "obs_id": entry["id"], "page_path": entry.get("page_path") or "",
-        "full": want["full"], "targets": targets, "note": want["note"], "status": "pending",
+        "site": observation_site.site_of(entry), "full": want["full"], "targets": targets, "note": want["note"], "status": "pending",
         "created_at": round(now, 3), "expires_at": round(now + TTL_S, 3), "result": None,
     }
 

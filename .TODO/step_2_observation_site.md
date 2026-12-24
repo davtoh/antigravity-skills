@@ -50,11 +50,11 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/hud_core.js**: `H.buildRecord` sends `site`.
-- [ ] **system-diagnostics/scripts/observation_requests.py** and **system-diagnostics/assets/hud_requests.js**: a request carries the site and is offered only there when it is known.
-- [ ] **system-diagnostics/assets/hud_capture_pick.js**: the "not found on this page" text does not claim the right page when the site differs.
-- [ ] **system-diagnostics/scripts/observation_cdp_capture.py**: `_page_matches` compares the site when it is known.
-- [ ] **system-diagnostics/tests/**: the request and tab rows of the table, in the existing request, pick and CDP capture test files.
-- [ ] **Live check**: the same note on two local ports becomes two entries. Then resolve OBS-054 in the linked store.
+- [x] **system-diagnostics/assets/hud_core.js**: `H.buildRecord` sends `site`.
+- [x] **system-diagnostics/scripts/observation_requests.py** and **system-diagnostics/assets/hud_requests.js**: a request carries the site and is offered only there when it is known.
+- [x] **system-diagnostics/assets/hud_capture_pick.js**: the "not found on this page" text does not claim the right page when the site differs.
+- [x] **system-diagnostics/scripts/observation_cdp_capture.py**: `_page_matches` compares the site when it is known.
+- [x] **system-diagnostics/tests/**: the request and tab rows of the table, in the existing request, pick and CDP capture test files.
+- [x] **Live check**: the same note on two local ports becomes two entries. Then resolve OBS-054 in the linked store.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

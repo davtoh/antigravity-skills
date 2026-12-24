@@ -61,6 +61,12 @@ class TestCapturePickedSkipsShotPicks(unittest.TestCase):
     def test_agent_requests_shoot_what_they_asked_for(self):
         self.assertEqual(self.out["request"], {"shot": ["a"], "selector": "#a"})
 
+    def test_missing_pick_names_the_other_site_and_never_claims_this_is_the_page(self):
+        other, here, unknown = self.out["missing"]
+        self.assertIn("navigate to https://a.example.test/)", other)
+        self.assertIn("it may only show while hovered", here)
+        self.assertEqual(unknown, here)
+
     def test_dialog_new_counts_queued_shots(self):
         d = self.out["dialogNew"]
         self.assertEqual((d["first"], d["again"]), ("Captured 2 (tier 1,1): uploads when you Log", NOTHING_NEW))

@@ -13,6 +13,7 @@ function reqSay(text, isErr) { if (H.updateUi) H.updateUi(text, isErr); }
 // D3: the page and at least one target must be here; returns '' when they are, else what the user should open.
 H.reqMismatch = function (req) {
   var want = String(req.page_path || ''), found;
+  if (H.otherSite(req.site)) return 'Open ' + req.site + want + ' in this tab to answer it'; /* OBS-054: same path, other site */
   if (want && want !== H.pagePath()) return 'Open ' + want + ' in this tab to answer it';
   if (req.full) return '';
   found = (req.targets || []).some(function (sel) {
@@ -82,7 +83,7 @@ function reqUpload(req, results) {
   });
 }
 function reqCapture(req) {
-  var item = { id: req.obs_id, page_path: req.page_path, elements: (req.targets || []).map(function (s) { return { selector: s }; }) };
+  var item = { id: req.obs_id, page_path: req.page_path, site: req.site, elements: (req.targets || []).map(function (s) { return { selector: s }; }) };
   return H.captureShots(item, !!req.full).then(function (c) {
     if (!c.results.length) return reqComplete(req, 'failed', { message: String(c.message || 'nothing captured').slice(0, 200) });
     return reqUpload(req, c.results);

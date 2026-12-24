@@ -31,26 +31,29 @@
     },
     "obs_projects_and_safe_data_master_roadmap#2": {
       "child_slug": "step_2_observation_site",
-      "hypotheses_tested": 2,
+      "hypotheses_tested": 3,
       "learn_candidates": [],
       "milestone_index": 2,
       "refuted_by": [],
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 71,
+      "steps": 138,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message"
+        "plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message",
+        "plan_engine status prints the whole Baseline command: 66 test paths, most of the output"
       ],
       "tool_reliability_scores": {
         "overall": 5
       },
       "went_well": [
-        "Tests failed first on behavior; one match function serves store, dry run, import and pull."
+        "Tests failed first on behavior; one match function serves store, dry run, import and pull.",
+        "Six failing tests first; one also showed that the drawer Capture button dropped the site, in a file the plan did not name. Live check on two real origins with one store."
       ],
       "went_wrong": [
-        "The plan verifier ran the suite in one process (184 s) and had to run twice because the store reached 350 lines. | Better: Run the file budget audit before the verifier, and use mini_ci_parallel for wide test patterns (47 s, same 700 tests)."
+        "The plan verifier ran the suite in one process (184 s) and had to run twice because the store reached 350 lines. | Better: Run the file budget audit before the verifier, and use mini_ci_parallel for wide test patterns (47 s, same 700 tests).",
+        "Better: When a plan adds a field to a record, list every place that copies the record field by field."
       ]
     }
   },
