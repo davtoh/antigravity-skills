@@ -1,0 +1,33 @@
+{
+  "parent": {
+    "milestone": 3,
+    "slug": "obs_projects_and_safe_data_master_roadmap"
+  },
+  "retrospectives": {
+    "step_3_recording_parts#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 73,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit"
+      ],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "Measuring a real 5-part export before planning showed that import would refuse it (70 KB over a 64 KB limit)"
+      ],
+      "went_wrong": [
+        "advance ran in the same command as reading the verifier result, after a trailing tail had hidden exit 1; the tool refused the commit | Better: Grep all tests for the old limit before the full run, and never put a command after verify in a background call"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "step_3_recording_parts"
+}

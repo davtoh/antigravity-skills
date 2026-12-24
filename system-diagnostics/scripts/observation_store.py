@@ -79,14 +79,14 @@ def _strip_forbidden(node: Any) -> Any:
     return observation_queries.strip_forbidden(node, FORBIDDEN_KEYS)
 
 
-def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
-    """Validate and clean a raw record; raise ValueError when it must be rejected."""
+def sanitize_record(raw: dict[str, Any], limit: int = MAX_RECORD_BYTES) -> dict[str, Any]:
+    """Validate and clean a raw record of at most *limit* bytes; raise ValueError when it must be rejected."""
     if not isinstance(raw, dict):
         raise ValueError("record must be a JSON object")
     if raw.get("kind") not in KINDS:
         raise ValueError(f"invalid kind {raw.get('kind')!r}; expected one of {', '.join(KINDS)}")
-    if len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) > MAX_RECORD_BYTES:
-        raise ValueError(f"record exceeds {MAX_RECORD_BYTES} bytes")
+    if len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) > limit:
+        raise ValueError(f"record exceeds {limit} bytes")
     rec = _strip_forbidden(raw)
     rec["message"] = str(rec.get("message") or "")[:MAX_MESSAGE]
     timeline = rec.get("timeline")
@@ -328,7 +328,7 @@ def export_observations(workspace: Path, status: str = "all", kind: str | None =
 
 
 def _import_candidate(raw: dict[str, Any]) -> dict[str, Any]:
-    rec = sanitize_record(raw)
+    rec = sanitize_record(raw, observation_fields.MAX_ENTRY_BYTES)
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
     cand = _new_entry(rec, fp, str(raw.get("id") or "").strip().upper())
     cand["uid"] = observation_identity.clean_uid(raw.get("uid"))

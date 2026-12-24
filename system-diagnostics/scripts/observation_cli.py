@@ -18,6 +18,7 @@ try:
     import observation_cli_install as install_cli
     import observation_extension as extension_cli
     import observation_relink as relink_cli
+    import observation_traces
 except ImportError:  # pragma: no cover - package-style import
     from . import observation_store as store
     from . import observation_commit_repo as commit_repo
@@ -30,6 +31,7 @@ except ImportError:  # pragma: no cover - package-style import
     from . import observation_cli_install as install_cli
     from . import observation_extension as extension_cli
     from . import observation_relink as relink_cli
+    from . import observation_traces
 
 ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS + install_cli.ACTIONS + extension_cli.ACTIONS + relink_cli.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
@@ -171,7 +173,10 @@ def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
                 "resolved_task", "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "created_source", "created_cid", "source_url"):
         if entry.get(key):
             print(f"  {key}: {entry[key]}")
-    for ev in entry.get("timeline", []):
+    if recordings := observation_traces.recordings_line(entry):
+        print(f"  recordings: {recordings}")
+    parts = observation_traces.recording_parts(entry)
+    for ev in [ev for t in parts for ev in t["timeline"]] if parts else entry.get("timeline", []):
         print(f"  timeline: {json.dumps(ev, ensure_ascii=False)}")
     for fp in entry.get("correlated_traces", []):
         print(f"  trace: {_trace_summary(ws, fp)}")

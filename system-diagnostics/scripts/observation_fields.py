@@ -12,7 +12,7 @@ import observation_identity
 import observation_perf
 import observation_revisions
 import observation_site
-from observation_import import MAX_IMPORT_ITEMS, MAX_RECORD_BYTES, validate_import_payload  # noqa: F401
+from observation_import import MAX_ENTRY_BYTES, MAX_IMPORT_ITEMS, MAX_RECORD_BYTES, validate_import_payload  # noqa: F401
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace, trim_timeline,
 )
