@@ -85,6 +85,7 @@ diagnose.py observations import shop.json --project "My app" --apply    # saves 
 diagnose.py observations pull --url http://127.0.0.1:<port> --project "My app"
 ```
 
+- **In the drawer:** **Export** opens a panel: all, one project (it starts on the drawer's), one page of it, or **Chosen cards**, which puts a checkbox on every card. Every status is included. **Import** shows the counts per project first and saves only the ticked ones. A store too old for this exports everything, and warns before it imports without a preview.
 - **Names stay private:** an export leaves out site and project names, because they can identify a client. `--with-site` includes them, and then the import can group by project. Without them, new observations are Unsorted.
 - **Where imported entries go:** a new one follows the rule for its site here, else the project name in the file. One that is already here keeps its project.
 - **Links** to observations that were not moved are dropped and listed. Screenshot files are not in an export.

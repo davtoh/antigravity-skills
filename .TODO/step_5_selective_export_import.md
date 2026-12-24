@@ -55,9 +55,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/hud_transfer.js** (split when it needs a second file): the export panel and the import preview.
-- [ ] **system-diagnostics/assets/hud_drawer.js** and **hud_drawer_render.js**: the panel's place and the checkbox on a card while Chosen is on.
-- [ ] **system-diagnostics/tests/test_observation_hud_transfer.py** (new): both panels and the older store, in headless Chrome.
-- [ ] **Live check**: export one project from a real store and import it into an empty one, in the browser. Then resolve OBS-057 in the linked store.
+- [x] **system-diagnostics/assets/hud_transfer.js** (split when it needs a second file): the export panel and the import preview.
+- [x] **system-diagnostics/assets/hud_drawer.js** and **hud_drawer_render.js**: the panel's place and the checkbox on a card while Chosen is on.
+- [x] **system-diagnostics/tests/test_observation_hud_transfer.py** (new): both panels and the older store, in headless Chrome.
+- [x] **Live check**: export one project from a real store and import it into an empty one, in the browser. Then resolve OBS-057 in the linked store.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

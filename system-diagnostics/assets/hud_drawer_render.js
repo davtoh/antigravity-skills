@@ -239,7 +239,7 @@ H.drawerUi = {
     var closed = it.status === 'dismissed' || it.status === 'resolved' || it.status === 'confirmed';
     var h = '<div class="fh-item" data-obs-id="' + idEsc + '"' + (dirty ? ' data-dirty="true"' : '') + '>';
     h += '<div class="fh-item-head" data-da="select" data-id="' + idEsc + '">';
-    h += '<span><strong>' + idEsc + '</strong> [' + H.htmlEsc(it.kind) + ']' + (closed ? ' (' + H.htmlEsc(it.status) + ')' : '') + (dirty ? ' <span class="fh-dirty" data-da="dirty-badge" title="Unsaved draft changes">* Unsaved</span>' : '') + ' ' + H.placeHtml(it, state.manySites) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-da="copy-id" data-id="' + idEsc + '" title="Copy ' + idEsc + '">Copy</button> <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">Link New</button></span>';
+    h += '<span>' + H.chooseBoxHtml(it.id) + '<strong>' + idEsc + '</strong> ['+ H.htmlEsc(it.kind) + ']' + (closed ? ' (' + H.htmlEsc(it.status) + ')' : '') + (dirty ? ' <span class="fh-dirty" data-da="dirty-badge" title="Unsaved draft changes">* Unsaved</span>' : '') + ' ' + H.placeHtml(it, state.manySites) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-da="copy-id" data-id="' + idEsc + '" title="Copy ' + idEsc + '">Copy</button> <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">Link New</button></span>';
     h += '<span class="fh-muted">' + (open ? '▲' : '▼') + '</span></div>';
     h += '<div>' + H.htmlEsc(it.message) + '</div>';
     h += H.drawerUi.renderResolution(it);

@@ -71,10 +71,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Depends on Milestones 1 and 4. Write the child plan first.
 
-- [ ] **Approval**: show the user the export choices and the import preview (new controls), and record the answer before any edit.
-- [ ] **system-diagnostics/scripts/observation_routes.py** and the CLI: export by project, page or chosen IDs; the current project is the default in the HUD.
-- [ ] **system-diagnostics/scripts/** (new import preview module): count new, updated and skipped entries per project without saving; import only what the user picked.
-- [ ] **system-diagnostics/scripts/observation_pull.py**: the same project choice for `pull`.
+- [x] **Approval**: show the user the export choices and the import preview (new controls), and record the answer before any edit.
+- [x] **system-diagnostics/scripts/observation_routes.py** and the CLI: export by project, page or chosen IDs; the current project is the default in the HUD.
+- [x] **system-diagnostics/scripts/** (new import preview module): count new, updated and skipped entries per project without saving; import only what the user picked.
+- [x] **system-diagnostics/scripts/observation_pull.py**: the same project choice for `pull`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

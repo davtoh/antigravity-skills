@@ -22,7 +22,8 @@ function handleDrawerAction(d, act, id, btn) {
     H.drawerUi.renderList(d, drawerState);
     return;
   }
-  if (act === 'export') { exportObservations(d); return; }
+  if (transferAction(d, act, id, btn)) return;
+  if (act === 'export') { openExport(d); return; }
   if (act === 'import') {
     var fi = d.querySelector('[data-da=import-file]');
     if (fi) { fi.value = ''; if (fi.click) fi.click(); }

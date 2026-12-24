@@ -14,7 +14,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 30,
+      "steps": 33,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -29,6 +29,28 @@
       ],
       "went_wrong": [
         "The first full verify failed on 12 tests: exact-answer assertions, hand-built Namespaces and a docs table read as routes | Better: Before adding a field to a route's answer, grep the tests for exact-answer assertions on it"
+      ]
+    },
+    "step_5_selective_export_import#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 57,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "The project filter's Chrome probe was reusable, so real routes and a real browser covered both panels in one 2 s test"
+      ],
+      "went_wrong": [
+        "A wait in the new test matched an earlier request in its log and hid the order it meant to check | Better: Clear a request log before waiting for an entry in it"
       ]
     }
   },

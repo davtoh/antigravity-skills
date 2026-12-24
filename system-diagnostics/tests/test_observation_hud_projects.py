@@ -87,8 +87,12 @@ class ProjectsProbe(FeedbackProbe):
         cls.addClassCleanup(cls.stub.__exit__)
         cls.addClassCleanup(cls.release.set)
         cls.here = cls.stub.url
-        fill(cls.ws, cls.here)
+        cls._fill()
         super().setUpClass()
+
+    @classmethod
+    def _fill(cls):
+        fill(cls.ws, cls.here)
 
     @classmethod
     def _answer(cls, method, rel, query, headers, body, default):
