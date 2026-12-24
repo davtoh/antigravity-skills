@@ -43,6 +43,6 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 7: Full verification: rerun regress-audit (or diagnose.py ci --root .…
 
-- [ ] **Full verification**: rerun `regress-audit` (or `diagnose.py ci --root . --fast` on HEAD `8b5f484` / fix branch) to completion with zero timeouts and confirm the `3 -> 4` skip delta.
+- [x] **Full verification**: rerun `regress-audit` (or `diagnose.py ci --root . --fast` on HEAD `8b5f484` / fix branch) to completion with zero timeouts and confirm the `3 -> 4` skip delta.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-24] refactor: Finish tools-and-planning-6 regress-audit backlog
+- **Type**: refactor
+- **Files** (3):
+  - `.TODO/ledger/regress_audit_tools_and_planning6_backlog.json`
+  - `.TODO/regress_audit_tools_and_planning6_backlog.md`
+  - `system-diagnostics/tests/test_regress_audit_runs.py`
+
 ## [2026-12-22] feat: Plan layout and marking: one milestone per backlog item, status from checkboxes, init lint and Approval box
 - **Type**: feat
 - **Summary**: init --backlog makes one milestone per item, plan status comes from checkboxes and reports ledger_lag, init lints plans, and advance refuses an unticked Approval box
@@ -137,13 +144,3 @@
   - `frontier-architect/tests/test_plan_ledger_export.py`
   - ... (+10 more)
 - **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
-
-## [2026-12-15] feat: Share results across machines and make retros check commits
-- **Type**: feat
-- **Summary**: Short honest commit hints, retros that record what went wrong, tracked proposal archive, slim merged ledger, and a commit check plus zsh variable guard.
-- **Files** (4):
-  - `system-diagnostics/scripts/retro_commit_check.py`
-  - `.claude/hooks/block_piped_verifiers.py`
-  - `frontier-architect/references/retrospective-recipe.md`
-  - `frontier-architect/scripts/plan_shared_results.py`
-- **Verification**: diagnose.py ci --root . --fast

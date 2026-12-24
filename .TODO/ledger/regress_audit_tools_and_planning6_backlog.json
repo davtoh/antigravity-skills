@@ -10,16 +10,16 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 20,
-      "token_efficiency_grade": "A",
+      "steps": 75,
+      "token_efficiency_grade": "B",
       "tool_gaps": [
         "plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent."
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
-        "hypothesis_accuracy": 5,
-        "overall": 4.75,
-        "token_efficiency": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
         "tool_reliability": 4
       },
       "went_well": [
@@ -39,7 +39,7 @@
       "skill_learn_candidates": [
         "Transcript audit: repeated file reads (>=3x): test_plan_engine.py (5x)"
       ],
-      "steps": 88,
+      "steps": 92,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -66,7 +66,7 @@
       "retries": 2,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 64,
+      "steps": 68,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -91,7 +91,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 61,
+      "steps": 65,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent."
@@ -118,7 +118,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 48,
+      "steps": 54,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -145,7 +145,7 @@
       "skill_learn_candidates": [
         "Check test_token_baseline.py headroom before editing cli-cheatsheet.md or SKILL.md, and use [Text.Encoding]::ASCII instead of Latin1 in PowerShell 5.1 snippets."
       ],
-      "steps": 25,
+      "steps": 96,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "plan_engine.py verify still requires sh on Windows when a plan's Verifier line starts with sh .../py.sh; had to pass --command with py.cmd."
@@ -162,6 +162,35 @@
       ],
       "went_wrong": [
         "Initial edit to cli-reference.md broke eval 15 literal regex in system-diagnostics/tests/test_skill_evals.py; also hit a PowerShell Push-Location vs .NET ReadAllBytes cwd mismatch on an EOL check. | Better: Grep evals/ and tests/ for edited CLI flag strings before running ci --checks; use Resolve-Path when calling .NET file APIs in PowerShell."
+      ]
+    },
+    "regress_audit_tools_and_planning6_backlog#7": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Check diagnose.py audit on modified test files before starting full ci --fast runs so class-budget splits do not force a second 5-minute run."
+      ],
+      "milestone_index": 7,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 100,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_engine.py verify fails on sh .../py.sh lines on Windows when sh is absent (workaround: --command with py.cmd); regress_audit.py discards failure traceback tail when removing scratch worktree"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "regress-audit finished all suites in 6m6s with zero timeouts; ci --fast passed 2410/0/28; cleared 3 pre-existing plan-doctor ledger drifts and fixed flaky 2s timeout + 15-method class budget in test_regress_audit_runs.py"
+      ],
+      "went_wrong": [
+        "Initial collect_skips.py put -v before discover (fixed on retry); regress-audit removed head.log with scratch so the 1-skip discrepancy (29 vs 28) and exact failure assertion line were not preserved | Better: Put -v after discover in unittest discovery scripts; optionally save failing head.log tails in regress-audit JSON"
       ]
     }
   },
