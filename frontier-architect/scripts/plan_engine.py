@@ -38,7 +38,7 @@ from plan_commit_resolve import reused_sha
 from plan_gap_close import print_matching_gaps
 from plan_lint import lint_gate
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
-from plan_milestone_verify import print_ready_commands, resolve_command
+from plan_milestone_verify import failed_verify_refusal, print_ready_commands, resolve_command
 from plan_observations import find_unresolved_observations
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
@@ -234,7 +234,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
 
-    if refusal := approval_refusal(plan_p, target_idx):
+    if refusal := approval_refusal(plan_p, target_idx) or failed_verify_refusal(root, ps["slug"], target_idx):
         print(refusal)
         return 1
 

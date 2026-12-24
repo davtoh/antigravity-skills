@@ -8,10 +8,10 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 *Active Execution Target.*
 
-- [ ] **frontier-architect/scripts/plan_verify.py**: when the verifier is a `unittest discover` whose pattern matches several files, run it through `system-diagnostics/scripts/mini_ci_parallel.py` (its `expand` already splits such a step). Run the command as written when that script is missing, when the pattern cannot be split, or when the verifier chains other commands that cannot be split. The recorded command and the commit text stay the plan's own short command, and the output says that it ran in parallel parts.
-- [ ] **.claude/hooks/block_piped_verifiers.py**: with `run_in_background`, deny a verifier when any later command can replace its exit code (`echo exit $?; tail ...`, `echo ...; grep ...`), not only a final `echo`. `rc=$?; ...; exit $rc` and `&&` chains stay allowed.
-- [ ] **frontier-architect/scripts/plan_engine.py**: `advance` refuses, before it changes the plan or the ledger, when the last recorded verify of that milestone failed, and names the command to run. A milestone with no recorded verify keeps today's warning.
-- [ ] **frontier-architect/tests/test_plan_verify.py**, **frontier-architect/tests/test_plan_milestone_verify.py** and **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: one failing test first for each case above and for each row of the matrix.
+- [x] **frontier-architect/scripts/plan_verify.py**: when the verifier is a `unittest discover` whose pattern matches several files, run it through `system-diagnostics/scripts/mini_ci_parallel.py` (its `expand` already splits such a step). Run the command as written when that script is missing, when the pattern cannot be split, or when the verifier chains other commands that cannot be split. The recorded command and the commit text stay the plan's own short command, and the output says that it ran in parallel parts.
+- [x] **.claude/hooks/block_piped_verifiers.py**: with `run_in_background`, deny a verifier when any later command can replace its exit code (`echo exit $?; tail ...`, `echo ...; grep ...`), not only a final `echo`. `rc=$?; ...; exit $rc` and `&&` chains stay allowed.
+- [x] **frontier-architect/scripts/plan_engine.py**: `advance` refuses, before it changes the plan or the ledger, when the last recorded verify of that milestone failed, and names the command to run. A milestone with no recorded verify keeps today's warning.
+- [x] **frontier-architect/tests/test_plan_verify.py**, **frontier-architect/tests/test_plan_milestone_verify.py** and **system-diagnostics/tests/test_block_piped_verifiers_hook.py**: one failing test first for each case above and for each row of the matrix.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

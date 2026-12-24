@@ -11,8 +11,8 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 - `PE init <backlog.md> --backlog --verify "<cmd>"` — one milestone per top-level `- [ ]` item.
 - `PE status [<slug>]` — ONE plan (bare = active). `PE plan-status [--state S] [--all] [--json] [--strict]` (aliases `plans`, `portfolio`) — ALL plans.
 - `PE next [<slug>]` — active checklist, verifier, and `verify`/`advance`/`retrospective` cmds.
-- `PE verify <slug> [--milestone N] [--command "<cmd>"] [--timeout S]` — run verifier (exit 124 timeout); `advance` embeds result.
-- `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — advance + emit commit (refused while `**Approval**` is unticked); never commit before it (`OBS` store: [`connector-integration.md`](./connector-integration.md)).
+- `PE verify <slug> [--milestone N] [--command "<cmd>"] [--timeout S]` — run verifier (124: timeout); `advance` embeds result.
+- `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — advance, emit commit (refused: `**Approval**` unticked, `verify` failed); never commit before it (`OBS` store: [`connector-integration.md`](./connector-integration.md)).
 - `PE retrospective <slug> --milestone N --grade A --tri "5,5,5,5" --went-well ... --went-wrong "<what>|none"` — after `advance` (all flags: `cli-reference.md` §3).
 - `PE retro-history trend|show|issues|record|corrective|close` — `record --date D --scope S --cids ... [--findings] [--practices] [--metrics tag=v/n]`; `corrective --tag T --action A`; `retro-history close --tag T` (`clean_streak >= 2`; recurrences -> `regressed`).
 - `PE digest <slug> --cids <id...> --backfill --write-scaffold` / `digest --all ...`.

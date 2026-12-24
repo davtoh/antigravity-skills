@@ -91,6 +91,15 @@ def verification_text(result: dict[str, Any]) -> str:
     return f"{command} (exit 0)" if code == 0 else f"FAILED (exit {code}): {command}"
 
 
+def failed_verify_refusal(root: Path, slug: str, index: int) -> str:
+    """Why `advance` must not complete the milestone: its last recorded verify failed. '' when it passed or never ran."""
+    result = last_result(root, slug, index)
+    if not result or result.get("exit_code") == 0:
+        return ""
+    return (f"[plan_engine] Refused: the last `verify` of Milestone {index} FAILED (exit {result.get('exit_code')}); nothing was changed. "
+            f"Fix it, then run:\n  {launcher(root)} {_script(root, 'plan_engine.py')} verify {slug} --milestone {index}")
+
+
 def warn_unverified(result: dict[str, Any], slug: str, index: int) -> None:
     if result.get("exit_code") != 0:
         print(f"[plan_engine] WARNING: no passing `verify` is recorded for Milestone {index}; the commit text says so. "
