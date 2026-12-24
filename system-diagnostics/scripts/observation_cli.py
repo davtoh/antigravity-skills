@@ -15,6 +15,7 @@ try:
     import observation_cli_capture as capture
     import observation_cli_request as request_capture
     import observation_cli_perf as perf_cli
+    import observation_cli_projects as projects_cli
     import observation_cli_install as install_cli
     import observation_extension as extension_cli
     import observation_relink as relink_cli
@@ -28,12 +29,13 @@ except ImportError:  # pragma: no cover - package-style import
     from . import observation_cli_capture as capture
     from . import observation_cli_request as request_capture
     from . import observation_cli_perf as perf_cli
+    from . import observation_cli_projects as projects_cli
     from . import observation_cli_install as install_cli
     from . import observation_extension as extension_cli
     from . import observation_relink as relink_cli
     from . import observation_traces
 
-ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS + install_cli.ACTIONS + extension_cli.ACTIONS + relink_cli.ACTIONS
+ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS + install_cli.ACTIONS + extension_cli.ACTIONS + relink_cli.ACTIONS + projects_cli.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
 
 
@@ -50,7 +52,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--kind", default=None, choices=list(store.KINDS))
     p.add_argument("--limit", type=int, default=20, help="list: most rows to print (default 20, 0 for all)")
     p.add_argument("--full", action="store_true", help="show: include full history; capture/request-capture: whole page instead of the stored selector")
-    p.add_argument("--page", default="", help="add: page path")
+    p.add_argument("--page", default="", help="add: page path; list/projects: entries of this page")
     p.add_argument("--selector", default="", help="add: CSS selector; request-capture: element to shoot instead of the picked ones")
     p.add_argument("--message", default=None, help="add: what was observed")
     p.add_argument("--recording-id", dest="recording_id", default=None)
@@ -74,6 +76,7 @@ def register_parser(sub: Any) -> None:
     install_cli.add_flags(p)
     extension_cli.add_flags(p)
     relink_cli.add_flags(p)
+    projects_cli.add_flags(p)
 
 
 def _compact(entry: dict[str, Any]) -> dict[str, Any]:
@@ -110,7 +113,10 @@ def _list(ws: Path, a: Any) -> int:
     if status not in valid:
         return _err("list", f"invalid --status {status!r}", 2)
     ws = _store_to_read(ws, a)
-    found = store.list_observations(ws, status=status, limit=0, kind=a.kind)
+    try:
+        found = projects_cli.filtered(ws, a, store.list_observations(ws, status=status, limit=0, kind=a.kind))
+    except ValueError as exc:
+        return _err("list", str(exc), 2)
     items = found[:a.limit] if a.limit > 0 else found
     if a.json:
         print(json.dumps([_compact(e) for e in items], indent=2, ensure_ascii=False))
@@ -307,7 +313,7 @@ def cmd_observations(args: Any) -> int:
         "list": _list, "show": _show, "add": _add, "triage": _triage,
         "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS, **capture.HANDLERS,
         **request_capture.HANDLERS, **perf_cli.HANDLERS, **install_cli.HANDLERS, **extension_cli.HANDLERS,
-        **relink_cli.HANDLERS,
+        **relink_cli.HANDLERS, **projects_cli.HANDLERS,
     }
     action = getattr(args, "action", None) or "list"
     try:

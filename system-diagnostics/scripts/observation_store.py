@@ -321,9 +321,9 @@ def delete_observation(workspace: Path, id_or_fp: str) -> dict[str, Any]:
 
 
 def export_observations(workspace: Path, status: str = "all", kind: str | None = None, include_site: bool = False) -> dict[str, Any]:
-    """Return a deep-redacted JSON export bundle; `site` can identify a client, so it is left out unless asked."""
+    """Return a deep-redacted JSON export bundle; `site` and `project` can identify a client, so they are left out unless asked."""
     found = list_observations(workspace, status=status, limit=0, kind=kind)
-    clean = [_strip_forbidden({k: v for k, v in e.items() if include_site or k != "site"}) for e in found]
+    clean = [_strip_forbidden({k: v for k, v in e.items() if include_site or k not in ("site", "project")}) for e in found]
     return {"schema": 1, "schema_version": SCHEMA_VERSION, "exported_at": _now(), "count": len(clean), "observations": clean}
 
 

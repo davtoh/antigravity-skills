@@ -94,9 +94,13 @@
         "count": {"type": "integer"},
         "total": {"type": "integer", "description": "Entries that match the filters, before limit. Additive: older stores leave it out."},
         "truncated": {"type": "boolean"},
+        "project": {"type": "string", "description": "Project filter used, empty for every project. Additive (OBS-055), like projects, pages and projects_error."},
+        "projects": {"type": "array", "items": {"type": "object", "required": ["name", "count"], "properties": {"name": {"type": "string"}, "count": {"type": "integer"}}}},
+        "pages": {"type": "array", "items": {"type": "string"}},
+        "projects_error": {"type": "string"},
         "observations": {"type": "array", "items": {"type": "object",
           "required": ["id", "fingerprint", "status", "kind", "occurrence_count", "last_seen"],
-          "properties": {"site": {"type": ["string", "null"]}, "uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}, "revisions": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "same_wording": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "wording_key": {"type": ["string", "null"], "pattern": "^c[0-9a-f]{16}$"}}}}
+          "properties": {"site": {"type": ["string", "null"]}, "project": {"type": "string"}, "uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}, "revisions": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "same_wording": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "wording_key": {"type": ["string", "null"], "pattern": "^c[0-9a-f]{16}$"}}}}
       }
     },
     "error": {

@@ -59,6 +59,21 @@ The command is refused, and nothing is written, when either side changed after i
 
 To combine two texts, answer `ours` and edit the observation.
 
+## Projects
+
+One store can hold notes of several projects. A rule gives a site its project, and one project can have several sites (localhost, staging, production). Observations without a rule are Unsorted.
+
+```bash
+diagnose.py observations projects                                                  # projects, their sites, and sites without a rule
+diagnose.py observations projects --project "My app" --site http://localhost:3000  # shows what would change
+diagnose.py observations projects --project "My app" --site http://localhost:3000 --apply
+```
+
+- **Old entries without a site** get a label by hand: `--project "My app" OBS-003 OBS-004`, or `--page /app/page` for every entry of a page. A label wins over the rule of the site.
+- **Undo:** `--project Unsorted` with the same `--site`, `--page` or IDs removes the rule or the label.
+- **Read one project:** `observations list --project "My app"`; `--page` and `--search` narrow it more.
+- **Confidential work:** labels only sort the list, they do not hide anything. Use a separate store when notes must stay apart.
+
 ## Link a store
 
 When a repository's observations are kept in another folder (for example a sidecar next to the app), link that folder. The commands that follow the link use the first of these that is set:
@@ -76,7 +91,7 @@ mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_stor
 In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
 
 - The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
-- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list` and `observations show`. Each names the linked store in its output; `list` and `show` print the name on stderr with `--json`. For these two an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
+- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list`, `observations show` and `observations projects` (with `--apply` it refuses and names the `--path` to add). Each names the linked store in its output; `list`, `show` and `projects` print the name on stderr with `--json`. For these three an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
 - **Do not follow it:** every other `observations` command (`add`, `triage`, `resolve`, `pull` and the rest). Pass `--path <store>`; the commands in the `advance` banner already carry it. When the ID is not in the repository, the error names the linked store and the `--path` to use. The same number can be a different observation in each store, so pass `--path` even when the ID exists here. `add` and `pull` without `--path` say on stderr that they saved in the repository.
 - **A linked store that is missing or unreadable** is never replaced by the local one, where the same number may be a different observation. `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues; the briefs show `UNAVAILABLE (reason)`; `list` and `show` exit 2.
 

@@ -78,6 +78,20 @@ def parse_missed_by(value: Any, allowed: tuple[str, ...]) -> list[str]:
     return items
 
 
+def page_key(page_path: Any) -> str:
+    """How pages are grouped, the same as `H.drawerUi.pageKey`: a hash-router app (path '/') by hash, else path and hash."""
+    path = str(page_path or "/")
+    head, sep, tail = path.partition("#")
+    return sep + tail if sep and head in ("", "/") else path
+
+
+def matches_text(entry: dict[str, Any], text: str) -> bool:
+    """*text* in the ID, message, page or a selector, ignoring case; true when it is empty."""
+    wanted = text.strip().lower()
+    picked = [el.get("selector") for el in entry.get("elements") or [] if isinstance(el, dict)]
+    return not wanted or any(wanted in str(v or "").lower() for v in (*(entry.get(k) for k in ("id", "message", "selector", "page_path")), *picked))
+
+
 def filter_and_sort(
     entries: list[dict[str, Any]],
     *,

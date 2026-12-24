@@ -238,12 +238,13 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit --due [--root <DIR>] [--j
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink|projects] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
 - Positional `obs_ids`: Optional `OBS-NNN` IDs for batch actions (repeatable `--id OBS-NNN` also supported).
-- `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit` (default 20, `0` for all; a cut list ends with "20 of 58 shown", on stderr with `--json`), `--json`. `show`: `--id`, `--full`. Without `--path`, both read the [linked store](./observations.md#link-a-store); exit `2` when it cannot be read.
+- `list`: `--status active|all|<status>` (default `active`), `--kind element|error|network|note|idea`, `--limit` (default 20, `0` for all; a cut list ends with "20 of 58 shown", on stderr with `--json`), `--project <name>`, `--page <path>`, `--search <text>`, `--json`. `show`: `--id`, `--full`. Without `--path`, both read the [linked store](./observations.md#link-a-store); exit `2` when it cannot be read or the project does not exist.
+- `projects`: without flags, lists the [projects](./observations.md#projects), their sites and the sites without a rule. `--project <name>` with `--site <url>` (repeatable) sets rules; with IDs or `--page <path>` it labels those entries; `Unsorted` removes the rule or label. Shows the change only, unless `--apply`. `--json`. Exit `0`, `1` unknown ID, `2` bad request, unreadable rules file, or `--apply` without `--path` when the folder links to another store.
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
 - `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).

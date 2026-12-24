@@ -16,6 +16,7 @@ import observation_assets
 import observation_extension
 import observation_import
 import observation_open
+import observation_projects
 import observation_requests
 import observation_screenshots
 import observation_store as store
@@ -53,7 +54,7 @@ OPEN_PATHS = ("/health", "/hud.js")  # readable without the opt-in token
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 20
 LIST_FIELDS = (
-    "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "site", "page_path", "selector", "elements",
+    "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "site", "project", "page_path", "selector", "elements",
     "related_ids", "message", "original_message", "followups", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
     "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
     "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "screenshots",
@@ -133,8 +134,10 @@ def _list(query: dict[str, list[str]], workspace: Path) -> Response:
         return _error(400, "invalid_record", "limit must be an integer")
     limit = min(max(limit, 1), MAX_LIMIT)
     entries = store.list_observations(workspace, status=status, limit=0, kind=kind, sort=sort)
+    asked = {name: query.get(key, [""])[0] for name, key in (("project", "project"), ("site", "site"), ("page", "page"), ("text", "q"))}
+    entries, choices = observation_projects.narrow(workspace, entries, **asked)
     shown = [_list_row(e) for e in entries[:limit]]
-    return _json(200, {"schema": 1, "count": len(shown), "total": len(entries), "truncated": len(entries) > limit, "observations": shown})
+    return _json(200, {"schema": 1, "count": len(shown), "total": len(entries), "truncated": len(entries) > limit, **choices, "observations": shown})
 
 
 def _patch(id_or_fp: str, body: bytes, headers: dict[str, str], workspace: Path) -> Response:

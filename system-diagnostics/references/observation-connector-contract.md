@@ -20,8 +20,8 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 | :--- | :--- | :--- |
 | `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok","extension_build":"1a2b3c4d"}`; `extension_build` (additive, OBS-059) is the hash of the browser extension that the store's sources build, which the extension compares with its own; it is left out when those sources are absent (a vendored copy) and by older stores | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
-| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); `count` is the rows sent, `total` (additive; older stores leave it out) is every entry that matches the filters, and `truncated` is `true` when `total` is over `limit`; rows include `uid` (`null` on old records), `site` (additive, see [Site](#site); empty or `null` when unknown), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`, `group` and `part` for a recording in parts, and `slow` when clicks were timed) | `400 invalid_record`, `403` |
-| `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`); `site` is left out of every entry unless `?site=1` asks for it | `400 invalid_record`, `403` |
+| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); `count` is the rows sent, `total` (additive; older stores leave it out) is every entry that matches the filters, and `truncated` is `true` when `total` is over `limit`; the filters `project`, `page` and `q` and the fields they add are in [Projects](#projects); rows include `uid` (`null` on old records), `site` (additive, see [Site](#site); empty or `null` when unknown), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`, `group` and `part` for a recording in parts, and `slow` when clicks were timed) | `400 invalid_record`, `403` |
+| `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`); `site` and `project` are left out of every entry unless `?site=1` asks for them | `400 invalid_record`, `403` |
 | `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"dropped_links":[{"id":"OBS-014","link":"OBS-002"}],"total":T}` validated/redacted merge; the bundle is at most 8 MiB (`413` above that) and 5000 items, and each item at most 1 MiB, because a stored entry grows over several requests (`400` that names the item, nothing saved; older stores refuse an item over 64 KB) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
@@ -100,6 +100,23 @@ The site is not part of the `fingerprint` or of the wording, so older records an
 | No site | the most recently seen observation with that fingerprint |
 
 So two observations can share a fingerprint. A route or command that is given such a fingerprint refuses (`400 invalid_record`, CLI exit 2) and lists the IDs; use an ID. A site can identify a client: an export leaves it out unless asked, and a pull keeps it. `PATCH` ignores `site`.
+
+## Projects
+
+Additive (OBS-055, OBS-056). The project of an observation is its own label, else the project that a rule gives to its [site](#site), else `Unsorted`. Rules live in the store, in `.diagnostics/observation_projects.json` (`{"schema": 1, "rules": {"<site>": "<project>"}}`), and are set with `observations projects`. The project is worked out for each answer, so a changed rule moves every observation of that site at once.
+
+`GET /observations` applies these filters to the whole store, before `limit`:
+
+| Query | Keeps |
+| :--- | :--- |
+| `project=<name>` | that project, in any case; `Unsorted` for the rest |
+| `project=@site&site=<origin>` | the project that a rule gives to that site; everything when no rule does |
+| `page=<key>` | that page: the part from `#` on when the path is empty or `/`, else the path with its hash |
+| `q=<text>` | the text in the ID, message, page path or a selector, ignoring case |
+
+The answer adds `project` (the filter used, empty for every project), `projects` (`name` and `count` of each project for the `status` and `kind` asked, `Unsorted` last), `pages` (the page keys in the chosen project) and, only when the rules file cannot be read, `projects_error`; every observation counts as Unsorted then, unless it has its own label. Each row adds `project`. A store that sends no `projects` ignores the filters, so the client has to filter what it loaded.
+
+A project name can identify a client: an export leaves it out unless `?site=1`. `POST`, `PATCH`, import and pull ignore a `project` that is sent to them.
 
 ## Access token
 
