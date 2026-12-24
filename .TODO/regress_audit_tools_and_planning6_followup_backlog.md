@@ -9,7 +9,7 @@
 
 ## Milestone 1: say that after advance, commit-hint --title replaces only the subject…
 
-- [ ] **system-diagnostics/references/cli-reference.md**: say that after `advance`, `commit-hint --title` replaces only the subject description and keeps `[M<i>/<n>]`, the body and `Plan-Milestone:`; only another `--plan` starts a new message (`commit_hint.py` `_saved_plan_message`).
+- [x] **system-diagnostics/references/cli-reference.md**: say that after `advance`, `commit-hint --title` replaces only the subject description and keeps `[M<i>/<n>]`, the body and `Plan-Milestone:`; only another `--plan` starts a new message (`commit_hint.py` `_saved_plan_message`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

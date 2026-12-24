@@ -1,0 +1,29 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning6_followup_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 18,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "build_plan_doc lets a local open gap overwrite a [fixed] mark pulled from another machine, so plan_ledger_export --write reopens closed gaps; the STALE message does not say which side is newer."
+      ],
+      "tool_reliability_scores": {
+        "plan_engine": 4
+      },
+      "went_well": [
+        "The doc line was checked against _saved_plan_message and its tests, which also showed the init case."
+      ],
+      "went_wrong": [
+        "The first verify failed on three stale ledger exports of other plans, unrelated to the edit. | Better: Diff a stale export against the local ledger before running --write: the committed side can be the newer one."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning6_followup_backlog"
+}
