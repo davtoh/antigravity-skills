@@ -28,7 +28,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 
 from plan_approval import approval_refusal
 from plan_backlog import add_backlog_args, init_backlog
-from plan_checks import print_tier_notes, run_checks
+from plan_checks import print_red_branch, print_tier_notes, run_checks
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
@@ -174,7 +174,6 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     parsed, active_idx = parse_plan_markdown(content), ps["active_milestone_index"]
     target_m = next((m for m in parsed["milestones"] if m["index"] == active_idx), None)
     prior_learns, prior_gaps = get_prior_learn_candidates(root, ps["slug"]), get_prior_tool_gaps(root, ps["slug"])
-
     all_done = ps["status"] == "completed" or (bool(parsed["milestones"]) and all(m["is_complete"] for m in parsed["milestones"]))
     if all_done or not target_m:
         if args.json:
@@ -189,7 +188,6 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps({"milestone": target_m, "verifiers": parsed["verification_commands"], "prior_learn_candidates": prior_learns, "prior_tool_gaps": prior_gaps}, indent=2))
         return 0
-
     print(f"=== Active Milestone: {target_m['index']} - {target_m['title']} ===")
     if p := ps.get("parent_plan"):
         print(f"Parent Master: {p['slug']} (Step/Milestone {p['milestone']}) -> {p['plan_path']}")
@@ -203,8 +201,8 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     print_ready_commands(root, ps["slug"], active_idx)
     if warns := milestone_warnings(root, parsed, active_idx):
         print("\n" + "\n".join(warns))
+    print_red_branch(root)
     return 0
-
 
 
 def _advance_sha(root: Path, args: argparse.Namespace, ps: dict, target_idx: int) -> tuple[str, list[str], bool] | None:

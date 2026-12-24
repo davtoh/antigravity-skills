@@ -24,14 +24,17 @@ class _PushStatusBase(RepoCase):
         commit(self.root, "base")
         git(self.root, "checkout", "-q", "-b", "feat")
 
-    def status(self, runs: object = None, code: int = 0, stderr: str = "", error: Exception | None = None) -> dict | None:
+    def status(self, runs: object = None, code: int = 0, stderr: str = "", error: Exception | None = None,
+               others: list[dict] | None = None) -> dict | None:
+        """``runs`` answers the query for this branch, ``others`` the one for every branch."""
         def fake(cmd: list[str], **kw: object) -> subprocess.CompletedProcess:
             self.calls.append(cmd)
             if cmd[0] != "gh":
                 return REAL_RUN(cmd, **kw)
             if error:
                 raise error
-            return subprocess.CompletedProcess(cmd, code, runs if isinstance(runs, str) else json.dumps(runs), stderr)
+            answer = runs if "--branch" in cmd else (others or [])
+            return subprocess.CompletedProcess(cmd, code, answer if isinstance(answer, str) else json.dumps(answer), stderr)
         with mock.patch.object(subprocess, "run", side_effect=fake):
             return ps.push_status(self.root)
 
@@ -85,6 +88,60 @@ class TestPushStatus(_PushStatusBase):
         res = self.status([])
         self.assertEqual((res["unchecked"], res["last_result"]), (2, "none"))
         self.assertIn("no finished run", ps.render(res)[0])
+        self.assertIn("counted from main", "\n".join(ps.render(res)))
+
+
+@needs_git
+class TestNewBranchOnCheckedCommits(_PushStatusBase):
+    """A branch without a finished run of its own uses the newest one of the commits it is built on."""
+
+    def test_the_run_of_an_earlier_branch_is_used(self) -> None:
+        self.commits(3)
+        checked = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "checkout", "-q", "-b", "next")
+        self.commits(1, "n")
+        res = self.status([], others=[{**run_of(checked), "headBranch": "feat"}])
+        self.assertEqual((res["unchecked"], res["last_sha"], res["last_result"]), (1, checked, "passed"))
+        self.assertIn("no finished run of its own", "\n".join(ps.render(res)))
+        self.assertIn("feat", res["note"])
+
+    def test_a_red_run_below_this_branch_warns_with_the_branch_it_ran_on(self) -> None:
+        checked = self.commits(1)
+        git(self.root, "checkout", "-q", "-b", "next")
+        red = {**run_of(checked, "failure"), "headBranch": "feat", "databaseId": 77}
+        self.assertIn("run 77 on feat FAILED", "\n".join(ps.render(self.status([], others=[red]))))
+
+    def test_runs_of_unrelated_or_unknown_commits_are_ignored(self) -> None:
+        checked = self.commits(1)
+        git(self.root, "checkout", "-q", "-b", "side")
+        side = self.commits(1, "s")
+        git(self.root, "checkout", "-q", "feat")
+        self.commits(1, "a")
+        others = [run_of(side, "failure", "2026-01-04"), run_of("0" * 39 + "1", "failure", "2026-01-03"), run_of(checked)]
+        res = self.status([], others=others)
+        self.assertEqual((res["last_sha"], res["last_result"], res["unchecked"]), (checked, "passed", 1))
+
+    def test_a_finished_run_of_this_branch_needs_no_second_query(self) -> None:
+        sha = self.commits(1)
+        self.status([run_of(sha)])
+        self.assertEqual(len([c for c in self.calls if c[0] == "gh"]), 1)
+
+
+@needs_git
+class TestRedOnly(_PushStatusBase):
+    """What ``plan_engine next`` prints: the red run and nothing else."""
+
+    def test_only_a_failed_run_is_printed(self) -> None:
+        sha = self.commits(6)
+        red = ps.render_red(self.status([{**run_of(sha, "failure"), "databaseId": 5}]))
+        self.assertEqual(len(red), 1)
+        self.assertIn("run 5 on feat FAILED", red[0])
+        self.assertEqual(ps.render_red(self.status([run_of(sha)])), [])
+
+    def test_no_gh_no_network_and_no_workflows_are_quiet(self) -> None:
+        for kw in ({"error": FileNotFoundError("gh")}, {"error": subprocess.TimeoutExpired("gh", 3)}, {"code": 1, "stderr": "offline"}):
+            self.assertEqual(ps.render_red(self.status(**kw)), [])
+        self.assertEqual(ps.render_red(None), [])
 
 
 @needs_git

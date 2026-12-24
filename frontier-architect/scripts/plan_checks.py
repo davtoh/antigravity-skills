@@ -16,6 +16,7 @@ from plan_test_reach import print_uncovered
 
 _SCRIPTS = Path("system-diagnostics") / "scripts"
 _TIMEOUT = 300
+_RED_TIMEOUT = 5.0  # `next` waits at most this long for GitHub's last result
 _FULL_RUN_PROBLEMS = {
     "missing": "no full run is recorded",
     "stale": "the last full run tested different code",
@@ -37,12 +38,12 @@ def _checks_timeout() -> float:
     return float(_TIMEOUT)
 
 
-def _run(root: Path, script: str, *args: str) -> tuple[int | None, str]:
+def _run(root: Path, script: str, *args: str, timeout: float | None = None) -> tuple[int | None, str]:
     """`(exit code, output)` of one of the repo's own scripts; the code is None when it could not finish."""
     command = [sys.executable, (_SCRIPTS / script).as_posix(), *args]
     try:
         res = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding="utf-8", errors="replace", timeout=_checks_timeout())
+                             text=True, encoding="utf-8", errors="replace", timeout=timeout or _checks_timeout())
     except (OSError, subprocess.TimeoutExpired) as exc:
         return None, str(exc)
     return res.returncode, res.stdout
@@ -71,6 +72,15 @@ def _print_push_status(root: Path) -> None:
     code, output = _run(root, "push_status.py", "--root", ".")
     for line in output.splitlines() if code == 0 else ["GitHub CI: UNVERIFIED (push_status.py did not finish)."]:
         print(f"[plan_engine] {line}")
+
+
+def print_red_branch(root: Path) -> None:
+    """In `next`: the last GitHub run when it FAILED, so it is read before work starts. Quiet without `gh`, a network or an answer in time."""
+    if not (root / _SCRIPTS / "push_status.py").is_file():
+        return
+    code, output = _run(root, "push_status.py", "--root", ".", "--red-only", timeout=_RED_TIMEOUT)
+    for line in output.splitlines() if code == 0 else []:
+        print(f"\n[plan_engine] {line}")
 
 
 def print_tier_notes(root: Path, checks: str, last_milestone: bool, changed: list[str], slug: str, index: int) -> None:

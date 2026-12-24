@@ -5,6 +5,7 @@ import contextlib
 import io
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -127,6 +128,36 @@ class TestAdvanceTierFallbacks(_AdvanceTiersBase):
         (self.root / "system-diagnostics/scripts/mini_ci_record.py").unlink()
         self.advance(1)
         self.assertNotIn(ASK, self.advance(2))
+
+
+class TestNextShowsARedBranch(_AdvanceTiersBase):
+    def next(self, *flags: str) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(plan_engine.main(["next", "p", *flags], root=self.root), 0)
+        self.assertIn("a.py", out.getvalue())
+        return out.getvalue()
+
+    def push_status(self, body: str) -> None:
+        self._write("system-diagnostics/scripts/push_status.py", body)
+
+    def test_the_red_run_is_printed_with_its_id(self) -> None:
+        self.push_status("import sys\nprint('WARNING: run 4242 FAILED', *sys.argv[1:])\n")
+        self.assertIn("[plan_engine] WARNING: run 4242 FAILED --root . --red-only", self.next())
+
+    def test_a_slow_or_broken_status_never_delays_or_fails_next(self) -> None:
+        self.push_status("import time\ntime.sleep(60)\n")
+        with mock.patch.object(plan_checks, "_RED_TIMEOUT", 0.5):
+            start = time.monotonic()
+            self.assertNotIn("GitHub", self.next())
+        self.assertLess(time.monotonic() - start, 20)
+        self.push_status("print('Traceback')\nraise SystemExit(3)\n")
+        self.assertNotIn("Traceback", self.next())
+
+    def test_quiet_without_the_script_and_json_stays_json(self) -> None:
+        self.assertNotIn("GitHub", self.next())
+        self.push_status("print('WARNING: run 4242 FAILED')\n")
+        self.assertNotIn("4242", self.next("--json"))
 
 
 if __name__ == "__main__":

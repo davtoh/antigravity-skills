@@ -1,0 +1,31 @@
+{
+  "retrospectives": {
+    "retro_15sess_1223_tooling_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 25,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 5,
+        "token_efficiency": 5,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Every task had a failing test first; the new next warning and unpushed count were confirmed on this real red branch."
+      ],
+      "went_wrong": [
+        "One edit dropped a space in the warning text; found on reading the result and fixed before the tests ran."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_15sess_1223_tooling_backlog"
+}

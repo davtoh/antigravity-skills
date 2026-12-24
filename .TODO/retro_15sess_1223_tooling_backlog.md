@@ -6,12 +6,12 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Milestones are
 
 ## Milestone 1: a red branch is seen before work starts, and commit counts are right (findings 1, 2, 3, 7)
 
-- [ ] **system-diagnostics/scripts/push_status.py**: when the branch has no finished run, use the newest finished run of any branch whose commit is an ancestor of HEAD. Count from `main` only if there is none, and say so.
-- [ ] **frontier-architect/scripts/plan_pending_compiler.py**: without an upstream, count the commits that are on no remote branch. With no remote at all, print "unknown", never 0.
-- [ ] **frontier-architect/scripts/plan_checks.py**: `plan_engine.py next` prints the last GitHub result when it is FAILED, with the run id. It must not slow `next` down or fail it when `gh` is missing or offline.
-- [ ] **frontier-architect/references/phase-protocols.md**: on `continue` with a FAILED result, ask with the question tool whether to fix it first. Stay inside the `continue` size budget.
-- [ ] **system-diagnostics/scripts/commit_hint_gate.py**: when skill docs or workflows changed, also run the contract tests that Checks run, and show a failure as a warning.
-- [ ] **system-diagnostics/tests/test_push_status.py** and the tests of the other changed modules: a new branch on top of a checked one, no upstream, no remote, a FAILED run, and `gh` missing.
+- [x] **system-diagnostics/scripts/push_status.py**: when the branch has no finished run, use the newest finished run of any branch whose commit is an ancestor of HEAD. Count from `main` only if there is none, and say so.
+- [x] **frontier-architect/scripts/plan_pending_compiler.py**: without an upstream, count the commits that are on no remote branch. With no remote at all, print "unknown", never 0.
+- [x] **frontier-architect/scripts/plan_checks.py**: `plan_engine.py next` prints the last GitHub result when it is FAILED, with the run id. It must not slow `next` down or fail it when `gh` is missing or offline.
+- [x] **frontier-architect/references/phase-protocols.md**: on `continue` with a FAILED result, ask with the question tool whether to fix it first. Stay inside the `continue` size budget.
+- [x] **system-diagnostics/scripts/commit_hint_gate.py**: when skill docs or workflows changed, also run the contract tests that Checks run, and show a failure as a warning.
+- [x] **system-diagnostics/tests/test_push_status.py** and the tests of the other changed modules: a new branch on top of a checked one, no upstream, no remote, a FAILED run, and `gh` missing.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

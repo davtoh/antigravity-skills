@@ -40,6 +40,40 @@ class RegressResultTests(unittest.TestCase):
             self.assertEqual(self._result(**kw), ("UNAVAILABLE", []))
 
 
+class ContractTests(unittest.TestCase):
+    """The contract tests of changed skill docs and workflows, as Checks run them."""
+
+    STEP = [["py", "parallel.py", "--root", ".", "s/tests/test_skill_evals.py"]]
+    LOG = ("  FAILED s/tests/test_token_baseline.py (exit 1), log: x\n    | FAIL: test_load_sets_do_not_grow [continue]\n"
+           "    | AssertionError: 10 not less than or equal to 9 : load_set:continue grew 9 -> 10\n    | FAILED (failures=1)\n")
+
+    def _result(self, steps: list, **kw: object) -> tuple:
+        with mock.patch.object(gate, "contract_step", return_value=steps), mock.patch.object(gate.subprocess, "run", **kw) as run:
+            result = gate.contract_result(Path("."))
+        self.assertEqual(run.called, bool(steps))
+        return result
+
+    def test_nothing_runs_when_no_doc_or_workflow_changed(self) -> None:
+        self.assertEqual(self._result([]), (None, []))
+        self.assertEqual(gate.contract_notes(None, []), [])
+
+    def test_a_failure_is_a_warning_that_names_the_test_and_the_reason(self) -> None:
+        tag, lines = self._result(self.STEP, return_value=_proc(1, self.LOG))
+        self.assertEqual(tag, "FAILED")
+        text = "\n".join(gate.contract_notes(tag, lines))
+        self.assertIn("WARNING", text)
+        self.assertIn("test_token_baseline.py", text)
+        self.assertIn("load_set:continue grew 9 -> 10", text)
+        self.assertNotIn("failures=1", text)
+
+    def test_pass_timeout_and_no_python(self) -> None:
+        self.assertEqual(self._result(self.STEP, return_value=_proc(0)), ("PASSED", []))
+        for error in (subprocess.TimeoutExpired("x", 1), OSError("no python")):
+            tag, lines = self._result(self.STEP, side_effect=error)
+            self.assertEqual((tag, lines), ("UNAVAILABLE", []))
+            self.assertIn("UNVERIFIED", gate.contract_notes(tag, lines)[0])
+
+
 class GateNoteTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

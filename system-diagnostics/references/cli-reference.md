@@ -199,7 +199,8 @@ python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>]
 - `--trailer`: repeatable, added after the id check and leak-scanned (harness attribution such as `Co-Authored-By`). Agents follow the commit contract in `AGENTS.md` §5 and run `--commit` only after the user said yes.
 - `--message-only`: Prints only the commit message text. No output ever contains a `git commit -F` heredoc.
 - `--copy`: Copies only the commit message text to the OS clipboard.
-- `--no-regress`: Skips the `regress-audit` gate tag. `--json`: Emits structured JSON. Refuses on `leak-scan` hits.
+- When skill docs or workflows changed, their contract tests run too (the ones of `ci --checks`); a failure is a warning on stderr and in `contract_tests` / `contract_failures`.
+- `--no-regress`: Skips the `regress-audit` gate and those contract tests. `--json`: Emits structured JSON. Refuses on `leak-scan` hits.
 
 ### Subcommand: `ci`
 ```bash
