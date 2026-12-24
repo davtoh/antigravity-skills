@@ -13,12 +13,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Iterable
 
 import mini_ci_checks
 import mini_ci_flake
+import mini_ci_parallel
 import mini_ci_record
+import mini_ci_times
 from mini_ci_detect import (
     DEFAULT_EXCLUDES, PY_TOKEN, _arch_block_step, build_ci_steps, detect_layout,
     effective_pip_packages, load_config, resolve_requirements_files, write_init_config,
@@ -80,6 +83,13 @@ def refresh_arch_block(root: Path, py_bin: str, env: dict[str, str], dry_run: bo
         print("  [arch-block] ARCHITECTURE.md block was stale; refreshed it (commit the change)")
 
 
+def resolve_jobs(root: Path, args: argparse.Namespace) -> int:
+    """Test files to run at a time. Other repos and `--tests` stay serial unless `--jobs` asks: their tests may share a port or a database."""
+    if getattr(args, "jobs", None):
+        return max(1, args.jobs)
+    return mini_ci_parallel.default_jobs() if detect_layout(root) == "skills_monorepo" and not args.tests else 1
+
+
 def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace) -> int:
     py_bin = _resolve_host_python(work_root)
     env = build_fast_env(config=config, simulate_ci_chrome=getattr(args, "simulate_ci_chrome", False))
@@ -89,14 +99,32 @@ def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace)
     print(f"=== Mini-CI [{'checks' if args.checks else 'fast'}] ({detect_layout(work_root)} @ {work_root}) ===")
     if not args.tests:
         refresh_arch_block(work_root, py_bin, env, args.dry_run)
+    start = time.monotonic()
+    report: dict[str, Any] = {}
     try:
-        checks, suites = mini_ci_checks.build_fast_plan(work_root, py_bin, config, args)
-        state = mini_ci_record.start_full_run(work_root, args)
-        code = mini_ci_checks.run_steps(checks, suites, work_root, env, args.dry_run)
-        mini_ci_record.record(work_root, state, code)
-        return code
+        return _run_plan(work_root, py_bin, env, config, args, report)
     finally:
         mini_ci_flake.stop_cpu_burner(burners)
+        if not args.tests and not args.dry_run and (work_root / mini_ci_record.TOOL).is_file():
+            print(mini_ci_times.summary("checks" if args.checks else "fast", time.monotonic() - start), flush=True)
+        if report.get("failed_checks"):  # last, so it is seen without scrolling back
+            print(f"[mini-ci] FAILED checks: {', '.join(report['failed_checks'])}", flush=True)
+
+
+def _run_plan(root: Path, py_bin: str, env: dict[str, str], config: dict[str, Any], args: argparse.Namespace, report: dict[str, Any]) -> int:
+    """The checks always run: they also read git refs, plan ledgers and private terms. The suites are skipped when the last full pass covers them."""
+    checks, suites = mini_ci_checks.build_fast_plan(root, py_bin, config, args)
+    state = mini_ci_record.start_full_run(root, args)
+    hunting = getattr(args, "stress", False) or getattr(args, "repeat", 1) > 1  # looks for flaky tests: a retry or an old result would hide them
+    normal = not hunting and not getattr(args, "simulate_ci_chrome", False)
+    setup = mini_ci_record.run_setup(py_bin, suites) if state and suites else None
+    kept = mini_ci_record.matching_pass(root, state, setup) if setup and normal and not args.force else None
+    code = mini_ci_checks.run_steps(checks, [] if kept else suites, root, env, args.dry_run, resolve_jobs(root, args), not hunting, report)
+    if kept and code == 0:
+        mini_ci_record.print_reused(kept)
+        return 0
+    mini_ci_record.record(root, state, code, setup, clean=normal and not report.get("flaky"), total=report.get("total", ""))
+    return code
 
 
 def _docker_image_tag(dockerfile: str, req_files: Path | Iterable[Path] | None) -> str:
@@ -190,6 +218,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--wsl-distro", dest="wsl_distro", default=None, help="Specific WSL distro name")
     p.add_argument("--docker-image", dest="docker_image", default=None, help=f"Docker image (default: {DEFAULT_DOCKER_IMAGE})")
     p.add_argument("--tests", nargs="+", default=None, help="Targeted test files/dirs to run")
+    p.add_argument("--jobs", type=int, default=None, help="Test files to run at a time; 1 runs whole suites one by one (default: half the CPU cores in a skills repo, else 1)")
     p.add_argument("--skip-lint", dest="skip_lint", action="store_true", help="Skip ruff lint step")
     p.add_argument("--clean-snapshot", dest="clean_snapshot", action="store_true", help="Run against a temp copy")
     p.add_argument("--simulate-ci-chrome", dest="simulate_ci_chrome", action="store_true", help="Set headless CI Chrome env vars")
@@ -197,7 +226,7 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--stress", action="store_true", help="Stress mode: slow Chrome start + CPU burner")
     p.add_argument("--dry-run", dest="dry_run", action="store_true", help="Print planned commands/script without executing")
     p.add_argument("--init", action="store_true", help="Scaffold .diagnostics/mini_ci.json from workflows/markers")
-    p.add_argument("--force", action="store_true", help="Overwrite existing .diagnostics/mini_ci.json with --init")
+    p.add_argument("--force", action="store_true", help="Run the suites even when the last full run passed on this same code; with --init, overwrite .diagnostics/mini_ci.json")
 
 
 def cmd_ci(args: argparse.Namespace) -> int:

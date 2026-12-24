@@ -43,12 +43,26 @@ class PyShLauncherTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "POSIX empty-PATH isolation uses /bin/sh directly")
     def test_fails_cleanly_without_python(self):
-        out = subprocess.run(
-            ["/bin/sh", str(SH_LAUNCHER), "x.py"],
-            capture_output=True, text=True, env={"PATH": "/nonexistent"}, timeout=30,
-        )
+        with tempfile.TemporaryDirectory() as tmp:  # not the repo root: a .venv there would be used first
+            out = subprocess.run(
+                ["/bin/sh", str(SH_LAUNCHER), "x.py"], cwd=tmp,
+                capture_output=True, text=True, env={"PATH": "/nonexistent", "PY_SH_FALLBACKS": ""}, timeout=30,
+            )
         self.assertEqual(out.returncode, 127)
         self.assertIn("no Python 3.10+", out.stderr)
+
+    @unittest.skipIf(os.name == "nt", "POSIX empty-PATH isolation uses /bin/sh directly")
+    def test_uses_a_fallback_python_that_is_not_on_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp).resolve() / "ok.py"
+            script.write_text("print('ran')\n", encoding="utf-8")
+            out = subprocess.run(
+                ["/bin/sh", str(SH_LAUNCHER), str(script)], cwd=tmp,
+                capture_output=True, text=True,
+                env={"PATH": "/nonexistent", "PY_SH_FALLBACKS": sys.executable}, timeout=30,
+            )
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), "ran")
 
 
 @unittest.skipUnless(os.name == "nt", "py.cmd requires Windows cmd.exe")

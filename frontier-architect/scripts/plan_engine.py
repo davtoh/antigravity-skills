@@ -26,14 +26,16 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from plan_approval import approval_refusal
 from plan_backlog import add_backlog_args, init_backlog
-from plan_checks import print_tier_notes, run_checks
+from plan_checks import print_red_branch, print_tier_notes, run_checks
 from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_commit_hint import advance_commit_context
 from plan_commit_resolve import reused_sha
+from plan_lint import lint_gate
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
 from plan_milestone_verify import print_ready_commands, resolve_command
 from plan_observations import find_unresolved_observations
@@ -91,7 +93,11 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     if not target:
         print(f"[plan_engine] Error: Plan '{args.plan or ''}' could not be resolved.")
         return 1
+    original = target.read_bytes()
     if not init_backlog(args, target, root):
+        return 1
+    if not lint_gate(target):
+        target.write_bytes(original)  # undo a --backlog wrap: a refused plan changes nothing
         return 1
     _ws, ps = bootstrap_plan(root, target)
     parent_arg = getattr(args, "parent", None)
@@ -103,7 +109,7 @@ def cmd_init(root: Path, args: argparse.Namespace) -> int:
     print_child_init_gate(ps)
     raw_text = target.read_text(encoding="utf-8")
     parsed = parse_plan_markdown(raw_text)
-    if scope_msg := assess_plan_scope(parsed, ps, parent_arg):
+    if scope_msg := assess_plan_scope(parsed, ps, parent_arg, getattr(args, "backlog", False)):
         print(scope_msg)
     if dupes := _find_duplicate_milestones(raw_text):
         print(f"[plan_engine] DUPLICATE MILESTONE WARNING: Milestone(s) {dupes} declared multiple times in {ps['plan_path']}.")
@@ -168,7 +174,6 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     parsed, active_idx = parse_plan_markdown(content), ps["active_milestone_index"]
     target_m = next((m for m in parsed["milestones"] if m["index"] == active_idx), None)
     prior_learns, prior_gaps = get_prior_learn_candidates(root, ps["slug"]), get_prior_tool_gaps(root, ps["slug"])
-
     all_done = ps["status"] == "completed" or (bool(parsed["milestones"]) and all(m["is_complete"] for m in parsed["milestones"]))
     if all_done or not target_m:
         if args.json:
@@ -183,7 +188,6 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps({"milestone": target_m, "verifiers": parsed["verification_commands"], "prior_learn_candidates": prior_learns, "prior_tool_gaps": prior_gaps}, indent=2))
         return 0
-
     print(f"=== Active Milestone: {target_m['index']} - {target_m['title']} ===")
     if p := ps.get("parent_plan"):
         print(f"Parent Master: {p['slug']} (Step/Milestone {p['milestone']}) -> {p['plan_path']}")
@@ -197,8 +201,8 @@ def cmd_next(root: Path, args: argparse.Namespace) -> int:
     print_ready_commands(root, ps["slug"], active_idx)
     if warns := milestone_warnings(root, parsed, active_idx):
         print("\n" + "\n".join(warns))
+    print_red_branch(root)
     return 0
-
 
 
 def _advance_sha(root: Path, args: argparse.Namespace, ps: dict, target_idx: int) -> tuple[str, list[str], bool] | None:
@@ -228,6 +232,10 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
 
+    if refusal := approval_refusal(plan_p, target_idx):
+        print(refusal)
+        return 1
+
     checks = run_checks(root)  # before any state changes: the record checks compare the plan with its exported ledger
     original = plan_p.read_bytes()
     patched = patch_milestone_checkboxes(plan_p, target_idx)
@@ -254,7 +262,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     parent_synced = _auto_sync_parent(root, ps, sha, now_iso, getattr(args, "no_sync_parent", False))
     if ps["status"] == "completed":
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    print_tier_notes(root, checks, last_milestone=ps["status"] == "completed")
+    print_tier_notes(root, checks, ps["status"] == "completed", code_changes, ps["slug"], target_idx)
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=True)
     print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
     return 0
@@ -294,7 +302,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver = sub.add_parser("verify", parents=[plan_parent], help="Run plan verification baseline")
     p_ver.add_argument("--command", "--cmd", "--test-cmd", "--verify-cmd", dest="command", help="Explicit verifier command")
     p_ver.add_argument("--milestone", type=int, default=None, help="Milestone to verify (default: the active one)")
-    p_ver.add_argument("--timeout", type=float, default=None, help="Max seconds before aborting hung verifier (default: 180 or PLAN_VERIFY_TIMEOUT; 0 disables)")
+    p_ver.add_argument("--timeout", type=float, default=None, help="Max seconds before aborting hung verifier (default: PLAN_VERIFY_TIMEOUT, else 3 times the last passing run, at least 600; 0 disables)")
     register_digest_parser(sub, plan_parent)
     for register in (register_reconcile_parser, register_plan_status_parser, register_plan_doctor_parser, register_retro_history_parser, register_spike_parser, register_compile_pending_parser):
         register(sub, root_parent)

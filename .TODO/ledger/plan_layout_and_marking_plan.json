@@ -1,0 +1,100 @@
+{
+  "retrospectives": {
+    "plan_layout_and_marking_plan#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 34,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Failing tests first, and a run on a copy of a real 13-item backlog, which showed a title that lost its asterisk"
+      ],
+      "went_wrong": [
+        "The test file was first changed with a script instead of the edit tools | Better: Use Write or Edit for every tracked file from the first change"
+      ]
+    },
+    "plan_layout_and_marking_plan#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 18,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "milestone verifier passed; real portfolio shows no ledger drift"
+      ],
+      "went_wrong": [
+        "full suites found a sys.path clash, a doctor fixture relying on the header rule, and a load-set size budget that the milestone verifier did not cover | Better: run the whole frontier suite before the narrow verifier when changing plan state rules"
+      ]
+    },
+    "plan_layout_and_marking_plan#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 36,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 4,
+        "unittest": 5
+      },
+      "went_well": [
+        "Surveying the existing plans first set the lint scope to open work only, so no real plan is rejected."
+      ],
+      "went_wrong": [
+        "The new verifier rule rejected 41 older tests, and some kept passing while init was silently refused. | Better: When init gains a refusal, spy on it across the whole suite to list every test it now rejects."
+      ]
+    },
+    "plan_layout_and_marking_plan#4": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "A milestone that edits skill reference docs runs test_token_baseline and test_skill_evals in its verifier"
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 35,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "[fixed] test_token_baseline stops at the first load set over budget and hides the others (3c62b3c)"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Full tier caught the load-set overflow left by Milestone 3 before any push"
+      ],
+      "went_wrong": [
+        "Size overflow from Milestone 3 surfaced only at Milestone 4; trimming removed two eval-required phrases and cost one more full run | Better: Run test_token_baseline and test_skill_evals after any reference doc edit, before the full run"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "plan_layout_and_marking_plan"
+}

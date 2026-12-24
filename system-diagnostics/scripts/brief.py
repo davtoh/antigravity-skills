@@ -50,11 +50,14 @@ def _pull_first(ws: Path, url: str) -> dict[str, Any]:
         return {"ok": False, "reason": str(exc)}
 
 
-def _pull_note(counts: dict[str, Any]) -> list[str]:
-    """The counts, then both sides of each wording that a person has to decide."""
+def _pull_note(ws: Path, counts: dict[str, Any]) -> list[str]:
+    """The counts, where they went when the section shows a linked store, then each wording that a person has to decide."""
     import observation_choice
+    import observation_link
     shown = {k: v for k, v in counts.items() if k not in ("conflicts", "resolved")}
-    return [f"pull: {shown}", *observation_choice.undecided_lines(counts.get("conflicts") or [])]
+    other = observation_link.linked_elsewhere(ws)
+    where = [f"pull saved in this repository, not in the {observation_link.describe(*other)}"] if other else []
+    return [f"pull: {shown}", *where, *observation_choice.undecided_lines(counts.get("conflicts") or [])]
 
 
 def build(ws: Path, run_probes: bool = False, pull_url: str | None = None, max_lines: int = 120) -> dict[str, Any]:
@@ -66,7 +69,7 @@ def build(ws: Path, run_probes: bool = False, pull_url: str | None = None, max_l
         res = _collect(key, collector, ws, ctx)
         lines = res["lines"]
         if key == "observations" and pulled is not None:
-            note = _pull_note(pulled["counts"]) if pulled["ok"] else [f"pull failed: {pulled['reason']}"]
+            note = _pull_note(ws, pulled["counts"]) if pulled["ok"] else [f"pull failed: {pulled['reason']}"]
             lines = note + lines
         shown = lines[:cap]
         if len(lines) > cap:

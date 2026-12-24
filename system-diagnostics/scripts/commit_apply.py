@@ -10,6 +10,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ TITLE_PLACEHOLDER = "<imperative description: pass --title>"
 IGNORED = (".diagnostics/", ".frontier/", ".refactor/", "__pycache__/")
 STORE = Path(".frontier") / "last_commit.json"
 PLAN_SOURCE = "plan_engine"
+_TRAILER = re.compile(r"(?:Verification|Plan-Milestone): ")
 _IN_PROGRESS = {"MERGE_HEAD": "a merge", "CHERRY_PICK_HEAD": "a cherry-pick", "REVERT_HEAD": "a revert",
                 "rebase-merge": "a rebase", "rebase-apply": "a rebase"}
 
@@ -114,6 +116,23 @@ def plan_message(root: Path) -> str:
     stored = load(root)
     message = str(stored.get("message") or "")
     return message if stored.get("source") == PLAN_SOURCE and stored.get("head") == head(root) else ""
+
+
+def names_plan(message: str, plan: str) -> bool:
+    """True when ``message`` belongs to the plan file ``plan``: its ``Plan-Milestone:`` slug, else its subject's scope."""
+    found = re.search(r"^Plan-Milestone: (.+)#\d+$", message, re.M) or re.match(r"\w+\(([^)]+)\)", message)
+    return bool(found) and found[1].replace("_", "-") == Path(plan).stem.replace("_", "-")
+
+
+def revise(message: str, why: str | None, verify: str | None) -> str:
+    """``message`` with only its reason and/or ``Verification:`` line replaced (added when missing)."""
+    subject, *rest = message.rstrip("\n").split("\n")
+    start = next((i for i, ln in enumerate(rest) if _TRAILER.match(ln)), len(rest))
+    reason, trailers = "\n".join(rest[:start]).strip(), rest[start:]
+    if verify:
+        trailers = [f"Verification: {verify}"] + [ln for ln in trailers if not ln.startswith("Verification:")]
+    parts = [subject, (why or "").strip() or reason, "\n".join(trailers)]
+    return "\n\n".join(p for p in parts if p)
 
 
 def in_progress(root: Path) -> str:

@@ -12,10 +12,44 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 import plan_engine
+from plan_backlog import wrap_backlog
+from plan_milestone_verify import milestone_command
 from plan_parser import parse_plan_markdown
 
 _BACKLOG = "# Backlog\n\n| ID | Ask |\n| :-- | :-- |\n| OBS-1 | do a thing |\n"
-_VERIFY = "python -m unittest discover -s tests"
+_VERIFY = "pytest tests/"
+_ITEMS = """# Backlog
+
+Why this exists.
+
+- a plain note
+
+```
+- [ ] not an item, it is an example
+```
+
+## Now
+
+- [ ] **src/a.py**: Fix the first thing. More detail here.
+- [ ] **src/b.py**: Fix the second thing,
+wrapped onto a second line
+  - [ ] nested step
+
+  A nested paragraph.
+
+- [x] Third thing, already done
+  - plain sub-bullet
+
+## Later
+
+- [ ] Fourth thing
+- [ ] Fifth thing
+  Verifier: `pytest tests/own.py`
+
+### Evidence
+
+Measured twice.
+"""
 
 
 class TestInitBacklog(unittest.TestCase):
@@ -42,18 +76,73 @@ class TestInitBacklog(unittest.TestCase):
         self.assertIn("--verify", out)
         self.assertEqual(plan.read_text(encoding="utf-8"), _BACKLOG)
 
-    def test_backlog_wraps_into_one_milestone(self) -> None:
+    def test_backlog_without_items_is_refused_and_keeps_file(self) -> None:
         rc, out, plan = self._run(["--backlog", "--verify", _VERIFY])
+        self.assertEqual(rc, 1)
+        self.assertIn("- [ ]", out)
+        self.assertEqual(plan.read_text(encoding="utf-8"), _BACKLOG)
+
+    def test_each_item_becomes_its_own_milestone(self) -> None:
+        rc, out, plan = self._run(["--backlog", "--verify", _VERIFY], _ITEMS)
         self.assertEqual(rc, 0)
-        self.assertNotIn("BACKLOG WARNING", out)
+        self.assertNotIn("SCOPE RECOMMENDATION", out)
         text = plan.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith(_BACKLOG.rstrip("\n")))
-        parsed = parse_plan_markdown(text)
-        self.assertEqual(len(parsed["milestones"]), 1)
-        self.assertIn(_VERIFY, parsed["verification_commands"])
+        milestones = parse_plan_markdown(text)["milestones"]
+        self.assertEqual([m["index"] for m in milestones], [1, 2, 3, 4, 5])
+        self.assertEqual(milestones[0]["title"], "a.py: Fix the first thing")
+        self.assertEqual([m["is_complete"] for m in milestones], [False, False, True, False, False])
+        self.assertEqual({milestone_command(text, i) for i in range(1, 5)}, {_VERIFY})
+        self.assertEqual(milestone_command(text, 5), "pytest tests/own.py")
+        self.assertNotIn("Work through the backlog", text)
+
+    def test_prose_stays_above_and_nested_lines_stay_with_their_item(self) -> None:
+        _rc, _out, plan = self._run(["--backlog", "--verify", _VERIFY], _ITEMS)
+        text = plan.read_text(encoding="utf-8")
+        prose, first = text.split("## Milestone 1:", 1)
+        for kept in ("Why this exists.", "- a plain note", "- [ ] not an item, it is an example", "### Evidence", "Measured twice."):
+            self.assertIn(kept, prose)
+        second = first.split("## Milestone 2:", 1)[1].split("## Milestone 3:", 1)[0]
+        self.assertIn("wrapped onto a second line\n  - [ ] nested step\n\n  A nested paragraph.", second)
+        self.assertIn("Section: Later", first.split("## Milestone 4:", 1)[1])
+
+    def test_every_source_line_survives(self) -> None:
+        _rc, _out, plan = self._run(["--backlog", "--verify", _VERIFY], _ITEMS)
+        after = plan.read_text(encoding="utf-8").replace("  - [x] plain sub-bullet", "  - plain sub-bullet").splitlines()
+        self.assertEqual([ln for ln in _ITEMS.splitlines() if ln not in after], [])
+
+    def test_advance_ticks_only_the_named_item(self) -> None:
+        _rc, _out, plan = self._run(["--backlog", "--verify", _VERIFY], _ITEMS)
+        root = plan.parents[1]
+        with redirect_stdout(io.StringIO()):
+            rc = plan_engine.main(["advance", str(plan), "--milestone", "2"], root=root)
+        self.assertEqual(rc, 0)
+        done = [m["index"] for m in parse_plan_markdown(plan.read_text(encoding="utf-8"))["milestones"] if m["is_complete"]]
+        self.assertEqual(done, [2, 3])
+
+    def test_crlf_backlog_is_written_back_with_lf(self) -> None:
+        root = Path(tempfile.mkdtemp()).resolve()
+        plan = root / "b.md"
+        plan.write_bytes(_ITEMS.replace("\n", "\r\n").encode("utf-8"))
+        self.assertIsNone(wrap_backlog(plan, root, _VERIFY))
+        raw = plan.read_bytes()
+        self.assertNotIn(b"\r", raw)
+        self.assertEqual(len(parse_plan_markdown(raw.decode("utf-8"))["milestones"]), 5)
+
+    def test_wrapping_twice_changes_nothing(self) -> None:
+        _rc, _out, plan = self._run(["--backlog", "--verify", _VERIFY], _ITEMS)
+        before = plan.read_bytes()
+        self.assertIsNone(wrap_backlog(plan, plan.parents[1], _VERIFY))
+        self.assertEqual(plan.read_bytes(), before)
+
+    def test_long_summary_is_cut_at_a_word(self) -> None:
+        text = "# B\n\n- [ ] " + "word " * 40 + "\n"
+        _rc, _out, plan = self._run(["--backlog", "--verify", _VERIFY], text)
+        title = parse_plan_markdown(plan.read_text(encoding="utf-8"))["milestones"][0]["title"]
+        self.assertLessEqual(len(title), 73)
+        self.assertTrue(title.endswith("word…"))
 
     def test_backlog_is_noop_on_real_plan(self) -> None:
-        real = "# P\n\n## Milestone 1: x\n- [ ] **a.py**: t\n"
+        real = "# P\n\nTests: `pytest tests/`\n\n## Milestone 1: x\n- [ ] **a.py**: t\n"
         rc, _out, plan = self._run(["--backlog"], real)
         self.assertEqual(rc, 0)
         self.assertEqual(plan.read_text(encoding="utf-8"), real)

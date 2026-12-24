@@ -50,7 +50,8 @@ class StubServer:
 
         self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        # ``shutdown`` waits for the next poll; the default of 0.5 s was most of the time of the pull tests.
+        self.thread = threading.Thread(target=self.httpd.serve_forever, args=(0.01,), daemon=True)
 
     def __enter__(self) -> "StubServer":
         self.thread.start()

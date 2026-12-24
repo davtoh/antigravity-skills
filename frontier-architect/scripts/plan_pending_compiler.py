@@ -10,13 +10,13 @@ import argparse
 import json
 import re
 import shlex
-import subprocess
 
 from plan_ledger_export import export_plan
 from plan_parser import slugify
 from plan_reconcile import inspect_workspace_plans
 from plan_retro_integrity import check_retro_integrity
 from plan_state import bootstrap_plan, get_frontier_dir, load_json
+from plan_unpushed import count_unpushed_commits, git_note, unpushed_label, unpushed_total
 
 _QUEUE_SECTIONS = {
     "unresolved project /learn candidates": "learn_project",
@@ -89,7 +89,8 @@ def _collect_traces(root: Path) -> list[dict[str, Any]]:
 def _collect_defects(root: Path, exclude_ids: set[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Partition active DEFECT-* entries into (active, excluded) based on exclude_ids."""
     data = load_json(root / ".diagnostics" / "defect_catalog.json", {})
-    active, excluded = [], []
+    active: list[dict[str, Any]] = []
+    excluded: list[dict[str, Any]] = []
     for item in data.get("defects") or []:
         if not isinstance(item, dict) or str(item.get("status") or "").lower() != "active":
             continue
@@ -138,20 +139,6 @@ def _collect_retro_integrity(root: Path) -> list[str]:
     return warnings
 
 
-def _count_unpushed_commits(root: Path) -> tuple[int, str]:
-    """Return (unpushed_count, status) where status is 'ok', 'no_upstream', or 'not_git'."""
-    try:
-        inside = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True, timeout=5)
-        if inside.returncode != 0 or inside.stdout.strip() != "true":
-            return 0, "not_git"
-        res = subprocess.run(["git", "-C", str(root), "rev-list", "--count", "@{u}..HEAD"], capture_output=True, text=True, timeout=5)
-        if res.returncode != 0:
-            return 0, "no_upstream"
-        return int(res.stdout.strip() or "0"), "ok"
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return 0, "not_git"
-
-
 def collect_pending_state(root: Path, exclude_defects: set[str] | None = None) -> dict[str, Any]:
     """Gather all gitignored local pending items for ``root`` into a portable summary dict."""
     excluded_ids = {d.strip().upper() for d in (exclude_defects or set()) if d.strip()}
@@ -160,7 +147,7 @@ def collect_pending_state(root: Path, exclude_defects: set[str] | None = None) -
     active_defects, excluded_defects = _collect_defects(root, excluded_ids)
     drift = _collect_reconcile_drift(root)
     retro_warnings = _collect_retro_integrity(root)
-    unpushed, git_state = _count_unpushed_commits(root)
+    unpushed, git_state = count_unpushed_commits(root)
     total = sum(len(v) for v in queue.values()) + len(traces) + len(active_defects) + len(drift) + len(retro_warnings)
     return {
         "total_pending": total, "unpushed_commits": unpushed, "git_state": git_state, **queue,
@@ -200,18 +187,18 @@ def _pick_verifier(root: Path) -> str:
         return "sh frontier-architect/scripts/py.sh frontier-architect/scripts/plan_engine.py reconcile"
     if (root / "scripts" / "plan_engine.py").is_file():
         return "sh scripts/py.sh scripts/plan_engine.py reconcile"
-    return "python -m unittest discover"
+    if (root / ".venv" / "bin" / "python").is_file():
+        return ".venv/bin/python -m unittest discover"
+    return "pytest"  # ``init`` refuses a bare python verifier
 
 
 def render_pending_plan(root: Path, state: dict[str, Any], slug: str, date_str: str | None = None) -> str:
     """Render a portable Git-tracked ``.TODO/<slug>.md`` backlog plan from pending state."""
     day = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    unpushed = state.get("unpushed_commits", 0)
-    git_note = f"{unpushed} unpushed commit(s)" if state.get("git_state") == "ok" else state.get("git_state", "unknown")
     lines = [
         f"# Pending Work Handoff Backlog ({day})",
         "",
-        f"Slug: `{slug}` | Pending items: {state['total_pending']} | Git state: {git_note}.",
+        f"Slug: `{slug}` | Pending items: {state['total_pending']} | Git state: {git_note(state)}.",
         "Compiled from gitignored `.frontier/` and `.diagnostics/` state for portable cross-machine handoff.",
         "",
         "## Milestone 1: Resolve Pending Local Work",
@@ -232,11 +219,12 @@ def render_pending_plan(root: Path, state: dict[str, Any], slug: str, date_str: 
 
 def _emit_summary(state: dict[str, Any], slug: str, plan_rel: str, rendered: str, wrote: bool, inited: bool) -> None:
     """Print human-readable dry-run or written-plan output."""
+    unpushed = unpushed_label(state["unpushed_commits"])
     if state["total_pending"] == 0:
-        print(f"[plan_engine] Clean repo: 0 pending items (unpushed commits: {state['unpushed_commits']}, git: {state['git_state']}).")
+        print(f"[plan_engine] Clean repo: 0 pending items (unpushed commits: {unpushed}, git: {state['git_state']}).")
         return
     mode = "Wrote" if wrote else "Dry-run preview"
-    print(f"[plan_engine] {mode}: {plan_rel} ({state['total_pending']} pending item(s), unpushed: {state['unpushed_commits']})")
+    print(f"[plan_engine] {mode}: {plan_rel} ({state['total_pending']} pending item(s), unpushed: {unpushed})")
     if inited:
         print(f"[plan_engine] Initialized plan ledger for slug '{slug}'.")
     if not wrote:
@@ -249,11 +237,6 @@ def _format_compile_cmd(repo_path: Path, excluded_ids: set[str]) -> str:
     if excluded_ids:
         cmd += " --exclude-defect " + " ".join(sorted(excluded_ids))
     return cmd
-
-
-def _format_git_note(entry: dict[str, Any]) -> str:
-    """Format unpushed commit or git state label for summary output."""
-    return f"{entry['unpushed_commits']} unpushed commit(s)" if entry["git_state"] == "ok" else str(entry["git_state"])
 
 
 def summarize_repos(
@@ -288,7 +271,7 @@ def summarize_repos(
     return {
         "mode": "multi_repo_summary", "repos": rows,
         "total_pending": sum(r["total_pending"] for r in rows),
-        "total_unpushed": sum(r["unpushed_commits"] for r in rows),
+        "total_unpushed": sum(r["unpushed_commits"] or 0 for r in rows),
         "repos_needing_compile": sum(1 for r in rows if r["total_pending"] > 0),
     }
 
@@ -296,10 +279,10 @@ def summarize_repos(
 def _emit_multi_repo_summary(summary: dict[str, Any]) -> None:
     """Print human-readable multi-repo handoff summary and compile commands."""
     repos = summary["repos"]
-    print(f"[plan_engine] Multi-repo handoff summary ({len(repos)} repo(s), {summary['total_pending']} pending item(s), {summary['total_unpushed']} unpushed commit(s)):")
+    print(f"[plan_engine] Multi-repo handoff summary ({len(repos)} repo(s), {summary['total_pending']} pending item(s), {unpushed_total(repos)}):")
     for entry in repos:
         state_txt = "missing" if not entry["exists"] else f"{entry['total_pending']} pending"
-        print(f"  - {entry['name']} ({entry['repo']}): {state_txt}, {_format_git_note(entry)}")
+        print(f"  - {entry['name']} ({entry['repo']}): {state_txt}, {git_note(entry)}")
         if entry["compile_command"]:
             print(f"    Next: {entry['compile_command']}")
 

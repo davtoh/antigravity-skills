@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Read-only portfolio overview: which plans are not started, in progress or completed.
 
-Combines four signals per plan (ledger, ``**Status:**`` header, checkbox counts, kind) into a
-derived state plus drift reasons. Never writes and never creates ``.frontier/``.
+Derives each plan's state from its checkboxes and ledger, plus drift reasons. The prose ``**Status:**``
+header counts only for plans without checkboxes; otherwise a contradiction is an info note. Never writes and never creates ``.frontier/``.
 """
 
 import argparse
@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from plan_commit_resolve import reachable_commits, unreachable_milestones
+from plan_commit_resolve import reachable_commits, trailer_milestones, unreachable_milestones
 from plan_parser import discover_plans, parse_plan_markdown, slugify
 from spike_engine import summarize, summary_lines
 
@@ -62,30 +62,40 @@ def _count_tasks(text: str) -> tuple[int, int, int]:
 
 
 def derive_state(ledger: str, header: str | None, done: int, total: int) -> str:
-    """A deliberate ``completed`` signal beats default or stale in-progress claims."""
-    if "completed" in (ledger, header) or (total and done == total):
+    """Checkboxes and a completed ledger decide; the header counts only when there are no checkboxes."""
+    if total:
+        if ledger == "completed" or done == total:
+            return "completed"
+        return "in_progress" if done else "not_started"
+    if "completed" in (ledger, header):
         return "completed"
-    if done > 0 or header == "in_progress":
-        return "in_progress"
-    if total or header == "not_started":
-        return "not_started"
-    return "unknown"
+    return header or "unknown"
 
 
-def drift_reasons(ledger: str, header: str | None, done: int, total: int, plain: int) -> list[str]:
-    """List contradictions between signals."""
+def drift_reasons(ledger: str, done: int, total: int, plain: int) -> list[str]:
+    """List contradictions between the ledger and the checkboxes."""
     reasons: list[str] = []
-    if header == "completed" and ledger == "in_progress":
-        reasons.append("header_completed_ledger_in_progress")
-    if header == "not_started" and ledger == "completed":
-        reasons.append("header_not_started_ledger_completed")
     if ledger == "completed" and total and done < total:
         reasons.append(f"ledger_completed_unchecked:{total - done}")
-    if header == "completed" and total and done < total:
-        reasons.append(f"header_completed_unchecked:{total - done}")
     if plain:
         reasons.append(f"uncheckboxed_bullets:{plain}")
     return reasons
+
+
+def header_notes(header: str | None, state: str, total: int) -> list[str]:
+    """One info note when a prose header contradicts a checkbox plan; never drift."""
+    if not total or not header or header == state:
+        return []
+    return [f"header says {header}, checkboxes say {state}"]
+
+
+def ledger_lag(ps: dict[str, Any], committed: set[int]) -> list[str]:
+    """``ledger_lag:<n>``: n milestones have a commit but are not recorded as completed in an open ledger."""
+    if not ps or ps.get("status") == "completed":
+        return []
+    recorded = {int(m.get("index", 0)) for m in ps.get("milestones", []) if m.get("status") == "completed"}
+    lag = committed - recorded
+    return [f"ledger_lag:{len(lag)}"] if lag else []
 
 
 def unreachable_drift(root: Path, ps: dict[str, Any], reachable: dict[str, list[str]] | None) -> list[str]:
@@ -94,20 +104,23 @@ def unreachable_drift(root: Path, ps: dict[str, Any], reachable: dict[str, list[
     return [f"unreachable_sha:{','.join(str(i) for i, _ in lost)}"] if lost else []
 
 
-def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None, reachable: dict[str, list[str]] | None = None) -> dict[str, Any]:
+def _row(root: Path, slug: str, ps: dict[str, Any], plan_p: Path | None, reachable: dict[str, list[str]] | None = None, committed: set[int] | None = None) -> dict[str, Any]:
     """Build one status row."""
     ledger = ps.get("status") or "untracked"
     kind = classify_kind(slug)
     rel = plan_p.relative_to(root).as_posix() if plan_p and plan_p.is_relative_to(root) else (ps.get("plan_path") or "-")
     row: dict[str, Any] = {"slug": slug, "kind": kind, "ledger": ledger, "header": None, "done": 0, "total": 0, "path": rel}
     if not plan_p:
-        return {**row, "state": "stale", "drift": ["ledger_without_plan_file"]}
+        return {**row, "state": "stale", "drift": ["ledger_without_plan_file"], "notes": []}
     text = plan_p.read_text(encoding="utf-8", errors="replace")
     done, total, plain = _count_tasks(text)
     header = header_status(text)
     state = "artifact" if kind == "artifact" else derive_state(ledger, header, done, total)
-    drift = [] if kind == "artifact" else drift_reasons(ledger, header, done, total, plain) + unreachable_drift(root, ps, reachable)
-    return {**row, "header": header, "done": done, "total": total, "state": state, "drift": drift}
+    row.update(header=header, done=done, total=total, state=state)
+    if kind == "artifact":
+        return {**row, "drift": [], "notes": []}
+    drift = drift_reasons(ledger, done, total, plain) + unreachable_drift(root, ps, reachable) + ledger_lag(ps, committed or set())
+    return {**row, "drift": drift, "notes": header_notes(header, state, total)}
 
 
 def collect_rows(root: Path) -> list[dict[str, Any]]:
@@ -115,6 +128,7 @@ def collect_rows(root: Path) -> list[dict[str, Any]]:
     files = {slugify(p.stem): p for p in discover_plans(root) if "ledger" not in p.parent.parts}
     ledgers = _load_ledgers(root)
     reachable = reachable_commits(root) if any(ps.get("milestones") for ps in ledgers.values()) else None
+    committed = trailer_milestones(root) if ledgers else {}
     rows = []
     for slug in sorted(set(files) | set(ledgers)):
         plan_p = files.get(slug)
@@ -123,7 +137,7 @@ def collect_rows(root: Path) -> list[dict[str, Any]]:
             if not cand.is_file():  # plan moved to <dir>/archive/ by the hygiene archive step
                 cand = (root / Path(rel).parent / "archive" / Path(rel).name).resolve()
             plan_p = cand if cand.is_file() else None
-        rows.append(_row(root, slug, ledgers.get(slug, {}), plan_p, reachable))
+        rows.append(_row(root, slug, ledgers.get(slug, {}), plan_p, reachable, committed.get(slug)))
     return rows
 
 
@@ -153,6 +167,7 @@ def render_table(rows: list[dict[str, Any]], counts: dict[str, int]) -> str:
         for r in group:
             prog = f"{r['done']}/{r['total']}" if r["total"] else "-"
             warn = f"  ! {', '.join(r['drift'])}" if r["drift"] else ""
+            warn += "".join(f"  (note: {n})" for n in r["notes"])
             lines.append(f"  {r['slug']:<58} {prog:>7}{warn}")
     return "\n".join(lines)
 

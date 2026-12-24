@@ -18,7 +18,11 @@ from typing import Any
 
 CUE_FILE = Path(".diagnostics") / "retro_cues.json"
 _EN = {
-    "correction": ["no", "instead", "wrong", "failed", "don't", "do not", "stop", "worthless", "why did you"],
+    "correction": ["no", "instead", "wrong", "failed", "don't", "do not", "stop", "worthless", "why did you",
+                   # something expected did not happen
+                   "we didn't", "you didn't", "i didn't see", "i didn't find", "i didn't get", "still don't", "still doesn't",
+                   "still not", "didn't work", "doesn't work", "does not work", "not working", "doesn't load", "does not load",
+                   "anymore", "not the one", "not captured"],
     "bug_symptom": ["bug", "broken", "error", "fail", "failed", "failing", "crash", "crashed", "crashing", "exception",
                     "overflow", "black", "blank", "stuck", "regression", "/app-debugger"],
     "workflow_redirect": ["agent", "model", "hydrogen", "neon", "opus", "sonnet", "flash", "plan mode", "swarm",
@@ -36,7 +40,7 @@ _ES = {
 
 def _compile(words: list[str]) -> re.Pattern[str]:
     ordered = sorted({w.strip() for w in words if w.strip()}, key=lambda w: (-len(w), w))
-    alt = "|".join(r"\s+".join(re.escape(part) for part in w.split()) for w in ordered)
+    alt = "|".join(r"\s+".join(re.escape(part).replace("'", "['’]") for part in w.split()) for w in ordered)
     return re.compile(rf"(?<![\w-])(?:{alt})(?![\w-])", re.I) if alt else re.compile(r"(?!x)x")
 
 

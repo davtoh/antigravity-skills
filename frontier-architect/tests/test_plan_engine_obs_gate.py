@@ -18,7 +18,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import plan_engine
 
 _TWO_MILESTONE_PLAN = (
-    "# Obs Gate\n\n## Milestone 1: Fix OBS-001\n- [ ] **a.py**: fix OBS-001 and verify OBS-003\n\n"
+    "# Obs Gate\n\nTests: `pytest tests/`\n\n## Milestone 1: Fix OBS-001\n- [ ] **a.py**: fix OBS-001 and verify OBS-003\n\n"
     "## Milestone 2: Fix OBS-002\n- [ ] **b.py**: fix OBS-002\n"
 )
 
@@ -81,7 +81,7 @@ class TestAdvanceObservationGate(_ObsGateCase):
         self.assertNotIn("OBS-001", out)
 
     def test_advance_no_observation_warning_when_closed_or_no_catalog(self):
-        self._init_plan("clean_obs_plan", "# Clean\n\n## Milestone 1: Fix OBS-009\n- [ ] **a.py**: task\n")
+        self._init_plan("clean_obs_plan", "# Clean\n\nTests: `pytest tests/`\n\n## Milestone 1: Fix OBS-009\n- [ ] **a.py**: task\n")
         self.assertNotIn("OBSERVATION WARNING", self._advance("clean_obs_plan", 1))
         self.assertNotIn("OBSERVATION STORE", self._advance("clean_obs_plan", 1))
 
@@ -169,7 +169,7 @@ class TestLinkedStoreErrors(_LinkedStoreBase):
         self.assertIn("none of the cited observations", out)
 
     def test_missing_store_is_silent_when_the_plan_cites_nothing(self):
-        self._init_plan("no_refs", "# Plain\n\n## Milestone 1: Work\n- [ ] **a.py**: task\n")
+        self._init_plan("no_refs", "# Plain\n\nTests: `pytest tests/`\n\n## Milestone 1: Work\n- [ ] **a.py**: task\n")
         self._link(str(self.root / "gone"))
         self.assertNotIn("OBSERVATION", self._advance("no_refs", 1))
 

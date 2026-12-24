@@ -24,13 +24,15 @@ python "<skill_dir>/scripts/diagnose.py" observations verify-connector --url htt
 
 Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write`, `--force`, `--url <url>`, `--json`. It never overwrites an existing `diagnostic_bridge.py` without `--force` and never mutates `.gitignore` silently. Framework mount snippets (including Django `urls.py` catch-all/Wagtail ordering, `@csrf_exempt`, and `APPEND_SLASH`) are in [`observation-connector-contract.md`](./observation-connector-contract.md#tier-a-python-apps-uses-the-skill).
 
+**Import fails above 64 KB with an older bridge**: an import bundle can be up to 8 MiB, but a `diagnostic_bridge.py` generated before that limit existed reads only the first 64 KB, so the import answers `invalid_json`. Generate it again with `observations install --path . --write --force` (add `--vendor` if the app uses a vendored copy); this replaces the file, so save any edits you made to it first.
+
 ## Workflow
 
 1. **Enable** (app owner, local dev only): start the app with `FRONTIER_DEBUG_OBSERVATIONS=1`; the HUD loads when `window.__FRONTIER_DEBUG__ === true`.
 2. **Record**: in the browser, pick an element, record a short session, log a finding or an idea. The ▾ next to Record chooses what a recording keeps (Clicks, optionally with timing, Network, Console with optional warn/log, Navigation). With timing, each click also records its slowest step (script, rendering or request) and the trace chip shows the slowest one; wait for the page to settle before Stop, because a request still running is not measured; the choice is remembered for the site, and each type keeps its own last events so a noisy page never pushes a click out. Kinds: `element`, `error`, `network`, `note` (findings) and `idea`. Agents in debug/review sessions may also log unresolved findings via CLI with provenance (`observations add --kind <kind> --source agent --cid <cid> ...`), while `observations confirm` remains strictly human-only.
 3. **Read**: `observations list` (active only by default; `--kind`, `--status all`, `--json`), `observations show --id <ID> [--full]`. Remote or containerized app: `observations pull --url http://127.0.0.1:<port>` first (loopback only unless `--allow-remote`).
 4. **Triage**: `observations triage --id <ID> --root-cause "..." [--missed-by tests,surface,scan,audit,ui,probes,trace,other] [--guard "..."] [--plan <slug>]`. Status moves `open -> triaged -> in_progress`.
-5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>] [--repo <path>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). The commit is looked up in `--repo`, else in the repository of the current folder, else in the store's, so run it from the project even when the store is elsewhere. `commit_repo` records which one: the `origin` address without credentials, or the folder name. A commit that repository does not have gives a warning and is still recorded. Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
+5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>] [--repo <path>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). The commit is looked up in `--repo`, else in the repository of the current folder, else in the store's, so run it from the project even when the store is elsewhere. `commit_repo` records which one: the `origin` address without credentials, or the folder name. A commit that repository does not have gives a warning and is still recorded. After a rebase, `observations relink` lists stored commits that no branch contains with their new ids; ask the user before `--apply`. Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
 6. **Plan closure gate**: `plan_engine.py advance` scans the completed milestone/plan markdown for `OBS-\d+` IDs and emits an `OBSERVATION WARNING` banner with exact `diagnose.py observations resolve` commands if any referenced IDs are still active in the observation store (this repository's, or the linked one: see [Link a store](#link-a-store)).
 7. **Logged on another host**: OBS recorded on a different machine (e.g. the Windows host) are absent from this repo's git-ignored `.diagnostics/` store, so `observations resolve` cannot run locally. Track them as "resolve-on-host" in the plan's notes, never claim them resolved, and resolve them where they were logged after landing.
 8. **Digest**: `brief` prints one capped summary (observations, probe last results, defects, traces). `brief --run-probes` runs fresh probes; `brief --pull URL` pulls first. A failing section shows `UNAVAILABLE (reason)`, never a pass.
@@ -59,7 +61,7 @@ To combine two texts, answer `ours` and edit the observation.
 
 ## Link a store
 
-When the observations a plan cites are kept in another folder (for example a sidecar next to the app), tell `plan_engine.py advance` where. It uses the first of these that is set:
+When a repository's observations are kept in another folder (for example a sidecar next to the app), link that folder. The commands that follow the link use the first of these that is set:
 
 1. the environment variable `FRONTIER_OBS_STORE`;
 2. the first non-empty, non-comment (`#`) line of `.diagnostics/observation_store` in the repository that holds the plan;
@@ -74,8 +76,9 @@ mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_stor
 In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
 
 - The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
-- The banner's commands already carry `--path <store>`. Only `advance` reads the link; pass `--path` yourself to every other `observations` command.
-- If the linked store is missing or unreadable, `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues. It does not fall back to the local store, where the same number may be a different observation.
+- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list` and `observations show`. Each names the linked store in its output; `list` and `show` print the name on stderr with `--json`. For these two an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
+- **Do not follow it:** every other `observations` command (`add`, `triage`, `resolve`, `pull` and the rest). Pass `--path <store>`; the commands in the `advance` banner already carry it. When the ID is not in the repository, the error names the linked store and the `--path` to use. The same number can be a different observation in each store, so pass `--path` even when the ID exists here. `add` and `pull` without `--path` say on stderr that they saved in the repository.
+- **A linked store that is missing or unreadable** is never replaced by the local one, where the same number may be a different observation. `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues; the briefs show `UNAVAILABLE (reason)`; `list` and `show` exit 2.
 
 ## Screenshots (capture cascade)
 
@@ -111,9 +114,13 @@ python "<skill_dir>/scripts/diagnose.py" observations extension --path .
 
 1. Open `chrome://extensions` (`edge://extensions`), turn on Developer mode, choose **Load unpacked** and pick the printed folder.
 2. In the options page set the store address (`http://127.0.0.1:<port>`) and, if the store requires one, the token from `.diagnostics/observation_token`. **Save and test** says whether the store answered.
-3. Open a page and click the toolbar icon. A second click hides the HUD. It stays on through reloads of the same site; another site needs its own click. A `!` badge means it could not start: hover for the reason.
+3. Open a page and click the toolbar icon. A second click hides the HUD. It stays on through reloads of the same site; another site needs its own click. A `…` badge means it is loading: after a reload the HUD waits for the page to finish. A `!` badge means it could not start: hover for the reason.
 
-After a skill update run the command again, press Reload on the extensions page, then reload the tab. The version on that page ends in a hash of the built files.
+After a skill update:
+
+1. Run the command again. It prints the folder it built (default `<workspace>/.diagnostics/hud_extension`).
+2. On the extensions page press Reload on the entry loaded from that folder. The version there ends in a hash of the built files.
+3. Reload the tab, then click the toolbar icon again. Reloading the extension turns the HUD off everywhere; tabs where it was on show an `off` badge until you click.
 
 - **Permissions:** the clicked tab only, plus the store on this machine. The service worker holds the token; the page and the HUD's own world cannot read it. The store needs no CORS headers for it.
 - **Record** adds a script to the page only while it is on, because network, console, errors and `pushState` cannot be seen from outside the page. Stop puts the page's functions back. The first moments after clicking Record, until that script loads, have clicks only.

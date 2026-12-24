@@ -45,7 +45,7 @@ class _PlanDoctorBase(unittest.TestCase):
         self.plan("a", "# A\n> **Status: NOT IMPLEMENTED.** old\n\n## Milestone 1: X\n- [x] t\n")
         self.ledger("a", "completed")
         self.plan("b", "# B\n**Status:** COMPLETED\n\n## Milestone 1: X\n- [x] t\n- [ ] u\n")
-        self.ledger("b", "in_progress")
+        self.ledger("b", "completed")
         self.ledger("gone", "in_progress")
         self.ledger("learning_proposal_z", "in_progress")
         self.plan("learning_proposal_z", "# Note\n")

@@ -38,11 +38,16 @@ def _safe(fn: Any, ws: Path) -> list[str]:
         return [f"UNAVAILABLE ({exc or type(exc).__name__})"]
 
 
+def _obs_summary(lines: list[str]) -> str:
+    """The store when it is linked, then the counts, "No active", or why the store could not be read."""
+    heads = ("linked store:", "No active", "UNAVAILABLE")
+    return " / ".join(ln.strip() for ln in lines if ln.startswith(heads) or ln.strip().endswith("):"))
+
+
 def build(ws: Path) -> str:
     plan = [ln for ln in _safe(sec.plans, ws) if ln.startswith(("Slug:", "Progress:"))] or ["no active plan"]
     git = _safe(sec.git, ws)
-    obs = _safe(sec.observations, ws)
-    open_obs = obs[0] if obs and obs[0].startswith("No active") else " / ".join(ln.strip() for ln in obs if ln.strip().endswith("):"))
-    lines = ["plan: " + " | ".join(plan), _drift(ws), "git: " + "; ".join(git[-1:] + git[:1]), "obs: " + open_obs, _last_ci(ws)]
+    obs = _obs_summary(_safe(sec.observations, ws))
+    lines = ["plan: " + " | ".join(plan), _drift(ws), "git: " + "; ".join(git[-1:] + git[:1]), "obs: " + obs, _last_ci(ws)]
     text = "\n".join(lines)
     return text if len(text.encode()) <= MAX_BYTES else text.encode()[:MAX_BYTES - 3].decode(errors="ignore") + "..."

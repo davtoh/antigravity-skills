@@ -144,14 +144,29 @@ class TestPlanPendingCompiler(unittest.TestCase):
         self.assertIn("DEFECT-001", excluded_part)
         self.assertIn("upstream tooling ownership", excluded_part)
 
-    def test_git_repo_without_upstream_reports_no_upstream(self) -> None:
+    def test_git_repo_without_a_remote_is_unknown_and_never_zero(self) -> None:
         subprocess.run(["git", "init", str(self.root)], check=True, capture_output=True)
-        _seed_pending_repo(self.root)
-        rc, out = _run_cli(self.root, "compile-pending", "--json")
+        rc, out = _run_cli(self.root, "compile-pending")
         self.assertEqual(rc, 0)
-        data = json.loads(out)
-        self.assertEqual(data["unpushed_commits"], 0)
-        self.assertEqual(data["git_state"], "no_upstream")
+        self.assertIn("unpushed commits: unknown", out)
+        _seed_pending_repo(self.root)
+        data = json.loads(_run_cli(self.root, "compile-pending", "--json")[1])
+        self.assertIsNone(data["unpushed_commits"])
+        self.assertEqual(data["git_state"], "no_remote")
+        out = _run_cli(self.root, "compile-pending")[1]
+        self.assertIn("unpushed: unknown", out)
+        self.assertIn("Git state: unpushed commits unknown (no remote)", out)
+        out = _run_cli(self.root, "compile-pending", "--repos", str(self.root))[1]
+        self.assertIn("0 unpushed commit(s), 1 repo(s) unknown", out)
+
+    def test_branch_without_upstream_counts_commits_on_no_remote_branch(self) -> None:
+        work = self.root / "work"
+        _make_repo_with_unpushed_commit(self.root / "remote.git", work)
+        subprocess.run(["git", "-C", str(work), "checkout", "-q", "-b", "new"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(work), "commit", "-q", "--allow-empty", "-m", "second"], check=True, capture_output=True)
+        data = json.loads(_run_cli(work, "compile-pending", "--json")[1])
+        self.assertEqual((data["unpushed_commits"], data["git_state"]), (2, "no_upstream"))
+        self.assertIn("2 unpushed commit(s)", _run_cli(self.root, "compile-pending", "--repos", str(work))[1])
 
     def test_repos_rejects_write_and_init(self) -> None:
         for flag in ("--write", "--init"):

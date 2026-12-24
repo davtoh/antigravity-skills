@@ -2,7 +2,8 @@
 """Regress-audit gate for ``diagnose.py commit-hint``: run ``regress-audit --no-tests --uncommitted`` and show its findings.
 
 Exit 0 -> ``CLEAN``, 1 -> ``FINDINGS``, anything else (2, timeout, missing engine) -> ``UNAVAILABLE``.
-The commit message is never changed; the output is advisory (stderr and the ``regress_*`` JSON keys).
+When skill docs or workflows changed it also runs their contract tests, the ones ``ci --checks`` runs.
+The commit message is never changed; the output is advisory (stderr and the ``regress_*`` / ``contract_tests`` JSON keys).
 """
 
 import json
@@ -15,9 +16,11 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from mini_ci_checks import contract_step
 from regress_origin import label
 
 TAGS = {0: "CLEAN", 1: "FINDINGS"}
+_FAILED_LINE_RE = re.compile(r"^\s*(?:FAILED \S+\.py\b|\| (?:(?:FAIL|ERROR): |\w*(?:Error|Exception): )).*")
 _DIAGNOSE = Path(__file__).resolve().parent / "diagnose.py"
 _DEBUG_SUBJECT_RE = re.compile(
     r"\b(?:debug|bug|crash|regression|hotfix|rca|broken|overflow|freeze|hang|leak|deadlock|traceback|exception)\b",
@@ -37,6 +40,32 @@ def regress_result(root: Path, timeout: int = 60) -> tuple[str, list[dict[str, A
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         return "UNAVAILABLE", []
     return tag, [f for f in found if f["severity"] != "info"]
+
+
+def contract_result(root: Path, timeout: int = 60) -> tuple[str | None, list[str]]:
+    """``(PASSED | FAILED | UNAVAILABLE, failure lines)`` of the contract tests; ``None`` when no skill doc or workflow changed."""
+    steps = contract_step(root, sys.executable)
+    if not steps:
+        return None, []
+    try:
+        res = subprocess.run(steps[0], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return "UNAVAILABLE", []
+    if res.returncode == 0:
+        return "PASSED", []
+    return "FAILED", [ln.strip().lstrip("| ") for ln in res.stdout.splitlines() if _FAILED_LINE_RE.match(ln)]
+
+
+def contract_notes(tag: str | None, failures: list[str]) -> list[str]:
+    """Stderr lines for ``contract_result``; a failure is a warning and does not block the hint."""
+    if tag is None:
+        return []
+    if tag == "UNAVAILABLE":
+        return ["# Contract tests: UNVERIFIED (they did not finish). Run `diagnose.py ci --root . --checks`."]
+    if tag == "PASSED":
+        return ["# Contract tests: PASSED."]
+    return ["# WARNING: contract tests of the changed skill docs or workflows FAILED; GitHub runs them too. Fix before committing:",
+            *(f"#   {line}" for line in failures)]
 
 
 def recorded_in(root: Path, finding_id: str) -> str | None:

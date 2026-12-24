@@ -89,6 +89,7 @@
       "properties": {
         "schema": {"const": 1},
         "count": {"type": "integer"},
+        "total": {"type": "integer", "description": "Entries that match the filters, before limit. Additive: older stores leave it out."},
         "truncated": {"type": "boolean"},
         "observations": {"type": "array", "items": {"type": "object",
           "required": ["id", "fingerprint", "status", "kind", "occurrence_count", "last_seen"],

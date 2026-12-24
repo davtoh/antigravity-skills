@@ -18,13 +18,13 @@ import plan_retro_signals as signals  # noqa: E402
 BASE = ["retrospective", "demo", "--milestone", "1", "--tri", "5,5,5,5", "--steps", "20"]
 
 
-class TestPlanRetroSignals(unittest.TestCase):
+class _DemoPlan(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name).resolve()
         (self.root / ".TODO").mkdir()
-        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
+        (self.root / ".TODO" / "demo.md").write_text("# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: add\n", encoding="utf-8")
         self.run_cli(["init", ".TODO/demo.md"])
 
     def run_cli(self, argv: list[str]) -> tuple[int, str]:
@@ -39,6 +39,23 @@ class TestPlanRetroSignals(unittest.TestCase):
     def scaffold(self) -> str:
         return (self.root / ".frontier/plans/demo/LEARNING_SCAFFOLD.md").read_text(encoding="utf-8")
 
+
+class TestTriFlag(_DemoPlan):
+    def test_tri_can_be_given_more_than_once(self) -> None:
+        def scores(*tri: str) -> tuple[dict, str]:
+            flags = [part for value in tri for part in ("--tri", value)]
+            _, out = self.run_cli(["retrospective", "demo", "--milestone", "1", "--steps", "20", "--retries", "0", *flags])
+            return self.retros()[-1]["tool_reliability_scores"], out
+
+        self.assertEqual(scores("plan_engine=5", "diagnose=4,git=3")[0], {"plan_engine": 5, "diagnose": 4, "git": 3})
+        mixed, _ = scores("5,5,5,5", "diagnose=4")
+        self.assertEqual((mixed["tool_reliability"], mixed["overall"], mixed["diagnose"]), (5, 5, 4))
+        kept, out = scores("diagnose=4", "bad")
+        self.assertEqual(kept, {"diagnose": 4})
+        self.assertIn("Could not parse --tri 'bad'", out)
+
+
+class TestPlanRetroSignals(_DemoPlan):
     def test_neutral_notes_never_land_in_went_well(self) -> None:
         for flag in ("--notes", "--summary", "--decisions", "--evidence"):
             self.run_cli([*BASE, "--retries", "0", flag, "neutral text"])

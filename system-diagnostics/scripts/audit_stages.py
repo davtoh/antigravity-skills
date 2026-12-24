@@ -9,6 +9,7 @@ run's `state.json`, honours a per-stage timeout and reports an explicit
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,8 +17,10 @@ from typing import Any, Callable
 
 try:
     import run_state
+    from git_files import is_ignored
 except ImportError:
     from . import run_state  # type: ignore[no-redef]
+    from .git_files import is_ignored  # type: ignore[no-redef]
 
 STAGES = ("ruff", "mypy", "smells")
 DEFAULT_STAGE_TIMEOUT = 120.0
@@ -59,14 +62,23 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str], timeout: float) -> subp
                           errors="replace", check=False, timeout=timeout)
 
 
+def _gitignore_flag(version: Any, target: Path) -> list[str]:
+    """mypy 1.16+ can leave out what git ignores (ruff always does); not for a folder that is ignored itself."""
+    found = re.match(r"mypy (\d+)\.(\d+)", version) if isinstance(version, str) else None
+    if not found or (int(found[1]), int(found[2])) < (1, 16) or not target.is_dir() or is_ignored(target):
+        return []
+    return ["--exclude-gitignore"]
+
+
 def run_linter(py_bin: str, mod: str, args: list[str], cwd: Path, match_fn: Any, label: str,
                timeout: float = DEFAULT_STAGE_TIMEOUT) -> tuple[str, int, list[str]]:
-    """Return (status, exit_code, logs); status in PASS|FLAGGED|ERROR|SKIPPED|TIMEOUT."""
+    """Return (status, exit_code, logs); status in PASS|FLAGGED|ERROR|SKIPPED|TIMEOUT. The last of *args* is the target."""
     env = {**os.environ, "PYTHONSAFEPATH": "1"}
     try:
-        if _run([py_bin, "-m", mod, "--version"], cwd, env, timeout).returncode != 0:
+        version = _run([py_bin, "-m", mod, "--version"], cwd, env, timeout)
+        if version.returncode != 0:
             return "SKIPPED", 0, [f"[{mod}] SKIPPED (tool missing in {py_bin})."]
-        proc = _run([py_bin, "-m", mod, *args], cwd, env, timeout)
+        proc = _run([py_bin, "-m", mod, *_gitignore_flag(version.stdout, cwd.joinpath(*args[-1:])), *args], cwd, env, timeout)
     except subprocess.TimeoutExpired:
         return "TIMEOUT", 1, [f"[{mod}] TIMEOUT: exceeded {timeout:g}s (use --only/--path to scope)."]
     except Exception as exc:  # noqa: BLE001 - reported as skipped, never silent

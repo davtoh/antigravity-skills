@@ -316,12 +316,12 @@
     {
       "id": 25,
       "prompt": "When running plan_engine.py verify on a slow or potentially deadlocked test suite, how does timeout handling work and how should I recover if it hits exit code 124?",
-      "expected_output": "Explains that plan_engine.py verify streams unbuffered output live with a default --timeout 180s (0 disables) and exits with 124 on timeout; if partial output shows active test progress, re-run with --timeout 600 or --timeout 0, otherwise debug un-signaled events or blocking I/O.",
+      "expected_output": "Explains that plan_engine.py verify streams unbuffered output live, limits the run to 3 times the last passing run of the same command (never under 600 s; --timeout wins, 0 disables) and exits with 124 on timeout; if partial output shows active test progress, re-run with a higher --timeout or --timeout 0, otherwise debug un-signaled events or blocking I/O.",
       "files": [],
       "expectations": [
-        "Documents plan_engine.py verify --timeout (default 180s, 0 disables) returning exit code 124 on timeout",
+        "Documents plan_engine.py verify --timeout (default 3x the last passing run, at least 600 s; 0 disables) returning exit code 124 on timeout",
         "Streams live output during verify so partial test progress is visible before timeout",
-        "Recommends re-running slow suites with --timeout 600 or --timeout 0 when partial output shows active progress",
+        "Recommends re-running slow suites with a higher --timeout or --timeout 0 when partial output shows active progress",
         "Flags deadlocks or blocking I/O when partial output shows no test progress"
       ]
     },

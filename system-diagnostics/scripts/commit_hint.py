@@ -21,11 +21,13 @@ import leak_identity
 import leak_scan
 from commit_apply import TITLE_PLACEHOLDER as _TITLE_PLACEHOLDER
 from commit_apply import parse_porcelain_z  # noqa: F401  (re-exported for callers and tests)
-from commit_hint_gate import debug_retro_warning, gate_notes, regress_result
+from commit_hint_gate import contract_notes, contract_result, debug_retro_warning, gate_notes, regress_result
 from push_status import push_status, render
 
 _MAX_TITLE = 60
 _NOT_RUN = "not run"
+# A type typed into --title; only the known ones, so "leak-scan: ..." keeps its first word.
+_TYPE_PREFIX = re.compile(r"^\s*(?:feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert)(?:\([^)]*\))?!?:\s*", re.IGNORECASE)
 
 
 def _is_plan_file(path: str) -> bool:
@@ -97,6 +99,7 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     ctype, scope = infer_type_scope(changes, plan_ref)
     stem = Path(plan_ref).stem
     label = f"[{stem}] " if plan_ref != "n/a" and stem != scope else ""
+    title = _TYPE_PREFIX.sub("", title or "")
     subject = f"{ctype}({scope}): {label}{title or infer_title(root, plan_ref) or _TITLE_PLACEHOLDER}"
     body = [why.strip(), ""] if why and why.strip() else []
     return "\n".join([subject, ""] + body + [f"Verification: {verify or _NOT_RUN}"])
@@ -173,9 +176,17 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--yes", action="store_true", help="Human layout: commit without the [y/e/N] prompt")
     p.add_argument("--message-only", action="store_true", help="Print only the commit message text")
     p.add_argument("--copy", action="store_true", help="Copy only the commit message text to the OS clipboard")
-    p.add_argument("--no-regress", action="store_true", help="Skip the regress-audit gate tag")
+    p.add_argument("--no-regress", action="store_true", help="Skip the regress-audit gate and the contract tests of changed skill docs")
     p.add_argument("--debug", action="store_true", help="Flag this session as debugging for debug-retro closeout reminder")
     p.add_argument("--json", action="store_true", help="Output JSON")
+
+
+def _saved_plan_message(root: Path, args: argparse.Namespace) -> str:
+    """The message ``advance`` saved, with ``--why`` / ``--verify`` applied to it; '' when ``--title`` or another ``--plan`` asks for a new one."""
+    saved = commit_apply.plan_message(root)
+    if not saved or args.title or (args.plan and not commit_apply.names_plan(saved, args.plan)):
+        return ""
+    return commit_apply.revise(saved, getattr(args, "why", None), args.verify)
 
 
 def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
@@ -189,8 +200,7 @@ def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
     plan_ref = _plan_ref(changes, args.plan, root)
-    explicit = any(getattr(args, k, None) for k in ("title", "why", "plan", "verify"))
-    reused = "" if explicit else commit_apply.plan_message(root)
+    reused = _saved_plan_message(root, args)
     if not reused and not args.title and not infer_title(root, plan_ref):
         print("[commit-hint] No plan title to use as the subject. Re-run with --title '<imperative description>'.")
         return 2
@@ -207,7 +217,9 @@ def _draft(root: Path, args: argparse.Namespace) -> dict[str, Any] | int:
 def _notes(root: Path, args: argparse.Namespace, ctx: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
     """Stderr lines (verification, next step, regress-audit, debug-retro, GitHub) and the same facts for ``--json``."""
     message, plan_ref = ctx["record"]["message"], ctx["plan_ref"]
-    tag, findings = (None, []) if getattr(args, "no_regress", False) else regress_result(root)
+    skip = getattr(args, "no_regress", False)
+    tag, findings = (None, []) if skip else regress_result(root)
+    contract, failures = (None, []) if skip else contract_result(root)
     dbg_warn = debug_retro_warning(root, subject=message.splitlines()[0], plan_ref=plan_ref, explicit_debug=getattr(args, "debug", False))
     github = push_status(root)
     lines = []
@@ -215,8 +227,10 @@ def _notes(root: Path, args: argparse.Namespace, ctx: dict[str, Any]) -> tuple[l
         hint = infer_verify(ctx["changes"], root)
         lines.append("# Verification: not run. Run the tests" + (f" (suggested: {hint})" if hint else "") + ", then pass --verify '<cmd>'.")
     lines.append("# " + next_step(plan_ref))
-    lines += (gate_notes(root, tag, findings) if tag else []) + ([f"# {dbg_warn}"] if dbg_warn else []) + [f"# {ln}" for ln in render(github)]
-    facts = {"regress_audit": tag, "regress_findings": findings, "github_ci": github, **({"debug_retro_warning": dbg_warn} if dbg_warn else {})}
+    lines += (gate_notes(root, tag, findings) if tag else []) + contract_notes(contract, failures)
+    lines += ([f"# {dbg_warn}"] if dbg_warn else []) + [f"# {ln}" for ln in render(github)]
+    facts = {"regress_audit": tag, "regress_findings": findings, "contract_tests": contract, "contract_failures": failures,
+             "github_ci": github, **({"debug_retro_warning": dbg_warn} if dbg_warn else {})}
     return lines, facts
 
 

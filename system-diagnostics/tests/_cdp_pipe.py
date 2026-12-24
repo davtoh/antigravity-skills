@@ -10,6 +10,8 @@ import threading
 import time
 
 TIMEOUT_S = 60.0
+# Chrome slows the timers of tabs it takes for hidden and lowers their priority; on a busy machine they then barely run.
+FULL_SPEED = ("--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows")
 
 
 class PipeBrowser:
@@ -19,7 +21,7 @@ class PipeBrowser:
         child_read, self._write_fd = os.pipe()
         self._read_fd, child_write = os.pipe()
         args = [binary, "--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", f"--user-data-dir={profile}",
-                "--no-first-run", "--no-default-browser-check", "--window-size=1200,900", *extra_args]
+                "--no-first-run", "--no-default-browser-check", "--window-size=1200,900", *FULL_SPEED, *extra_args]
         if os.environ.get("CI"):
             args.append("--no-sandbox")
         self.proc = subprocess.Popen(["/bin/sh", "-c", f'exec "$0" "$@" 3<&{child_read} 4>&{child_write}', *args, "about:blank"],

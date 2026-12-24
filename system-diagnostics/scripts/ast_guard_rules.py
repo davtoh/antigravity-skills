@@ -6,8 +6,10 @@ from pathlib import PurePosixPath
 from typing import Any
 
 try:
+    from ast_walk import walk
     from router_di_rules import check_router_bare_di
 except ImportError:
+    from .ast_walk import walk  # type: ignore[no-redef]
     from .router_di_rules import check_router_bare_di  # type: ignore[no-redef]
 
 _SHAPE_ATTRS = frozenset({"shape", "ndim", "dim", "dims", "size", "channels", "dtype", "embedding_dim", "feat_dim"})
@@ -27,7 +29,7 @@ _SHAPE_LEN_HINTS = ("shape", "dim", "emb", "feat", "vec", "tensor", "array", "fr
 
 def _test_checks_shape(test_node: ast.AST) -> bool:
     """Return True if an if-condition inspects tensor/array shape, ndim, or len()."""
-    for sub in ast.walk(test_node):
+    for sub in walk(test_node):
         if isinstance(sub, ast.Attribute) and sub.attr in _SHAPE_ATTRS:
             return True
         if isinstance(sub, ast.Name) and any(tok in sub.id.lower() for tok in ("shape", "dim", "ndim")):
@@ -41,7 +43,7 @@ def _is_shape_len_call(node: ast.AST) -> bool:
     """Return True for len(<shape-like>) only; plain len(items) / len(name) is not a shape check."""
     if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len" and node.args):
         return False
-    for sub in ast.walk(node.args[0]):
+    for sub in walk(node.args[0]):
         if isinstance(sub, ast.Attribute) and (sub.attr in _SHAPE_ATTRS or any(h in sub.attr.lower() for h in _SHAPE_LEN_HINTS)):
             return True
         if isinstance(sub, ast.Name) and any(h in sub.id.lower() for h in _SHAPE_LEN_HINTS):
@@ -52,7 +54,7 @@ def _is_shape_len_call(node: ast.AST) -> bool:
 def _has_observability_call(stmts: list[ast.stmt]) -> bool:
     """Return True if statements emit a log, warning, metric, or raise."""
     for stmt in stmts:
-        for sub in ast.walk(stmt):
+        for sub in walk(stmt):
             if isinstance(sub, ast.Raise):
                 return True
             if isinstance(sub, ast.Call):
@@ -96,7 +98,7 @@ def check_silent_shape_skips(parsed_files: list[tuple[str, ast.AST]]) -> list[di
     """Flag loop branches that skip mismatched shapes/dimensions with silent continue."""
     findings: list[dict[str, Any]] = []
     for rel, tree in parsed_files:
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
                 _scan_loop_body(node.body, rel, findings)
     return findings
@@ -172,7 +174,7 @@ def check_unsafe_imwrite_filenames(parsed_files: list[tuple[str, ast.AST]]) -> l
     """Flag cv2.imwrite() paths interpolating unsanitized camera/source/URI identifiers."""
     findings: list[dict[str, Any]] = []
     for rel, tree in parsed_files:
-        scopes = [tree] + [n for n in ast.walk(tree) if isinstance(n, _FN_TYPES)]
+        scopes = [tree] + [n for n in walk(tree) if isinstance(n, _FN_TYPES)]
         for scope in scopes:
             assigns = _collect_local_assigns(scope)
             for node in _walk_scope(scope):
@@ -198,7 +200,7 @@ def check_unsafe_imwrite_filenames(parsed_files: list[tuple[str, ast.AST]]) -> l
 def _tree_has_dshow_primary_enum(tree: ast.AST) -> bool:
     """Return True if a Python AST implements COM SystemDeviceEnum or FFmpeg dshow listing."""
     has_dshow_flag = has_ffmpeg = False
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             low = node.value.lower()
             if any(h in low for h in _DSHOW_PRIMARY_HINTS):
@@ -220,7 +222,7 @@ def _find_dshow_registry_clsid_line(tree: ast.AST) -> int | None:
     """Return line number if AST uses winreg with the DirectShow video-input CLSID."""
     uses_winreg = False
     clsid_line: int | None = None
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Import) and any(a.name == "winreg" for a in node.names):
             uses_winreg = True
         elif isinstance(node, ast.ImportFrom) and node.module == "winreg":

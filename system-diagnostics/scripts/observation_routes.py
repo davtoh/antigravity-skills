@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_import
 import observation_open
 import observation_requests
 import observation_screenshots
@@ -132,7 +133,7 @@ def _list(query: dict[str, list[str]], workspace: Path) -> Response:
     limit = min(max(limit, 1), MAX_LIMIT)
     entries = store.list_observations(workspace, status=status, limit=0, kind=kind, sort=sort)
     shown = [_list_row(e) for e in entries[:limit]]
-    return _json(200, {"schema": 1, "count": len(shown), "truncated": len(entries) > limit, "observations": shown})
+    return _json(200, {"schema": 1, "count": len(shown), "total": len(entries), "truncated": len(entries) > limit, "observations": shown})
 
 
 def _patch(id_or_fp: str, body: bytes, headers: dict[str, str], workspace: Path) -> Response:
@@ -175,8 +176,8 @@ def _export(query: dict[str, list[str]], workspace: Path) -> Response:
 def _import(body: bytes, headers: dict[str, str], workspace: Path) -> Response:
     if not headers.get("content-type", "").lower().startswith("application/json"):
         return _error(415, "unsupported_media_type", "Content-Type must be application/json")
-    if len(body) > store.MAX_RECORD_BYTES:
-        return _error(413, "payload_too_large", f"body exceeds {store.MAX_RECORD_BYTES} bytes")
+    if len(body) > observation_import.MAX_BUNDLE_BYTES:
+        return _error(413, "payload_too_large", f"import bundle exceeds {observation_import.MAX_BUNDLE_BYTES} bytes")
     try:
         raw = json.loads(body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):

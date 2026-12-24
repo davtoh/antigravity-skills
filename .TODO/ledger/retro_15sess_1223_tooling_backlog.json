@@ -1,0 +1,75 @@
+{
+  "retrospectives": {
+    "retro_15sess_1223_tooling_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 89,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Every task had a failing test first; the new next warning and unpushed count were confirmed on this real red branch."
+      ],
+      "went_wrong": [
+        "One edit dropped a space in the warning text; found on reading the result and fixed before the tests ran."
+      ]
+    },
+    "retro_15sess_1223_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 81,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Every case had a failing test first, and one real tracked run checks that both skills agree on the verify id."
+      ],
+      "went_wrong": [
+        "An edit dropped a space in commit_hint.py and broke every diagnose command until the next test run. | Better: Run changed test files side by side from the start."
+      ]
+    },
+    "retro_15sess_1223_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 72,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Running the new audit on the four sessions named in the findings showed that a 160-character limit cut off the very complaint it had to show"
+      ],
+      "went_wrong": [
+        "Two tracked test files were edited with a script, against the edit-tools rule, and one test command was piped and blocked by the hook | Better: Use the edit tools for tracked files from the first edit, and redirect test output to a file"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_15sess_1223_tooling_backlog"
+}

@@ -1,9 +1,12 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+os.environ.pop("FRONTIER_OBS_STORE", None)  # never read the developer's linked store
 
 DIAGNOSE = str(Path(__file__).resolve().parent.parent / "scripts" / "diagnose.py")
 

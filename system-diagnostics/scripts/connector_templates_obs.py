@@ -26,11 +26,14 @@ def handle_diagnostics_request(method, rel_path, query, headers, client_host, bo
 
 MAX_BODY_READ = 65537  # contract cap (64 KB) + 1 so oversize bodies still answer 413
 MAX_SCREENSHOT_BODY_READ = 8 * 1024 * 1024 + 1  # screenshot cap (8 MiB) + 1 for 413
+MAX_BUNDLE_BODY_READ = 8 * 1024 * 1024 + 1  # import bundle cap (8 MiB) + 1 for 413
 
 
 def _max_body_read(method, rel_path):
-    """Allow 8 MiB (+1) for screenshot uploads; keep all other routes capped at 64 KB (+1)."""
+    """Allow 8 MiB (+1) for screenshot uploads and imports; keep all other routes capped at 64 KB (+1)."""
     path = "/" + str(rel_path or "").strip("/")
+    if str(method or "").upper() == "POST" and path == "/observations/import":
+        return MAX_BUNDLE_BODY_READ
     if str(method or "").upper() == "POST" and path.startswith("/observations/"):
         rest = path[len("/observations/"):]
         if rest.endswith("/screenshot"):

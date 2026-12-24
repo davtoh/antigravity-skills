@@ -105,7 +105,7 @@ class TestObservationTraceAndExportBackend(unittest.TestCase):
         self._call("POST", "/observation", headers=JSON_H, body=json.dumps({"kind": "note", "message": "seed"}).encode("utf-8"))
         self.assertEqual(self._call("POST", "/observations/import", headers={"Content-Type": "text/plain"}, body=b"{}")[0], 415)
         self.assertEqual(self._call("POST", "/observations/import", headers=JSON_H, body=b"{bad")[0], 400)
-        self.assertEqual(self._call("POST", "/observations/import", headers=JSON_H, body=b" " * 70000)[0], 413)
+        self.assertEqual(self._call("POST", "/observations/import", headers=JSON_H, body=b" " * (8 * 1024 * 1024 + 1))[0], 413)
         self.assertEqual(self._call("POST", "/observations/import", headers=JSON_H, host="8.8.8.8", body=b"{}")[0], 403)
         self.assertEqual(self._call("POST", "/observations/import", headers=JSON_H, env={}, body=b"{}")[0], 404)
 

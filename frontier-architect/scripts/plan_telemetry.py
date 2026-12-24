@@ -12,6 +12,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from plan_cli_helpers import print_retrospective_summary
+from plan_gap_close import close_gap, is_closed_gap
 from plan_proposals import clean_proposals
 from plan_retro_signals import apply_went_wrong, mark_refuted
 from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
@@ -85,8 +86,8 @@ def get_prior_learn_candidates(root: Path, slug: str) -> list[str]:
 
 
 def get_prior_tool_gaps(root: Path, slug: str) -> list[str]:
-    """Return deduplicated tool_gaps recorded in prior milestones for ``slug``."""
-    return _collect_prior_retro_field(root, slug, "tool_gaps")
+    """Return deduplicated open tool_gaps recorded in prior milestones for ``slug``."""
+    return [g for g in _collect_prior_retro_field(root, slug, "tool_gaps") if not is_closed_gap(g)]
 
 
 def _cap_grade_by_rubric(grade: str, retries: int | None, steps: int | None) -> str:
@@ -246,10 +247,14 @@ def _resolve_retro_inputs(
     args: argparse.Namespace, root: Path | None = None, slug: str = "", milestone: int | None = None,
 ) -> tuple[dict[str, Any], int | None, int | None, str | None]:
     """Parse --tri, steps, retries, and --cid, warning when telemetry metadata is omitted."""
-    tri_scores = _parse_tri(args.tri)
-    if args.tri and not tri_scores:
-        print(f"[plan_engine] Warning: Could not parse --tri '{args.tri}'. Use 'k=5,k2=4' or '5,5,5,5'.")
-    elif not args.tri:
+    tri_scores: dict[str, Any] = {}
+    given = [args.tri] if isinstance(args.tri, str) else (args.tri or [])
+    for value in filter(None, given):
+        parsed = _parse_tri(value)
+        tri_scores.update(parsed)
+        if not parsed:
+            print(f"[plan_engine] Warning: Could not parse --tri '{value}'. Use 'k=5,k2=4' or '5,5,5,5'.")
+    if not any(given):
         print("[plan_engine] Warning: --tri omitted; tool_reliability_scores will be empty.")
     raw_retries, raw_steps = getattr(args, "retries", None), getattr(args, "steps", None)
     retries = raw_retries if isinstance(raw_retries, int) and not isinstance(raw_retries, bool) else None
@@ -270,15 +275,29 @@ def _refute_milestone(root: Path, ps: dict[str, Any], milestone_idx: int, args: 
     return 0
 
 
+def _save_retro_entry(root: Path, slug: str, entry: dict[str, Any]) -> None:
+    """Upsert the entry into the plan's retrospectives and into the workspace copy."""
+    fdir = get_frontier_dir(root)
+    retro_path = fdir / "plans" / slug / "retrospectives.json"
+    with ledger_lock(retro_path):
+        retros = load_json(retro_path, [])
+        _upsert_retro(retros, entry)
+        save_json(retro_path, retros)
+    with ledger_lock(fdir / "state.json"):
+        ws = load_json(fdir / "state.json", {})
+        _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": slug}, slug=slug)
+        save_json(fdir / "state.json", ws)
+
+
 def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     """Record Token Efficiency Grade, TRI, /learn candidates, and refresh LEARNING_SCAFFOLD.md."""
+    if getattr(args, "close_gap", None) is not None:
+        return close_gap(root, args)
     plan_p = resolve_plan_path(root, args.plan)
     if not plan_p:
         print("[plan_engine] Error: No plan resolved.")
         return 1
     _ws, ps = bootstrap_plan(root, plan_p)
-    fdir = get_frontier_dir(root)
-    retro_path = fdir / "plans" / ps["slug"] / "retrospectives.json"
     milestone_idx = args.milestone if args.milestone is not None else ps.get("last_advanced_milestone", ps["active_milestone_index"])
     if getattr(args, "refuted_by", None):
         return _refute_milestone(root, ps, milestone_idx, args)
@@ -293,14 +312,7 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
         entry["cid"] = cid
         row = _enrich_entry_from_audit(entry, cid, getattr(args, "brain_dir", None))
     apply_went_wrong(entry, args, row)
-    with ledger_lock(retro_path):
-        retros = load_json(retro_path, [])
-        _upsert_retro(retros, entry)
-        save_json(retro_path, retros)
-    with ledger_lock(fdir / "state.json"):
-        ws = load_json(fdir / "state.json", {})
-        _upsert_retro(ws.setdefault("retrospectives", []), {**entry, "_slug": ps["slug"]}, slug=ps["slug"])
-        save_json(fdir / "state.json", ws)
+    _save_retro_entry(root, ps["slug"], entry)
     from plan_sessions import current_session, record_session
     record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid, inferred=bool(cid and not raw_cid and cid != current_session()[1]))
     from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold

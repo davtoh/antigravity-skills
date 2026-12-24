@@ -46,6 +46,12 @@ class TestParseAndInfer(unittest.TestCase):
         self.assertIn("(s): [my_plan] do it", hint.splitlines()[0])
         self.assertEqual(hint.splitlines()[1:], ["", "Verification: pytest -q"])
 
+    def test_a_type_in_the_title_is_not_doubled(self) -> None:
+        for title in ("fix: do it", "docs(other-skill): do it", "Feat!: do it"):
+            self.assertEqual(ch.build_message([(" M", "s/a.py")], title=title).splitlines()[0], "fix(s): do it", title)
+        for title in ("leak-scan: do it", "fix the build: again"):
+            self.assertEqual(ch.build_message([(" M", "s/a.py")], title=title).splitlines()[0], f"fix(s): {title}")
+
     def test_why_is_the_only_body_text(self) -> None:
         msg = ch.build_message([(" M", "s/a.py")], title="do it", verify="v", why="The old path broke on zsh.")
         self.assertEqual(msg, "fix(s): do it\n\nThe old path broke on zsh.\n\nVerification: v")
@@ -195,6 +201,60 @@ class TestCliWithGit(unittest.TestCase):
         ns = argparse.Namespace(root=str(other), plan=None, title=None, verify=None, json=False)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(ch.cmd_commit_hint(ns), 2)
+
+
+@needs_git
+class TestSavedPlanMessage(RepoCase):
+    """`--why` / `--verify` edit the message `advance` saved; `--title` or another `--plan` starts a new one."""
+
+    SUBJECT = "feat(my-plan): [M2/3] faster checks"
+
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, "s/a.py", "x = 1\n")
+        commit(self.root, "base")
+        write(self.root, "s/a.py", "x = 2\n")
+        self._save(f"{self.SUBJECT}\n\nold reason\n\nVerification: not run\nPlan-Milestone: my_plan#2")
+
+    def _save(self, message: str) -> None:
+        changes, staged = ch.commit_apply.change_set(self.root)
+        ch.commit_apply.save(self.root, ch.commit_apply.make_record(self.root, message, changes, staged, ch.commit_apply.PLAN_SOURCE))
+
+    def _hint(self, **kw: object) -> str:
+        ns = argparse.Namespace(**{"root": str(self.root), "plan": None, "title": None, "verify": None, "json": False,
+                                   "no_regress": True, "message_only": True, **kw})
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()), mock.patch.object(ch, "push_status", return_value={}), \
+                mock.patch.object(ch, "render", return_value=[]):
+            self.assertEqual(ch.cmd_commit_hint(ns), 0, out.getvalue())
+        return out.getvalue().rstrip("\n")
+
+    def test_verify_replaces_only_its_line(self) -> None:
+        self.assertEqual(self._hint(verify="pytest -q"), f"{self.SUBJECT}\n\nold reason\n\nVerification: pytest -q\nPlan-Milestone: my_plan#2")
+
+    def test_why_replaces_only_the_reason_and_edits_add_up(self) -> None:
+        self._hint(verify="pytest -q")
+        want = f"{self.SUBJECT}\n\nnew reason\n\nVerification: pytest -q\nPlan-Milestone: my_plan#2"
+        self.assertEqual(self._hint(why="new reason"), want)
+        self.assertEqual(self._hint(), want)
+
+    def test_missing_reason_and_verification_are_added(self) -> None:
+        self._save(f"{self.SUBJECT}\n\nPlan-Milestone: my_plan#2")
+        self.assertEqual(self._hint(why="w", verify="v"), f"{self.SUBJECT}\n\nw\n\nVerification: v\nPlan-Milestone: my_plan#2")
+        self._save("docs(my-plan): register the plan")
+        self.assertEqual(self._hint(verify="v"), "docs(my-plan): register the plan\n\nVerification: v")
+
+    def test_same_plan_keeps_the_message(self) -> None:
+        self.assertIn("Plan-Milestone: my_plan#2", self._hint(plan=".TODO/my_plan.md", verify="v"))
+
+    def test_title_or_another_plan_starts_a_new_message(self) -> None:
+        saved = ch.commit_apply.load(self.root)
+        for kw in ({"title": "t"}, {"plan": ".TODO/other.md", "title": "t"}):
+            ch.commit_apply.save(self.root, saved)
+            self.assertNotIn("Plan-Milestone", self._hint(**kw))
+        ch.commit_apply.save(self.root, saved)
+        write(self.root, ".TODO/other.md", "# Other work\n")
+        self.assertIn("other work", self._hint(plan=".TODO/other.md"))
 
 
 class _Tty(io.StringIO):

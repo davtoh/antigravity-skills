@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-22] feat: Plan layout and marking: one milestone per backlog item, status from checkboxes, init lint and Approval box
+- **Type**: feat
+- **Summary**: init --backlog makes one milestone per item, plan status comes from checkboxes and reports ledger_lag, init lints plans, and advance refuses an unticked Approval box
+- **Files** (9):
+  - `.TODO/learning_proposal_retro_30sess_1222.md`
+  - `.TODO/ledger/plan_layout_and_marking_plan.json`
+  - `.TODO/plan_layout_and_marking_plan.md`
+  - `frontier-architect/references/cli-cheatsheet.md`
+  - `frontier-architect/references/phase-protocols.md`
+  - `frontier-architect/references/plan-contracts.md`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `system-diagnostics/references/cli-reference.md`
+  - ... (+1 more)
+- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast
+
 ## [2026-12-22] fix: Make regress-audit name failing tests and match the docs to the commit contract
 - **Type**: fix
 - **Summary**: The new-tab test ignores Chrome extension targets, regress-audit reports failing test names and can pass on this repo, changelog add points at commit-hint, and the docs state the real behaviour of commit-hint, advance, the launchers and config_dir.
@@ -132,17 +147,3 @@
   - `frontier-architect/references/retrospective-recipe.md`
   - `frontier-architect/scripts/plan_shared_results.py`
 - **Verification**: diagnose.py ci --root . --fast
-
-## [2026-12-14] feat: [M3/3] server-side fallbacks (tier 3 fetch, tier 4 CDP capture) and docs; live check partial
-- **Type**: feat
-- **Summary**: Tier 3 sidecar fetch_url with SSRF guards, tier 4 observations capture via CDP, tests and docs. Live check on the host app partial: tier 4 verified, tier 3, video and course-image tier UNVERIFIED; HUD follow-ups in obs_hud_capture_followups_backlog.
-- **Files** (8):
-  - `system-diagnostics/scripts/observation_fetch.py`
-  - `system-diagnostics/scripts/observation_cdp_capture.py`
-  - `system-diagnostics/scripts/observation_cli_capture.py`
-  - `system-diagnostics/scripts/observation_screenshots.py`
-  - `system-diagnostics/scripts/observation_cli.py`
-  - `system-diagnostics/tests/test_observation_fetch.py`
-  - `system-diagnostics/tests/test_observation_cdp_capture.py`
-  - `system-diagnostics/references/observations.md`
-- **Verification**: python -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"

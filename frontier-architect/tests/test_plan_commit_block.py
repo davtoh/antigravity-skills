@@ -23,8 +23,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 import plan_engine  # noqa: E402
 
 DIAG = SCRIPTS_DIR.parents[1] / "system-diagnostics" / "scripts"
-PLAN = ("# Demo Plan\n\n### Milestone 1: Initial Slice\n- [ ] Task 1.1\n\n"
-        "### Milestone 2: Second Slice\n- [ ] Task 2.1\n\n```bash\npython -m unittest discover tests\n```\n")
+PLAN = ("# Demo Plan\n\nTests: `pytest tests/`\n\n### Milestone 1: Initial Slice\n- [ ] Task 1.1\n\n"
+        "### Milestone 2: Second Slice\n- [ ] Task 2.1\n\n```bash\n.venv/bin/python -m unittest discover tests\n```\n")
 ID_RE = re.compile(r"^commit: commit-hint --commit ([0-9a-f]{12})$", re.M)
 ENV = {"CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": "", "FRONTIER_NO_PORT_PROBE": "1", "FRONTIER_PRIVATE_TERMS": ""}
 

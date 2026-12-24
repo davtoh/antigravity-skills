@@ -13,9 +13,9 @@ Invoked by `/frontier-architect retrospective [--plan SLUG | --cids ID...] [--ve
 | 3 | runtime: `CLAUDECODE=1` | `claude` |
 | 4 | anything else | `gemini` |
 
-The recipe follows the **runtime**, not the logs: a Claude session may audit Antigravity logs (`--vendor gemini`) and still use the Claude recipe.
+Recipe follows the **runtime**, not the logs (`--vendor gemini` under Claude still uses the Claude recipe).
 
-Both recipes share §2 and §3; follow only the matching vendor section in §4.
+Follow §2, §3, your vendor's §4.
 
 ## 2. Shared rules (both recipes)
 
@@ -25,16 +25,16 @@ Both recipes share §2 and §3; follow only the matching vendor section in §4.
 4. **Honest reporting (Axiom 9):** label every finding `Verified` or `UNVERIFIED`; call out tooling false positives instead of blaming the agent.
 5. **Never overwrite & record outcomes.** Never overwrite `learning_proposal.md`; use `learning_proposal_<scope>.md`. After user decisions, run `plan_engine.py retro-history record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings <tags...>] [--metrics <tag=val/total...>] --root .`, log fixes via `plan_engine.py retro-history corrective --tag <tag> --action "<desc>" --root .` (`monitoring` in `.frontier/retro_issues.json` until `clean_streak >= 2`), and escalate tags with recurrence `>= 2` to an SSOT fix or recipe update.
 
-6. **Unpushed work and CI state:** in Part 1 report `git rev-list --count @{u}..HEAD` per touched repo (commits ahead of the remote; say `no upstream` when there is none) and the last CI result (`gh run list --limit 1`, else the last recorded `diagnose.py ci` exit); mark either `UNVERIFIED` when it cannot be read. Local commits that were never pushed are not delivered work.
+6. **Unpushed work and CI state:** in Part 1 report `git rev-list --count @{u}..HEAD` per touched repo (or `no upstream`) and the last CI result (`gh run list`, else the last recorded `diagnose.py ci` exit); compare push and PR runs of one commit (red and green = flaky); mark either `UNVERIFIED` when it cannot be read. Unpushed commits are not delivered work.
 
-7. **Regress-audit nudge:** if `git diff --name-only $(git merge-base HEAD main)..HEAD` touches any monorepo `skills/` path or standalone root-level skill directory (`*/SKILL.md`, `*/scripts/`, `*/references/`), print exactly one line `Next: /frontier-architect regress-audit` (see [`regress-audit-recipe.md`](./regress-audit-recipe.md)); print nothing otherwise. Applies in Part 1 of both vendors.
+7. **One next step:** close with exactly one `Next:` line and its reason: `/frontier-architect continue <slug>` when a plan was registered, else the most useful step. Run `diagnose.py regress-audit --due`; on `due:`, add to the reason that a [`regress-audit`](./regress-audit-recipe.md) is needed before the PR, never as a second `Next:` line. On `not due:`, leave it out.
 
 ## 3. The five parts (same in both recipes)
 
 1. **Chronology, before/after skill evolution, and Prior-Retro Closure Audit:** compare `retro-history trend` tags and the prior retrospective's proposals against the audited sessions, marking each prior defect `Fixed` vs `Recurring (ESCALATE)`.
 2. **Root-cause matrix & Token-Waste Ledger:** include both **What went well** and **What went wrong, and a better approach** (`none` if empty). Classify each problem and separate effective work from token waste (repeated reads `>= 3x`, subagent overlap, verifier timeouts, CLI arg errors, bloat).
-3. **Scaffold & Telemetry Sweep:** audit `LEARNING_SCAFFOLD.md`, `LEARN_QUEUE.md`, and the `24,000`-byte rules cap. Run `diagnose.py traces`, `runs list` (`timeout`/`exit=124`, orphan `running`), `observations list`, `scan`, and `git status -s` across touched repos.
-4. **Granularity & Adaptive Signal Probes:** check step budgets (`~40–90` ideal, `> 120` bloated), pre-plan split, and investigate every `CORRECTION`, `TIMEOUT`, `has_commit_hint: false`, `CDP --live` failure, unlogged `/app-debugger` (`is_debug_session && !has_debug_retro` at `>= 20` steps), and `Retrospective integrity` warning; check the master roadmap (`plan_engine.py status`) against what was built; classify every `hook_block`; carry every `COMMITS` finding into the matrix.
+3. **Scaffold & Telemetry Sweep:** audit `LEARNING_SCAFFOLD.md`, `LEARN_QUEUE.md`, and the `24,000`-byte rules cap; `--close-gap` fixed gaps. Run `diagnose.py traces`, `runs list` (`timeout`/`exit=124`, orphan `running`), `observations list`, `scan`, and `git status -s` across touched repos.
+4. **Granularity & Adaptive Signal Probes:** check step budgets (`~40–90` ideal, `> 120` bloated), pre-plan split, and investigate every `CORRECTION`, `TIMEOUT`, `has_commit_hint: false`, `CDP --live` failure, unlogged `/app-debugger` (`is_debug_session && !has_debug_retro` at `>= 20` steps), and `Retrospective integrity` warning; check the master roadmap (`plan_engine.py status`) against what was built; report every `plan-status` `ledger_lag` plan as a finding, even with a clean audit; classify every `hook_block`; read every user message (`USER SAID`), list each complaint or repeat (`CORRECTION` misses some); carry every `COMMITS` finding into the matrix.
 5. **Deliverable `learning_proposal*.md`, Unadopted Agent Proposals & Recipe Gate:** add **`## Unadopted Agent Proposals (Not Yet in Any Plan)`** compiling `transcript-audit` `proposals` (`PROPOSALS` lines) plus `--proposal` entries from `retrospectives.json` / `LEARN_QUEUE.md`; triage each (**Promote to backlog plan** / **Add to `LEARN_QUEUE`** / **Dismiss**; log via `retrospective --proposal`). Answer **"What did we write down twice, and who reads each copy?"**, ask one decision per diff, ask the **Coverage & Recipe-Evolution question** (what did checks or this recipe miss? propose SSOT checks), and close with open review.
    - **Cross-Machine & Multi-Repo Handoff:** whenever a retrospective touches external repos (or before switching machines), run `plan_engine.py compile-pending --repos <repo...>` to report per-repo unpushed commits and gitignored pending counts (`.frontier/` and `.diagnostics/`), and offer `plan_engine.py compile-pending --root <repo> --write --init` for every repo with pending local state so nothing stays stranded off-Git.
 
@@ -48,7 +48,7 @@ Adapter: [`claude-adapter.md`](./claude-adapter.md). Session ids: `$CLAUDE_CODE_
 
 - **Part 1:** **Never `Read` a session `.jsonl`.** Check `git log` on `skills/` and `rules/` for mid-stream changes; undiffed changes are **not verified**. Delegate sweeps of more than 3 to 4 files to `Agent` with `subagent_type: Explore` and wait for its notification.
 - **Part 3:** collect `/learn` candidates in the proposal file only; promote to `AGENTS.md` or memory after the user decides. Do not use `learn-from-review` (PR review comments only). Check the `CLAUDE.md` size per D8 (24,000 bytes; follow the `@AGENTS.md` import) before proposing rule additions.
-- **Part 5:** write `.TODO/learning_proposal.md` (suffixed name if it exists). Surface the path plus a 2–3 line summary in visible chat (or `ExitPlanMode`) before/alongside `AskUserQuestion`. One decision per `AskUserQuestion`, recommended first, including the Coverage & Recipe-Evolution question, and finish with the open-review question.
+- **Part 5:** write `.TODO/learning_proposal.md` (suffixed name if it exists). Surface the path plus a 2–3 line summary in visible chat (or `ExitPlanMode`) before/alongside `AskUserQuestion`. One decision per `AskUserQuestion`; order and closing questions as in §2 and §3.
 
 ### Gemini / Antigravity
 

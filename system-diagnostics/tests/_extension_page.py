@@ -54,6 +54,8 @@ class QuietHandler(BaseHTTPRequestHandler):
 class PageHandler(QuietHandler):
     calls = []
     font = b""  # set by the test that opens /font-page
+    gate = threading.Event()  # while cleared, /slow never finishes loading: its frame waits here
+    gate.set()
 
     def _any(self):
         path = self.path.split("?")[0]
@@ -63,6 +65,11 @@ class PageHandler(QuietHandler):
             return self.reply(200, {"Content-Type": "application/json"}, b"{}")
         if path == "/own-hud":
             return self.reply(200, {"Content-Type": "text/html"}, b"<div id=__frontier_hud__></div>")
+        if path == "/slow":
+            return self.reply(200, {"Content-Type": "text/html"}, b"<p>slow</p><iframe src=/slow-frame></iframe>")
+        if path == "/slow-frame":
+            type(self).gate.wait(30)
+            return self.reply(200, {"Content-Type": "text/html"}, b"done")
         if path == "/font.ttf":
             return self.reply(200, {"Content-Type": "font/ttf"}, type(self).font)
         if path == "/font-page":

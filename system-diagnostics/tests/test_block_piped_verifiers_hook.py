@@ -96,6 +96,41 @@ class TestQuotingAndHeredocs(unittest.TestCase):
         self.assertFalse(self.v("printf %s $'it\\'s python -m unittest x | tail -3'"))
         self.assertTrue(self.v("printf %s $'a'; python -m unittest x | tail -3"))
 
+    def test_help_calls_are_plain_reads(self) -> None:
+        for command in ("sh d/py.sh diagnose.py ci --help | head -40", "diagnose.py audit -h 2>&1 | tail", "python -m pytest --help | head"):
+            self.assertFalse(self.v(command), command)
+        for command in ("pytest -k '--help' | tail", "diagnose.py ci --fast | grep x --help | tail", "pytest --helpful | tail"):
+            self.assertTrue(self.v(command), command)
+
+    def test_verifier_named_only_inside_a_quoted_argument_is_data(self) -> None:
+        for command in ("plan_engine.py init p.md --verify 'python -m unittest discover -s t' | tail -5",
+                        'plan_engine.py init p.md --verify "pytest" | tail -5', 'plan_engine.py init p.md --verify="pytest -q | tail" | tail',
+                        'git commit -m "run pytest in ci" | tail -2', "diagnose.py commit-hint --verify 'diagnose.py ci --fast' | head"):
+            self.assertFalse(self.v(command), command)
+
+    def test_quoted_code_that_runs_is_still_denied(self) -> None:
+        for command in ('bash -c "python -m unittest | tail -5"', "bash -lc 'pytest -q' | tail", 'eval "pytest -q" | tail',
+                        'out="$(python -m unittest | tail -5)"', 'python -m "unittest" | tail', '"/my dir/plan_engine.py" verify x | tail',
+                        '".venv/bin/pytest" -q | tail', "pytest -k 'a b' | tail"):
+            self.assertTrue(self.v(command), command)
+
+
+@unittest.skipUnless(HOOK.exists(), "hook not present in this checkout")
+class TestBackgroundExitCode(unittest.TestCase):
+    def setUp(self) -> None:
+        self.v = _load().hides_background_exit
+
+    def test_denies_echo_of_the_exit_code_as_the_last_command(self) -> None:
+        for command in ('pytest -q > o.txt 2>&1; echo "exit $?"', "diagnose.py ci --fast > o.txt\necho exit=$?", 'pytest || echo "exit $?"',
+                        '(pytest; echo "exit $?") > o.txt', '{ pytest; echo "exit $?"; } > o.txt'):
+            self.assertTrue(self.v(command), command)
+
+    def test_allows_forms_that_keep_the_code_and_other_commands(self) -> None:
+        for command in ('pytest > o.txt; rc=$?; echo "exit $rc"; exit $rc', 'pytest > o.txt; echo "exit $?"; exit 1', "pytest > o.txt",
+                        'pytest > o.txt && echo "exit $?"', 'npm run build; echo "exit $?"', 'pytest --help; echo "exit $?"',
+                        "pytest > o.txt; echo 'exit $?'", "git grep pytest; echo $?", ""):
+            self.assertFalse(self.v(command), command)
+
 
 @unittest.skipUnless(HOOK.exists(), "hook not present in this checkout")
 class TestBlockCommandInVariable(unittest.TestCase):
@@ -127,6 +162,13 @@ class TestHookWiring(unittest.TestCase):
         entries = cfg["hooks"]["PreToolUse"]
         cmds = [h["command"] for e in entries if e["matcher"] == "Bash" for h in e["hooks"]]
         self.assertTrue(any("block_piped_verifiers.py" in c for c in cmds))
+
+    def test_exit_code_echo_is_denied_only_in_the_background(self) -> None:
+        for background, code in ((True, 2), (False, 0)):
+            payload = json.dumps({"tool_input": {"command": 'pytest > o.txt; echo "exit $?"', "run_in_background": background}})
+            proc = subprocess.run([sys.executable, str(HOOK)], input=payload, text=True, capture_output=True)
+            self.assertEqual(proc.returncode, code)
+            self.assertEqual('rc=$?; echo "exit $rc"; exit $rc' in proc.stderr, background)
 
     def test_exit_codes_via_stdin(self) -> None:
         self.assertEqual(self._run("python -m unittest | tail -5"), 2)

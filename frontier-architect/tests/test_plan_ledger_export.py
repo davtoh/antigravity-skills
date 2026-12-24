@@ -131,7 +131,7 @@ class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
 
     def test_plan_status_ignores_ledger_dir(self) -> None:
         (self.root / ".TODO").mkdir(exist_ok=True)
-        (self.root / ".TODO" / "p.md").write_text("# P\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
+        (self.root / ".TODO" / "p.md").write_text("# P\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
         le.export_plan(self.root, "p")
         (self.root / ".TODO" / "ledger" / "stray.md").write_text("# stray\n", encoding="utf-8")
         slugs = [r["slug"] for r in plan_status.collect_rows(self.root)]
@@ -142,9 +142,26 @@ class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
         (self.root / ".TODO").mkdir(exist_ok=True)
         plan = self.root / ".TODO" / "b.md"
         plan.write_text("# Backlog\n\n- [ ] fix thing\n", encoding="utf-8")
-        rc = plan_engine.main(["init", ".TODO/b.md", "--backlog", "--verify", "python -m unittest"], root=self.root)
+        rc = plan_engine.main(["init", ".TODO/b.md", "--backlog", "--verify", "pytest tests/"], root=self.root)
         self.assertEqual(rc, 0)
         self.assertFalse((self.root / ".TODO" / "ledger" / "b.json").exists())
+
+    def _plan(self, slug: str, parent: str | None) -> None:
+        (self.root / ".TODO").mkdir(exist_ok=True)
+        (self.root / ".TODO" / f"{slug}.md").write_text("# P\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
+        pdir = self.root / ".frontier" / "plans" / slug
+        pdir.mkdir(parents=True, exist_ok=True)
+        state = {**STATE, "slug": slug, "parent_plan": {"slug": parent, "milestone": 1} if parent else None}
+        (pdir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (pdir / "retrospectives.json").write_text(json.dumps(RETRO), encoding="utf-8")
+
+    def test_a_child_plan_exports_its_parents_too(self) -> None:
+        from types import SimpleNamespace
+        import plan_cli_helpers  # noqa: E402
+        for slug, parent in (("p", "m"), ("m", "top"), ("top", "p"), ("other", None)):  # the loop must end
+            self._plan(slug, parent)
+        plan_cli_helpers.export_after_command(self.root, SimpleNamespace(subcommand="retrospective", plan="p"))
+        self.assertEqual(sorted(f.stem for f in self.out.parent.glob("*.json")), ["m", "p", "top"])
 
     def test_plan_doctor_fix_undo_and_reconcile_apply_refresh_ledger(self) -> None:
         from types import SimpleNamespace
@@ -152,7 +169,7 @@ class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
         import plan_cli_helpers  # noqa: E402
         import plan_engine  # noqa: E402
         (self.root / ".TODO").mkdir(exist_ok=True)
-        (self.root / ".TODO" / "p.md").write_text("# P\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
+        (self.root / ".TODO" / "p.md").write_text("# P\n\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [x] a\n", encoding="utf-8")
         with mock.patch.object(le, "refresh_all") as mock_refresh, contextlib.redirect_stdout(io.StringIO()):
             plan_engine.main(["plan-doctor"], root=self.root)
             plan_engine.main(["plan-doctor", "--check", "header-sync"], root=self.root)

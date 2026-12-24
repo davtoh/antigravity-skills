@@ -1,100 +1,101 @@
+import argparse
+import io
 import json
+import shlex
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import plan_verify  # noqa: E402
 
+_DIAG_SCRIPTS = Path(__file__).resolve().parents[2] / "system-diagnostics" / "scripts"
+
 
 class ConsumeRunStateTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()).resolve()
+
+    def _mk_run(self, name, status, exit_code, log, verify_id="mine"):
+        d = self.root / ".diagnostics" / "runs" / name
+        d.mkdir(parents=True)
+        state = {"id": name, "status": status, "exit_code": exit_code}
+        if verify_id:
+            state["verify_id"] = verify_id
+        (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (d / "output.log").write_text(log, encoding="utf-8")
+
+    def _state(self, name):
+        return json.loads((self.root / ".diagnostics" / "runs" / name / "state.json").read_text(encoding="utf-8"))
+
+    def _verify(self, fake_stream=None, command="echo hi"):
+        ns = argparse.Namespace(command=command, plan=None, timeout=30)
+        with patch("sys.stdout", new_callable=io.StringIO):
+            if fake_stream is None:
+                return plan_verify.cmd_verify(self.root, ns)
+            with patch.object(plan_verify, "_stream_verifier_process", side_effect=fake_stream):
+                return plan_verify.cmd_verify(self.root, ns)
+
     def test_picks_up_only_new_run_with_log(self):
-        root = Path(tempfile.mkdtemp()).resolve()
-        old = root / ".diagnostics" / "runs" / "old"
-        old.mkdir(parents=True)
-        (old / "state.json").write_text(json.dumps({"id": "old"}), encoding="utf-8")
-        before = plan_verify._run_dirs(root)
-        new = root / ".diagnostics" / "runs" / "new"
-        new.mkdir()
-        (new / "state.json").write_text(json.dumps({"id": "new", "status": "done", "exit_code": 0}), encoding="utf-8")
-        (new / "output.log").write_text("Ran 3 tests\nOK\n", encoding="utf-8")
-        got = plan_verify._consume_run_state(root, before)
-        self.assertEqual(got["id"], "new")
+        self._mk_run("old", "done", 0, "")
+        before = plan_verify._run_dirs(self.root)
+        self._mk_run("new", "done", 0, "Ran 3 tests\nOK\n")
+        got = plan_verify._consume_run_state(self.root, before, "mine")
+        self.assertEqual(got["run_ids"], ["new"])
         self.assertIn("Ran 3 tests", got["output"])
 
     def test_no_runs_returns_empty(self):
-        root = Path(tempfile.mkdtemp()).resolve()
-        self.assertEqual(plan_verify._consume_run_state(root, set()), {})
-
-    def _mk_run(self, root, name, status, exit_code, log):
-        d = root / ".diagnostics" / "runs" / name
-        d.mkdir(parents=True)
-        (d / "state.json").write_text(json.dumps({"id": name, "status": status, "exit_code": exit_code}), encoding="utf-8")
-        (d / "output.log").write_text(log, encoding="utf-8")
+        self.assertEqual(plan_verify._consume_run_state(self.root, set(), "mine"), {})
 
     def test_multi_run_combines_logs_and_fails_on_any_bad_run(self):
-        root = Path(tempfile.mkdtemp()).resolve()
-        self._mk_run(root, "20260101-000000-aaaaaa", "timeout", 124, "Ran 2 tests in 0.1s\n\nOK\n")
-        self._mk_run(root, "20260101-000001-bbbbbb", "done", 0, "Ran 3 tests in 0.1s\n\nOK\n")
-        got = plan_verify._consume_run_state(root, set())
+        self._mk_run("20260101-000000-aaaaaa", "timeout", 124, "Ran 2 tests in 0.1s\n\nOK\n")
+        self._mk_run("20260101-000001-bbbbbb", "done", 0, "Ran 3 tests in 0.1s\n\nOK\n")
+        got = plan_verify._consume_run_state(self.root, set(), "mine")
         self.assertEqual(got["id"], "20260101-000001-bbbbbb")
         self.assertEqual((got["status"], got["exit_code"]), ("timeout", 124))
         self.assertEqual(len(got["run_ids"]), 2)
         self.assertEqual(plan_verify._sum_test_counts(got["outputs"]), (5, 0))
 
     def test_cmd_verify_fails_when_any_run_failed(self):
-        import argparse
-        from unittest.mock import patch
-        root = Path(tempfile.mkdtemp()).resolve()
-        def fake_stream(*a, **k):
-            self._mk_run(root, "20260101-000000-aaaaaa", "error", 2, "boom\n")
-            self._mk_run(root, "20260101-000001-bbbbbb", "done", 0, "Ran 4 tests in 0.1s\n\nOK\n")
+        def fake_stream(_cmd, _root, env, *_):
+            own = env[plan_verify.VERIFY_ID_ENV]
+            self._mk_run("20260101-000000-aaaaaa", "error", 2, "boom\n", own)
+            self._mk_run("20260101-000001-bbbbbb", "done", 0, "Ran 4 tests in 0.1s\n\nOK\n", own)
             return 0, "summary only"
-        ns = argparse.Namespace(command="echo hi", plan=None, timeout=5)
-        with patch.object(plan_verify, "_stream_verifier_process", side_effect=fake_stream), \
-                patch("sys.stdout", new_callable=__import__("io").StringIO):
-            rc = plan_verify.cmd_verify(root, ns)
-        self.assertEqual(rc, 2)
-        state = json.loads((root / ".frontier" / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(self._verify(fake_stream), 2)
+        state = json.loads((self.root / ".frontier" / "state.json").read_text(encoding="utf-8"))
         self.assertEqual(state["verification_baseline"]["passed_tests"], 4)
 
-    def test_timeout_marks_orphaned_running_run_as_timeout(self):
-        import argparse
-        from unittest.mock import patch
-        root = Path(tempfile.mkdtemp()).resolve()
-        def fake_stream(*a, **k):
-            self._mk_run(root, "20260101-000002-cccccc", "running", None, "partial\n")
+    def test_runs_started_beside_the_verifier_change_nothing(self):
+        def fake_stream(*_):
+            self._mk_run("20260101-000000-aaaaaa", "error", 2, "Ran 9 tests in 0.1s\n\nFAILED (failures=9)\n", None)
+            self._mk_run("20260101-000001-bbbbbb", "error", 2, "boom\n", "another-verify")
+            return 0, "Ran 4 tests in 0.1s\n\nOK\n"
+        self.assertEqual(self._verify(fake_stream), 0)
+        baseline = json.loads((self.root / ".frontier" / "state.json").read_text(encoding="utf-8"))["verification_baseline"]
+        self.assertEqual((baseline["passed_tests"], baseline["failed_tests"]), (4, 0))
+        self.assertNotIn("run_id", baseline)
+
+    def test_timeout_marks_only_its_own_running_run(self):
+        def fake_stream(_cmd, _root, env, *_):
+            self._mk_run("20260101-000002-cccccc", "running", None, "partial\n", env[plan_verify.VERIFY_ID_ENV])
+            self._mk_run("20260101-000003-dddddd", "running", None, "someone else\n", None)
             return 124, "[TIMEOUT]"
-        ns = argparse.Namespace(command="echo hi", plan=None, timeout=5)
-        with patch.object(plan_verify, "_stream_verifier_process", side_effect=fake_stream), \
-                patch("sys.stdout", new_callable=__import__("io").StringIO):
-            rc = plan_verify.cmd_verify(root, ns)
-        self.assertEqual(rc, 124)
-        st = json.loads((root / ".diagnostics" / "runs" / "20260101-000002-cccccc" / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(self._verify(fake_stream), 124)
+        st = self._state("20260101-000002-cccccc")
         self.assertEqual((st["status"], st["stage"], st["exit_code"]), ("timeout", "timeout", 124))
+        self.assertEqual(self._state("20260101-000003-dddddd")["status"], "running")
 
-    def test_default_timeout_bumps_for_full_ci_fast(self):
-        import argparse
-        ns = argparse.Namespace(timeout=180.0)
-        self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --fast"), 900.0)
-        self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --checks"), 180.0)
-        self.assertEqual(plan_verify._resolve_timeout(argparse.Namespace(timeout=45.0), "py diagnose.py ci --root . --fast"), 45.0)
-        self.assertEqual(plan_verify._resolve_timeout(argparse.Namespace(timeout=0), "py diagnose.py ci --root . --fast"), None)
-
-    def test_timeout_env_overrides_when_cli_omitted(self):
-        import argparse
-        import os
-        from unittest.mock import patch
-        ns = argparse.Namespace(timeout=None)
-        with patch.dict(os.environ, {"PLAN_VERIFY_TIMEOUT": "420"}, clear=False):
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py -m unittest"), 420.0)
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --fast"), 420.0)
-        with patch.dict(os.environ, {"PLAN_VERIFY_TIMEOUT": "0"}, clear=False):
-            self.assertIsNone(plan_verify._resolve_timeout(ns, "py -m unittest"))
-        with patch.dict(os.environ, {"PLAN_VERIFY_TIMEOUT": "", "PLAN_VERIFY_FAST_TIMEOUT": "1200"}, clear=False):
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py -m unittest"), 180.0)
-            self.assertEqual(plan_verify._resolve_timeout(ns, "py diagnose.py ci --root . --fast"), 1200.0)
+    @unittest.skipUnless((_DIAG_SCRIPTS / "run_state.py").is_file(), "system-diagnostics is not next to this skill")
+    def test_a_real_tracked_run_carries_the_id(self):
+        """Both skills spell the variable and the state key on their own, so one real run checks that they agree."""
+        script = self.root / "tracked.py"
+        script.write_text(f"import sys\nfrom pathlib import Path\nsys.path.insert(0, {str(_DIAG_SCRIPTS)!r})\nimport run_state\n"
+                          "run_state.run_tracked(Path.cwd(), 'demo', lambda run: 3)\n", encoding="utf-8", newline="\n")
+        quote = (lambda p: f'"{p}"') if sys.platform == "win32" else shlex.quote
+        self.assertEqual(self._verify(command=f"{quote(sys.executable)} {quote(str(script))}"), 3)
 
 
 if __name__ == "__main__":

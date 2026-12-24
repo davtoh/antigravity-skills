@@ -129,6 +129,19 @@ def reused_sha(ps: dict[str, Any], index: int, sha: str) -> int | None:
     return int(last["index"]) if _HEX_SHA.fullmatch(old) and (old.startswith(sha) or sha.startswith(old)) else None
 
 
+_TRAILER = re.compile(r"^Plan-Milestone: ([A-Za-z0-9_-]+)#(\d+)[ \t]*$", re.MULTILINE)
+
+
+def trailer_milestones(root: Path) -> dict[str, set[int]]:
+    """Milestone indices named by ``Plan-Milestone`` trailers reachable from HEAD, per slug; empty outside git."""
+    code, out = _git(root, "log", "--grep=^Plan-Milestone: ", "--format=%B")
+    found: dict[str, set[int]] = {}
+    if code == 0:
+        for slug, index in _TRAILER.findall(out):
+            found.setdefault(slug, set()).add(int(index))
+    return found
+
+
 def resolve_sha(root: Path, slug: str, index: int) -> str:
     """Short sha of the milestone's commit: by subject, then by ``Plan-Milestone`` trailer, else ``unresolved``.
 

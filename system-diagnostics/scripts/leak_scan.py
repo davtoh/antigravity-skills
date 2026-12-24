@@ -4,7 +4,8 @@
 Modes (one per run): ``--all-files`` (default; every tracked file and its path), ``--staged`` (lines added in the
 index), ``--pending`` (lines added since ``HEAD`` plus untracked files: what the next commit would hold) and
 ``--range a..b`` (lines each commit adds, reported as ``commit:<sha> file:line``, plus each commit's subject and
-body and its author and committer name and email, reported as ``commit:<sha> author`` or ``committer``;
+body and its author and committer name and email, reported as ``commit:<sha> author`` or ``committer``; a merge
+commit reports only the lines none of its parents has: conflict resolutions and edits made in the merge;
 ``--rewrite-kit DIR`` / ``--check-kit DIR`` build and verify a history scrub (``leak_rewrite.py``);
 ``--pending`` also checks the identity the next commit would carry; ``--net`` scans the net diff instead, which misses a line a later commit removes; ``--messages`` keeps only
 the messages, to list the commits to amend before ``format-patch``). ``--message-file`` (``-`` = stdin) also scans a
@@ -26,7 +27,8 @@ import leak_identity
 from leak_guard import Hit, RuleSet
 
 _MAX_BYTES = 5 * 1024 * 1024
-_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+_HUNK = re.compile(r"^@@+ (?:-\d+(?:,\d+)? )+\+(\d+)(?:,\d+)? @@")
+_SHOW = ("show", "-U0", "--format=", "--no-color", "--no-ext-diff", "--text")
 _DIFF = ("diff", "-U0", "--no-color", "--no-ext-diff", "--text")
 
 
@@ -57,19 +59,20 @@ def scan_net(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
     return leak_guard.scan_lines(added_lines(_git(root, *_DIFF, rev_range)), ruleset)
 
 
-def added_lines(diff: str) -> Iterator[tuple[str, str]]:
-    """``(path:line, text)`` for every added line of a ``-U0`` unified diff."""
+def added_lines(diff: str, parents: int = 1) -> Iterator[tuple[str, str]]:
+    """``(path:line, text)`` for every line of a ``-U0`` diff that is added against each of its ``parents`` (combined diff when > 1)."""
     path, line_no, header = "", 0, False
     for raw in diff.splitlines():
-        if raw.startswith("diff --git "):
+        if raw.startswith("diff --"):
             path, header = "", True
         elif header and raw.startswith("+++ "):
             target = raw[4:]
             path = "" if target == "/dev/null" else target[2:] if target.startswith("b/") else target
         elif m := _HUNK.match(raw):
             line_no, header = int(m.group(1)), False
-        elif raw.startswith("+") and path and not header:
-            yield f"{path}:{line_no}", raw[1:]
+        elif path and not header and not raw[:parents].strip("+ "):
+            if raw.startswith("+" * parents):
+                yield f"{path}:{line_no}", raw[parents:]
             line_no += 1
 
 
@@ -112,12 +115,36 @@ def scan_messages(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
     return hits
 
 
+def _tree_has_line(root: Path, rev: str, text: str) -> bool:
+    """Whether some file of ``rev`` holds exactly this line (False when git finds none or fails, so a hit is kept)."""
+    try:
+        found = _git(root, "grep", "-h", "-F", "--text", "--no-color", "-e", text, rev)
+    except GitError:
+        return False
+    return text in found.splitlines()
+
+
+def commit_lines(root: Path, sha: str, ruleset: RuleSet) -> Iterator[tuple[str, str]]:
+    """``(path:line, text)`` for the lines a commit adds itself.
+
+    For a merge: lines added against every parent, without a leaking line that a parent holds in any file (a renamed
+    or moved line is already reported on the commit that introduced it).
+    """
+    parents = _git(root, "rev-list", "--parents", "-n1", sha).split()[1:]
+    if len(parents) < 2:
+        yield from added_lines(_git(root, *_SHOW, sha))
+        return
+    for where, text in added_lines(_git(root, *_SHOW, "-c", sha), len(parents)):
+        if not (leak_guard.scan_line(text, ruleset) and any(_tree_has_line(root, p, text) for p in parents)):
+            yield where, text
+
+
 def scan_commit_diffs(root: Path, rev_range: str, ruleset: RuleSet) -> list[Hit]:
     """Hits in the lines each commit of the range adds itself (``commit:<sha> file:line``), even when a later commit removes them."""
     hits: list[Hit] = []
-    for sha in _git(root, "rev-list", "--reverse", "--no-merges", rev_range).split():
-        diff = _git(root, "show", "-U0", "--format=", "--no-color", "--no-ext-diff", "--text", sha)
-        hits += leak_guard.scan_lines(((f"commit:{sha[:12]} {where}", text) for where, text in added_lines(diff)), ruleset)
+    for sha in _git(root, "rev-list", "--reverse", rev_range).split():
+        lines = commit_lines(root, sha, ruleset)
+        hits += leak_guard.scan_lines(((f"commit:{sha[:12]} {where}", text) for where, text in lines), ruleset)
     return hits
 
 

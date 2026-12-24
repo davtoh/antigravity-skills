@@ -39,8 +39,8 @@ class TestFrontierRegressions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "alpha.md").write_text("# Alpha\n## Milestone 1: A\n- [ ] **a.py**: task\n", encoding="utf-8")
-            (root / ".TODO" / "beta.md").write_text("# Beta\n## Milestone 1: B\n- [ ] **b.py**: task\n", encoding="utf-8")
+            (root / ".TODO" / "alpha.md").write_text("# Alpha\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: task\n", encoding="utf-8")
+            (root / ".TODO" / "beta.md").write_text("# Beta\nTests: `pytest tests/`\n\n## Milestone 1: B\n- [ ] **b.py**: task\n", encoding="utf-8")
             self.assertEqual(engine_main(["init", ".TODO/alpha.md"], root=root), 0)
             self.assertEqual(engine_main(["init", ".TODO/beta.md"], root=root), 0)
             cid = "11111111-2222-3333-4444-555555555555"
@@ -58,7 +58,7 @@ class TestFrontierRegressions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_text("# Demo\n## Milestone 1: A\n- [ ] **a.py**: task\n", encoding="utf-8")
+            (root / ".TODO" / "demo.md").write_text("# Demo\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: task\n", encoding="utf-8")
             self.assertEqual(engine_main(["init", ".TODO/demo.md"], root=root), 0)
             full_cid = "9741e238-9bcb-4998-a0c7-f3914d12a749"
             retros_p = get_frontier_dir(root) / "plans" / "demo" / "retrospectives.json"
@@ -87,7 +87,7 @@ class TestFrontierRegressions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_text("# Demo\n## Milestone 1: A\n- [ ] **a.py**: task\n", encoding="utf-8")
+            (root / ".TODO" / "demo.md").write_text("# Demo\nTests: `pytest tests/`\n\n## Milestone 1: A\n- [ ] **a.py**: task\n", encoding="utf-8")
             self.assertEqual(engine_main(["init", ".TODO/demo.md"], root=root), 0)
             buf = io.StringIO()
             with redirect_stdout(buf):

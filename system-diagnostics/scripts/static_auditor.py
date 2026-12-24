@@ -28,11 +28,13 @@ try:
     import audit_stages
     from defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS
     from function_length import code_lines
+    from git_files import not_ignored
     from platform_smells import audit_cross_os_smells
 except ImportError:
     from . import audit_stages  # type: ignore[no-redef]
     from .defect_catalog import IGNORED_WORKSPACE_DIRS as IGNORED_DIRS  # type: ignore[no-redef]
     from .function_length import code_lines  # type: ignore[no-redef]
+    from .git_files import not_ignored  # type: ignore[no-redef]
     from .platform_smells import audit_cross_os_smells  # type: ignore[no-redef]
 
 PLATFORM_MODULE_HINTS = frozenset({
@@ -43,16 +45,16 @@ PLATFORM_MODULE_HINTS = frozenset({
 
 
 def _find_py_files(target: Path) -> list[Path]:
-    """Find all Python source files excluding ignored build/cache directories."""
+    """Find all Python source files except build/cache directories and what git ignores (their code would be imported too)."""
     if target.is_file() and target.suffix == ".py":
         return [target]
     if not target.is_dir():
         return []
-    return [
+    return not_ignored(target, [
         p for p in target.rglob("*.py")
         if not any(part in IGNORED_DIRS for part in p.parts)
         and p.name != "setup.py"
-    ]
+    ])
 
 
 _LIFECYCLE_TOKENS = ("pool", "manager", "source", "capture", "thread", "worker", "loop", "server", "stream", "watcher", "app", "lifecycle")
@@ -103,15 +105,15 @@ def _smoke_check_member(mod_name: str, name: str, obj: Any, p: Path) -> dict[str
     return None
 
 
-def audit_callable_smoke(target: Path) -> list[dict[str, Any]]:
-    """Inspect Python signatures and instantiate parameterless classes to detect TypeErrors."""
+def audit_callable_smoke(target: Path, files: list[Path] | None = None) -> list[dict[str, Any]]:
+    """Inspect Python signatures and instantiate parameterless classes to detect TypeErrors (*files*: already found ones)."""
     issues: list[dict[str, Any]] = []
     root = target if target.is_dir() else target.parent
     while (root / "__init__.py").is_file() and root.parent != root:
         root = root.parent
     if (root_str := str(root.resolve())) not in sys.path:
         sys.path.insert(0, root_str)
-    for p in _find_py_files(target):
+    for p in _find_py_files(target) if files is None else files:
         try:
             ast.parse(p.read_text(encoding="utf-8", errors="replace"), filename=str(p))
         except SyntaxError as err:
@@ -131,9 +133,9 @@ def audit_callable_smoke(target: Path) -> list[dict[str, Any]]:
     return issues
 
 
-def audit_platform_smells(target: Path) -> list[dict[str, Any]]:
+def audit_platform_smells(target: Path, files: list[Path] | None = None) -> list[dict[str, Any]]:
     """Detect dynamic try..except ImportError ladders on platform-specific modules."""
-    py_files = _find_py_files(target)
+    py_files = _find_py_files(target) if files is None else files
     smells: list[dict[str, Any]] = []
 
     for p in py_files:
@@ -189,10 +191,11 @@ def audit_modularity_budgets(
     max_lines: int = 350,
     max_fn_lines: int = 40,
     max_methods: int = 12,
+    files: list[Path] | None = None,
 ) -> list[dict[str, Any]]:
     """Flag files, classes, and functions exceeding modularity line or method budgets."""
     issues: list[dict[str, Any]] = []
-    for p in _find_py_files(target):
+    for p in _find_py_files(target) if files is None else files:
         try:
             code = p.read_text(encoding="utf-8", errors="replace")
             tree = ast.parse(code, filename=str(p))
@@ -229,7 +232,13 @@ def _print_audit_report(target: Path, results: dict[str, Any], line_cnt: int | N
             print(f"  ... and {len(results['issues']) - 5} more issue(s) omitted to conserve tokens (use --json for full list).")
     else:
         print("  ✓ Zero latent defects or platform smells detected.")
-    print(f"\nAudit Result: {results['status']}\n")
+    skipped = f" ({' and '.join(results['not_run'])} not run)" if results["not_run"] and results["status"] == "PASS" else ""
+    print(f"\nAudit Result: {results['status']}{skipped}\n")
+
+
+def _checks_not_run(logs: list[str]) -> list[str]:
+    """What nobody checked because the tool is not installed; ``status`` stays PASS for the programs that compare it."""
+    return [label for tool, label in (("ruff", "lint"), ("mypy", "types")) if any(ln.startswith(f"[{tool}] SKIPPED") for ln in logs)]
 
 
 def _stage_timeout(args: Any) -> float:
@@ -237,9 +246,9 @@ def _stage_timeout(args: Any) -> float:
     return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0 else audit_stages.DEFAULT_STAGE_TIMEOUT
 
 
-def _smells_stage(target: Path) -> list[dict[str, Any]]:
+def _smells_stage(target: Path, files: list[Path]) -> list[dict[str, Any]]:
     audit_stages.mark_stage("smells")
-    return audit_platform_smells(target)
+    return audit_platform_smells(target, files)
 
 
 def run_audit_report(target: Path, py_bin: str, args: Any) -> tuple[int, dict[str, Any], int | None]:
@@ -262,11 +271,13 @@ def run_audit_report(target: Path, py_bin: str, args: Any) -> tuple[int, dict[st
         tc_code, results["typecheck_logs"] = run_static_typecheckers(target, py_bin, tc_only, _stage_timeout(args))
         if tc_code != 0:
             overall_code, results["status"] = max(overall_code, tc_code), "DEFECTS_FOUND"
+    results["not_run"] = _checks_not_run(results["typecheck_logs"])
     max_l, max_fn = _opt_int(args, "max_lines"), _opt_int(args, "max_fn_lines")
+    files = _find_py_files(target)  # once: it asks git
     checks = (
-        (smells_on, _smells_stage(target), getattr(args, "strict", False)),
-        (do_all or getattr(args, "callable_smoke", False), audit_callable_smoke(target), True),
-        (do_all and only is None or max_l is not None or max_fn is not None, audit_modularity_budgets(target, max_lines=max_l or 350, max_fn_lines=max_fn or 40), getattr(args, "strict", False) or max_l is not None or max_fn is not None),
+        (smells_on, _smells_stage(target, files), getattr(args, "strict", False)),
+        (do_all or getattr(args, "callable_smoke", False), audit_callable_smoke(target, files), True),
+        (do_all and only is None or max_l is not None or max_fn is not None, audit_modularity_budgets(target, max_lines=max_l or 350, max_fn_lines=max_fn or 40, files=files), getattr(args, "strict", False) or max_l is not None or max_fn is not None),
     )
     for enabled, found, fail_on in checks:
         if enabled and found:

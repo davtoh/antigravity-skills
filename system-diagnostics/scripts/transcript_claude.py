@@ -10,7 +10,8 @@ Normalized step: ``{idx, ts, role, kind, tool, args:{path,command,target}, ok, e
 model, tokens, agent_id, call_id, text_snippet}`` plus derived, content-free fields so checks never
 need raw text: ``fail`` (cmd_fail|audit_catch|edit_fail|read_fail|tool_fail|None), ``usage_error``,
 ``fail_note`` (<= 90 chars), ``markers`` (names such as ``commit_hint``) and, for user text only,
-``cue_text`` (<= 600 chars, in memory for cue matching; checks never emit more than 110 chars of it).
+``cue_text`` (<= 600 chars, in memory for cue matching; checks never emit more than 300 chars of it).
+A question's result carries ``typed_answers`` under the same limits. A message typed while the agent works is a user ``text`` step.
 Agent/Task calls also carry ``subagent`` (``{type, model}``). ``masked_failure`` marks a verifier
 (tests, ``audit``, ``ci``, ``verify``, ``regress-audit``) piped into head/tail whose output shows a failure.
 """
@@ -22,6 +23,7 @@ from typing import Any, Iterator
 
 from transcript_checks import classify_result, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_exempt_exit, is_user_rejected
 from transcript_proposals import extract_proposals_from_text
+from transcript_user_text import free_answers, queued_prompt
 
 SNIPPET_MAX = 120
 CANONICAL_TOOLS = {
@@ -55,6 +57,10 @@ def _pipes_verifier_into_trim(cmd: str) -> bool:
     return False
 _FAIL_TEXT_RE = re.compile(r"Traceback \(most recent call last\)|^FAILED\b|\bFAILED \(|^(?:ERROR|FAIL):", re.M)
 _FAIL_BY_TOOL = {"edit_file": "edit_fail", "view_file": "read_fail"}
+_NOT_RUN = (  # anchored: a command that merely prints these words did run
+    ("turn_paused", re.compile(r"\s*\[Tool call skipped: the turn paused")),
+    ("safety_denial", re.compile(r"\s*Permission for this \w+ was denied by (?:a built-in|the) Claude Code")),
+)
 
 
 def _snippet(text: Any) -> str:
@@ -153,6 +159,8 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("user_rejected")
     if fail and re.search(r"PreToolUse:\w+ hook (?:error|blocked)", text[:400]):
         marks.append("hook_block")  # the harness hook denied the call: a deny to classify, not a command failure
+    if fail:
+        marks += [name for name, pattern in _NOT_RUN if pattern.match(text)]
     return marks
 
 
@@ -196,7 +204,7 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         if role == "assistant" and agent is None:
             if props := extract_proposals_from_text(raw_text, 0):
                 step["proposals"] = props
-        if role == "user" and not rec.get("isMeta") and not rec.get("isSidechain"):
+        if role == "user" and not any(rec.get(k) for k in ("isMeta", "isSidechain", "isCompactSummary")):
             step["cue_text"] = " ".join(_REMINDER_RE.sub(" ", raw_text).split())[:600]
         return step
     if btype == "tool_use":
@@ -218,6 +226,8 @@ def _normalize_block(block: Any, rec: dict[str, Any], role: str, agent: str | No
         step["usage_error"] = step["fail"] == "cmd_fail" and is_cli_usage_error(text)
         step["fail_note"] = failure_snippet(text) if step["fail"] else ""
         step["markers"] = _result_markers(step["tool"], cmd, text, step["fail"], is_bg)
+        if step["tool"] == "AskUserQuestion" and agent is None:
+            step["typed_answers"] = [" ".join(a.split())[:600] for a in free_answers(rec.get("toolUseResult"))]
         return step
     return None
 
@@ -226,6 +236,7 @@ def _file_steps(path: Path, agent: str | None, start: int) -> Iterator[dict[str,
     calls: dict[str, tuple[str, str, bool]] = {}
     idx = start
     for rec in iter_records(path):
+        rec = queued_prompt(rec) or rec
         role = rec.get("type")
         if role not in ("user", "assistant"):
             continue

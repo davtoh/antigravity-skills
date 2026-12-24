@@ -1,15 +1,39 @@
 # Plan Contracts, Modularity & Sign-Off Details
 
-Consult this reference when **authoring a new plan (Phase 5)** or **closing a plan / Master Step (Phase 6.7)**.
+Consult this reference when **authoring a new plan (Phase 5)** or **closing a plan / Master Step (Phase 6.7)**. Running under Claude Code: read [`claude-adapter.md`](./claude-adapter.md) first.
+
+---
+
+## Plan anatomy
+
+`init` lints this shape; an error registers nothing.
+
+```markdown
+# <Title>
+
+<Context: source, decisions, order. No checkboxes.>
+
+## Milestone 1: <one commit's worth of work>
+
+- [ ] **Approval**: <question>            (only for "ask first" work; first box)
+- [ ] **<file_path>**: <action>           (1 to 6 boxes naming files)
+
+Verifier: `sh <skill_dir>/scripts/py.sh -m unittest discover -s tests`
+```
+
+- **ERROR:** open checkbox outside milestones; open milestone without a runnable verifier (`Child Plan:` ones exempt); bare `python`/`python3` in a verifier.
+- **WARN:** over 6 checkboxes; "ask first" without an Approval box; `Order:` unlike the numbers.
+- **Approval:** `advance` refuses until ticked. Ask; on yes, tick it and add the answer.
 
 ---
 
 ## 1. Dual-Write, Master Roadmap & Runtime Wiring (Phase 5)
 
 - **Dual-Write Registration** *(Claude Code: write only `.TODO/<slug>.md`, present via `ExitPlanMode`; see [`claude-adapter.md`](./claude-adapter.md))*: Write identical content to (1) `<appDataDir>/brain/<conversation-id>/<slug>.md` (`ArtifactMetadata`, `RequestFeedback: true`) and (2) `<workspace>/.TODO/<slug>.md` (or `.plans/<slug>.md`, no `ArtifactMetadata`), then run `python "<skill_dir>/scripts/plan_engine.py" init .TODO/<slug>.md`.
-- **Master Plans of Plans Threshold**: Create a Master Roadmap (`<slug>_master_roadmap.md`) + Step 1 child plan (`--parent <master_slug> --milestone 1`) whenever a roadmap has `>= 4` milestones, spans `>= 3` subsystems/directories with `>= 10` tasks, or requires cross-layer refactoring (`plan_engine.py init` emits `SCOPE RECOMMENDATION (MASTER PLAN)`). Distill subagent findings into `docs/architecture/`. Consolidate child plans into **2–3 cohesive milestones** (`~40–70 steps` each) instead of fracturing 1–2 file edits across 4+ tiny conversations.
+- **Master Plans of Plans Threshold**: Create a Master Roadmap (`<slug>_master_roadmap.md`) + Step 1 child plan (`--parent <master_slug> --milestone 1`) when a roadmap has `>= 4` milestones, spans `>= 3` subsystems with `>= 10` tasks, or requires cross-layer refactoring (`init` emits `SCOPE RECOMMENDATION (MASTER PLAN)`). Backlogs are exempt: one milestone per item. Distill subagent findings into `docs/architecture/`. Consolidate child plans into **2–3 cohesive milestones** (`~40–70 steps` each), not 1–2 file edits across 4+ tiny conversations.
 - **Runtime Wiring & Frozen-Monolith Signal Adapters**: Pair every new coordinator, mapper, or service with explicit live runtime constructor/pool/lifecycle wiring (`PipelineEngine`, `CameraPool`, app startup) in the same step. When freezing an oversized `WARN`/`HARD` file (e.g., `gallery.py`), schedule a small extracted signal/helper adapter so upstream producers populate downstream attributes instead of leaving duck-typed `getattr(..., 0.0)` stubs.
 - **Vertical Slice Parity**: Pair every milestone's implementation edits with a targeted unit test.
+- **Visible UI**: a milestone that changes it includes a real-browser check as a task, and is not done while that is open.
 - **UI Component Reuse & Ask-Before-Creating-New-Component Gate**: Before authoring a plan that adds a UI control, modal, card, or partial, inspect existing UI components/partials first, prefer presentation/CSS variants over duplicate controls, and invoke `ask_question` before introducing any overlapping UI control or component.
 - **Changelog Task Formulation Invariant**: Never target raw log files (`MIGRATION_LOG.md`). Always use:
   `- [ ] **CHANGELOG.md**: Record milestone completion via 'python "<config_dir>/skills/system-diagnostics/scripts/diagnose.py" changelog add'`

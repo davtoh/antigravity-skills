@@ -1,0 +1,151 @@
+{
+  "retrospectives": {
+    "retro_30sess_1222_tooling_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 14,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "plan_engine verify adopts any diagnose run started during its window by another process and takes that run's exit code; it should adopt only runs started by its own child process"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "ran the new merge tests against the old scanner to prove they catch the gap"
+      ],
+      "went_wrong": [
+        "running audit beside verify made verify exit 1 although every test passed | Better: run diagnose.py audit or scan before or after verify, never beside it"
+      ]
+    },
+    "retro_30sess_1222_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 64,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Per-file parallel parts passed all 217 files on the first try; ci --fast now takes 183 s with real totals"
+      ],
+      "went_wrong": [
+        "First code edits to tracked files were made with a script although the user's rule is Edit/Write only | Better: Use the edit tools for tracked files from the first change"
+      ]
+    },
+    "retro_30sess_1222_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 58,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5
+      },
+      "went_well": [
+        "failing tests first for every case; the full run passed on the first try"
+      ],
+      "went_wrong": [
+        "Better: the line-ending check reads all tracked files, because git diff hides a change that is only line endings"
+      ]
+    },
+    "retro_30sess_1222_tooling_backlog#4": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 126,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "test_observation_extension_e2e test_previews_come_back_after_a_reload failed once under parallel load and passed alone; the file took about 3 minutes (candidate for Milestone 6)"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Reading the five cited sessions first showed that most missed complaints were never read at all, so adding words alone would not have found them"
+      ],
+      "went_wrong": [
+        "The first version could lose a finished audit report and an undo record when a file was unreadable; the independent review found both | Better: For every command that writes a record or an undo file, test the unreadable and unwritable file cases before asking for review"
+      ]
+    },
+    "retro_30sess_1222_tooling_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 5,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 51,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "in headless Chrome chrome.runtime.reload and the Reload button remove an unpacked extension unless Developer mode is turned on in the test profile"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "A failing test confirmed the second-reload bug before the fix; the live check found what the tests did not"
+      ],
+      "went_wrong": [
+        "The first version dropped the saved tabs on the first reload, so a second reload showed nothing; found only by the user | Better: Test repeated reloads and slow pages from the start; measure extension state from outside the service worker"
+      ]
+    },
+    "retro_30sess_1222_tooling_backlog#6": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [],
+      "milestone_index": 6,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 169,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [
+        "plan_engine and commit-hint cannot close a milestone cleanly when another session has uncommitted files in the same folder"
+      ],
+      "tool_reliability_scores": {
+        "mini_ci": 5,
+        "regress-audit": 5
+      },
+      "went_well": [
+        "Measuring first showed the largest costs; findings compared before and after on the same input; the hidden-page flake was reproduced before it was fixed"
+      ],
+      "went_wrong": [
+        "A change to a shared test helper broke two tests of that helper, found only by the full run; five runs in a clone stopped at the checks because its main was old | Better: After editing a shared test helper, run every test file that imports it"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_30sess_1222_tooling_backlog"
+}
