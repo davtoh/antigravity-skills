@@ -70,7 +70,7 @@ def is_user_rejected(content: str, status: str = "") -> bool:
 
 
 def compute_grade_cap(steps: int, total_failures: int) -> str:
-    """Match plan_digest._grade_cap(steps, retries) rubric across skills."""
+    """Match frontier-architect plan_retro_integrity._grade_cap(steps, retries) rubric."""
     if steps > 140 or (steps > 100 and total_failures >= 2) or total_failures > 3:
         return "C"
     if steps > 60 or total_failures >= 2:

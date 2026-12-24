@@ -60,7 +60,7 @@ Verifier: `sh <skill_dir>/scripts/py.sh -m unittest discover -s tests`
 
 - **4-Dimensional Retrospective (`plan_engine.py retrospective`)**:
   - Positional `--tri "5,5,5,5"` maps to: *Token Efficiency (1–5)*, *Hypothesis Accuracy (1–5)* (`<= 2` attempts), *Tool Reliability Index (1–5)*, *Architectural Defense (1–5)*.
-  - Grading rubric (auto-capped by `plan_engine.py`): `A` (`0–1` retries, `<= 60` steps), `B` (`2–3` retries or `61–100` steps), `C` (`>3` retries or `>100` steps), `D/F` (thrash or unverified).
+  - Grading rubric (auto-capped): `A` (`<=1` retry, `<=60` steps), `B` (`2-3` retries at `<=100` steps, or `61-140` w/ `<=1`), `C` (`>3`, `>140`, or `>100` w/ `>=2`), `D/F` (thrash/unverified).
   - Pass `--cid <current_cid>` once to auto-populate `--steps`/`--retries`. Echo the printed `--- Turn-End Echo ---` block directly without re-reading `SKILL.md`. Default to running `/learn` once at Child Plan completion via `LEARNING_SCAFFOLD.md` (mid-plan only if a rule prevents an immediate repeat failure).
   - For follow-up `/app-debugger` sessions after a milestone, running `diagnose.py debug-retro --plan <slug> --cid <cid>` automatically records `followup_cids` and refreshes `LEARNING_SCAFFOLD.md` with `--backfill` (no manual `digest` re-run needed unless merging external CIDs via `plan_engine.py digest <slug> --cids <all_cids> --backfill --write-scaffold`). Run `diagnose.py scan` *before* `retrospective`/`digest` and `diagnose.py transcript-audit --latest 1` *last*.
 - **Tier-1 Audit, Concurrency & Build Nuances**:

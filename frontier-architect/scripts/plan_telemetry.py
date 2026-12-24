@@ -14,6 +14,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from plan_cli_helpers import print_retrospective_summary
 from plan_gap_close import close_gap, is_closed_gap
 from plan_proposals import clean_proposals
+from plan_retro_integrity import _GRADE_ORDER, _grade_cap
 from plan_retro_signals import apply_went_wrong, mark_refuted
 from plan_state import bootstrap_plan, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 from plan_verify import (  # noqa: F401
@@ -91,24 +92,24 @@ def get_prior_tool_gaps(root: Path, slug: str) -> list[str]:
 
 
 def _cap_grade_by_rubric(grade: str, retries: int | None, steps: int | None) -> str:
-    """Cap retrospective Token Efficiency Grade against --retries and --steps thresholds."""
+    """Cap retrospective Token Efficiency Grade via plan_retro_integrity._grade_cap (SSOT)."""
     norm = (grade or "A").strip().upper()[:1]
-    grade = norm if norm in ("A", "B", "C", "D", "F") else "A"
-    if retries is not None:
-        if retries > 3 and grade in ("A", "B"):
-            print(f"[plan_engine] Rubric Guard: {retries} retries > 3 -> capping Token Grade '{grade}' to 'C'.")
-            grade = "C"
-        elif retries >= 2 and grade == "A":
-            print(f"[plan_engine] Rubric Guard: {retries} retries >= 2 -> capping Token Grade 'A' to 'B'.")
-            grade = "B"
-    if steps is not None:
-        if steps > 100 and grade in ("A", "B"):
-            print(f"[plan_engine] Rubric Guard: {steps} steps > 100 -> capping Token Grade '{grade}' to 'C'.")
-            grade = "C"
-        elif steps > 60 and grade == "A":
-            print(f"[plan_engine] Rubric Guard: {steps} steps > 60 -> capping Token Grade 'A' to 'B'.")
-            grade = "B"
-    return grade
+    grade = norm if norm in _GRADE_ORDER else "A"
+    cap = _grade_cap(steps, retries)
+    if _GRADE_ORDER.index(grade) >= _GRADE_ORDER.index(cap):
+        return grade
+    if retries is not None and retries > 3:
+        reason = f"{retries} retries > 3"
+    elif steps is not None and steps > 140:
+        reason = f"{steps} steps > 140"
+    elif steps is not None and steps > 100 and retries is not None and retries >= 2:
+        reason = f"{steps} steps > 100 with {retries} retries"
+    elif retries is not None and retries >= 2:
+        reason = f"{retries} retries >= 2"
+    else:
+        reason = f"{steps} steps > 60"
+    print(f"[plan_engine] Rubric Guard: {reason} -> capping Token Grade '{grade}' to '{cap}'.")
+    return cap
 
 
 def _cap_tri_by_grade(tri_scores: dict[str, Any], grade: str) -> dict[str, Any]:

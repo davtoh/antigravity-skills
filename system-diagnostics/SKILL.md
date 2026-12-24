@@ -30,7 +30,7 @@ One line per subcommand; flags, defaults and long-form behavior are in [`referen
 | `audit` | Venv ruff/mypy, `--smells`, `--callable-smoke`, token-budget guard (top 5 per category), `--max-lines`, `--max-fn-lines`, `--only`, `--json`, `--strict` |
 | `scan`, `scaffold-defect`, `resolve-defect`, `dismiss-defect` | Polyglot defect catalog (`.diagnostics/defect_catalog.json`) with Dual-Key IDs; Track A red test (`--branch`) or Track B brief (`--elevate`) |
 | `changelog` | `add`, `migrate`, `show --recent N`, `status`, `pr-description`; bounded `CHANGELOG.md` |
-| `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps |
+| `transcript-audit` | Antigravity and Claude (`--vendor claude`) transcript failures, repeats, corrections, grade caps (`B`: `>=2` fails or `>60` steps; `C`: `>3`, `>140`, or `>100` w/ `>=2`) |
 | `commit-hint`, `expose`, `debug-retro` | Commit message + `--commit <id>` after consent; PATH shims; post-debug retrospective |
 | `runs` | Tracked background/long runs (`list`, `status <id>`, `tail <id> --lines N`) from `.diagnostics/runs/<id>/state.json` |
 | `arch-map`, `traces`, `run`, `package-skill` | Code graph and `--symbol`/`--dependents` lookups; runtime trace catalogs; zero-code runner; standalone `.skill` bundler |

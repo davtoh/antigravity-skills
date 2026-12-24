@@ -13,7 +13,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 2: plan_telemetry.py, frontier-architect/scripts/plan_retro_integrity.py…
 
-- [ ] **frontier-architect/scripts/plan_telemetry.py**, **frontier-architect/scripts/plan_retro_integrity.py**, **system-diagnostics/scripts/transcript_checks.py**, **frontier-architect/references/plan-contracts.md**, **system-diagnostics/SKILL.md**, **system-diagnostics/references/cli-reference.md**: unify the retrospective step-count grade-cap rubric (currently `steps > 100 -> C` in `plan_telemetry.py:98-100` and `plan-contracts.md:63`, vs `steps > 140` or `(steps > 100 and retries >= 2)` in `plan_retro_integrity.py:12-19` and `transcript_checks.py:72-78`) and document the `steps` thresholds in `transcript-audit` docs.
+- [x] **frontier-architect/scripts/plan_telemetry.py**, **frontier-architect/scripts/plan_retro_integrity.py**, **system-diagnostics/scripts/transcript_checks.py**, **frontier-architect/references/plan-contracts.md**, **system-diagnostics/SKILL.md**, **system-diagnostics/references/cli-reference.md**: unify the retrospective step-count grade-cap rubric (currently `steps > 100 -> C` in `plan_telemetry.py:98-100` and `plan-contracts.md:63`, vs `steps > 140` or `(steps > 100 and retries >= 2)` in `plan_retro_integrity.py:12-19` and `transcript_checks.py:72-78`) and document the `steps` thresholds in `transcript-audit` docs.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

@@ -22,6 +22,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import plan_engine
+import plan_telemetry as pt
+from plan_retro_integrity import _grade_cap
 from plan_parser import (
     _extract_verifiers, _is_section_boundary, discover_plans,
     parse_plan_markdown, patch_milestone_checkboxes, slugify,
@@ -601,16 +603,33 @@ class TestPlanEngineCLI(unittest.TestCase):
         self.assertEqual(code_b, 0)
         self.assertIn("Token Grade: B", out_b)
 
-        code_c, out_c = self._run_cli([
-            "retrospective", "sample_plan", "--grade", "A", "--steps", "120", "--tri", "3,4,5,5",
+        code_b2, out_b2 = self._run_cli([
+            "retrospective", "sample_plan", "--grade", "A", "--steps", "120", "--retries", "0", "--tri", "4,5,5,5",
         ])
-        self.assertEqual(code_c, 0)
-        self.assertIn("Token Grade: C", out_c)
+        self.assertEqual(code_b2, 0)
+        self.assertIn("Token Grade: B", out_b2)
+
+        code_c1, out_c1 = self._run_cli([
+            "retrospective", "sample_plan", "--grade", "A", "--steps", "120", "--retries", "2", "--tri", "3,4,5,5",
+        ])
+        self.assertEqual(code_c1, 0)
+        self.assertIn("Token Grade: C", out_c1)
+
+        code_c2, out_c2 = self._run_cli([
+            "retrospective", "sample_plan", "--grade", "A", "--steps", "145", "--retries", "0", "--tri", "3,4,5,5",
+        ])
+        self.assertEqual(code_c2, 0)
+        self.assertIn("Token Grade: C", out_c2)
         retros = load_json(get_frontier_dir(self.root) / "plans" / "sample_plan" / "retrospectives.json")
-        self.assertEqual(retros[-2]["token_efficiency_grade"], "B")
-        self.assertEqual(retros[-2]["steps"], 65)
         self.assertEqual(retros[-1]["token_efficiency_grade"], "C")
-        self.assertEqual(retros[-1]["steps"], 120)
+        self.assertEqual(retros[-1]["steps"], 145)
+        self.assertEqual(
+            [pt._cap_grade_by_rubric("A", r, s) for s, r in ((65, None), (120, 0), (120, 2), (145, 0))],
+            ["B", "B", "C", "C"],
+        )
+        for s in (None, 10, 60, 61, 100, 101, 140, 141):
+            for r in (None, 0, 1, 2, 3, 4):
+                self.assertEqual(pt._cap_grade_by_rubric("A", r, s), _grade_cap(s, r))
 
     def test_retrospective_cid_auto_populates_steps_retries_and_caps_grade(self):
         self._run_cli(["init", "sample_plan"])
@@ -848,7 +867,7 @@ class TestPlanEngineCLI(unittest.TestCase):
         ])
         self.assertEqual(code_r2, 0)
         retros = load_json(get_frontier_dir(self.root) / "plans" / "sample_plan" / "retrospectives.json")
-        self.assertEqual((retros[-1]["steps"], retros[-1]["token_efficiency_grade"]), (120, "C"))
+        self.assertEqual((retros[-1]["steps"], retros[-1]["token_efficiency_grade"]), (120, "B"))
 
 
 if __name__ == "__main__":
