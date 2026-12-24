@@ -51,4 +51,4 @@ A SPIKE verdict whose evidence is only a `.frontier/scratch` path prints a warni
 
 ## Determinism and gate
 
-`json.dumps(sort_keys=True, indent=2, ensure_ascii=False)`, LF, one trailing newline; unchanged bytes are not rewritten. `diagnose.py ci` runs `plan_ledger_export.py --check`, which fails when a file is malformed, misses local results, adds nothing to its plan, or a rendered Outcome is stale. Fix with `plan_ledger_export.py --write --root .`. Export itself never raises.
+`json.dumps(sort_keys=True, indent=2, ensure_ascii=False)`, LF, one trailing newline; unchanged bytes are not rewritten. When `.TODO/ledger/*.json` files exist, `diagnose.py ci` runs `plan_ledger_export.py --check`, which checks existing `.TODO/ledger/*.json` files (plus `_global.json` against local global results when present) and fails when a checked file is malformed, differs from its local ledger, adds nothing to its plan, or has a stale rendered Outcome. It does not flag unexported local plans with no `.TODO/ledger/<slug>.json` yet. Fix with `plan_ledger_export.py --write --root .`. Export itself never raises.

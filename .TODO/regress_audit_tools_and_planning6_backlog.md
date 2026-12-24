@@ -37,7 +37,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 6: cli-cheatsheet.md…
 
-- [ ] **frontier-architect/references/cli-cheatsheet.md**, **frontier-architect/references/ledger-export-contract.md**, **system-diagnostics/references/cli-reference.md**, **app-debugger/references/environment-and-reporting.md**, **app-debugger/SKILL.md**, **system-diagnostics/SKILL.md**: fix verified doc drift (`observations` accepts `--root` alias in `observation_cli.py:44`; `plan_ledger_export.py --check` / `mini_ci_detect.py:240-245` only check existing `.TODO/ledger/*.json` files; `arch-map` synopsis omits `--symbol`/`--dependents`; `environment-and-reporting.md:30` uses bare `python -c` with nested quotes; `traces --scaffold` omits `django`; `debug-retro --status` omits `escalated`; minor omitted synopsis flags `--timeout`, `show`, `--debug`, `--jobs`).
+- [x] **frontier-architect/references/cli-cheatsheet.md**, **frontier-architect/references/ledger-export-contract.md**, **system-diagnostics/references/cli-reference.md**, **app-debugger/references/environment-and-reporting.md**, **app-debugger/SKILL.md**, **system-diagnostics/SKILL.md**: fix verified doc drift (`observations` accepts `--root` alias in `observation_cli.py:44`; `plan_ledger_export.py --check` / `mini_ci_detect.py:240-245` only check existing `.TODO/ledger/*.json` files; `arch-map` synopsis omits `--symbol`/`--dependents`; `environment-and-reporting.md:30` uses bare `python -c` with nested quotes; `traces --scaffold` omits `django`; `debug-retro --status` omits `escalated`; minor omitted synopsis flags `--timeout`, `show`, `--debug`, `--jobs`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

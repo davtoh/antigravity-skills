@@ -79,7 +79,7 @@ python skills/system-diagnostics/scripts/diagnose.py all [OPTIONS]
 python skills/system-diagnostics/scripts/diagnose.py probe {list,run,new,save} [OPTIONS]
 ```
 - `list [--path <DIR>] [--json]`: Discovers and prints all registered probes across global and workspace registries.
-- `run <NAME_OR_PATH> [ARGS...] [--path <DIR>] [--json]`: Executes a probe in an isolated subprocess with performance timing.
+- `run <NAME_OR_PATH> [ARGS...] [--timeout 60] [--path <DIR>] [--json]`: Executes a probe in an isolated subprocess with performance timing.
 - `new <NAME> [--domain <DOMAIN>] [--path <DIR>]`: Scaffolds a new probe boilerplate in `.diagnostics/probes/<name>.py`.
 - `save <SOURCE_PATH> <NAME> [--workspace] [--path <DIR>]`: Promotes a verified scratch script into the reusable probe registry.
 
@@ -156,8 +156,8 @@ python skills/system-diagnostics/scripts/diagnose.py debug-retro --symptom "<S>"
 
 ### Subcommands: `arch-map`, `traces`, `run`, & `package-skill`
 ```bash
-python skills/system-diagnostics/scripts/diagnose.py arch-map [--path <PATHS...>] [--include-tests] [--json] [--full] [--out <FILE>]
-python skills/system-diagnostics/scripts/diagnose.py traces [list|resolve] [--id <TRC_ID>] [--note "<TEXT>"] [--path <DIR>] [--recent <N>] [--clear] [--scaffold {fastapi,flask,django,generic} [--with-observations]] [--dest <DIR>] [--json]
+python skills/system-diagnostics/scripts/diagnose.py arch-map [--path <PATHS...>] [--symbol <NAME> | --dependents <FILE>] [--include-tests] [--json] [--full] [--out <FILE>]
+python skills/system-diagnostics/scripts/diagnose.py traces [list|show|resolve] [--id <TRC_ID>] [--note "<TEXT>"] [--path <DIR>] [--recent <N>] [--clear] [--scaffold {fastapi,flask,django,generic} [--with-observations]] [--dest <DIR>] [--json]
 python skills/system-diagnostics/scripts/diagnose.py run <COMMAND...>
 python skills/system-diagnostics/scripts/diagnose.py package-skill [<SKILL_OR_ALL>] [--out <DIR>]
 ```
@@ -191,7 +191,7 @@ python "<skill_dir>/scripts/diagnose.py" runs [--root <DIR>] [--json] {list,stat
 
 ### Subcommand: `commit-hint`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>] [--title "<T>"] [--why "<W>"] [--verify "<V>"] [--commit <ID>] [--trailer "<K: V>"]... [--for human|agent] [--yes] [--message-only] [--copy] [--no-regress] [--json]
+python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>] [--title "<T>"] [--why "<W>"] [--verify "<V>"] [--commit <ID>] [--trailer "<K: V>"]... [--for human|agent] [--yes] [--message-only] [--copy] [--no-regress] [--debug] [--json]
 ```
 - Builds the commit message for a dirty tree. Agent layout (`--for agent`, or detected from `CLAUDECODE` / `FRONTIER_AGENT=1` / no terminal): the message, `files: N (k new: ...)`, `commit: commit-hint --commit <id>`. Human layout: the same message, then `Commit N files with this message? [y/e/N]` (`e` opens the editor prefilled).
 - `--commit <id>`: commits the hint shown with that id; with an empty index it stages exactly the listed paths first. Refuses with a fresh hint when the message, a listed path or its contents changed; also on a placeholder title, a leak-scan hit, a merge/rebase in progress or a clean tree. Git hook failures pass through with git's exit code.
@@ -200,11 +200,11 @@ python "<skill_dir>/scripts/diagnose.py" commit-hint [--root <DIR>] [--plan <P>]
 - `--message-only`: Prints only the commit message text. No output ever contains a `git commit -F` heredoc.
 - `--copy`: Copies only the commit message text to the OS clipboard.
 - When skill docs or workflows changed, their contract tests run too (the ones of `ci --checks`); a failure is a warning on stderr and in `contract_tests` / `contract_failures`.
-- `--no-regress`: Skips the `regress-audit` gate and those contract tests. `--json`: Emits structured JSON. Refuses on `leak-scan` hits.
+- `--no-regress`: Skips the `regress-audit` gate and those contract tests. `--debug`: Flags this session as debugging for the `debug-retro` closeout reminder. `--json`: Emits structured JSON. Refuses on `leak-scan` hits.
 
 ### Subcommand: `ci`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" ci [--path <DIR>] [--fast | --checks | --linux] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" ci [--path <DIR>] [--fast | --checks | --linux] [--jobs <N>] [OPTIONS]
 ```
 - `--path` / `--root <DIR>`: Target repository root (default: `.`).
 - `--fast`: Run checks then test suites on host virtualenv Python (default); writes `.diagnostics/ci_full.json` in this repo. The checks always run; when the last full pass had the same code, Python, Chrome, Node and suites and nothing flaky, the suites do not run again and that run is named (`REUSED`). `--force` runs them. When checks fail, the last line names them (`[mini-ci] FAILED checks: ...`).
@@ -317,7 +317,7 @@ For live script counts, largest files, and subcommand lists, see the generated `
    - `commit-hint`: commit message (inferred `type(scope)`, `--title`/`--why`/`--verify`/`--plan`), `files:` line and `--commit <id>` for a dirty tree when no `plan_engine advance` ran; commits only through `--commit <id>` after consent, never pushes. Stderr lists each `regress-audit` finding as open or recorded, then the commits GitHub CI has not checked and its last result (`push_status.py`; `UNVERIFIED` without `gh` or network).
    - `expose [--install]`: allowlist PATH shims in `~/.local/bin` (`EXPOSE_BIN_DIR`); marker-tagged, never edits repo files or shell rc files by default (only `--add-path` updates PATH/shell profile); overwrites/removes only its own.
    - `debug-retro`: Records post-debug retrospectives (`DEBUG_RETRO.md`, `LEARNING_SCAFFOLD.md`, `--- Turn-End Echo ---`) with `--plan`, `--learn`, and `--skill-learn` flags.
-           - `diagnose.py arch-map` (`--path <paths...>`, `--json`, `--full`, `--include-tests`, `--out`), `diagnose.py traces` (`--scaffold fastapi|flask|generic`, `--clear`, `resolve` to inspect `.diagnostics/` runtime crash and trace catalogs), `diagnose.py run <command>` (zero-code runner with automatic runtime tracing bootstrapped), and `diagnose.py package-skill <skill_or_all> --out dist/` (temp-stages skills, materializes thin SSOT shims into standalone scripts, strips `tests/` and `evals/`, and runs `package_skill.py` validation).
+           - `diagnose.py arch-map` (`--path <paths...>`, `--symbol`, `--dependents`, `--json`, `--full`, `--include-tests`, `--out`), `diagnose.py traces` (`--scaffold fastapi|flask|django|generic`, `--clear`, `show`, `resolve` to inspect `.diagnostics/` runtime crash and trace catalogs), `diagnose.py run <command>` (zero-code runner with automatic runtime tracing bootstrapped), and `diagnose.py package-skill <skill_or_all> --out dist/` (temp-stages skills, materializes thin SSOT shims into standalone scripts, strips `tests/` and `evals/`, and runs `package_skill.py` validation).
 10. **Project-Agnostic Local Mini-CI Runner (`diagnose.py ci`)**:
     - Auto-detects `skills_monorepo` (`.github/scripts/validate_skills.py` + `*/tests/test_*.py`, excluding `*-workspace` and defaulting `pip_packages` to `["pyyaml"]`), `python_repo` (target `.venv` `ruff` + Django `manage.py check` + `pytest`/`unittest` via `pytest.ini`/`conftest.py`/`pyproject.toml` + recursive `-r` `requirements_files`), and non-Python stacks (`node_repo` `package.json`, `go_repo` `go.mod`, `rust_repo` `Cargo.toml`, `flutter_repo` `pubspec.yaml`), or loads optional `.diagnostics/mini_ci.json` overrides (`steps`, `requirements_files`, `editable_install`, `apt_packages`, `pip_packages`, `env`, `docker_image`, `exclude_dirs`, `wsl_distro`).
     - Supports `--path`/`--root`, `--init [--force]` (scaffolds `.diagnostics/mini_ci.json` from `.github/workflows/*.yml` and repo markers without overwriting unless `--force`), host virtualenv execution (`--fast`, default, with clean CI env and optional `--simulate-ci-chrome`), and isolated Linux parity (`--linux` via `--backend auto|wsl|docker`, `--wsl-distro`, `--docker-image`, isolated `CLEAN_HOME`, hash-keyed venvs/images, `--clean-snapshot`, `--tests`, `--skip-lint`, `--dry-run`). Flake detection: `--repeat N` (stops on first failure), `--stress` (slow Chrome start via `CI_SIMULATE_CHROME_DELAY` + CPU burner), and a pre-run warning when the host/backend does not cover inline or multi-line `.github/workflows` `os:` matrices (`mini_ci_flake.py`).

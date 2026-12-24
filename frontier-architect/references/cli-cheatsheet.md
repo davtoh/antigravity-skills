@@ -10,7 +10,7 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 - `PE init <plan_or_slug> [--parent <master> --milestone N]` — lint and register a plan.
 - `PE init <backlog.md> --backlog --verify "<cmd>"` — one milestone per top-level `- [ ]` item.
 - `PE status [<slug>]` — ONE plan (bare = active). `PE plan-status [--state S] [--all] [--json] [--strict]` (aliases `plans`, `portfolio`) — ALL plans.
-- `PE next [<slug>]` — active milestone checklist, its verifier, and ready-to-run `verify`/`advance`/`retrospective` commands.
+- `PE next [<slug>]` — active checklist, verifier, and `verify`/`advance`/`retrospective` cmds.
 - `PE verify <slug> [--milestone N] [--command "<cmd>"] [--timeout S]` — run verifier (exit 124 timeout); `advance` embeds result.
 - `PE advance <slug> --milestone N --commit <sha> [--note "<s>"] [--no-sync-parent]` — advance + emit commit (refused while `**Approval**` is unticked); never commit before it (`OBS` store: [`connector-integration.md`](./connector-integration.md)).
 - `PE retrospective <slug> --milestone N --grade A --tri "5,5,5,5" --went-well ... --went-wrong "<what>|none"` — after `advance` (all flags: `cli-reference.md` §3).
@@ -23,24 +23,24 @@ One line/cmd; flags: `<cmd> --help`. Notes: [`cli-reference.md`](../../system-di
 
 ## 2. Diagnostics (`DG`)
 
-- `DG tests <modules...>` — unittest with 180s guard.
-- `DG ci --path . --checks [--base <ref>]` · `--fast [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `ci --init [--force]` · `ci --linux [--backend auto|wsl|docker]`.
+- `DG tests <modules...> [--timeout 180]` — unittest.
+- `DG ci --path . --checks [--base <ref>]` · `--fast [--jobs N] [--tests ...] [--skip-lint] [--repeat N] [--stress] [--dry-run]` · `--init [--force]` · `--linux [--backend auto|wsl|docker]`.
 - `DG audit --path <files...> [--only smells|ruff|mypy] [--stage-timeout 120] --max-lines 350 --max-fn-lines 40`.
 - `DG scan --path <paths...>`.
 - `DG leak-scan --root . [--all-files|--staged|--pending|--range A..B] [--messages|--net] [--rewrite-kit DIR [--branches B] | --check-kit DIR] [--json]` (0/1/2).
 - `DG runs [--root .] [--json] list|status <id>|tail <id> [--lines N]`.
 - `DG arch-map --path . [--symbol N | --dependents F] [--json]`.
 - `DG regress-audit [<branch>] [<base>] --root . [--test-cmd ...] [--no-tests] [--uncommitted] [--timeout 900] [--json]` (0/1/2).
-- `DG observations list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture --path .` (`--path`, not `--root`); `add --kind K --source human|agent [--cid C]`; `resolve --id OBS-NNN --resolution S [--commit --plan --milestone --task --base-commit]`; `confirm --id OBS-NNN [--note N]`.
+- `DG observations list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture --path .` (`--root` alias); `add --kind K --source human|agent [--cid C]`; `resolve --id OBS-NNN --resolution S [--commit --plan --milestone --task --base-commit]`; `confirm --id OBS-NNN [--note N]`.
 - `DG transcript-audit --cids <id...> [--json] [--brain-dir D]`.
-- `DG debug-retro --plan <slug> --cid <id> --symptom S --cause C --status verified|unconfirmed`.
+- `DG debug-retro --plan <slug> --cid <id> --symptom S --cause C --status verified|unconfirmed|escalated`.
 - `DG ui --url U --live|--headless [--capture-runtime] [--audit-layout] [--selectors "#a,.b"] [--eval-file F] [--screenshot F]`.
 
 ## 3. Changelog, hints, packaging (`DG`)
 
 - `DG changelog add --title T --type feat --summary S --verify "<cmd>" --path .`.
 - `DG changelog pr-description --base main --recent 5 --path . [--branch R --copy]`.
-- `DG commit-hint --root . --title T --verify "<cmd>" [--why W] [--plan F] [--json]`.
+- `DG commit-hint --root . --title T --verify "<cmd>" [--why W] [--plan F] [--debug] [--json]`.
 - `DG expose [--install [--bin-dir D] [--add-path] [--git-alias] | --uninstall]`.
 - `DG package-skill all --out dist/`.
 

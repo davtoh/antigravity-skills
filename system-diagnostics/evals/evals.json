@@ -189,7 +189,7 @@
       "expectations": [
         "Executes diagnose.py run <command> as a zero-code runner with automatic runtime tracing bootstrapped",
         "Executes diagnose.py traces to inspect .diagnostics/ runtime crash and trace catalogs",
-        "Supports --scaffold fastapi|flask|generic and --clear on diagnose.py traces"
+        "Supports --scaffold fastapi|flask|django|generic and --clear on diagnose.py traces"
       ]
     },
     {

@@ -132,6 +132,37 @@
       "went_wrong": [
         "ci --checks reported 3 pre-existing plan-doctor ledger contradictions in unrelated plans; plan_engine.py verify still fails on sh py.sh lines on Windows without sh. | Better: Keep pre-existing plan-doctor ledger drift tracked separately and consider py.cmd-aware verifier dispatch on Windows."
       ]
+    },
+    "regress_audit_tools_and_planning6_backlog#6": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When updating CLI flag lists in docs, grep evals.json and test_skill_evals.py for the old literal string in the same edit batch."
+      ],
+      "milestone_index": 6,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Check test_token_baseline.py headroom before editing cli-cheatsheet.md or SKILL.md, and use [Text.Encoding]::ASCII instead of Latin1 in PowerShell 5.1 snippets."
+      ],
+      "steps": 25,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_engine.py verify still requires sh on Windows when a plan's Verifier line starts with sh .../py.sh; had to pass --command with py.cmd."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Verified every doc-drift claim against live source code before editing; caught test_token_baseline headroom early and shrank load_set:continue by 14 B; caught stale --scaffold fastapi|flask|generic assertions in evals.json and test_skill_evals.py via ci --checks and fixed PS 5.1 Latin1 incompatibility before commit."
+      ],
+      "went_wrong": [
+        "Initial edit to cli-reference.md broke eval 15 literal regex in system-diagnostics/tests/test_skill_evals.py; also hit a PowerShell Push-Location vs .NET ReadAllBytes cwd mismatch on an EOL check. | Better: Grep evals/ and tests/ for edited CLI flag strings before running ci --checks; use Resolve-Path when calling .NET file APIs in PowerShell."
+      ]
     }
   },
   "schema": 2,
