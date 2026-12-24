@@ -37,7 +37,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 67,
+      "steps": 69,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "plan_engine status prints the whole Baseline command: 66 test paths, most of the output"

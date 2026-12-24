@@ -12,7 +12,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 47,
+      "steps": 49,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -35,7 +35,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 49,
+      "steps": 51,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {

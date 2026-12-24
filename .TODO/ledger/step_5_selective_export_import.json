@@ -39,7 +39,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 57,
+      "steps": 59,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {

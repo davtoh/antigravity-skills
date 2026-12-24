@@ -12,7 +12,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 73,
+      "steps": 76,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit"
@@ -35,7 +35,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 93,
+      "steps": 95,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "diagnose.py audit on a folder with no Python files reports DEFECTS_FOUND because mypy exits 2"
