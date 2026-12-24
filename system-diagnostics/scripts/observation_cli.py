@@ -17,6 +17,7 @@ try:
     import observation_cli_perf as perf_cli
     import observation_cli_projects as projects_cli
     import observation_cli_transfer as transfer_cli
+    import observation_cli_backup as backup_cli
     import observation_cli_install as install_cli
     import observation_extension as extension_cli
     import observation_relink as relink_cli
@@ -32,12 +33,13 @@ except ImportError:  # pragma: no cover - package-style import
     from . import observation_cli_perf as perf_cli
     from . import observation_cli_projects as projects_cli
     from . import observation_cli_transfer as transfer_cli
+    from . import observation_cli_backup as backup_cli
     from . import observation_cli_install as install_cli
     from . import observation_extension as extension_cli
     from . import observation_relink as relink_cli
     from . import observation_traces
 
-ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS + install_cli.ACTIONS + extension_cli.ACTIONS + relink_cli.ACTIONS + projects_cli.ACTIONS + transfer_cli.ACTIONS
+ACTIONS = ["list", "show", "add", "triage", "resolve", "confirm", "dismiss"] + remote.ACTIONS + capture.ACTIONS + request_capture.ACTIONS + perf_cli.ACTIONS + install_cli.ACTIONS + extension_cli.ACTIONS + relink_cli.ACTIONS + projects_cli.ACTIONS + transfer_cli.ACTIONS + backup_cli.ACTIONS
 COMPACT_FIELDS = ("id", "fingerprint", "status", "kind", "page_path", "selector", "message", "occurrence_count", "last_seen")
 
 
@@ -46,7 +48,7 @@ def register_parser(sub: Any) -> None:
     p = sub.add_parser("observations", aliases=["obs", "observe"], help="Capture, triage and resolve debug observations (HUD findings and ideas)")
     p.set_defaults(subcommand="observations")
     p.add_argument("action", nargs="?", choices=ACTIONS, default="list")
-    p.add_argument("obs_ids", nargs="*", help="Optional positional OBS-NNN IDs for batch actions; import: the exported JSON file")
+    p.add_argument("obs_ids", nargs="*", help="Optional positional OBS-NNN IDs for batch actions; import: the exported JSON file; restore: the backup folder")
     p.add_argument("--path", "--root", dest="path", default=None, help="Folder that holds the store (default: current directory; there, list and show follow its store link)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
     p.add_argument("--id", dest="obs_id", action="append", default=None, help="OBS-NNN or fingerprint (repeatable)")
@@ -80,6 +82,7 @@ def register_parser(sub: Any) -> None:
     relink_cli.add_flags(p)
     projects_cli.add_flags(p)
     transfer_cli.add_flags(p)
+    backup_cli.add_flags(p)
 
 
 def _compact(entry: dict[str, Any]) -> dict[str, Any]:
@@ -316,7 +319,7 @@ def cmd_observations(args: Any) -> int:
         "list": _list, "show": _show, "add": _add, "triage": _triage,
         "resolve": _resolve, "confirm": _confirm, "dismiss": _dismiss, **remote.HANDLERS, **capture.HANDLERS,
         **request_capture.HANDLERS, **perf_cli.HANDLERS, **install_cli.HANDLERS, **extension_cli.HANDLERS,
-        **relink_cli.HANDLERS, **projects_cli.HANDLERS, **transfer_cli.HANDLERS,
+        **relink_cli.HANDLERS, **projects_cli.HANDLERS, **transfer_cli.HANDLERS, **backup_cli.HANDLERS,
     }
     action = getattr(args, "action", None) or "list"
     try:

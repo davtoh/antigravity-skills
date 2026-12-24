@@ -25,7 +25,7 @@ def _err(action: str, msg: str) -> int:
     return 2
 
 
-def _folder(ws: Path, a: Any, writes: bool) -> Path:
+def store_folder(ws: Path, a: Any, writes: bool) -> Path:
     """The store to use; without --path the linked one, which is only written when --path names it."""
     if a.path:
         return ws
@@ -43,7 +43,7 @@ def _export(ws: Path, a: Any) -> int:
         return _err("export", "--out FILE is required")
     out = Path(a.out).expanduser()
     try:
-        ws = _folder(ws, a, writes=False)
+        ws = store_folder(ws, a, writes=False)
         bundle = transfer.export_bundle(ws, a.status or "all", a.kind, a.with_site, a.project or "", a.page, ids)
         with out.open("x", encoding="utf-8", newline="\n") as fh:  # never replaces a file
             fh.write(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n")
@@ -82,7 +82,7 @@ def _import(ws: Path, a: Any) -> int:
     if len(a.obs_ids) != 1:
         return _err("import", "name one exported JSON file")
     try:
-        ws = _folder(ws, a, writes=a.apply)
+        ws = store_folder(ws, a, writes=a.apply)
         payload = _read_bundle(Path(a.obs_ids[0]).expanduser())
         counts = store.import_observations(ws, payload, [a.project] if a.project else [], dry_run=not a.apply)
     except (ValueError, OSError) as exc:

@@ -238,7 +238,7 @@ python "<skill_dir>/scripts/diagnose.py" regress-audit --due [--root <DIR>] [--j
 
 ### Subcommands: `observations` & `brief`
 ```bash
-python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink|projects|export|import] [OBS_IDS...] [OPTIONS]
+python "<skill_dir>/scripts/diagnose.py" observations [list|show|add|triage|resolve|confirm|dismiss|pull|verify-connector|capture|request-capture|extension|install|attach-perf|relink|projects|export|import|backup|restore] [OBS_IDS...] [OPTIONS]
 python "<skill_dir>/scripts/diagnose.py" brief [--run-probes] [--pull URL] [--max-lines N] [--json]
 python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull URL] [--max-lines N] [--json]
 ```
@@ -247,6 +247,7 @@ python "<skill_dir>/scripts/diagnose.py" brief --compact [--run-probes] [--pull 
 - `projects`: without flags, lists the [projects](./observations.md#projects), their sites and the sites without a rule. `--project <name>` with `--site <url>` (repeatable) sets rules; with IDs or `--page <path>` it labels those entries; `Unsorted` removes the rule or label. Shows the change only, unless `--apply`. `--json`. Exit `0`, `1` unknown ID, `2` bad request, unreadable rules file, or `--apply` without `--path` when the folder links to another store.
 - `export`: `--out <file>` (never replaces a file), then `--project <name>`, `--page <path>`, or IDs; without a choice, everything. `--status` (default `all`), `--kind`, `--with-site` (site and project names, left out by default), `--json`. Exit `2` for an unknown project or ID, a choice that matches nothing, or a file it cannot write.
 - `import <file>`: `[--project <name>]`, `[--apply]`, `--json`; shows new, updated and skipped per project and saves only with `--apply`. Exit `2` for a bad file, a project that the file does not have, an unreadable rules file, or `--apply` without `--path` when the folder links to another store. Rules: [`observations.md`](./observations.md#export-and-import).
+- `backup`: `--out <folder>` (new or empty, outside the store), `--json`; copies the whole store with a hash of each file, never the access token. `restore <folder>`: `[--apply]`, `[--replace]`, `--json`; checks the hashes and shows what would change, saves only with `--apply`, and needs `--replace` too when the store holds data (the old files stay in `.diagnostics/replaced-*/`). Exit `2` when refused. Rules: [`observations.md`](./observations.md#backup-and-restore).
 - `add`: `--kind`, `--page`, `--selector`, `--message`, `--recording-id`, `--source {human,agent}`, `--cid <CID>`.
 - `triage`: `--id`, `--status triaged|in_progress`, `--root-cause`, `--missed-by`, `--guard`, `--plan`.
 - `resolve`: `--id`, `--resolution`, `--commit`, `--plan`, `--milestone`, `--task`, `--base-commit` (auto `pending:<sha>` if `--commit` omitted), `--repo <path>` (repository of the commit, stored as `commit_repo`; default: the current folder's, else the store's).

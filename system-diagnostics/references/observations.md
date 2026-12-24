@@ -91,6 +91,23 @@ diagnose.py observations pull --url http://127.0.0.1:<port> --project "My app"
 - **Links** to observations that were not moved are dropped and listed. Screenshot files are not in an export.
 - **Refused, nothing written:** an unknown project or ID, a choice that matches nothing, an `--out` file that exists, and `pull --project` from a source too old to filter.
 
+## Backup and restore
+
+An export moves some notes between stores. A backup keeps the whole store: the observations, the raw log, the project rules and the images.
+
+```bash
+diagnose.py observations backup --out ~/backups/obs-2026-12-24        # a new or empty folder, outside .diagnostics/
+diagnose.py observations restore ~/backups/obs-2026-12-24             # checks every file and shows what would change; writes nothing
+diagnose.py observations restore ~/backups/obs-2026-12-24 --apply     # into a store without data
+diagnose.py observations restore ~/backups/obs-2026-12-24 --apply --replace
+```
+
+- **Privacy:** screenshots and notes can show personal data, and the backup has site and project names. Keep the folder private; never commit or share it. The access token is never in it, and a restore keeps the store's own token.
+- **Restore replaces, it does not merge.** The preview names the observations that only the current store has. The replaced files stay in `.diagnostics/replaced-<time>/`; delete that folder when you no longer need it.
+- **Stop the app or sidecar before `--apply`:** a note saved during the restore can be lost.
+- **Refused, nothing written:** a damaged or empty store to back up, a backup with a changed or missing file, and a store that holds data without `--replace`.
+- **Agents:** show the preview to the user and add `--replace` only when they say yes.
+
 ## Link a store
 
 When a repository's observations are kept in another folder (for example a sidecar next to the app), link that folder. The commands that follow the link use the first of these that is set:
@@ -108,7 +125,7 @@ mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_stor
 In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
 
 - The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
-- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list`, `observations show`, `observations export`, and `observations projects` and `observations import` (with `--apply` they refuse and name the `--path` to add). Each names the linked store in its output; `list`, `show`, `projects`, `export` and `import` print the name on stderr with `--json`. For these five an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
+- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list`, `observations show`, `observations export`, `observations backup`, and `observations projects`, `observations import` and `observations restore` (with `--apply` they refuse and name the `--path` to add). Each names the linked store in its output; the `observations` ones print the name on stderr with `--json`. For these an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
 - **Do not follow it:** every other `observations` command (`add`, `triage`, `resolve`, `pull` and the rest). Pass `--path <store>`; the commands in the `advance` banner already carry it. When the ID is not in the repository, the error names the linked store and the `--path` to use. The same number can be a different observation in each store, so pass `--path` even when the ID exists here. `add` and `pull` without `--path` say on stderr that they saved in the repository.
 - **A linked store that is missing or unreadable** is never replaced by the local one, where the same number may be a different observation. `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues; the briefs show `UNAVAILABLE (reason)`; `list` and `show` exit 2.
 

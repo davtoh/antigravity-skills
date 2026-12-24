@@ -82,9 +82,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Write the child plan first.
 
-- [ ] **system-diagnostics/scripts/observation_backup.py** (new): `observations backup --out <folder>` writes the catalog and the images with a manifest of hashes, never the access token, and warns that screenshots can show personal data.
-- [ ] **system-diagnostics/scripts/observation_backup.py**: `observations restore` checks the hashes, refuses to replace a store that has entries unless the user confirms, and shows a preview.
-- [ ] **system-diagnostics/tests/test_observation_backup.py** (new): back up, delete the temporary store, restore, compare entries and image bytes; no token in the backup.
+- [x] **system-diagnostics/scripts/observation_backup.py** (new): `observations backup --out <folder>` writes the catalog and the images with a manifest of hashes, never the access token, and warns that screenshots can show personal data.
+- [x] **system-diagnostics/scripts/observation_backup.py**: `observations restore` checks the hashes, refuses to replace a store that has entries unless the user confirms, and shows a preview.
+- [x] **system-diagnostics/tests/test_observation_backup.py** (new): back up, delete the temporary store, restore, compare entries and image bytes; no token in the backup.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

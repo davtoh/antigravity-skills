@@ -29,7 +29,7 @@ TIMEOUT = 60
 
 
 def add_flags(p: Any) -> None:
-    p.add_argument("--apply", action="store_true", help="relink/projects/import: save the change (default: only show it)")
+    p.add_argument("--apply", action="store_true", help="relink/projects/import/restore: save the change (default: only show it)")
     p.add_argument("--undo", action="store_true", help="relink: reverse the last --apply")
 
 
