@@ -1,10 +1,10 @@
 /* Frontier debug HUD: click timing while recording (OBS-034). Uses `H`, `win` from hud_core.js; loads after hud_record_opts.js.
    With Record > Clicks > "with timing" on, each click event gets `perf`: its slowest step (script, render or request) and the numbers behind it.
    PerformanceObserver only, nothing runs while the option is off. SPIKE obs_perf_record: under 1% on a 240 ms block.
-   Timing lives on the click event, so it takes no room in the 50-event timeline. */
+   Timing lives on the click event, so it takes no room in the timeline, and a click of an earlier part still gets its numbers. */
 var RP_LINK_MS = 1000; /* work that starts later than this after a click is not linked to it */
 var RP_SLOW_MS = 50;   /* below this, look at what started just after the click too */
-var RP_MAX = 1000;
+var RP_MAX = 5000;     /* rows per kind, for the clicks of every part of a recording (OBS-052) */
 var rp = { obs: [], clicks: [], event: [], frame: [], request: [] };
 
 function rpNow() { return win.performance.now(); }
@@ -72,7 +72,6 @@ function rpStart() {
 function rpMark(ev) {
   var c = { ev: ev, at: rpNow(), done: null };
   rp.clicks.push(c);
-  if (rp.clicks.length > H.REC_TOTAL) rp.clicks.shift();
   if (typeof win.setTimeout === 'function') win.setTimeout(function () { c.done = rpNow(); }, 0);
 }
 function rpLongest(list) { return list.reduce(function (best, x) { return (!best || x.ms > best.ms) ? x : best; }, null); }

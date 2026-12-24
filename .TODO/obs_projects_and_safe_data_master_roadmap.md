@@ -50,9 +50,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Write the child plan first.
 
-- [ ] **system-diagnostics/assets/** (new module after `hud_record_opts.js`): when the timeline is full, close the part and open the next one with a shared recording group, a part number and a continuous clock. Stop after 5 parts and say so. The perf wrapper and the extension tap keep working across parts.
-- [ ] **system-diagnostics/scripts/observation_traces.py** and the contract: additive `group` and `part` fields; adding a trace to a full observation is refused with a clear message instead of dropping the oldest. Decide in the child plan how a 5-part recording fits next to existing traces under the limit of 10.
-- [ ] **system-diagnostics/assets/hud_attach.js**: save parts one request at a time (64 KB each) and name any part that was not saved.
+- [x] **system-diagnostics/assets/** (new module after `hud_record_opts.js`): when the timeline is full, close the part and open the next one with a shared recording group, a part number and a continuous clock. Stop after 5 parts and say so. The perf wrapper and the extension tap keep working across parts.
+- [x] **system-diagnostics/scripts/observation_traces.py** and the contract: additive `group` and `part` fields; adding a trace to a full observation is refused with a clear message instead of dropping the oldest. Decide in the child plan how a 5-part recording fits next to existing traces under the limit of 10.
+- [x] **system-diagnostics/assets/hud_attach.js**: save parts one request at a time (64 KB each) and name any part that was not saved.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

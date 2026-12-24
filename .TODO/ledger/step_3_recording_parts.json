@@ -26,6 +26,30 @@
       "went_wrong": [
         "advance ran in the same command as reading the verifier result, after a trailing tail had hidden exit 1; the tool refused the commit | Better: Grep all tests for the old limit before the full run, and never put a command after verify in a background call"
       ]
+    },
+    "step_3_recording_parts#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 93,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "diagnose.py audit on a folder with no Python files reports DEFECTS_FOUND because mypy exits 2"
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "failing tests first; the live check in Chrome covered real clicks, the real store and observations show"
+      ],
+      "went_wrong": [
+        "robot-speed clicks left the last clicks without timing, which looked like a bug in the parts until the clicks were paced 100 ms apart | Better: pace the clicks of a live check like a person"
+      ]
     }
   },
   "schema": 2,

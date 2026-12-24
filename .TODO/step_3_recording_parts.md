@@ -49,10 +49,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/hud_record_parts.js** (new, after `hud_record_opts.js`): open the next part when the current one is full, stop after five.
-- [ ] **system-diagnostics/assets/hud_recorder.js**, **hud_record_opts.js**, **hud_record_perf.js** and **hud_core.js**: hand over all parts on Stop, count events over all parts, keep timing for clicks of earlier parts, new text in the Record menu.
-- [ ] **system-diagnostics/assets/hud_attach.js** (or a new module after `hud_parking.js` if it passes 300 lines): save one trace per request, name what was not saved and keep it for a retry.
-- [ ] **system-diagnostics/tests/**: the HUD rows of the table, and the extension row in `test_observation_extension_record.py`.
-- [ ] **Live check**: record over 250 events on a local page, log it, read it back with `observations show`. Then resolve OBS-052 in the linked store.
+- [x] **system-diagnostics/assets/hud_record_parts.js** (new, after `hud_record_opts.js`): open the next part when the current one is full, stop after five.
+- [x] **system-diagnostics/assets/hud_recorder.js**, **hud_record_opts.js**, **hud_record_perf.js** and **hud_core.js**: hand over all parts on Stop, count events over all parts, keep timing for clicks of earlier parts, new text in the Record menu.
+- [x] **system-diagnostics/assets/hud_attach.js** (or a new module after `hud_parking.js` if it passes 300 lines): save one trace per request, name what was not saved and keep it for a retry.
+- [x] **system-diagnostics/tests/**: the HUD rows of the table, and the extension row in `test_observation_extension_record.py`.
+- [x] **Live check**: record over 250 events on a local page, log it, read it back with `observations show`. Then resolve OBS-052 in the linked store.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

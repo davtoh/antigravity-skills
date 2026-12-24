@@ -84,8 +84,7 @@ H.log = function (type, target, extra) {
   var ev = { t: Date.now() - (H.t0 || Date.now()), type: type, target: String(target || '').slice(0, 200) }, k;
   for (k in (extra || {})) ev[k] = extra[k];
   if (H.recordingId) {
-    if (H.pushTimeline) { if (!H.pushTimeline(ev)) return; } /* OBS-020 per-type limits, hud_record_opts.js */
-    else { H.timeline.push(ev); if (H.timeline.length > 50) H.timeline.shift(); }
+    if (!H.pushTimeline(ev)) return; /* hud_record_parts.js */
     if (H.updateUi) H.updateUi();
   }
 };
@@ -203,10 +202,12 @@ H.logObservation = function (kind, message) {
     }
     if (picks.length && newPts.length) text = '[element+trace] ' + picks[0].selector;
     else if (picks.length) text = '[element] ' + picks[0].selector;
-    else if (newPts.length > 1) text = '[traces] ' + newPts.length + ' traces (' + newPts[newPts.length - 1].id + ')';
-    else text = '[trace] ' + newPts[0].id + ' (' + newPts[0].timeline.length + ' events)';
+    else text = H.traceNote(newPts);
   }
-  return H.post(H.buildRecord(resolvedKind, text)).then(function (res) {
+  var record = H.buildRecord(resolvedKind, text);
+  return H.post(record).then(function (res) {
+    return (res && res.http >= 200 && res.http < 300) ? H.saveOtherTraces(res, newPts, record).then(function () { return res; }) : res;
+  }).then(function (res) {
     if (res && res.http >= 200 && res.http < 300) {
       H.clearPendingTraces(); H.clearPicks(); H.pendingRelated = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave();
       if (H.onSaved) H.onSaved(res);
@@ -244,7 +245,7 @@ H.buildPanel = function () {
     var titleEl = p.querySelector('[data-a=title]'), logBtn = p.querySelector('[data-a=log]'), cancelBtn = p.querySelector('[data-a=cancel-edit]');
     if (st && statusText !== undefined) { st.textContent = statusText; st.className = isErr ? 'fh-status err' : 'fh-status'; }
     if (pickBtn) pickBtn.className = (H.isPicking && H.isPicking()) ? 'fh-btn active' : 'fh-btn';
-    if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Stop (' + H.timeline.length + ')') : 'Record'; }
+    if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Stop (' + H.recCount() + ')') : 'Record'; }
     if (titleEl) titleEl.textContent = H.editingId ? ('Editing ' + H.editingId) : 'Debug Observation';
     if (logBtn) { logBtn.textContent = H.editingId ? 'Save' : 'Log'; logBtn.title = H.editingId ? 'Save your changes to ' + H.editingId : H.LOG_TITLE; }
     H.syncToggle(p);
@@ -259,7 +260,7 @@ H.buildPanel = function () {
       chtml += H.traceChips(trs);
       var ptHtml = H.pendingTraceChips ? H.pendingTraceChips() : '';
       chtml += ptHtml;
-      if (H.recordingId) chtml += '<span class="fh-chip"><span class="fh-dot"></span> <span class="fh-chip-label">' + H.htmlEsc(H.recordingId) + ' (' + H.timeline.length + ')</span></span>';
+      if (H.recordingId) chtml += '<span class="fh-chip"><span class="fh-dot"></span> <span class="fh-chip-label">' + H.htmlEsc(H.recordingId) + ' (' + H.recCount() + ')</span></span>';
       else if (!ptHtml && H.finished && !(trs.length && H.finished.restored)) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
       chips.innerHTML = chtml;
     }

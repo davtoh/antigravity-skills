@@ -1,8 +1,7 @@
 /* Frontier debug HUD: Record options (OBS-020). Uses `H`, `win`, `doc` from hud_core.js; loads after hud_recorder.js.
    A Record ▾ menu chooses which event types a recording keeps (remembered per site in localStorage, locked while recording).
-   Each type has its own limit, so a chatty page drops its own oldest events and never pushes a click out of the one ordered timeline. */
-H.REC_TYPES = [['click', 'Clicks', 15, 'clicks'], ['network', 'Network', 15, 'requests'], ['console', 'Console (errors)', 10, 'console lines'], ['nav', 'Navigation', 10, 'page changes']];
-H.REC_TOTAL = 50; /* the store keeps 50 events per trace (observation_store.MAX_TIMELINE) */
+   How many events it keeps is in hud_record_parts.js. */
+H.REC_TYPES = [['click', 'Clicks'], ['network', 'Network'], ['console', 'Console (errors)'], ['nav', 'Navigation']];
 var REC_KEY = 'frontier-hud-record-options', REC_GROUP = { click: 'click', fetch: 'network', console: 'console', error: 'console', nav: 'nav' };
 var REC_CSS = '.fh-rec-opts{font-size:11px;font-weight:400;line-height:normal;margin:0;padding:0;color:#f3f4f6;display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;}.fh-rec-opts.fh-sub{padding-left:16px;}' +
   '.fh-rec-limits{font-size:10px;color:#9ca3af;max-width:170px;}' +
@@ -27,27 +26,6 @@ H.setRecOption = function (key, on) {
 };
 H.recGroup = function (type) { return REC_GROUP[type] || 'other'; };
 H.recWants = function (group) { var o = H.recSnap || H.recOpts; return group === 'other' || o[group] !== false; };
-function recLimit(group) {
-  for (var i = 0; i < H.REC_TYPES.length; i++) if (H.REC_TYPES[i][0] === group) return H.REC_TYPES[i][2];
-  return 10;
-}
-// Index of the oldest event of the type furthest over its limit, or 0 when none is over (then the oldest event goes).
-function recVictim(tl) {
-  var counts = {}, best = null, bestOver = 0, i, g;
-  for (i = 0; i < tl.length; i++) { g = H.recGroup(tl[i].type); counts[g] = (counts[g] || 0) + 1; }
-  for (g in counts) if (counts[g] - recLimit(g) > bestOver) { bestOver = counts[g] - recLimit(g); best = g; }
-  if (best === null) return 0;
-  for (i = 0; i < tl.length; i++) if (H.recGroup(tl[i].type) === best) return i;
-  return 0;
-}
-// Append in time order. Limits only bite once the timeline is full: then the type furthest over its share drops its oldest event,
-// so a chatty page loses its own noise and a click stays, while a quiet page still keeps all 50 of its clicks. False when the type is off.
-H.pushTimeline = function (ev) {
-  if (!H.recWants(H.recGroup(ev.type))) return false;
-  H.timeline.push(ev);
-  if (H.timeline.length > H.REC_TOTAL) H.timeline.splice(recVictim(H.timeline), 1);
-  return true;
-};
 
 H.recMenuHtml = function () {
   var h = '<details class="fh-menu" data-rec-menu="1"><summary class="fh-btn" title="Record options: choose what Record keeps">&#9662;</summary><div class="fh-menu-list">', i, t;
@@ -57,7 +35,7 @@ H.recMenuHtml = function () {
     if (t[0] === 'click') h += '<label class="fh-rec-opts fh-sub" title="Slowest step per click: script, rendering or request. Let the page settle before Stop"><input type="checkbox" data-rt="perf"> with timing</label>';
     if (t[0] === 'console') h += '<label class="fh-rec-opts fh-sub"><input type="checkbox" data-rt="verbose"> also warn / log</label>';
   }
-  return h + '<span class="fh-rec-limits">Keeps ' + H.REC_TOTAL + ' events. When full, the type over its share drops its oldest first: ' + H.REC_TYPES.map(function (x) { return x[2] + ' ' + x[3]; }).join(', ') + '</span></div></details>';
+  return h + '<span class="fh-rec-limits">Keeps up to ' + H.REC_PART * H.REC_PARTS + ' events, saved in parts of ' + H.REC_PART + '. Then it stops and says so</span></div></details>';
 };
 H.syncRecMenu = function (p) {
   var boxes = (p && p.querySelectorAll) ? p.querySelectorAll('input[data-rt]') : [], busy = H.isRecording(), i, k;

@@ -16,7 +16,8 @@ HUD_FILES = (
     "hud_styles.js",
     "hud_picker.js",
     "hud_recorder.js",
-    "hud_record_opts.js",  # OBS-020: Record ▾ options and per-type timeline limits; wraps H.record/H.stop/H.buildPanel
+    "hud_record_opts.js",  # OBS-020: Record ▾ options; wraps H.record/H.stop/H.buildPanel
+    "hud_record_parts.js",  # OBS-052: a full recording continues in parts of 50 events, then stops; wraps H.record
     "hud_record_perf.js",  # OBS-034: click timing (slowest step per click); wraps H.record/H.stop/H.pushTimeline
     "hud_drawer_render.js",
     "hud_followup.js",
@@ -34,6 +35,7 @@ HUD_FILES = (
     "hud_attach.js",
     "hud_links.js",
     "hud_parking.js",
+    "hud_trace_save.js",  # OBS-052: one request per trace; wraps Log after parking, so a refused trace is shown and not the parked card
     "hud_shot_stage.js",  # OBS-031 Delete on Save: wraps the dialog Save after parking, so its failure note is shown last
     "hud_shot_viewer.js",  # OBS-049: a click on a shot opens it large; wraps H.buildPanel, H.deleteShot and H.deleteObservation
     "hud_drawer_actions.js",

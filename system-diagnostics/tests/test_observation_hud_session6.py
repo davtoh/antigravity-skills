@@ -57,8 +57,8 @@ class TestObservationHudSession6M1(unittest.TestCase):
         self.assertEqual(out["pendingIds"], [ids["r1"], ids["r2"]])
         self.assertEqual(out["pendingTargets"], ["#btn-a", "#btn-b"])
         self.assertEqual(out["composerPendingChipCount"], 2)
-        self.assertEqual(out["postTracesIds"], [ids["r1"], ids["r2"]])
-        self.assertEqual(out["postLegacyRid"], ids["r2"])
+        self.assertEqual((out["postTracesIds"], out["postThenPatchIds"]), ([ids["r1"]], [ids["r2"]]))  # one trace per request (OBS-052)
+        self.assertEqual(out["postLegacyRid"], ids["r1"])
         self.assertTrue(out["pendingClearedAfterPost"])
 
         # OBS-154: drawer attach-trace & composer edit save append all pending traces via PATCH add_trace

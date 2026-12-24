@@ -6,7 +6,7 @@ from typing import Any
 MAX_TRACES = 10
 MAX_PARTS = 5  # OBS-052: a full recording continues in a new trace; each part counts toward MAX_TRACES
 _GROUP_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
-# OBS-020: per-type share of a timeline (the HUD keeps the same limits while recording). Events of other types share OTHER_LIMIT.
+# OBS-020: per-type share of a timeline over the cap (the HUD never sends one, it continues in parts). Events of other types share OTHER_LIMIT.
 TYPE_LIMITS = {"click": 15, "network": 15, "console": 10, "nav": 10}
 TYPE_GROUP = {"click": "click", "fetch": "network", "console": "console", "error": "console", "nav": "nav"}
 OTHER_LIMIT = 10

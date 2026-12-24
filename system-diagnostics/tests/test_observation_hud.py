@@ -124,7 +124,7 @@ if (mode === 'pick') {
     out.restored = win.fetch === origFetch; out.recordingAfter = H.isRecording();
     return H.logObservation('note', 'hello');
   }).then(() => {
-    const last = calls[calls.length - 1];
+    const last = calls.filter(c => c[1] && c[1].method === 'POST').pop();
     out.postUrl = last[0]; out.postBody = JSON.parse(last[1].body);
     console.log(JSON.stringify(out));
   });
@@ -204,7 +204,7 @@ class HudLogicTests(unittest.TestCase):
         self.assertEqual(o["isSecret"], [True, False])
         self.assertEqual(o["attrs"], {"tag": "input", "class": "c", "type": "text", "name": "q", "value_length": 11})
         self.assertRegex(o["rid"], r"^rec-[0-9a-f]{6}$")
-        self.assertEqual((o["tlLen"], o["tlFirst"]), (50, "#b10"))
+        self.assertEqual((o["tlLen"], o["tlFirst"]), (10, "#b50"))  # 60 clicks: part 1 is full, part 2 is open (OBS-052)
         rec = {"kind": "element", "msgLen": 4000, "rid": o["rid"], "tl": 50, "page": "/dash", "site": "http://x.test", "schema": 1}
         self.assertEqual((o["rec"], o["sites"]), (rec, ["https://a.example.test:8443", "", "", "", "http://x.test"]))
 
