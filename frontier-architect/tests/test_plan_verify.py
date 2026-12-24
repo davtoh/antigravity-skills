@@ -15,6 +15,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import plan_engine  # noqa: E402
+import plan_milestone_verify as pmv  # noqa: E402
 import plan_verify  # noqa: E402
 import plan_verify_parallel as pvp  # noqa: E402
 
@@ -22,6 +23,14 @@ DIAGNOSTICS = SCRIPTS_DIR.parent.parent / "system-diagnostics" / "scripts"
 RUNNER = "system-diagnostics/scripts/mini_ci_parallel.py"
 PASS = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n    def test_b(self): pass\n"
 FAIL = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.fail('really broken')\n"
+FLAKY = """import pathlib, unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        seen = pathlib.Path(__file__).with_suffix(".seen")
+        first = not seen.exists()
+        seen.touch()
+        self.assertFalse(first, "fails the first time")
+"""
 WIDE = 'python -m unittest discover -s t/tests -p "test_*.py"'
 
 
@@ -104,6 +113,24 @@ class TestWideVerifierRunsInParts(unittest.TestCase):
         self.assertIn("really broken", out)
         self.assertNotEqual(self.recorded()[0]["exit_code"], 0)
 
+    def test_a_file_that_passes_only_alone_is_recorded_as_flaky(self) -> None:
+        self.write("t/tests/test_two.py", FLAKY)
+        code, out = self.verify()
+        self.assertEqual(code, 0, out)
+        result = self.recorded()[0]
+        self.assertEqual((result["exit_code"], result["flaky"]), (0, ["t/tests/test_two.py"]))
+        self.assertEqual(pmv.verification_text(result), f"{WIDE} (exit 0, flaky: t/tests/test_two.py)")
+
+    def test_a_clean_run_records_no_flaky_file_and_replaces_a_flaky_one(self) -> None:
+        self.write("t/tests/test_two.py", FLAKY)
+        self.verify()
+        self.assertTrue(self.recorded()[0]["flaky"])
+        code, out = self.verify()
+        self.assertEqual(code, 0, out)
+        result = self.recorded()[0]
+        self.assertEqual(result["flaky"], [])
+        self.assertEqual(pmv.verification_text(result), f"{WIDE} (exit 0)")
+
     def test_runs_as_written_without_the_script(self) -> None:
         (self.root / RUNNER).unlink()
         code, out = self.verify()
@@ -132,6 +159,14 @@ class TestWideVerifierRunsInParts(unittest.TestCase):
                         "python -m unittest discover -s t/tests", "pytest t/tests", "python -m unittest t.tests.test_one", f"$(echo) {WIDE}",
                         'python -m unittest discover -s "t/tests', ""):
             self.assertEqual(pvp.parallel_command(command, self.root), command)
+
+
+class TestFlakyFiles(unittest.TestCase):
+    def test_flaky_files_are_read_from_every_output_and_named_once(self) -> None:
+        line = "  FLAKY a/tests/test_x.py: failed, then passed alone. First log: .diagnostics/x.log\n"
+        self.assertEqual(pvp.flaky_files("ok\n" + line, line + line.replace("test_x", "test_y")),
+                         ["a/tests/test_x.py", "a/tests/test_y.py"])
+        self.assertEqual(pvp.flaky_files("[mini-ci] TOTAL: 4 passed, 0 failed, 0 skipped, 0 flaky files", ""), [])
 
 
 if __name__ == "__main__":

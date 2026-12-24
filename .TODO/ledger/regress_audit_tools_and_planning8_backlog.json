@@ -1,0 +1,31 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning8_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 12,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 5,
+        "token_efficiency": 5,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Runner output already named flaky files, so one parser and one record field were enough"
+      ],
+      "went_wrong": [
+        "New tests took a test class to 13 methods; audit flagged it and one test moved to its own class | Better: Count the methods of a test class before adding tests to it"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning8_backlog"
+}

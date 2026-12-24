@@ -63,13 +63,17 @@ def _store(root: Path, slug: str) -> Path:
     return get_frontier_dir(root) / "plans" / slug / "verify.json"
 
 
-def record_result(root: Path, slug: str, index: int, command: str, exit_code: int) -> None:
-    """Keep the last result per milestone, so a later failure replaces an earlier pass."""
+def record_result(root: Path, slug: str, index: int, command: str, exit_code: int, flaky: list[str] | None = None) -> None:
+    """Keep the last result per milestone, so a later failure replaces an earlier pass.
+
+    ``flaky``: test files that failed, then passed when they ran again alone.
+    """
     path = _store(root, slug)
     path.parent.mkdir(parents=True, exist_ok=True)
     with ledger_lock(path):
         data = load_json(path, {})
-        data[str(index)] = {"command": command, "exit_code": exit_code, "timestamp": datetime.now(timezone.utc).isoformat()}
+        data[str(index)] = {"command": command, "exit_code": exit_code, "flaky": flaky or [],
+                            "timestamp": datetime.now(timezone.utc).isoformat()}
         save_json(path, data)
 
 
@@ -83,12 +87,15 @@ def resolve_command(root: Path, slug: str, content: str, index: int) -> str:
 
 
 def verification_text(result: dict[str, Any]) -> str:
-    """Commit text for a recorded result. Nothing is claimed without a record."""
+    """Commit text for a recorded result. Nothing is claimed without a record, and a flaky pass names its files."""
     if not result:
         return "not run"
     command = " ".join(str(result.get("command") or "").split())
     code = result.get("exit_code")
-    return f"{command} (exit 0)" if code == 0 else f"FAILED (exit {code}): {command}"
+    if code != 0:
+        return f"FAILED (exit {code}): {command}"
+    flaky = ", ".join(result.get("flaky") or [])
+    return f"{command} (exit 0, flaky: {flaky})" if flaky else f"{command} (exit 0)"
 
 
 def failed_verify_refusal(root: Path, slug: str, index: int) -> str:

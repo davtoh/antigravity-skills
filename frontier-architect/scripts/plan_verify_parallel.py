@@ -6,12 +6,19 @@ may not be safe to run side by side. A command that cannot be split completely c
 
 from pathlib import Path
 from typing import Any
+import re
 import shlex
 import sys
 
 _RUNNER = Path("system-diagnostics") / "scripts" / "mini_ci_parallel.py"
 _DISCOVER = ["-m", "unittest", "discover"]
 _QUIET = ("-v", "-q", "--verbose", "--quiet")  # the parts print only failures and one total
+_FLAKY_LINE = re.compile(r"^  FLAKY (.+?): failed, then passed alone\.", re.MULTILINE)  # printed by the runner
+
+
+def flaky_files(*outputs: str) -> list[str]:
+    """Test files the parallel runner reported as flaky in any of ``outputs``, each named once."""
+    return list(dict.fromkeys(name for text in outputs for name in _FLAKY_LINE.findall(text)))
 
 
 def _load_runner(root: Path) -> Any | None:

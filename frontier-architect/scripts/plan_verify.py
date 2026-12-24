@@ -23,7 +23,7 @@ from plan_milestone_verify import record_result, resolve_command
 from plan_parser import parse_plan_markdown, slugify
 from plan_verify_limits import last_duration, record_duration, resolve_limit
 from plan_test_counts import _parse_test_counts
-from plan_verify_parallel import parallel_command
+from plan_verify_parallel import flaky_files, parallel_command
 from plan_state import _calc_active_milestone, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 
 
@@ -302,7 +302,7 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         record_duration(root, cmd, seconds)
     _record_baseline(root, cmd, rc, run, output)
     if slug:
-        record_result(root, slug, index, cmd, rc)
+        record_result(root, slug, index, cmd, rc, flaky_files(output, *run.get("outputs", [])))
     return rc
 
 

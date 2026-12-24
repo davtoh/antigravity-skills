@@ -10,10 +10,10 @@
 
 ## Milestone 1: Record a flaky verify
 
-- [ ] **Record a flaky verify**: `plan_engine.py verify` runs discover commands through `mini_ci_parallel.py`, which retries a failed file alone and exits 0 when it passes, so the recorded result and the commit text show a clean pass.
-  - **frontier-architect/scripts/plan_verify.py**, **frontier-architect/scripts/plan_milestone_verify.py**: store the flaky file names with the result and name them in the commit's `Verification:` line.
-  - **frontier-architect/tests/test_plan_verify.py**: a part that fails, then passes alone, is recorded as flaky; a clean run records none.
-  - **system-diagnostics/references/cli-reference.md**: say under `verify` that test files run in parallel, that a failed file is retried alone, and how a flaky file is recorded.
+- [x] **Record a flaky verify**: `plan_engine.py verify` runs discover commands through `mini_ci_parallel.py`, which retries a failed file alone and exits 0 when it passes, so the recorded result and the commit text show a clean pass.
+  - [x] **frontier-architect/scripts/plan_verify.py**, **frontier-architect/scripts/plan_milestone_verify.py**: store the flaky file names with the result and name them in the commit's `Verification:` line.
+  - [x] **frontier-architect/tests/test_plan_verify.py**: a part that fails, then passes alone, is recorded as flaky; a clean run records none.
+  - [x] **system-diagnostics/references/cli-reference.md**: say under `verify` that test files run in parallel, that a failed file is retried alone, and how a flaky file is recorded.
 
   Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s frontier-architect/tests -p "test_plan_*verify*.py"`
 
