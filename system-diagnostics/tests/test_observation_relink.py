@@ -1,6 +1,7 @@
 """`observations relink`: stored commit ids that no branch contains get the same commit under its new id."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -167,6 +168,36 @@ class RelinkMatchTests(_RewrittenProject):
         done = subprocess.run([sys.executable, DIAGNOSE, "observations", "relink", "--path", str(self.ws), "--repo", str(self.ws)],
                               capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(done.returncode, 2, done.stdout)
+
+
+@needs_git
+class RelinkLinkedStoreTests(_RewrittenProject):
+    """Run inside the project, whose store link names another folder, without `--path`."""
+
+    def here(self, *args: str) -> subprocess.CompletedProcess:
+        env = {**os.environ, "FRONTIER_OBS_STORE": str(self.ws)}
+        return subprocess.run([sys.executable, DIAGNOSE, "observations", "relink", *args], cwd=self.project, env=env,
+                              capture_output=True, text=True, encoding="utf-8")
+
+    def test_names_the_linked_store_and_a_command_that_works(self) -> None:
+        self.observe("a", linked_commit=self.old[:7])
+        self.rewrite()
+        before = self.catalog_bytes()
+        done = self.here("--apply")
+        self.assertEqual((done.returncode, self.catalog_bytes()), (0, before), "writing to it needs --path")
+        self.assertIn(self.ws.as_posix(), done.stdout)
+        command = next(ln.strip() for ln in done.stdout.splitlines() if "--path" in ln and "relink" in ln and "diagnose.py" in ln)
+        self.assertTrue(command.endswith("--apply"), command)
+        if os.name != "nt":
+            again = subprocess.run(command, shell=True, cwd=self.project, capture_output=True, text=True, encoding="utf-8")
+            self.assertIn("Relinked 1 field(s)", again.stdout, again.stderr)
+
+    def test_json_stays_plain_and_an_explicit_path_adds_no_note(self) -> None:
+        self.observe("a", linked_commit=self.old[:7])
+        done = self.here("--json")
+        self.assertEqual(json.loads(done.stdout)["checked"], 0)
+        self.assertIn("linked store", done.stderr)
+        self.assertNotIn("linked store", (r := self.here("--path", str(self.project))).stdout + r.stderr)
 
 
 if __name__ == "__main__":

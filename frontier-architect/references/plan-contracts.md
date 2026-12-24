@@ -22,7 +22,7 @@ Verifier: `sh <skill_dir>/scripts/py.sh -m unittest discover -s tests`
 ```
 
 - **ERROR:** open checkbox outside milestones; open milestone without a runnable verifier (`Child Plan:` ones exempt); bare `python`/`python3` in a verifier.
-- **WARN:** over 6 checkboxes; "ask first" without an Approval box.
+- **WARN:** over 6 checkboxes; "ask first" without an Approval box; `Order:` unlike the numbers.
 - **Approval:** `advance` refuses until ticked. Ask; on yes, tick it and add the answer.
 
 ---

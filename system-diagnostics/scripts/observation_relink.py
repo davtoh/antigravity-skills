@@ -8,15 +8,19 @@ Two such commits are listed, never chosen. Without `--apply` nothing is written;
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 from typing import Any
 
 import observation_commit_repo as commit_repo
+import observation_link as store_link
 import observation_store as store
 
+SCRIPTS_DIR = Path(__file__).resolve().parent
 ACTIONS = ["relink"]
 FIELDS = ("linked_commit", "base_commit")
 UNDO_NAME = "observation_relink_undo.json"
@@ -197,9 +201,27 @@ def _undo(ws: Path, as_json: bool) -> int:
     return 0
 
 
+def _quote(text: str) -> str:
+    return f'"{text}"' if os.name == "nt" else shlex.quote(text)
+
+
+def _linked_note(ws: Path, a: Any) -> str:
+    """Names the linked store, which `relink` does not follow, and the full command for it; '' without one."""
+    other = store_link.linked_elsewhere(ws)
+    if not other:
+        return ""
+    launcher = f"& {_quote(str(SCRIPTS_DIR / 'py.cmd'))}" if os.name == "nt" else f"sh {_quote(str(SCRIPTS_DIR / 'py.sh'))}"
+    flags = [f"--path {_quote(other[0].as_posix())}"] + ([f"--repo {_quote(a.repo)}"] if a.repo else [])
+    flags += [f"--{name}" for name in ("json", "apply", "undo") if getattr(a, name)]
+    return (f"This looks only in {ws.as_posix()}, not in the {store_link.describe(*other)}. For that one run:\n"
+            f"  {launcher} {_quote(str(SCRIPTS_DIR / 'diagnose.py'))} observations relink {' '.join(flags)}")
+
+
 def _relink(ws: Path, a: Any) -> int:
     if a.apply and a.undo:
         return _err("use --apply or --undo, not both", 2)
+    if not a.path and (note := _linked_note(ws, a)):  # with --json stdout stays plain
+        print(note, file=sys.stderr if a.json else sys.stdout, flush=True)
     try:
         if a.undo:
             return _undo(ws, a.json)

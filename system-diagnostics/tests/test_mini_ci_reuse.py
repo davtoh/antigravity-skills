@@ -37,6 +37,10 @@ class TestReuse(RepoCase):
         browser = mock.patch.object(rec, "chrome_version", side_effect=lambda: self.chrome)
         browser.start()
         self.addCleanup(browser.stop)
+        self.node: str | None = "v18.20.8"
+        node = mock.patch.object(rec, "node_version", side_effect=lambda: self.node)
+        node.start()
+        self.addCleanup(node.stop)
 
     def ci(self, *argv: str) -> tuple[int, str]:
         buf = io.StringIO()
@@ -55,7 +59,7 @@ class TestReuse(RepoCase):
         stamp = self.saved()["timestamp"]
         code, out = self.ci()
         self.assertEqual((code, self.runs()), (0, 1))
-        self.assertIn(f"REUSED: the suites passed on this same code, Python and Chrome at {stamp}", out)
+        self.assertIn(f"REUSED: the suites passed on this same code, Python, Chrome and Node at {stamp}", out)
         self.assertIn("TOTAL: 1 passed, 0 failed", out)
         self.assertEqual(self.saved()["timestamp"], stamp)
 
@@ -65,6 +69,19 @@ class TestReuse(RepoCase):
         self.ci("--repeat", "2")
         self.ci("--simulate-ci-chrome")
         self.assertEqual(self.runs(), 5)
+
+    def test_another_node_or_a_record_without_one_runs_again(self) -> None:
+        self.ci()
+        self.node = "v22.1.0"
+        self.ci()
+        self.assertEqual((self.runs(), self.saved()["node"]), (2, "v22.1.0"))
+        self.node = None  # uninstalled: the Node tests would skip
+        self.ci()
+        self.ci()
+        self.assertEqual(self.runs(), 3)
+        write(self.root, rec.RECORD.as_posix(), json.dumps({k: v for k, v in self.saved().items() if k != "node"}))
+        self.ci()
+        self.assertEqual(self.runs(), 4)
 
     def test_other_code_chrome_python_or_suites_run_again(self) -> None:
         self.ci()

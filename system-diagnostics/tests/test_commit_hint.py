@@ -46,6 +46,12 @@ class TestParseAndInfer(unittest.TestCase):
         self.assertIn("(s): [my_plan] do it", hint.splitlines()[0])
         self.assertEqual(hint.splitlines()[1:], ["", "Verification: pytest -q"])
 
+    def test_a_type_in_the_title_is_not_doubled(self) -> None:
+        for title in ("fix: do it", "docs(other-skill): do it", "Feat!: do it"):
+            self.assertEqual(ch.build_message([(" M", "s/a.py")], title=title).splitlines()[0], "fix(s): do it", title)
+        for title in ("leak-scan: do it", "fix the build: again"):
+            self.assertEqual(ch.build_message([(" M", "s/a.py")], title=title).splitlines()[0], f"fix(s): {title}")
+
     def test_why_is_the_only_body_text(self) -> None:
         msg = ch.build_message([(" M", "s/a.py")], title="do it", verify="v", why="The old path broke on zsh.")
         self.assertEqual(msg, "fix(s): do it\n\nThe old path broke on zsh.\n\nVerification: v")

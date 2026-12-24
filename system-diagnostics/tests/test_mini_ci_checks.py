@@ -114,6 +114,21 @@ class TestTiers(unittest.TestCase):
         self.assertIn("[3/4]", out)
         self.assertIn("not started", out)
 
+    def test_failed_checks_are_named_on_the_last_line(self) -> None:
+        leak = ["py", "s/scripts/diagnose.py", "leak-scan", "--root", "."]
+        named = [leak, [*leak, "--pending"], ["py", "s/scripts/line_endings.py", "--root", "."], ["py", "-m", "ruff", "check", "."], ["npm", "run", "lint"]]
+        self.assertEqual([tiers.check_name(s) for s in named], ["leak-scan", "leak-scan", "line_endings", "ruff", "npm run lint"])
+        root = Path(tempfile.mkdtemp()).resolve()
+        for name, code in (("good.py", 0), ("first.py", 3), ("second.py", 1)):
+            write(root, name, f"raise SystemExit({code})\n")
+        write(root, mini_ci.mini_ci_record.TOOL, "")  # so the run also prints its time
+        write(root, ".diagnostics/mini_ci.json", '{"steps": ["{python} first.py", "{python} good.py", "{python} second.py"]}')
+        for jobs in ("1", "3"):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertNotEqual(mini_ci.cmd_ci(parse("--root", str(root), "--checks", "--jobs", jobs)), 0)
+            self.assertEqual(buf.getvalue().splitlines()[-1], "[mini-ci] FAILED checks: first, second")
+
     def test_first_failing_suite_stops_the_run(self) -> None:
         code, out = self._run([OK], [BAD, OK])
         self.assertEqual(code, 3)

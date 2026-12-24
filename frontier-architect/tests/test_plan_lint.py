@@ -70,6 +70,27 @@ class TestLintRules(unittest.TestCase):
         self.assertEqual(lint_plan(_APPROVAL.replace("add", "drop it, ask first"))[1], [])
         self.assertEqual(lint_plan(_CLEAN.replace("add", 'document "ask first" items'))[1], [])
 
+    def _order_warnings(self, order: str, done: tuple[int, ...] = ()) -> list[str]:
+        body = "".join(f"## Milestone {n}: M\n- [{'x' if n in done else ' '}] a\n\nVerifier: `pytest tests/`\n\n" for n in range(1, 7))
+        return lint_plan(f"# P\n\n{order}\n\n{body}")[1]
+
+    def test_order_line_that_disagrees_with_the_numbers_warns(self) -> None:
+        mixed = ("Order: Milestone 1 here, then Milestones 1 and 2 of `other_plan`, then Milestone 2 here, "
+                 "then Milestone 6 (it is quick), then Milestones 3 to 5.")
+        found = self._order_warnings(mixed)
+        self.assertEqual(len(found), 1)
+        self.assertIn("line 3: the 'Order:' line runs milestones 1, 2, 6, 3, 4, 5", found[0])
+        self.assertIn("number them in the order they will run", found[0])
+        for order in ("**Order:** M1, M3, M2", "Order: Milestone 2 after Milestone 4.", "- Order: M2 -> M1"):
+            self.assertEqual(len(self._order_warnings(order)), 1, order)
+
+    def test_order_line_that_agrees_is_silent(self) -> None:
+        for order in ("Order: Milestones 1 and 2 run right after Milestone 1 of `other_plan`. Milestones 3 and 4 can wait.",
+                      "Order: Milestone 2 after Milestone 1.", "Order: M1, M2, then M3-M6", "Order: as numbered.",
+                      "```\nOrder: M2, M1\n```"):
+            self.assertEqual(self._order_warnings(order), [], order)
+        self.assertEqual(self._order_warnings("Order: M2, M1, M3", done=(2,)), [], "finished milestones are history")
+
     def test_plans_in_the_repo_have_no_errors(self) -> None:
         plans = [p for p in _REPO.glob(".TODO/*.md") if not p.name.startswith("learning_proposal")]
         if not plans:

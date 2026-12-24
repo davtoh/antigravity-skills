@@ -3,6 +3,7 @@
 
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterator
 import argparse
 import json
 import os
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -184,22 +186,28 @@ def _run_dirs(root: Path) -> set[Path]:
 
 
 _BAD_RUN_STATUSES = ("error", "timeout", "killed")
+VERIFY_ID_ENV = "FRONTIER_VERIFY_ID"  # diagnose.py (run_state.py) stores it as `verify_id` in the run's state
 
 
-def _consume_run_state(root: Path, before: set[Path]) -> dict:
-    """Merge every diagnose run created during verify (oldest first).
-
-    Keeps the newest run's id/stage, joins all logs into `output` (per-run logs in `outputs`)
-    and reports the first failing run's status/exit_code so one bad run fails the verify.
-    """
-    runs: list[dict] = []
+def _own_runs(root: Path, before: set[Path], verify_id: str) -> Iterator[tuple[Path, dict]]:
+    """New diagnose runs (oldest first) that this verifier started; one started beside it carries another id or none."""
     for d in sorted(_run_dirs(root) - before):
         try:
             st = json.loads((d / "state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(st, dict):
-            continue
+        if isinstance(st, dict) and st.get("verify_id") == verify_id:
+            yield d, st
+
+
+def _consume_run_state(root: Path, before: set[Path], verify_id: str) -> dict:
+    """Merge every diagnose run the verifier started (oldest first).
+
+    Keeps the newest run's id/stage, joins all logs into `output` (per-run logs in `outputs`)
+    and reports the first failing run's status/exit_code so one bad run fails the verify.
+    """
+    runs: list[dict] = []
+    for d, st in _own_runs(root, before, verify_id):
         log = d / "output.log"
         st["output"] = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
         runs.append(st)
@@ -231,18 +239,13 @@ def _verify_target(root: Path, args: argparse.Namespace) -> tuple[str, str, int]
     return args.command or resolve_command(root, slug, content, index), slug, index
 
 
-def _mark_orphaned_runs_timeout(root: Path, before: set[Path]) -> None:
-    """Mark any newly created diagnose run still ``running`` as ``timeout`` (exit 124)."""
+def _mark_orphaned_runs_timeout(root: Path, before: set[Path], verify_id: str) -> None:
+    """Mark each run of this verifier that is still ``running`` as ``timeout`` (exit 124)."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    for d in sorted(_run_dirs(root) - before):
-        sp = d / "state.json"
-        try:
-            st = json.loads(sp.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(st, dict) and st.get("status") == "running" and st.get("exit_code") is None:
+    for d, st in _own_runs(root, before, verify_id):
+        if st.get("status") == "running" and st.get("exit_code") is None:
             st.update(status="timeout", stage="timeout", exit_code=124, last_progress_at=now)
-            sp.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+            (d / "state.json").write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
 
 
 def cmd_verify(root: Path, args: argparse.Namespace) -> int:
@@ -256,7 +259,8 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     exec_cmd = _normalize_verify_cmd(stripped_cmd, root)
     run_env = dict(os.environ)
     run_env.setdefault("PYTHONUNBUFFERED", "1")
-    run_env.update(extra_env)
+    verify_id = uuid.uuid4().hex
+    run_env.update({**extra_env, VERIFY_ID_ENV: verify_id})
     timeout, source = resolve_limit(getattr(args, "timeout", None), exec_cmd, last_duration(root, cmd))
     print(f"[plan_engine] Running verifier: {exec_cmd}", flush=True)
     print(f"[plan_engine] Time limit: {f'{timeout:g} s' if timeout else 'none'} (from {source})", flush=True)
@@ -265,8 +269,8 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
     rc, output = _stream_verifier_process(exec_cmd, root, run_env, timeout, source)
     seconds = time.monotonic() - started
     if rc == 124:
-        _mark_orphaned_runs_timeout(root, before)
-    run = _consume_run_state(root, before)
+        _mark_orphaned_runs_timeout(root, before, verify_id)
+    run = _consume_run_state(root, before, verify_id)
     if rc == 0 and run.get("status") in _BAD_RUN_STATUSES:
         rc = run.get("exit_code") or 1
     if rc == 0:

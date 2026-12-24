@@ -23,6 +23,7 @@ from typing import Any, Callable, Iterator
 STATES = ("queued", "running", "done", "error", "timeout", "killed")
 SUMMARY_MAX_LINES = 15
 DEFAULT_ORPHAN_AGE_S = 3600.0
+VERIFY_ID_ENV = "FRONTIER_VERIFY_ID"  # set by `plan_engine.py verify`, which merges only the runs that carry its id
 ACTIVE: "Run | None" = None  # run currently tracked by run_tracked; stages heartbeat through it
 
 
@@ -51,6 +52,8 @@ class Run:
             "id": self.id, "command": command, "status": "queued", "started_at": _now(),
             "last_progress_at": _now(), "stage": "queued", "exit_code": None, "pid": os.getpid(),
         }
+        if verify_id := os.getenv(VERIFY_ID_ENV, ""):
+            self.state["verify_id"] = verify_id
         self._lock = threading.Lock()
         self.out_fd: int | None = None  # caller's original stdout fd while quiet mode redirects fd 1
         self._write()

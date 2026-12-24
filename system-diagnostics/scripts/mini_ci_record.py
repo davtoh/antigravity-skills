@@ -13,6 +13,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import tempfile
 from datetime import datetime, timezone
@@ -71,14 +72,24 @@ def _version_key(name: str) -> tuple[int, ...]:
     return tuple(int(p) for p in name.split("."))
 
 
+def node_version() -> str | None:
+    """Version of the ``node`` on PATH, which runs the HUD tests, or None when there is none (those tests skip)."""
+    exe = shutil.which("node")
+    try:
+        res = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=15, check=False) if exe else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (res.stdout.strip() or None) if res and res.returncode == 0 else None
+
+
 def run_setup(python_bin: str, suites: list[list[str]]) -> dict[str, Any]:
-    """What a test result depends on besides the code: the Python, the Chrome and the suite commands."""
+    """What a test result depends on besides the code: the Python, the Chrome, the Node and the suite commands."""
     try:
         res = subprocess.run([python_bin, "-VV"], capture_output=True, text=True, timeout=15, check=False)
         python = res.stdout.strip() if res.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         python = ""
-    return {"python": f"{python_bin} {python}" if python else None, "chrome": chrome_version(),
+    return {"python": f"{python_bin} {python}" if python else None, "chrome": chrome_version(), "node": node_version(),
             "suites": hashlib.sha256(json.dumps(suites).encode()).hexdigest()}
 
 
@@ -93,7 +104,7 @@ def matching_pass(root: Path, state: str | None, setup: dict[str, Any]) -> dict[
 
 
 def print_reused(data: dict[str, Any]) -> None:
-    print(f"[mini-ci] REUSED: the suites passed on this same code, Python and Chrome at {data['timestamp']}, so they were not run again "
+    print(f"[mini-ci] REUSED: the suites passed on this same code, Python, Chrome and Node at {data['timestamp']}, so they were not run again "
           "(`--force` runs them). Result of that run:")
     if data.get("total"):
         print(data["total"], flush=True)

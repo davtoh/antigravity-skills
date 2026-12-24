@@ -100,15 +100,18 @@ def _run_fast(work_root: Path, config: dict[str, Any], args: argparse.Namespace)
     if not args.tests:
         refresh_arch_block(work_root, py_bin, env, args.dry_run)
     start = time.monotonic()
+    report: dict[str, Any] = {}
     try:
-        return _run_plan(work_root, py_bin, env, config, args)
+        return _run_plan(work_root, py_bin, env, config, args, report)
     finally:
         mini_ci_flake.stop_cpu_burner(burners)
         if not args.tests and not args.dry_run and (work_root / mini_ci_record.TOOL).is_file():
             print(mini_ci_times.summary("checks" if args.checks else "fast", time.monotonic() - start), flush=True)
+        if report.get("failed_checks"):  # last, so it is seen without scrolling back
+            print(f"[mini-ci] FAILED checks: {', '.join(report['failed_checks'])}", flush=True)
 
 
-def _run_plan(root: Path, py_bin: str, env: dict[str, str], config: dict[str, Any], args: argparse.Namespace) -> int:
+def _run_plan(root: Path, py_bin: str, env: dict[str, str], config: dict[str, Any], args: argparse.Namespace, report: dict[str, Any]) -> int:
     """The checks always run: they also read git refs, plan ledgers and private terms. The suites are skipped when the last full pass covers them."""
     checks, suites = mini_ci_checks.build_fast_plan(root, py_bin, config, args)
     state = mini_ci_record.start_full_run(root, args)
@@ -116,7 +119,6 @@ def _run_plan(root: Path, py_bin: str, env: dict[str, str], config: dict[str, An
     normal = not hunting and not getattr(args, "simulate_ci_chrome", False)
     setup = mini_ci_record.run_setup(py_bin, suites) if state and suites else None
     kept = mini_ci_record.matching_pass(root, state, setup) if setup and normal and not args.force else None
-    report: dict[str, Any] = {}
     code = mini_ci_checks.run_steps(checks, [] if kept else suites, root, env, args.dry_run, resolve_jobs(root, args), not hunting, report)
     if kept and code == 0:
         mini_ci_record.print_reused(kept)

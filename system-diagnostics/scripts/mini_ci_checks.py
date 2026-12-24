@@ -133,19 +133,19 @@ def run_steps(checks: list[list[str]], suites: list[list[str]], cwd: Path, env: 
     """Run every check, so one run lists all cheap failures; start the suites only when all checks passed.
 
     With ``jobs`` over 1 the checks run side by side, and the unittest suites run together, one process per file; other
-    suites run one by one. ``report``: see ``mini_ci_parallel.run_parts``.
+    suites run one by one. ``report``: see ``mini_ci_parallel.run_parts``; ``failed_checks`` gets the names of the failed checks.
     """
     total = len(checks) + len(suites)
     if jobs > 1 and not dry_run:
-        failed = _run_side_by_side(checks, total, cwd, env, jobs)
+        codes = _run_side_by_side(checks, total, cwd, env, jobs)
     else:
-        failed = 0
-        for idx, step in enumerate(checks, 1):
-            failed = _run_step(step, f"{idx}/{total}", cwd, env, dry_run) or failed
-    if failed:
+        codes = [_run_step(step, f"{idx}/{total}", cwd, env, dry_run) for idx, step in enumerate(checks, 1)]
+    if any(codes):
+        if report is not None:
+            report["failed_checks"] = list(dict.fromkeys(check_name(step) for step, code in zip(checks, codes) if code))
         if suites:
             print("  [checks] failed, so the test suites were not started", flush=True)
-        return failed
+        return [code for code in codes if code][-1]
     parts, rest = mini_ci_parallel.split_suites(suites, cwd) if jobs > 1 and not dry_run else ([], suites)
     if parts and (code := mini_ci_parallel.run_parts(parts, cwd, env, jobs, retry, report)):
         return code
@@ -155,18 +155,27 @@ def run_steps(checks: list[list[str]], suites: list[list[str]], cwd: Path, env: 
     return 0
 
 
-def _run_side_by_side(checks: list[list[str]], total: int, cwd: Path, env: dict[str, str], jobs: int) -> int:
-    """The checks only read the repo, so they can overlap. Each one's output is printed whole and in the usual order; returns the last failure."""
+def check_name(step: list[str]) -> str:
+    """Short name of a check: the `diagnose.py` / `plan_engine.py` subcommand, the module after `-m`, the script, or the command."""
+    if len(step) > 2 and (step[1] == "-m" or Path(step[1]).name in ("diagnose.py", "plan_engine.py")):
+        return step[2]
+    if len(step) > 1 and step[1].endswith(".py"):
+        return Path(step[1]).stem
+    return " ".join(step)
+
+
+def _run_side_by_side(checks: list[list[str]], total: int, cwd: Path, env: dict[str, str], jobs: int) -> list[int]:
+    """The checks only read the repo, so they can overlap. Each one's output is printed whole and in the usual order; returns the exit codes."""
     def run(step: list[str]) -> subprocess.CompletedProcess[str]:
         return subprocess.run(step, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, encoding="utf-8", errors="replace", check=False)
 
-    failed = 0
+    codes = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for idx, (step, res) in enumerate(zip(checks, pool.map(run, checks)), 1):
             print(f"  [{idx}/{total}] {' '.join(step)}\n{res.stdout}", end="", flush=True)
-            failed = res.returncode or failed
-    return failed
+            codes.append(res.returncode)
+    return codes
 
 
 def _run_step(step: list[str], label: str, cwd: Path, env: dict[str, str], dry_run: bool) -> int:

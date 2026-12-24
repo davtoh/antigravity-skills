@@ -17,12 +17,12 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 2: clear tool messages, and verify reads only its own runs (findings 4, 8, 9)
 
-- [ ] **frontier-architect/scripts/plan_verify.py**: merge only the runs started by the verifier itself (an id in the child's environment, stored in the run's state). A run started beside it changes nothing.
-- [ ] **frontier-architect/scripts/plan_lint.py**: warn when an `Order:` line disagrees with the milestone numbers, and ask to number them in the order they will run.
-- [ ] **system-diagnostics/scripts/observation_relink.py**: without `--path`, name the linked store and print the full command for it, instead of only "0 stored commit ids". Writing still needs `--path`.
-- [ ] **system-diagnostics/scripts/mini_ci_checks.py**: when checks fail, the last line names each one that failed.
-- [ ] **system-diagnostics/scripts/commit_hint.py**: a `--title` that starts with `type:` or `type(scope):` does not get a second prefix.
-- [ ] **system-diagnostics/scripts/mini_ci_record.py**: the Node version is part of what must match before a full pass is reused. One test for each case of this milestone.
+- [x] **frontier-architect/scripts/plan_verify.py**: merge only the runs started by the verifier itself (an id in the child's environment, stored in the run's state). A run started beside it changes nothing.
+- [x] **frontier-architect/scripts/plan_lint.py**: warn when an `Order:` line disagrees with the milestone numbers, and ask to number them in the order they will run.
+- [x] **system-diagnostics/scripts/observation_relink.py**: without `--path`, name the linked store and print the full command for it, instead of only "0 stored commit ids". Writing still needs `--path`.
+- [x] **system-diagnostics/scripts/mini_ci_checks.py**: when checks fail, the last line names each one that failed.
+- [x] **system-diagnostics/scripts/commit_hint.py**: a `--title` that starts with `type:` or `type(scope):` does not get a second prefix.
+- [x] **system-diagnostics/scripts/mini_ci_record.py**: the Node version is part of what must match before a full pass is reused. One test for each case of this milestone.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

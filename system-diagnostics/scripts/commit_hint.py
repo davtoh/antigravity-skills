@@ -26,6 +26,8 @@ from push_status import push_status, render
 
 _MAX_TITLE = 60
 _NOT_RUN = "not run"
+# A type typed into --title; only the known ones, so "leak-scan: ..." keeps its first word.
+_TYPE_PREFIX = re.compile(r"^\s*(?:feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert)(?:\([^)]*\))?!?:\s*", re.IGNORECASE)
 
 
 def _is_plan_file(path: str) -> bool:
@@ -97,6 +99,7 @@ def build_message(changes: list[tuple[str, str]], plan: str | None = None, title
     ctype, scope = infer_type_scope(changes, plan_ref)
     stem = Path(plan_ref).stem
     label = f"[{stem}] " if plan_ref != "n/a" and stem != scope else ""
+    title = _TYPE_PREFIX.sub("", title or "")
     subject = f"{ctype}({scope}): {label}{title or infer_title(root, plan_ref) or _TITLE_PLACEHOLDER}"
     body = [why.strip(), ""] if why and why.strip() else []
     return "\n".join([subject, ""] + body + [f"Verification: {verify or _NOT_RUN}"])

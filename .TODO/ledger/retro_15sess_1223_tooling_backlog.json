@@ -24,6 +24,28 @@
       "went_wrong": [
         "One edit dropped a space in the warning text; found on reading the result and fixed before the tests ran."
       ]
+    },
+    "retro_15sess_1223_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 79,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Every case had a failing test first, and one real tracked run checks that both skills agree on the verify id."
+      ],
+      "went_wrong": [
+        "An edit dropped a space in commit_hint.py and broke every diagnose command until the next test run. | Better: Run changed test files side by side from the start."
+      ]
     }
   },
   "schema": 2,
