@@ -27,7 +27,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 4: describe USER SAID for Gemini as well as Claude, and say when Gemini…
 
-- [ ] **system-diagnostics/references/cli-reference.md**: describe `USER SAID` for Gemini as well as Claude, and say when Gemini hook denials are counted as `hook_fail`.
+- [x] **system-diagnostics/references/cli-reference.md**: describe `USER SAID` for Gemini as well as Claude, and say when Gemini hook denials are counted as `hook_fail`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

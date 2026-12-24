@@ -65,6 +65,28 @@
         "Read the engine code first, so the docs cover the high severity conflict, partial counts and --due"
       ],
       "went_wrong": []
+    },
+    "regress_audit_tools_and_planning6_followup_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 13,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "append_parity_notes labels every Gemini hook denial '(counted as hook_fail)' as soon as one is; in a mixed session (test_gemini_hook_blocks_extracted_and_rendered: 2 denials, 1 counted) the NOTE overstates the count."
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Read the classifier and its Gemini test before writing, so the doc states the exact condition for hook_fail"
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,
