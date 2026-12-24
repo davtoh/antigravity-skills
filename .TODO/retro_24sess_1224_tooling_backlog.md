@@ -32,9 +32,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/references/regress-audit-recipe.md**: add a pre-flight step to resolve a child `skills/` git repo before reading `AGENTS.md` or running `git rev-parse`, and require subagents to return exact line quotes/snippets with zero parent re-reads of unedited swept files.
-- [ ] **frontier-architect/references/retrospective-recipe.md**: add the same child `skills/` pre-flight check before reading scaffolds or retro history.
-- [ ] **system-diagnostics/tests/test_token_baseline.py** and skill eval/contract tests: verify doc budgets and contract assertions remain green.
+- [x] **frontier-architect/references/regress-audit-recipe.md**: add a pre-flight step to resolve a child `skills/` git repo before reading `AGENTS.md` or running `git rev-parse`, and require subagents to return exact line quotes/snippets with zero parent re-reads of unedited swept files.
+- [x] **frontier-architect/references/retrospective-recipe.md**: add the same child `skills/` pre-flight check before reading scaffolds or retro history.
+- [x] **system-diagnostics/tests/test_token_baseline.py** and skill eval/contract tests: verify doc budgets and contract assertions remain green.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

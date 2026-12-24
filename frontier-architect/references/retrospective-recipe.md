@@ -19,11 +19,11 @@ Follow §2, §3, your vendor's §4.
 
 ## 2. Shared rules (both recipes)
 
-1. **Audit, never load raw logs.** Start with `plan_engine.py retro-history trend --root .` and `plan_engine.py retro-history issues --root .` (recurring defects, open issues, metrics, corrective history; no prior CID needed) and `diagnose.py transcript-audit` (and `--list` to find sessions). Never read a session `.jsonl` or brain folder directly.
+1. **Audit, never load raw logs.** If `.git` is absent and `skills/.git` exists, resolve `--root skills` before reading scaffolds or retro history. Run `plan_engine.py retro-history trend --root .` and `retro-history issues --root .` (recurring defects, metrics, corrective history) plus `diagnose.py transcript-audit` (`--list` to find sessions). Never read a session `.jsonl` or brain folder directly.
 2. **Propose diffs only.** The deliverable is `learning_proposal*.md`; **no edits to skills, rules, `AGENTS.md`, `CLAUDE.md` or the repo before the user decides.**
 3. **Surface the proposal before asking, one decision at a time, and close with open review.** Output the clickable link to `learning_proposal*.md` plus a 2–3 line summary in visible chat before/alongside invoking the question tool (naming the proposal filename in the first question). Ask one decision per question, recommended option first, and **always end with a final open-review question** (`"Any additional observations, corrections to the learning proposal, or extra requests before we proceed?"`).
 4. **Honest reporting (Axiom 9):** label every finding `Verified` or `UNVERIFIED`; call out tooling false positives instead of blaming the agent.
-5. **Never overwrite & record outcomes.** Never overwrite `learning_proposal.md`; use `learning_proposal_<scope>.md`. After user decisions, run `plan_engine.py retro-history record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings <tags...>] [--metrics <tag=val/total...>] --root .`, log fixes via `plan_engine.py retro-history corrective --tag <tag> --action "<desc>" --root .` (`monitoring` in `.frontier/retro_issues.json` until `clean_streak >= 2`), and escalate tags with recurrence `>= 2` to an SSOT fix or recipe update.
+5. **Never overwrite & record outcomes.** Use `learning_proposal_<scope>.md` if `learning_proposal.md` exists. After user decisions, run `plan_engine.py retro-history record --date YYYY-MM-DD --scope <slug> --cids <id...> [--findings <tags...>] [--metrics <tag=val/total...>] --root .`, log fixes via `plan_engine.py retro-history corrective --tag <tag> --action "<desc>" --root .` (`monitoring` in `.frontier/retro_issues.json` until `clean_streak >= 2`), and escalate tags with recurrence `>= 2` to an SSOT fix or recipe update.
 
 6. **Unpushed work and CI state:** in Part 1 report `git rev-list --count @{u}..HEAD` per touched repo (or `no upstream`) and the last CI result (`gh run list`, else the last recorded `diagnose.py ci` exit); compare push and PR runs of one commit (red and green = flaky); mark either `UNVERIFIED` when it cannot be read. Unpushed commits are not delivered work.
 
@@ -52,7 +52,7 @@ Adapter: [`claude-adapter.md`](./claude-adapter.md). Session ids: `$CLAUDE_CODE_
 
 ### Gemini / Antigravity
 
-Keeps the user's FOR RETROSPECTIVE vocabulary (`ask_question`, `research`, `RequestFeedback`). Under Claude Code read [`claude-adapter.md`](./claude-adapter.md) and use the Claude section. Session ids come from the brain folder names.
+Keeps the FOR RETROSPECTIVE vocabulary (`ask_question`, `research`, `RequestFeedback`). Session ids come from brain folder names.
 
 - **Part 1:** prior retrospective CIDs are before/after anchors but excluded from execution step/failure averages. Run `git -C "<config_dir>/skills" log` for mid-stream skill changes; mark `rules/` (outside `skills/.git`) or undiffed changes **not verified**. Delegate sweeps of more than 3 to 4 files to a `research` subagent (`Model: 'flash'`) and wait for its `SYSTEM_MESSAGE`.
 - **Part 3:** audit `LEARNING_SCAFFOLD.md` and `LEARN_QUEUE.md` for stale, duplicate or polluted entries; check `AGENTS.md` size against 24,000 bytes before proposing rule additions; keep `/learn` handling as the user wrote it.
