@@ -39,6 +39,8 @@ def add_retrospective_parser(sub: Any, plan_parent: argparse.ArgumentParser) -> 
     p_retro.add_argument("--learn", "--learn-project", "--lesson", "--lessons", dest="learn", help="Project-level candidate proposal for /learn (AGENTS.md)")
     p_retro.add_argument("--skill-learn", help="Skill/script candidate improvement for /learn (SKILL.md or scripts/)")
     p_retro.add_argument("--tool-gap", help="Tooling or script defect encountered during execution")
+    p_retro.add_argument("--close-gap", default=None, metavar="TEXT", help="Close the recorded tool gap that contains TEXT, in every plan; needs --commit")
+    p_retro.add_argument("--commit", default=None, metavar="SHA", help="With --close-gap: the commit that fixed it")
     p_retro.add_argument("--proposal", action="append", default=None, help="Unadopted agent proposal surfaced during milestone (repeatable)")
     p_retro.add_argument("--went-well", "--worked", "--did-well", dest="went_well", default=None, help="Positive execution or architectural pattern that worked well")
     p_retro.add_argument("--went-wrong", default=None, help="What went wrong, or an explicit 'none'")

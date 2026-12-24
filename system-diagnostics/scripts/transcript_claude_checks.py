@@ -16,8 +16,11 @@ from collections import Counter
 from typing import Any
 
 from transcript_auditor import _matches_any, _norm_path
-from transcript_checks import detect_manual_regress_prompt, extract_user_correction
+from transcript_checks import _PASTED_RE, detect_manual_regress_prompt, extract_user_correction
 
+NOT_RUN_LABELS = {"turn_paused": "skipped by a pause", "safety_denial": "safety denial"}
+SAID_MAX_CHARS = 300  # a complaint often comes last in a long message
+_INTERRUPT_RE = re.compile(r"\[Request interrupted by user[^\]]*\]")
 _CAT_RE = re.compile(r"^\s*cat\s+(?:--\s+)?(\S+)\s*$")
 _REJECTED_RE = re.compile(r"user doesn't want to proceed|tool use was rejected", re.I)
 _DOC_TOKENS = ("/.todo/", "/.frontier/", "/docs/", "/brain/", "/agents.md", "/.agents/", "/claude.md")
@@ -42,12 +45,16 @@ def failure_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
     samples: list[str] = []
     cmds = {s["call_id"]: str(s["args"].get("command") or "") for s in main if s["kind"] == "tool_call"}
     hook_blocks: list[str] = []
+    not_run: list[str] = []
     for s in (s for s in main if s["kind"] == "tool_result" and s["fail"]):
         if s["fail"] == "audit_catch":
             catches += 1
             continue
         if "hook_block" in s["markers"]:  # a hook deny is classified (correct deny vs false positive), not counted as a failure
             hook_blocks.append(f"step {s['idx']}: {' '.join(cmds.get(s['call_id'], '').split())[:400]}")
+            continue
+        if label := next((NOT_RUN_LABELS[m] for m in s["markers"] if m in NOT_RUN_LABELS), None):  # the harness never ran the call
+            not_run.append(f"step {s['idx']} {label}: {targets.get(s['call_id']) or 'tool'}")
             continue
         if "user_rejected" in s["markers"] or _REJECTED_RE.search(s["fail_note"]):  # user declined the call: not a failure, not a grade input
             rejected += 1
@@ -60,7 +67,7 @@ def failure_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
               for s in main if s["kind"] == "tool_result" and "masked_failure" in s["markers"]][:5]
     return {"failures": dict(fails), "total_failures": sum(fails.values()), "audit_catches": catches,
             "tooling_cli_fails": usage, "failure_samples": samples, "user_rejected": rejected, "masked_samples": masked,
-            "hook_blocks": hook_blocks}
+            "hook_blocks": hook_blocks, **({"not_run": not_run} if not_run else {})}
 
 
 def _walk_pending(main: list[dict[str, Any]]) -> tuple[int, int, list[str]]:
@@ -114,15 +121,24 @@ def marker_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def cue_metrics(main: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, list[str]]:
-    """``user_corrections`` / ``workflow_redirects`` from user text and typed answers, using ``cues`` (see transcript_cues)."""
+    """``user_corrections`` / ``workflow_redirects`` from user text and typed answers, using ``cues`` (see transcript_cues).
+
+    ``user_said`` holds every one of those texts after the first prompt, with no cue filter: the reader judges.
+    """
     acc: dict[str, Any] = {"seen_first_user": False, "user_corrections": [], "workflow_redirects": []}
+    said_later: list[str] = []
     for s in main:
         if s["role"] == "assistant":
             acc["seen_first_user"] = True  # a session opened by a slash command has no opening prompt to exempt
         said = [s["cue_text"]] if s["role"] == "user" and s["kind"] == "text" else s.get("typed_answers") or []
         for text in filter(None, said):
+            typed = " ".join(_INTERRUPT_RE.sub(" ", _PASTED_RE.sub(" ", text)).split())
+            if typed and acc["seen_first_user"]:
+                said_later.append(f"step {s['idx']}: {typed[:SAID_MAX_CHARS]}")
             extract_user_correction(text, s["idx"], acc, cues)
     out = {"user_corrections": acc["user_corrections"], "workflow_redirects": acc["workflow_redirects"]}
+    if said_later:
+        out["user_said"] = said_later
     if any(s["role"] == "user" and s["kind"] == "text" and detect_manual_regress_prompt(s["cue_text"]) for s in main):
         out["patterns"] = ["manual-regress-audit-prompt"]
     return out

@@ -28,10 +28,10 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 3: audit signals (findings 10, 11, 12, 13)
 
-- [ ] **system-diagnostics/scripts/transcript_claude_render.py**: print a short `USER SAID` list per session with typed answers and messages sent after the first prompt. Add no cue words.
-- [ ] **system-diagnostics/scripts/transcript_claude.py**: a call skipped by a pause and a safety denial are notes, not fails.
-- [ ] **system-diagnostics/scripts/transcript_proposals.py**: "Better approach" and "Options" lines are not proposals.
-- [ ] **frontier-architect/scripts/plan_scaffold.py**: a tool gap can be closed with the commit that fixed it, and `LEARN_QUEUE.md` hides closed gaps. Close the two that finding 13 names.
-- [ ] **system-diagnostics/tests/test_transcript_missed_complaints.py** and the tests of the other changed modules: one test for each case, with neutral wording in the fixtures.
+- [x] **system-diagnostics/scripts/transcript_claude_render.py**: print a short `USER SAID` list per session with typed answers and messages sent after the first prompt. Add no cue words.
+- [x] **system-diagnostics/scripts/transcript_claude.py**: a call skipped by a pause and a safety denial are notes, not fails.
+- [x] **system-diagnostics/scripts/transcript_proposals.py**: "Better approach" and "Options" lines are not proposals.
+- [x] **frontier-architect/scripts/plan_scaffold.py**: a tool gap can be closed with the commit that fixed it, and `LEARN_QUEUE.md` hides closed gaps. Close the two that finding 13 names.
+- [x] **system-diagnostics/tests/test_transcript_missed_complaints.py** and the tests of the other changed modules: one test for each case, with neutral wording in the fixtures.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

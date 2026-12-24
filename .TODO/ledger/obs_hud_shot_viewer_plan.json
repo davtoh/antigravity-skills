@@ -36,7 +36,7 @@
       "steps": 34,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "The extension shows nothing when a reload made it forget its tabs, and its printed install steps omit the click"
+        "[fixed] The extension shows nothing when a reload made it forget its tabs, and its printed install steps omit the click (98c05ee)"
       ],
       "tool_reliability_scores": {
         "plan_engine": 4

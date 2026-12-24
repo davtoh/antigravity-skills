@@ -10,6 +10,7 @@ for p in (HERE.parent / "scripts", HERE):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import transcript_claude_render as render  # noqa: E402
 import transcript_router as tr  # noqa: E402
 from _claude_fixtures import rec, result, session, text, use  # noqa: E402
 
@@ -30,7 +31,7 @@ def queued(prompt: object, kind: str = "human", mode: str = "prompt") -> dict:
             "attachment": {"type": "queued_command", "prompt": prompt, "commandMode": mode, "origin": {"kind": kind}}}
 
 
-class MissedComplaintTests(unittest.TestCase):
+class _Session(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -40,6 +41,8 @@ class MissedComplaintTests(unittest.TestCase):
         session(self.root / "projects", "aaaa1111-0", list(records))
         return tr.audit("aaaa1111", "claude", self.root / "brain", self.root / "projects", workspace=self.root)
 
+
+class MissedComplaintTests(_Session):
     def corrections(self, *records: dict) -> list[str]:
         return self.row(*records)["user_corrections"]
 
@@ -86,6 +89,62 @@ class MissedComplaintTests(unittest.TestCase):
             records = answered("x")
             records[1]["toolUseResult"] = bad
             self.assertEqual(self.corrections(rec("user", text("go")), *records), [])
+
+
+class UserSaidTests(_Session):
+    """Every typed answer and later message is listed, so the reader judges what no cue word catches."""
+
+    def said(self, *records: dict) -> list[str]:
+        return self.row(*records).get("user_said") or []
+
+    def test_answers_and_later_messages_are_listed_without_a_cue(self) -> None:
+        row = self.row(rec("user", text("build the page")), rec("assistant", text("done")), *answered("the badge takes a while to appear"),
+                       rec("user", text("are these suggestions shown for a reason?")), queued("the label is not there yet"))
+        self.assertEqual([s.split(": ", 1)[1] for s in row["user_said"]],
+                         ["the badge takes a while to appear", "are these suggestions shown for a reason?", "the label is not there yet"])
+        shown = render.format_rows([row])
+        self.assertIn("- USER SAID aaaa1111: 3 message(s) after the first prompt", shown)
+        self.assertIn("are these suggestions shown for a reason?", shown)
+
+    def test_first_prompt_options_and_injected_text_are_not_listed(self) -> None:
+        summary = {**rec("user", text("This session is being continued from a previous conversation")), "isCompactSummary": True}
+        self.assertEqual(self.said(rec("user", text("build the page")), rec("assistant", text("done")), *answered("No"), summary,
+                                   rec("user", text("[Request interrupted by user]")),
+                                   rec("user", text("<system-reminder>note</system-reminder>"))), [])
+        self.assertNotIn("USER SAID", render.format_rows([self.row(rec("user", text("build the page")))]))
+
+    def test_a_command_opening_does_not_hide_the_first_message(self) -> None:
+        self.assertEqual(len(self.said(rec("user", COMMAND), rec("assistant", text("done")), rec("user", text("show me the page")))), 1)
+
+    def test_long_lists_and_long_messages_are_cut_and_say_so(self) -> None:
+        many = [rec("user", text(f"message {i} " + "x" * 400)) for i in range(30)]
+        shown = render.format_rows([self.row(rec("user", text("go")), rec("assistant", text("done")), *many)])
+        self.assertIn("30 message(s)", shown)
+        self.assertIn("(+10 more)", shown)
+        self.assertLess(max(map(len, shown.splitlines())), 330)
+
+
+class NotRunTests(_Session):
+    """A call that the harness never ran is a note, not a failure of the agent."""
+
+    def test_paused_and_denied_calls_are_notes(self) -> None:
+        notes = ("[Tool call skipped: the turn paused before this call ran. Nothing refused it and it had no effects; re-run it if still needed.]",
+                 "Permission for this command was denied by a built-in Claude Code safety check, not by the user. The command was NOT run.",
+                 "Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Example].")
+        records = [rec("user", text("go"))]
+        for i, note in enumerate(notes):
+            records += [rec("assistant", use(str(i), "Bash", command=f"tool step{i}")), rec("user", result(str(i), note, error=True))]
+        row = self.row(*records)
+        self.assertEqual((row["total_failures"], row["failure_samples"], len(row["not_run"])), (0, [], 3))
+        shown = render.format_rows([row])
+        self.assertIn("3 call(s) never ran", shown)
+        self.assertIn("skipped by a pause: tool step0", shown)
+        self.assertIn("safety denial: tool step1", shown)
+
+    def test_a_command_that_prints_the_same_words_still_fails(self) -> None:
+        said = "Exit code 1\nPermission for this command was denied by a built-in Claude Code safety check"
+        row = self.row(rec("user", text("go")), rec("assistant", use("a", "Bash", command="cat notes.txt")), rec("user", result("a", said, error=True)))
+        self.assertEqual((row["total_failures"], row.get("not_run")), (1, None))
 
 
 if __name__ == "__main__":

@@ -78,7 +78,7 @@
       "steps": 35,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "test_token_baseline stops at the first load set over budget and hides the others"
+        "[fixed] test_token_baseline stops at the first load set over budget and hides the others (3c62b3c)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 4,

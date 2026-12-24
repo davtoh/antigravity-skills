@@ -3,6 +3,8 @@
 
 from typing import Any
 
+from plan_gap_close import is_closed_gap
+
 _GRADE_ORDER = "ABCDF"
 _IGNORED_ESCALATIONS = {"", "none", "n/a", "null"}
 
@@ -61,5 +63,5 @@ def _unresolved(entries: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
 
 
 def _unresolved_skill_items(entries: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
-    """Deduplicated skill /learn candidates and tooling gaps across entries."""
-    return _clean_items(entries, "skill_learn_candidates"), _clean_items(entries, "tool_gaps")
+    """Deduplicated skill /learn candidates and open tooling gaps across entries."""
+    return _clean_items(entries, "skill_learn_candidates"), [g for g in _clean_items(entries, "tool_gaps") if not is_closed_gap(g)]

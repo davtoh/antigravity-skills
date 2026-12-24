@@ -39,6 +39,13 @@ class TestRetroNotes(unittest.TestCase):
         body = f"### Continuous Learning & Introspective Options\n{notes}\n- **Tool gap:** `run_checks.py` hides the exit code of a failed step\n"
         self.assertEqual([p["kind"] for p in tp.extract_proposals_from_text(body)], ["flag"])
 
+    def test_better_approach_and_options_lines_are_not_proposals(self) -> None:
+        notes = ("- **Better approach**: run every test file that imports the changed helper first", "- **A better approach:** run the size test after a doc edit",
+                 "- **Options**: `/learn`, or review the scaffold of this plan", "- Options: /learn to keep the two lessons above")
+        kept = "- Options dialog in `settings_page.py` loses the chosen value on reload"
+        body = "### Continuous Learning & Introspective Options\n" + "\n".join((*notes, kept))
+        self.assertEqual([p["text"] for p in tp.extract_proposals_from_text(body)], [kept[2:]])
+
 
 class TestTranscriptProposals(unittest.TestCase):
     def setUp(self) -> None:
