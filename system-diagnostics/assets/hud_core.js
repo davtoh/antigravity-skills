@@ -142,7 +142,7 @@ H.req = function (url, method, body) {
   });
 };
 H.post = function (rec) { return H.req(H.endpoint, 'POST', rec); };
-H.listObservations = function (status, limit) { return H.req(H.baseEndpoint + '/observations?status=' + encodeURIComponent(status || 'active') + '&limit=' + (limit || 50), 'GET'); };
+H.listObservations = function (status, limit, filters) { return H.req(H.baseEndpoint + '/observations?status=' + encodeURIComponent(status || 'active') + '&limit=' + (limit || 50) + (filters || ''), 'GET'); };
 H.getObservation = function (id) { return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id), 'GET'); };
 H.patchObservation = function (id, data) { return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id), 'PATCH', data); };
 H.deleteObservation = function (id) { return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id), 'DELETE'); };

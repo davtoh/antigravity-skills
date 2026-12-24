@@ -60,10 +60,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Depends on Milestone 2. Write the child plan first.
 
-- [ ] **Approval**: show the user where the project filter sits in the drawer and what a card shows (new control), and record the answer before any edit.
-- [ ] **system-diagnostics/scripts/observation_projects.py** (new): rules from site to project kept in the store's `.diagnostics/`, `Unsorted` as the default, several sites per project, and a CLI command that lists, sets and applies labels in bulk with a preview.
-- [ ] **system-diagnostics/scripts/observation_routes.py** and **observation_queries.py**: `project`, `page` and text filters done by the store, with the total count, so older entries are found.
-- [ ] **system-diagnostics/assets/** drawer modules: start on the current project, All one click away, the site only on hover or when the list has more than one.
+- [x] **Approval**: show the user where the project filter sits in the drawer and what a card shows (new control), and record the answer before any edit.
+- [x] **system-diagnostics/scripts/observation_projects.py** (new): rules from site to project kept in the store's `.diagnostics/`, `Unsorted` as the default, several sites per project, and a CLI command that lists, sets and applies labels in bulk with a preview.
+- [x] **system-diagnostics/scripts/observation_routes.py** and **observation_queries.py**: `project`, `page` and text filters done by the store, with the total count, so older entries are found.
+- [x] **system-diagnostics/assets/** drawer modules: start on the current project, All one click away, the site only on hover or when the list has more than one.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

@@ -26,6 +26,28 @@
       "went_wrong": [
         "Five tracked files were edited with a Python script, against the edit-tools rule; the diff was then reviewed line by line | Better: Use the Edit tool for tracked files from the first change"
       ]
+    },
+    "step_4_project_labels#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 49,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py": 5,
+        "plan_engine.py": 5
+      },
+      "went_well": [
+        "The browser test used the real store routes, so both sides of the filter were checked together"
+      ],
+      "went_wrong": [
+        "Better: The plan's resolve step could name --path for the linked store"
+      ]
     }
   },
   "schema": 2,

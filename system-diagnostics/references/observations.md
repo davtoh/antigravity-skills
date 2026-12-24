@@ -72,6 +72,7 @@ diagnose.py observations projects --project "My app" --site http://localhost:300
 - **Old entries without a site** get a label by hand: `--project "My app" OBS-003 OBS-004`, or `--page /app/page` for every entry of a page. A label wins over the rule of the site.
 - **Undo:** `--project Unsorted` with the same `--site`, `--page` or IDs removes the rule or the label.
 - **Read one project:** `observations list --project "My app"`; `--page` and `--search` narrow it more.
+- **In the drawer:** the list starts on the project of the page's site, or on all when no rule names it; **All** shows every project. The project, page and text filters search the whole store, not only the 50 entries shown. A card shows its host when the list has more than one site; the full address and the project are in its tooltip. The badge on the Observations button always counts every active entry.
 - **Confidential work:** labels only sort the list, they do not hide anything. Use a separate store when notes must stay apart.
 
 ## Link a store

@@ -1,5 +1,5 @@
 /* Frontier debug HUD, part 4 of 4: Right-side observation drawer + install. */
-var drawerState = { open: false, filter: 'active', sort: 'id_desc', page: 'all', query: '', selectedId: null, items: [], partial: '', pendingPickObsId: null, drafts: (H.loadDrawerDrafts ? H.loadDrawerDrafts() : {}), confirmDeleteId: null, lastUndo: null };
+var drawerState = { open: false, filter: 'active', sort: 'id_desc', project: PAGE_PROJECT, page: 'all', query: '', selectedId: null, items: [], partial: '', pendingPickObsId: null, drafts: (H.loadDrawerDrafts ? H.loadDrawerDrafts() : {}), confirmDeleteId: null, lastUndo: null };
 H.drawerState = drawerState;
 
 function findItem(id) {
@@ -17,7 +17,7 @@ function ok(res) { return !!(res && res.http >= 200 && res.http < 300); }
 function failText(res, what) { return what + ' failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'); }
 function resetView(d) {
   var sEl = d.querySelector('[data-da=search]');
-  drawerState.query = ''; drawerState.page = 'all';
+  drawerState.query = ''; drawerState.page = 'all'; drawerState.project = '';
   if (sEl) sEl.value = '';
 }
 function showRelPreview(d, inp) {
@@ -65,22 +65,23 @@ H.refreshCounts = function () {
     return null;
   }, function () { return null; });
 };
+/* Resolves with the entries, or null when the request failed or a newer one replaced it. */
 H.refreshDrawer = function (keepStatus) {
-  var drawer = H.drawerEl;
-  if (!drawer) return Promise.resolve([]);
-  return H.listObservations(drawerState.filter, 50).then(function (res) {
-    if (!ok(res)) { setStatus(drawer, failText(res, 'Loading observations')); return drawerState.items; } // 401: wrong or missing token
-    drawerState.items = Array.isArray(res.observations) ? res.observations : [];
-    var n = drawerState.items.length, total = totalOf(res), all = total + ' ' + drawerState.filter;
-    drawerState.partial = total === n ? '' : ' (searched only the ' + n + ' loaded of ' + all + ')';
-    if (drawerState.filter === 'active') H.drawerUi.updateCounts(total);
-    else H.refreshCounts();
-    if (!keepStatus) setStatus(drawer, (typeof total === 'number' && total !== n ? n + ' of ' : '') + all);
+  var drawer = H.drawerEl, mine;
+  if (!drawer) return Promise.resolve(null);
+  mine = newListRequest();
+  return H.listObservations(drawerState.filter, 50, listFilters()).then(function (res) {
+    if (mine !== drawerState.asked) return null;
+    if (!ok(res)) { setStatus(drawer, failText(res, 'Loading observations')); return null; } // 401: wrong or missing token
+    takeAnswer(res);
+    countActive(res);
+    if (!keepStatus || isSearching(drawer)) setStatus(drawer, listStatus(res));
+    renderProjects(drawer, drawerState);
     H.drawerUi.renderList(drawer, drawerState);
     return drawerState.items;
   }, function (err) {
-    setStatus(drawer, H.unreachableText(err));
-    return [];
+    if (mine === drawerState.asked) setStatus(drawer, H.unreachableText(err));
+    return null;
   });
 };
 /* A request the browser refused never reaches the store, and fetch only says "Failed to fetch". The page's CSP is the one
@@ -137,13 +138,14 @@ H.buildDrawer = function () {
     '<div class="fh-bar"><select class="fh-select" data-da="filter" style="width:auto;padding:3px 6px"><option value="active">Active</option><option value="open">Open</option><option value="triaged">Triaged</option><option value="in_progress">In Progress</option><option value="resolved">Resolved</option><option value="confirmed">Confirmed</option><option value="dismissed">Dismissed</option><option value="all">All</option></select>' +
     '<button type="button" class="fh-btn" data-da="export" title="Download all observations as a JSON file">Export</button><button type="button" class="fh-btn" data-da="import" title="Add observations from an exported JSON file">Import</button>' +
     '<input type="file" data-da="import-file" accept="application/json,.json" hidden>' +
-    '<button type="button" class="fh-btn" data-da="refresh" title="Load the list again">Refresh</button><button type="button" class="fh-btn" data-da="close" title="Close this panel">Close</button></div></div>' +
+    '<button type="button" class="fh-btn" data-da="refresh" title="Load the list again">Refresh</button><button type="button" class="fh-btn" data-da="close" title="Close this panel">Close</button></div></div>' + H.projectRowHtml() +
     '<div class="fh-row"><input type="search" class="fh-input" data-da="search" placeholder="Search ID, message, selector..." style="min-height:0;min-width:0;width:auto;flex:1;padding:4px 6px"><select class="fh-select fh-page-select" data-da="page" title="Filter by page"><option value="all">All pages</option></select><button type="button" class="fh-btn" data-da="sort" title="Toggle sort order">Sort: ID ↓</button></div>' +
     '<div class="fh-status" data-da="dstatus" data-a="dstatus"></div><div class="fh-list" data-a="list"></div>';
   d.addEventListener('change', function (e) {
     var da = e.target && e.target.getAttribute ? e.target.getAttribute('data-da') : null;
     if (da === 'filter') { drawerState.filter = e.target.value; H.refreshDrawer(); }
-    else if (da === 'page') { drawerState.page = e.target.value || 'all'; H.drawerUi.renderList(d, drawerState); }
+    else if (da === 'project') chooseProject(e.target.value);
+    else if (da === 'page') choosePage(d, e.target.value);
     else if (da === 'kind') syncDraft(d, e.target.closest ? e.target.closest('[data-obs-id]') : null);
     else if (da === 'import-file') handleImportFile(d, e.target);
   });
@@ -151,7 +153,7 @@ H.buildDrawer = function () {
     var da = e.target && e.target.getAttribute ? e.target.getAttribute('data-da') : null;
     if (da === 'msg') syncDraft(d, e.target.closest ? e.target.closest('[data-obs-id]') : null);
     else if (da === 'rel-input') showRelPreview(d, e.target);
-    else if (da === 'search') { drawerState.query = String(e.target.value || ''); H.drawerUi.renderList(d, drawerState); }
+    else if (da === 'search') searchFor(d, String(e.target.value || ''));
   });
   d.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('[data-da]') : e.target;

@@ -85,24 +85,26 @@
     },
     "obs_projects_and_safe_data_master_roadmap#4": {
       "child_slug": "step_4_project_labels",
-      "hypotheses_tested": 2,
+      "hypotheses_tested": 3,
       "learn_candidates": [],
       "milestone_index": 4,
       "refuted_by": [],
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 47,
+      "steps": 96,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
         "overall": 5
       },
       "went_well": [
-        "Tests written before the code passed on the first run; the UI choices were settled before any edit"
+        "Tests written before the code passed on the first run; the UI choices were settled before any edit",
+        "The browser test used the real store routes, so both sides of the filter were checked together"
       ],
       "went_wrong": [
-        "Five tracked files were edited with a Python script, against the edit-tools rule; the diff was then reviewed line by line | Better: Use the Edit tool for tracked files from the first change"
+        "Five tracked files were edited with a Python script, against the edit-tools rule; the diff was then reviewed line by line | Better: Use the Edit tool for tracked files from the first change",
+        "Better: The plan's resolve step could name --path for the linked store"
       ]
     }
   },

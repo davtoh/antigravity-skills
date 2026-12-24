@@ -55,9 +55,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/hud_projects.js** (new, before `hud_drawer.js`): the project row, the request, the status text and the site on a card.
-- [ ] **system-diagnostics/assets/hud_drawer.js**, **hud_drawer_render.js** and **hud_drawer_actions.js**: filters asked from the store, late answers dropped, jump to an entry that is not loaded.
-- [ ] **system-diagnostics/tests/test_observation_hud_projects.py** (new): the drawer rows of the table, in headless Chrome.
-- [ ] **Live check**: a real store with two sites and over 50 entries, in the browser. Then resolve OBS-055 and OBS-056 in the linked store.
+- [x] **system-diagnostics/assets/hud_projects.js** (new, before `hud_drawer.js`): the project row, the request, the status text and the site on a card.
+- [x] **system-diagnostics/assets/hud_drawer.js**, **hud_drawer_render.js** and **hud_drawer_actions.js**: filters asked from the store, late answers dropped, jump to an entry that is not loaded.
+- [x] **system-diagnostics/tests/test_observation_hud_projects.py** (new): the drawer rows of the table, in headless Chrome.
+- [x] **Live check**: a real store with two sites and over 50 entries, in the browser. Then resolve OBS-055 and OBS-056 in the linked store.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

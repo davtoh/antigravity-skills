@@ -41,6 +41,7 @@ HUD_FILES = (
     "hud_drawer_actions.js",
     "hud_requests.js",  # agent-requested captures (OBS-017): wraps H.buildPanel, polls /capture-requests
     "hud_perf.js",  # opt-in Perf Monitor (OBS-166): zero overhead while disabled
+    "hud_projects.js",  # OBS-055, OBS-056: project, page and text filters that the store applies
     "hud_drawer.js",  # last: installs the HUD, so everything above must already be defined
 )
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"

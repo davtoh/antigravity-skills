@@ -1,4 +1,4 @@
-/* Frontier debug HUD: drawer button actions (hoisted into the shared bundle scope; uses drawerState, findItem, setStatus, ok, failText, resetView and showRelPreview from hud_drawer.js). ES5. */
+/* Frontier debug HUD: drawer button actions (hoisted into the shared bundle scope; uses drawerState, findItem, setStatus, ok, failText and showRelPreview from hud_drawer.js, chooseProject and jumpTo from hud_projects.js). ES5. */
 function undoBtn(title) {
   return ' <button type="button" class="fh-btn" style="padding:1px 6px;margin-left:6px" data-da="undo" title="' + H.htmlEsc(title) + '">Undo</button>';
 }
@@ -45,17 +45,8 @@ function handleDrawerAction(d, act, id, btn) {
     });
     return;
   }
-  if (act === 'jump-rel' && id) {
-    drawerState.selectedId = id;
-    var tgt = findItem(id);
-    resetView(d);
-    if (tgt) { H.drawerUi.renderList(d, drawerState); H.drawerUi.focusCard(d, id); return; }
-    drawerState.filter = 'all';
-    var fEl = d.querySelector('[data-da=filter]');
-    if (fEl) fEl.value = 'all';
-    H.refreshDrawer().then(function () { H.drawerUi.focusCard(d, id); });
-    return;
-  }
+  if (act === 'project-all') { chooseProject(''); return; }
+  if (act === 'jump-rel' && id) { jumpTo(d, id); return; }
   if (act === 'copy-id' && id) {
     H.copyText(id).then(function (ok) { setStatus(d, ok ? 'Copied ' + id : 'Copy failed: select ' + id + ' manually'); });
     var relIn = drawerState.selectedId && d.querySelector('[data-obs-id="' + drawerState.selectedId + '"] [data-da=rel-input]');
