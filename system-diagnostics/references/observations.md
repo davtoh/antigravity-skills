@@ -118,9 +118,11 @@ python "<skill_dir>/scripts/diagnose.py" observations extension --path .
 
 After a skill update:
 
-1. Run the command again. It prints the folder it built (default `<workspace>/.diagnostics/hud_extension`).
+1. Restart the store (the app or sidecar) if its Python code changed: a running store keeps the old code, and one from before OBS-059 cannot report its build. Then run the command again. It prints the folder it built (default `<workspace>/.diagnostics/hud_extension`). With `--out`, it also names a build in the default folder, so you notice two copies.
 2. On the extensions page press Reload on the entry loaded from that folder. The version there ends in a hash of the built files.
 3. Reload the tab, then click the toolbar icon again. Reloading the extension turns the HUD off everywhere; tabs where it was on show an `off` badge until you click.
+
+If you forget, the HUD still starts, and its status line says that the extension is not the build the store expects. The check runs each time the HUD turns on; a store that does not report its build gives no message.
 
 - **Permissions:** the clicked tab only, plus the store on this machine. The service worker holds the token; the page and the HUD's own world cannot read it. The store needs no CORS headers for it.
 - **Record** adds a script to the page only while it is on, because network, console, errors and `pushState` cannot be seen from outside the page. Stop puts the page's functions back. The first moments after clicking Record, until that script loads, have clicks only.

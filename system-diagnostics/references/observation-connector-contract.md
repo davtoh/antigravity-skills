@@ -17,7 +17,7 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 
 | Route | Success | Errors |
 | :--- | :--- | :--- |
-| `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok"}` | n/a |
+| `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok","extension_build":"1a2b3c4d"}`; `extension_build` (additive, OBS-059) is the hash of the browser extension that the store's sources build, which the extension compares with its own; it is left out when those sources are absent (a vendored copy) and by older stores | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); `count` is the rows sent, `total` (additive; older stores leave it out) is every entry that matches the filters, and `truncated` is `true` when `total` is over `limit`; rows include `uid` (`null` on old records), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`, and `slow` when clicks were timed) | `400 invalid_record`, `403` |
 | `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`) | `400 invalid_record`, `403` |

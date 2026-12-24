@@ -17,6 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import connector_scaffolder
+import observation_extension
 import observation_routes as R
 
 ENV_ON = {"FRONTIER_DEBUG_OBSERVATIONS": "1"}
@@ -70,7 +71,14 @@ class TestWireContract(WireBase, unittest.TestCase):
     def test_health(self):
         status, _, body = self.call("GET", "/health")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"schema": 1, "enabled": True, "contract_version": 1, "store": "ok"})
+        self.assertEqual(json.loads(body), {"schema": 1, "enabled": True, "contract_version": 1, "store": "ok",
+                                            "extension_build": observation_extension.extension_build()})
+
+    def test_health_without_extension_sources_leaves_the_build_out(self):
+        """OBS-059: a vendored copy has no ``extension/`` folder."""
+        with mock.patch.object(observation_extension, "SOURCE_DIR", self.ws / "missing"):
+            status, _, body = self.call("GET", "/health")
+        self.assertEqual((status, json.loads(body)), (200, {"schema": 1, "enabled": True, "contract_version": 1, "store": "ok"}))
 
     def test_post_new_then_dedup(self):
         rec = {"kind": "element", "page_path": "/a", "selector": "b", "message": "x"}

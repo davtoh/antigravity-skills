@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_extension
 import observation_import
 import observation_open
 import observation_requests
@@ -242,10 +243,19 @@ def handle(
     return _route(method, path, qs, hdrs, body, ws, env)
 
 
+def _health() -> dict[str, Any]:
+    payload = {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"}
+    try:
+        payload["extension_build"] = observation_extension.extension_build()
+    except (OSError, ValueError):
+        pass  # a vendored copy has no extension sources
+    return payload
+
+
 def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path, env: Any) -> Response:
     """Dispatch a request that already passed the enabled, loopback and token gates."""
     if method == "GET" and path == "/health":
-        return _json(200, {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"})
+        return _json(200, _health())
     if method == "POST" and path == "/observation":
         return _post(body, hdrs, qs, ws)
     if method == "GET" and path == "/observations":

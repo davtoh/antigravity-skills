@@ -26,10 +26,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/tests/test_observation_extension.py** and **test_observation_bridge_routes.py**: same build gives no message; a different build gives one message; a store that sends no build gives none.
-- [ ] **system-diagnostics/scripts/observation_extension.py**: one function returns the build hash; the build writes it where the service worker can read it. Building outside the default folder prints which other build exists, so two copies are noticed.
-- [ ] **system-diagnostics/scripts/observation_routes.py**: `GET /health` returns `extension_build` as an additive field. If the hash cannot be computed (a vendored copy has no `extension/`), the field is left out and `/health` still answers 200.
-- [ ] **system-diagnostics/extension/sw.js**: on turn-on, compare both values. When they differ the HUD still starts, and its status line says to run `observations extension`, press Reload and reload the tab.
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and **observations.md**: the new field, and that the store must be restarted after its Python code changes.
+- [x] **system-diagnostics/tests/test_observation_extension.py** and **test_observation_bridge_routes.py**: same build gives no message; a different build gives one message; a store that sends no build gives none.
+- [x] **system-diagnostics/scripts/observation_extension.py**: one function returns the build hash; the build writes it where the service worker can read it. Building outside the default folder prints which other build exists, so two copies are noticed.
+- [x] **system-diagnostics/scripts/observation_routes.py**: `GET /health` returns `extension_build` as an additive field. If the hash cannot be computed (a vendored copy has no `extension/`), the field is left out and `/health` still answers 200.
+- [x] **system-diagnostics/extension/sw.js**: on turn-on, compare both values. When they differ the HUD still starts, and its status line says to run `observations extension`, press Reload and reload the tab.
+- [x] **system-diagnostics/references/observation-connector-contract.md** and **observations.md**: the new field, and that the store must be restarted after its Python code changes.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
