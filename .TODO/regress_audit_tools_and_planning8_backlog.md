@@ -19,10 +19,10 @@
 
 ## Milestone 2: Refuse a damaged catalog
 
-- [ ] **Refuse a damaged catalog**: `load_catalog` in `observation_store.py` reads a damaged catalog as empty, so `observations import --apply` replaces it and `observations export` reports 0 of 0, both with exit 0 (reproduced with a truncated file).
-  - **system-diagnostics/scripts/observation_store.py**, **system-diagnostics/scripts/observation_cli_transfer.py**: refuse with exit 2 and leave the file untouched, as `observation_backup.py` does; check every other caller of the shared `load_catalog` before changing it, including the import route.
-  - **system-diagnostics/tests/test_observation_transfer.py**: export, import preview and `--apply` on a truncated catalog exit 2 and keep its bytes; a missing catalog still imports.
-  - **system-diagnostics/references/cli-reference.md**: list the damaged store among the exit 2 cases.
+- [x] **Refuse a damaged catalog**: `load_catalog` in `observation_store.py` reads a damaged catalog as empty, so `observations import --apply` replaces it and `observations export` reports 0 of 0, both with exit 0 (reproduced with a truncated file).
+  - [x] **system-diagnostics/scripts/observation_store.py**, **system-diagnostics/scripts/observation_cli_transfer.py**: refuse with exit 2 and leave the file untouched, as `observation_backup.py` does; check every other caller of the shared `load_catalog` before changing it, including the import route.
+  - [x] **system-diagnostics/tests/test_observation_transfer.py**: export, import preview and `--apply` on a truncated catalog exit 2 and keep its bytes; a missing catalog still imports.
+  - [x] **system-diagnostics/references/cli-reference.md**: list the damaged store among the exit 2 cases.
 
   Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

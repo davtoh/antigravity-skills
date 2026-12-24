@@ -5,6 +5,8 @@ Extracted from `observation_store.py` to keep both modules cleanly under the
 350-line modularity budget with zero third-party dependencies.
 """
 
+import json
+from pathlib import Path
 import re
 from typing import Any
 
@@ -54,6 +56,26 @@ def allocate_id(catalog: dict[str, Any]) -> str:
 
 class AmbiguousKey(ValueError):
     """A fingerprint that names more than one observation (the same finding on two sites)."""
+
+
+class DamagedCatalog(ValueError):
+    """The catalog file exists but cannot be used. Never treat it as empty: the next save would replace it."""
+
+
+def read_catalog(path: Path) -> dict[str, Any] | None:
+    """The catalog in *path*, None when there is no file. Raises DamagedCatalog; the message has no folder names."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except ValueError as exc:
+        why = str(exc)
+    else:
+        found = data.get("observations") if isinstance(data, dict) else None
+        if isinstance(found, list) and all(isinstance(e, dict) for e in found):
+            return data
+        why = "observations is not a list of objects"
+    raise DamagedCatalog(f".diagnostics/{path.name} is damaged ({why}); it was left as it is. Restore a backup, or move the file away to start a new store")
 
 
 def find_entry(catalog: dict[str, Any], id_or_fp: str) -> dict[str, Any] | None:

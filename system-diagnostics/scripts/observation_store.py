@@ -151,14 +151,10 @@ def summarize(catalog: dict[str, Any]) -> dict[str, int]:
 
 
 def load_catalog(workspace: Path) -> dict[str, Any]:
-    path = _diag(workspace) / CATALOG_NAME
-    if path.exists():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("observations"), list):
-                return data
-        except ValueError:
-            pass
+    """The catalog, or a new one when there is no file. Raises DamagedCatalog (a ValueError) for one that cannot be used."""
+    found = observation_queries.read_catalog(_diag(workspace) / CATALOG_NAME)
+    if found is not None:
+        return found
     return {"schema_version": SCHEMA_VERSION, "workspace": Path(workspace).resolve().as_posix(),
             "updated_at": _now(), "summary": summarize({}), "observations": []}
 
@@ -202,8 +198,8 @@ def add_observation(workspace: Path, raw: dict[str, Any]) -> tuple[dict[str, Any
     """Sanitize, append and upsert. Returns (entry, deduplicated)."""
     rec = sanitize_record(raw)
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
+    catalog = load_catalog(workspace)  # first: a damaged catalog refuses the note before anything is written
     append_raw(workspace, rec)
-    catalog = load_catalog(workspace)
     entries = catalog["observations"]
     idx = observation_site.match(entries, fp, rec)
     dedup = idx is not None

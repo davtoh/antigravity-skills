@@ -170,6 +170,56 @@ class ImportRoute(TransferCase):
         self.assertEqual(len(store.load_catalog(self.target)["observations"]), 1)
 
 
+class DamagedStore(TransferCase):
+    """A catalog that cannot be read is refused and kept, never taken for an empty one."""
+
+    def setUp(self):
+        super().setUp()
+        self.file = self.target / "in.json"
+        self.file.write_text(json.dumps(self.bundle()), encoding="utf-8")
+        self.catalog = self.ws / ".diagnostics" / store.CATALOG_NAME
+        self.good = self.catalog.read_bytes()
+
+    def damaged(self):
+        """Damage the catalog in each way in turn, and check afterwards that the bytes are still there."""
+        for bad in (self.good[:len(self.good) // 2], b"", b"[]", b'{"observations": 3}', b'{"observations": ["x"]}', b"\xff\xfe"):
+            self.catalog.write_bytes(bad)
+            with self.subTest(bad=bad[:30]):
+                yield
+                self.assertEqual(self.catalog.read_bytes(), bad)
+
+    def test_the_commands_exit_2(self):
+        out = self.target / "out.json"
+        self.catalog.write_bytes(self.good[:len(self.good) // 2])
+        for args in (("export", "--out", str(out)), ("import", str(self.file)), ("import", str(self.file), "--apply"), ("list",), ("show", self.a),
+                     ("add", "--kind", "note", "--message", "x"), ("dismiss", self.a, "--reason", "x"), ("projects",), ("capture", self.a)):
+            said = self.cli(*args, "--path", str(self.ws), code=2)
+            self.assertIn("is damaged", said, args)
+            self.assertNotIn("Traceback", said, args)
+        self.assertFalse(out.exists())
+        self.assertEqual(self.catalog.read_bytes(), self.good[:len(self.good) // 2])
+
+    def test_the_routes_answer_400(self):
+        raw = self.ws / ".diagnostics" / store.RAW_NAME
+        log, note, one = raw.read_bytes(), {"kind": "note", "message": "x"}, f"/observations/{self.a}"
+        calls = (("GET", "/observations/export"), ("POST", "/observations/import", (), {"observations": [note]}),
+                 ("POST", "/observations/import", (("dry_run", "1"),), {"observations": [note]}), ("GET", "/observations"), ("GET", one),
+                 ("PATCH", one, (), {"message": "x"}), ("DELETE", one), ("POST", "/observation", (), note),
+                 ("POST", "/observation", (("dry_run", "1"),), note), ("GET", one + "/screenshot/1"))
+        for _ in self.damaged():
+            for call in calls:
+                status, body = self.call(*call)
+                self.assertEqual((status, body.get("error")), (400, "invalid_record"), call)
+                self.assertIn(store.CATALOG_NAME, body["message"])
+                self.assertNotIn(self.ws.as_posix(), body["message"])  # no folder names in an answer
+        self.assertEqual(raw.read_bytes(), log)
+
+    def test_a_missing_catalog_still_imports(self):
+        self.catalog.unlink()
+        self.assertIn("Saved", self.cli("import", str(self.file), "--apply", "--path", str(self.ws)))
+        self.assertEqual(len(self.stored(self.ws)), 4)
+
+
 class Command(TransferCase):
     def setUp(self):
         super().setUp()

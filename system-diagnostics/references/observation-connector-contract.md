@@ -99,7 +99,7 @@ The site is not part of the `fingerprint` or of the wording, so older records an
 | Known site | the observation of that site, else one without a site (which then takes this site), else a new one |
 | No site | the most recently seen observation with that fingerprint |
 
-So two observations can share a fingerprint. A route or command that is given such a fingerprint refuses (`400 invalid_record`, CLI exit 2) and lists the IDs; use an ID. A site can identify a client: an export leaves it out unless asked, and a pull keeps it. `PATCH` ignores `site`.
+So two observations can share a fingerprint. A route or command that is given such a fingerprint refuses (`400 invalid_record`, CLI exit 2) and lists the IDs; use an ID. The same answer is given, and nothing is written, when the store's catalog file is damaged. A site can identify a client: an export leaves it out unless asked, and a pull keeps it. `PATCH` ignores `site`.
 
 ## Projects
 

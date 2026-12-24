@@ -89,7 +89,7 @@ diagnose.py observations pull --url http://127.0.0.1:<port> --project "My app"
 - **Names stay private:** an export leaves out site and project names, because they can identify a client. `--with-site` includes them, and then the import can group by project. Without them, new observations are Unsorted.
 - **Where imported entries go:** a new one follows the rule for its site here, else the project name in the file. One that is already here keeps its project.
 - **Links** to observations that were not moved are dropped and listed. Screenshot files are not in an export.
-- **Refused, nothing written:** an unknown project or ID, a choice that matches nothing, an `--out` file that exists, and `pull --project` from a source too old to filter.
+- **Refused, nothing written:** a damaged store on this side, an unknown project or ID, a choice that matches nothing, an `--out` file that exists, and `pull --project` from a source too old to filter.
 
 ## Backup and restore
 

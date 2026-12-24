@@ -324,7 +324,7 @@ def cmd_observations(args: Any) -> int:
     action = getattr(args, "action", None) or "list"
     try:
         rc = handlers[action](ws, args)
-    except (store_link.StoreLinkError, store.observation_queries.AmbiguousKey) as exc:
+    except (store_link.StoreLinkError, store.observation_queries.AmbiguousKey, store.observation_queries.DamagedCatalog) as exc:
         return _err(action, str(exc), 2)
     if rc == 0 and action in ("add", "pull") and not getattr(args, "path", None) and (note := store_link.saved_here_note(ws)):
         print(f"[diagnose observations {action}] Note: {note}", file=sys.stderr, flush=True)

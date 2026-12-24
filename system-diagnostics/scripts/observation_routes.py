@@ -254,7 +254,7 @@ def handle(
         return _error(401, "unauthorized", observation_token.DENIED)
     try:
         return _route(method, path, qs, hdrs, body, ws, env)
-    except store.observation_queries.AmbiguousKey as exc:  # any route that takes {id_or_fingerprint}
+    except (store.observation_queries.AmbiguousKey, store.observation_queries.DamagedCatalog) as exc:  # any route that reads the catalog
         return _error(400, "invalid_record", str(exc))
 
 
