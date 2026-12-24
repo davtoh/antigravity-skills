@@ -12,6 +12,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 SH_LAUNCHER = SCRIPTS_DIR / "py.sh"
 CMD_LAUNCHER = SCRIPTS_DIR / "py.cmd"
 SH_BIN = shutil.which("sh")
+REPO_ROOT = SCRIPTS_DIR.parents[1]
+SKILLS = ("frontier-architect", "system-diagnostics", "app-debugger", "refactor-monolith")
 
 
 class LauncherPackagingInvariantsTests(unittest.TestCase):
@@ -26,6 +28,45 @@ class LauncherPackagingInvariantsTests(unittest.TestCase):
         text = CMD_LAUNCHER.read_text(encoding="utf-8")
         self.assertIn(r"%CD%\.venv\Scripts\python.exe", text)
         self.assertLess(text.index("%CWD_VENV%"), text.index("%VIRTUAL_ENV%"))
+
+    def test_all_four_skills_ship_the_same_launchers(self):
+        for launcher in (SH_LAUNCHER, CMD_LAUNCHER):
+            expected = launcher.read_bytes()
+            for skill in SKILLS:
+                with self.subTest(skill=skill, launcher=launcher.name):
+                    copy = REPO_ROOT / skill / "scripts" / launcher.name
+                    self.assertTrue(copy.read_bytes() == expected, f"{skill}/scripts/{launcher.name} differs")
+
+
+@unittest.skipIf(os.name == "nt", "POSIX .venv/bin layout")
+class PyShVenvOrderTests(unittest.TestCase):
+    """Every skill's py.sh tries ./.venv, then $VIRTUAL_ENV; stub interpreters print which one ran."""
+
+    def _run_order(self, skill: str, cwd_venv_ok: bool) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws, other = Path(tmp).resolve() / "ws", Path(tmp).resolve() / "other venv"
+            for venv_dir, label, check_exit in ((ws / ".venv", "cwd", 0 if cwd_venv_ok else 1), (other, "env", 0)):
+                stub = venv_dir / "bin" / "python"
+                stub.parent.mkdir(parents=True)
+                stub.write_text(f'#!/bin/sh\n[ "$1" = "-c" ] && exit {check_exit}\necho {label}\n', encoding="utf-8")
+                stub.chmod(0o755)
+            out = subprocess.run(
+                ["/bin/sh", str(REPO_ROOT / skill / "scripts" / "py.sh"), "x.py"], cwd=ws,
+                capture_output=True, text=True, timeout=30,
+                env={"PATH": "/nonexistent", "PY_SH_FALLBACKS": "", "VIRTUAL_ENV": str(other)},
+            )
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_prefers_cwd_venv_over_virtual_env(self):
+        for skill in SKILLS:
+            with self.subTest(skill=skill):
+                self.assertEqual(self._run_order(skill, cwd_venv_ok=True), "cwd")
+
+    def test_too_old_cwd_venv_falls_back_to_virtual_env(self):
+        for skill in SKILLS:
+            with self.subTest(skill=skill):
+                self.assertEqual(self._run_order(skill, cwd_venv_ok=False), "env")
 
 
 @unittest.skipIf(os.name == "nt" and not SH_BIN, "sh not available on this Windows host")

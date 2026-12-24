@@ -15,7 +15,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 2: try ./.venv/bin/python before $VIRTUAL_ENV, as their py.cmd and the…
 
-- [ ] **app-debugger/scripts/py.sh**, **refactor-monolith/scripts/py.sh**: try `./.venv/bin/python` before `$VIRTUAL_ENV`, as their `py.cmd` and the other two `py.sh` launchers do; cover it in `frontier-architect/tests/test_py_launcher.py` and correct the launcher order in the three `claude-adapter.md` / `cli-cheatsheet.md` descriptions.
+- [x] **app-debugger/scripts/py.sh**, **refactor-monolith/scripts/py.sh**: try `./.venv/bin/python` before `$VIRTUAL_ENV`, as their `py.cmd` and the other two `py.sh` launchers do; cover it in `frontier-architect/tests/test_py_launcher.py` and correct the launcher order in the three `claude-adapter.md` / `cli-cheatsheet.md` descriptions.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

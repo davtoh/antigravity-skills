@@ -22,6 +22,28 @@
       "went_wrong": [
         "The first verify failed on three stale ledger exports of other plans, unrelated to the edit. | Better: Diff a stale export against the local ledger before running --write: the committed side can be the newer one."
       ]
+    },
+    "regress_audit_tools_and_planning6_followup_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 23,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 4
+      },
+      "went_well": [
+        "The new tests failed for exactly the two launchers named in the plan, then passed; a byte-equality test now stops the four copies drifting."
+      ],
+      "went_wrong": [
+        "Better: Pass advance --title when the task text is long: the derived subject was cut mid-phrase and lowercased VIRTUAL_ENV."
+      ]
     }
   },
   "schema": 2,
