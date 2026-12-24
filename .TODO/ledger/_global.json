@@ -4190,6 +4190,20 @@
       "status": "promoted",
       "timebox_days": 3,
       "verdict": "pass"
+    },
+    {
+      "decision_rule": "Pass: Milestone 2 uses captureVisibleTab. Fail: try Element Capture with the same fixture; if it fails too, improve how the CDP capture is offered",
+      "fail_threshold": "6 or fewer cases, or the call is refused after a reload; 7 cases or a shot of 1 s or more is inconclusive",
+      "fixture": "Local page at device pixel ratio 1 and 2: cross-origin image and frame, closed shadow root, WebGL canvas, video, backdrop-filter, web font, element under a sibling overlay",
+      "metric": "Pixels that differ from a CDP Page.captureScreenshot of the same area, time per shot, and whether the call is allowed after a reload",
+      "pass_threshold": "8 of 8 cases differ in at most 2% of pixels, each shot under 1 s, call works after a reload",
+      "promoted_plan": null,
+      "scratch": ".frontier/scratch/obs_true_pixel_shots/",
+      "slug": "obs_true_pixel_shots",
+      "sra": "After one toolbar click, the extension service worker can call captureVisibleTab when the HUD asks, also after a same-site reload, and the crop matches what the browser shows",
+      "status": "active",
+      "timebox_days": 1,
+      "verdict": null
     }
   ]
 }
