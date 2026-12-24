@@ -19,7 +19,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 3: cdp_inspect.py, system-diagnostics/references/cli-reference.md: either…
 
-- [ ] **system-diagnostics/scripts/cdp_inspect.py**, **system-diagnostics/references/cli-reference.md**: either honor `--port` in `run_live` (`cdp_inspect.py:196-226`) or explicitly document that `--port` applies only to `--headless` (`cdp_args.py:46`).
+- [x] **system-diagnostics/scripts/cdp_inspect.py**, **system-diagnostics/references/cli-reference.md**: either honor `--port` in `run_live` (`cdp_inspect.py:196-226`) or explicitly document that `--port` applies only to `--headless` (`cdp_args.py:46`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

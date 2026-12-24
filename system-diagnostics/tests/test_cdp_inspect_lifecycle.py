@@ -235,6 +235,58 @@ class TestCDPLifecycleAndCLI(unittest.TestCase):
             self.assertIsNone(rc2)
             self.assertIn("Falling back to isolated headless browser", buf2.getvalue())
 
+    def test_run_live_honors_explicit_port(self):
+        args_no_fb = argparse.Namespace(fallback_headless=False, port=9222, connect_timeout=10.0)
+        args_fb = argparse.Namespace(fallback_headless=True, port=9222, connect_timeout=10.0)
+        ws_url = "ws://127.0.0.1:9222/devtools/browser/abc"
+        with patch("cdp_inspect.find_devtools_active_port") as mock_find, \
+             patch("cdp_inspect.resolve_port_ws_url", return_value=ws_url) as mock_resolve, \
+             patch("cdp_inspect.attach_and_run", new=AsyncMock(return_value=0)) as mock_attach:
+            buf = io.StringIO()
+            with redirect_stderr(buf):
+                rc = asyncio.run(cdp_inspect.run_live(args_no_fb))
+        self.assertEqual(rc, 0)
+        mock_find.assert_not_called()
+        mock_resolve.assert_called_once_with(9222, timeout=5.0)
+        mock_attach.assert_awaited_once_with(ws_url, args_no_fb)
+        self.assertNotIn("Allow remote debugging?", buf.getvalue())
+
+        with patch("cdp_inspect.find_devtools_active_port") as mock_find, \
+             patch("cdp_inspect.resolve_port_ws_url", side_effect=OSError("connection refused")):
+            buf1 = io.StringIO()
+            with redirect_stderr(buf1):
+                rc1 = asyncio.run(cdp_inspect.run_live(args_no_fb))
+            self.assertEqual(rc1, 2)
+            self.assertIn("--remote-debugging-port=9222", buf1.getvalue())
+            mock_find.assert_not_called()
+            buf2 = io.StringIO()
+            with redirect_stderr(buf2):
+                rc2 = asyncio.run(cdp_inspect.run_live(args_fb))
+            self.assertIsNone(rc2)
+            self.assertIn("Falling back to isolated headless browser", buf2.getvalue())
+
+    def test_resolve_port_ws_url_validation(self):
+        import cdp_runtime
+        with self.assertRaises(ValueError):
+            cdp_runtime.resolve_port_ws_url(0)
+        with self.assertRaises(ValueError):
+            cdp_runtime.resolve_port_ws_url(70000)
+        fake_resp = MagicMock()
+        fake_resp.__enter__.return_value.read.return_value = json.dumps(
+            {"webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/browser/test"}
+        ).encode("utf-8")
+        with patch("cdp_runtime.urlopen", return_value=fake_resp) as mock_open:
+            self.assertEqual(
+                cdp_runtime.resolve_port_ws_url(9222),
+                "ws://127.0.0.1:9222/devtools/browser/test",
+            )
+            mock_open.assert_called_once_with("http://127.0.0.1:9222/json/version", timeout=5.0)
+        bad_resp = MagicMock()
+        bad_resp.__enter__.return_value.read.return_value = b'{"webSocketDebuggerUrl": "http://bad"}'
+        with patch("cdp_runtime.urlopen", return_value=bad_resp):
+            with self.assertRaises(RuntimeError):
+                cdp_runtime.resolve_port_ws_url(9222)
+
 
 class TestCDPDOMProbeBehavior(unittest.TestCase):
     """Behavioral verification of generated layout audit JS under Node.js."""

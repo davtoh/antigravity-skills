@@ -55,6 +55,33 @@
       "went_wrong": [
         "Initial targeted run failed on test_cli_path_alias_and_cid_overrides_guessed_steps expecting (120, C); updated it to (120, B). Also ci --checks exited 1 on 3 pre-existing unrelated plan-doctor ledger contradictions. | Better: Grep all assertions on (120, 'C') in test_plan_engine.py before running tests."
       ]
+    },
+    "regress_audit_tools_and_planning6_backlog#3": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "When passing raw unittest flags through diagnose.py tests, separate or invoke py.cmd -m unittest directly"
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 64,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 4,
+        "hypothesis_accuracy": 4,
+        "overall": 4,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Reused /json/version discovery contract from observation_cdp_capture.py via a minimal stdlib helper in cdp_runtime.py and added unit tests covering port validation, live attach without DevToolsActivePort fallback, and failure handling"
+      ],
+      "went_wrong": [
+        "Skipped plan_engine.py verify before advance so Verification line initially defaulted to not run; also made one typo in edit_file target (exc vs e) and passed unittest flags directly to diagnose.py tests | Better: Run plan_engine.py verify or check diagnose.py tests CLI flags before invoking, and verify exact Target identifier names before edit_file"
+      ]
     }
   },
   "schema": 2,
