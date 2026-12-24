@@ -1,0 +1,35 @@
+{
+  "retrospectives": {
+    "hud_picked_element_overlay_compositing#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "hud_capture.js enforces strict ES5 token checks and <=300 lines; add capture helpers as hud_capture_*.js in observation_assets.py before hud_capture.js."
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: repeated file reads (>=3x): test_observation_hud_capture.py (3x)"
+      ],
+      "steps": 105,
+      "token_efficiency_grade": "C",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 3,
+        "overall": 3.75,
+        "token_efficiency": 3,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Extracted hud_capture_overlays.js keeping hud_capture.js at 296/300 lines; all 10 new real Chrome overlay tests passed on the first run and ci --fast passed 2435/2435 with 0 flaky files."
+      ],
+      "went_wrong": [
+        "Initial full unittest discover hit the 600s timeout and one transient F under contention; passing explicit paths to diagnose.py tests broke sibling imports from tests/ until switching to discover. | Better: Prefer diagnose.py ci --root . --fast on the final milestone (parallel workers + records ci_full.json) and unittest discover -s for test_observation_hud_capture*.py."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "hud_picked_element_overlay_compositing"
+}

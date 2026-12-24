@@ -22,8 +22,8 @@
 
 **Goal**: Ensure `"Shot picked"` captures visually overlapping sibling/positioned overlays (such as BEV minimap canvases and HUD annotations) when the user picks a media element (`<img>`, `<canvas>`, `<video>`).
 
-- [ ] **system-diagnostics/assets/hud_capture.js**: Detect when a picked element (including `CAP_MEDIA` `<img>`/`<canvas>`/`<video>`) has visible overlapping sibling/positioned overlays within its bounding rect; composite via nearest containing/positioning ancestor subtree cropped to the picked element rect (with `capSwap` for media/canvases), falling back to `capMedia()` on CORS/SVG error.
-- [ ] **system-diagnostics/tests/test_observation_hud_capture_overlays.py**: Add unit/fixture test verifying picked `<img>` with overlapping sibling `<canvas>` overlays captures the composited visual region instead of raw `<img>` only, while ignoring hidden/HUD overlays and preserving `capMedia()` fallback.
+- [x] **system-diagnostics/assets/hud_capture.js**: Detect when a picked element (including `CAP_MEDIA` `<img>`/`<canvas>`/`<video>`) has visible overlapping sibling/positioned overlays within its bounding rect; composite via nearest containing/positioning ancestor subtree cropped to the picked element rect (with `capSwap` for media/canvases), falling back to `capMedia()` on CORS/SVG error.
+- [x] **system-diagnostics/tests/test_observation_hud_capture_overlays.py**: Add unit/fixture test verifying picked `<img>` with overlapping sibling `<canvas>` overlays captures the composited visual region instead of raw `<img>` only, while ignoring hidden/HUD overlays and preserving `capMedia()` fallback.
 
 **Verifier (OS-agnostic)**:
-- `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"`
+- [x] `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_*.py"`

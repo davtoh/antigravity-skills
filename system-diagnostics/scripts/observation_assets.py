@@ -28,6 +28,7 @@ HUD_FILES = (
     "hud_capture_pseudo.js",  # OBS-045: ::before and ::after, painted from their computed styles
     "hud_capture_steps.js",
     "hud_capture_pick.js",  # OBS-032: which picks Capture picked shoots (skips those that already have a shot)
+    "hud_capture_overlays.js",  # OBS-169: composite overlapping sibling/positioned overlays on picked captures
     "hud_capture.js",
     "hud_shot_thumbs.js",  # OBS-037: previews of stored shots after a reload; wraps drawerUi.renderShots and H.deleteShot
     "hud_attach.js",
