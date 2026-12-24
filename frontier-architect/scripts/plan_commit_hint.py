@@ -17,7 +17,7 @@ _STATUS_TAIL = re.compile(
 )
 _BARE_ACTIVE = re.compile(r"\s+\*?Active\*?\s*$", re.IGNORECASE)
 _FILENAME_RE = re.compile(
-    r"(?<![\w./-])[\w.-]+\.(?:py|js|ts|tsx|jsx|mjs|cjs|md|json|sh|cmd|ps1|yaml|yml|toml|html|css|scss|sql|txt|cfg|ini|xml|csv|rs|go|dart|java|kt|rb|php|c|h|cpp)(?![\w.-])",
+    r"(?<![\w./-])(?:[\w.-]+/)*[\w.-]+\.(?:py|js|ts|tsx|jsx|mjs|cjs|md|json|sh|cmd|ps1|yaml|yml|toml|html|css|scss|sql|txt|cfg|ini|xml|csv|rs|go|dart|java|kt|rb|php|c|h|cpp)(?![\w./-])",
     re.IGNORECASE,
 )
 _MORE_TAIL = re.compile(r"\band \d+ more\b", re.IGNORECASE)
@@ -64,12 +64,12 @@ def _strip_filenames(subject: str, changed_files: list[str] | None, fallback: st
     if changed_files:
         banned: set[str] = set()
         for raw in changed_files:
-            fp = PurePosixPath(raw.replace("\\", "/").strip())
-            for tok in (fp.name, fp.stem):
+            fp = PurePosixPath(raw.replace("\\", "/").strip().removeprefix("./"))
+            for tok in (fp.as_posix(), fp.name, fp.stem):
                 if len(tok) >= 4:
                     banned.add(tok.lower())
         for tok in sorted(banned, key=len, reverse=True):
-            text = re.sub(rf"(?<![\w.-]){re.escape(tok)}(?![\w.-])", " ", text, flags=re.IGNORECASE)
+            text = re.sub(rf"(?<![\w./-])(?:[\w.-]+/)*{re.escape(tok)}(?![\w./-])", " ", text, flags=re.IGNORECASE)
     else:
         hits = _FILENAME_RE.findall(text)
         if len(hits) >= 2 or (hits and _MORE_TAIL.search(text)):
@@ -84,13 +84,13 @@ def _strip_filenames(subject: str, changed_files: list[str] | None, fallback: st
 
 
 def build_commit_suggestion(
-    ps: dict[str, Any], target_idx: int, changed_files: list[str] | None = None,
+    ps: dict[str, Any], target_idx: int, changed_files: list[str] | None = None, title: str | None = None,
 ) -> str:
     """Build a conventional git commit suggestion for the completed milestone."""
-    title = next((m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx), f"milestone {target_idx}")
+    raw_title = (title or "").strip() or next((m["title"] for m in ps.get("milestones", []) if m.get("index") == target_idx), f"milestone {target_idx}")
     scope = ps.get("slug", "feature").removesuffix("_plan").replace("_", "-")
     fallback = f"complete milestone {target_idx}"
-    subject = _strip_filenames(clean_subject(title, fallback), changed_files, fallback)
+    subject = _strip_filenames(clean_subject(raw_title, fallback), changed_files, fallback)
     total = ps.get("total_milestones") or "?"
     return f'git commit -m "feat({scope}): [M{target_idx}/{total}] {subject}"'
 

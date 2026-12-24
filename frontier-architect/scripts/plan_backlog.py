@@ -17,6 +17,8 @@ _ITEM_RE = re.compile(r"^[-*] \[([ xX])\]\s+(\S.*)$")
 _HEADING_RE = re.compile(r"^#{2,6}\s+(.+?)\s*$")
 _NEW_BLOCK_RE = re.compile(r"^(?:#|[-*+] |\d+[.)] |\||>|---|\*\*\*)")
 _FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
+_BOLD_PATH_ITEM = r"\*\*[^*]+(?:[\\/][^*]*|\.[A-Za-z0-9]{1,8})\*\*"
+_LEADING_PATHS_RE = re.compile(rf"^{_BOLD_PATH_ITEM}(?:\s*(?:,|and|&)\s*{_BOLD_PATH_ITEM})*\s*:\s*")
 _TITLE_CHARS = 72
 
 
@@ -70,7 +72,10 @@ def _summary(block: list[str]) -> str:
     """Milestone title: the item's first sentence without markup or folders, cut at a word."""
     first = _ITEM_RE.match(block[0])
     text = first.group(2) if first else ""
-    if m := re.match(r"^\*\*([^*]+)\*\*(.*)$", text):
+    stripped = _LEADING_PATHS_RE.sub("", text, count=1)
+    if stripped != text and stripped.strip():
+        text = stripped
+    elif m := re.match(r"^\*\*([^*]+)\*\*(.*)$", text):
         text = re.sub(r"[\w.-]+/(?=[\w.])", "", m.group(1)) + m.group(2)
     text = re.split(r"(?<=[.!?])\s+(?=[A-Z])", re.sub(r"\*\*|`", "", text).strip(), maxsplit=1)[0].rstrip(".")
     if len(text) <= _TITLE_CHARS:

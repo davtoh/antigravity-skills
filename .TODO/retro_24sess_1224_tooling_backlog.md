@@ -8,12 +8,12 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 *Active Execution Target.*
 
-- [ ] **frontier-architect/scripts/plan_backlog.py**: strip leading bold file paths (`**path**:`) in `_summary()` before truncating so milestone titles start with the action verb rather than filenames or mid-sentence chops.
-- [ ] **frontier-architect/scripts/plan_commit_hint.py**: strip full `dir/file` path tokens (not just basenames) in `_strip_filenames()` so generated subjects never leave dangling directory prefixes.
-- [ ] **system-diagnostics/scripts/commit_hint.py** and **frontier-architect/scripts/plan_engine.py**: preserve `[M<i>/<n>]` and `Plan-Milestone:` when `--title` revises a saved `advance` message in `_saved_plan_message()`, add `--title` to `plan_engine.py advance`, and warn on `commit-hint --commit` when a `Plan-Milestone` message still carries `Verification: not run`.
-- [ ] **frontier-architect/scripts/plan_verify.py**: rewrite leading `sh <path>/py.sh` to `<path>\py.cmd` on Windows (`os.name == "nt"`) in `_normalize_verify_cmd()` so portable plans verify natively on Windows PowerShell without manual `--command` overrides.
-- [ ] **system-diagnostics/scripts/commit_audience.py**: print `diagnose.py commit-hint --commit <id>` when the bare `commit-hint` shim is not on `PATH` so agents never misroute to `plan_engine.py commit-hint`.
-- [ ] **frontier-architect/tests/** and **system-diagnostics/tests/**: add failing-first unit tests for backlog action-first summaries, path-token stripping, title override preserving milestone tags/trailers, Windows `sh py.sh` normalization, and `diagnose.py commit-hint` fallback output.
+- [x] **frontier-architect/scripts/plan_backlog.py**: strip leading bold file paths (`**path**:`) in `_summary()` before truncating so milestone titles start with the action verb rather than filenames or mid-sentence chops.
+- [x] **frontier-architect/scripts/plan_commit_hint.py**: strip full `dir/file` path tokens (not just basenames) in `_strip_filenames()` so generated subjects never leave dangling directory prefixes.
+- [x] **system-diagnostics/scripts/commit_hint.py** and **frontier-architect/scripts/plan_engine.py**: preserve `[M<i>/<n>]` and `Plan-Milestone:` when `--title` revises a saved `advance` message in `_saved_plan_message()`, add `--title` to `plan_engine.py advance`, and warn on `commit-hint --commit` when a `Plan-Milestone` message still carries `Verification: not run`.
+- [x] **frontier-architect/scripts/plan_verify.py**: rewrite leading `sh <path>/py.sh` to `<path>\py.cmd` on Windows (`os.name == "nt"`) in `_normalize_verify_cmd()` so portable plans verify natively on Windows PowerShell without manual `--command` overrides.
+- [x] **system-diagnostics/scripts/commit_audience.py**: print `diagnose.py commit-hint --commit <id>` when the bare `commit-hint` shim is not on `PATH` so agents never misroute to `plan_engine.py commit-hint`.
+- [x] **frontier-architect/tests/** and **system-diagnostics/tests/**: add failing-first unit tests for backlog action-first summaries, path-token stripping, title override preserving milestone tags/trailers, Windows `sh py.sh` normalization, and `diagnose.py commit-hint` fallback output.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

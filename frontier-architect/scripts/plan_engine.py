@@ -247,7 +247,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     fdir = get_frontier_dir(root)
     ps = record_milestone_advance(fdir, ps, target_idx, sha, now_iso, note=getattr(args, "note", None))
     from plan_sessions import record_session; record_session(root, ps["slug"], target_idx, "advance")  # noqa: E702
-    commit_hint, has_code_diff = resolve_commit_hint(ps, target_idx, code_changes, is_git, args.commit)
+    commit_hint, has_code_diff = resolve_commit_hint(ps, target_idx, code_changes, is_git, args.commit, title=getattr(args, "title", None))
 
     from plan_telemetry import rollup_child_retrospective
     rollup_child_retrospective(root, ps, target_idx)
@@ -295,6 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_adv.add_argument("--milestone", type=int, help="Milestone number to complete")
     p_adv.add_argument("--commit", help="Commit SHA to record")
     p_adv.add_argument("--note", "--notes", "--summary", "--evidence", dest="note", default=None, help="Optional milestone completion summary note")
+    p_adv.add_argument("--title", default=None, help="Override commit subject description (keeps [M<i>/<n>] and Plan-Milestone)")
     p_adv.add_argument("--no-sync-parent", action="store_true", help="Skip auto-advancing parent master milestone when child plan completes")
     add_retrospective_parser(sub, plan_parent)
     p_look = sub.add_parser("lookup", parents=[root_parent], help="Search past plans and decisions")

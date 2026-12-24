@@ -181,11 +181,27 @@ def register_parser(sub: Any) -> None:
     p.add_argument("--json", action="store_true", help="Output JSON")
 
 
+_TAG_PREFIX = re.compile(r"^([^:]+:\s*(?:\[M\d+/(?:\d+|\?)\]\s*)?)")
+
+
+def _revise_milestone_title(message: str, title: str) -> str:
+    """Replace only the subject description after ``type(scope): [M<i>/<n>] ``."""
+    subject, *rest = message.split("\n")
+    clean = re.sub(r"^\[M\d+/(?:\d+|\?)\]\s*", "", _TYPE_PREFIX.sub("", title.strip()))
+    if not clean or not (m := _TAG_PREFIX.match(subject)):
+        return message
+    return "\n".join([f"{m.group(1)}{clean}", *rest])
+
+
 def _saved_plan_message(root: Path, args: argparse.Namespace) -> str:
-    """The message ``advance`` saved, with ``--why`` / ``--verify`` applied to it; '' when ``--title`` or another ``--plan`` asks for a new one."""
+    """The message ``advance`` saved, revising title/why/verify while keeping ``[M<i>/<n>]`` and ``Plan-Milestone:``."""
     saved = commit_apply.plan_message(root)
-    if not saved or args.title or (args.plan and not commit_apply.names_plan(saved, args.plan)):
+    if not saved or (args.plan and not commit_apply.names_plan(saved, args.plan)):
         return ""
+    if args.title:
+        if "Plan-Milestone:" not in saved:
+            return ""
+        saved = _revise_milestone_title(saved, args.title)
     return commit_apply.revise(saved, getattr(args, "why", None), args.verify)
 
 
@@ -292,7 +308,11 @@ def _commit_by_id(root: Path, args: argparse.Namespace) -> int:
         return 1
     same = stored.get("id") == args.commit and stored.get("paths") == paths and stored.get("staged") == staged
     if same and commit_apply.fingerprint(root, str(stored.get("message")), paths, staged) == args.commit:
-        return commit_apply.apply(root, stored["message"], paths, staged, list(getattr(args, "trailer", None) or []))
+        msg = str(stored["message"])
+        if "Plan-Milestone:" in msg and f"Verification: {_NOT_RUN}" in msg:
+            print("[commit-hint] WARNING: committing a Plan-Milestone with 'Verification: not run'. "
+                  "Run `plan_engine.py verify` or pass --verify '<cmd>' to record verification.", file=sys.stderr)
+        return commit_apply.apply(root, msg, paths, staged, list(getattr(args, "trailer", None) or []))
     print(f"[commit-hint] REFUSED: id {args.commit} no longer matches the changes or the message; nothing committed. Fresh hint:")
     ctx = _draft(root, _carried(stored, args))
     if isinstance(ctx, int):

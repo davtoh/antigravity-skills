@@ -7,6 +7,7 @@ Neither layout contains a shell heredoc, so both work in POSIX shells and PowerS
 """
 
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -42,7 +43,8 @@ def files_line(changes: list[tuple[str, str]]) -> str:
 
 
 def commit_line(commit_id: str) -> str:
-    return f"commit: commit-hint --commit {commit_id}"
+    cli = "commit-hint" if shutil.which("commit-hint") else "diagnose.py commit-hint"
+    return f"commit: {cli} --commit {commit_id}"
 
 
 def render_agent(message: str, changes: list[tuple[str, str]], commit_id: str) -> str:

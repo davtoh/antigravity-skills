@@ -69,13 +69,14 @@ def resolve_commit_hint(
     code_changes: list[str],
     is_git: bool,
     commit_arg: str | None,
+    title: str | None = None,
 ) -> tuple[str, bool]:
     """Return (commit_hint, has_code_diff) without misreporting pre-committed milestones."""
     if is_git and not code_changes:
         if commit_arg:
             return f"(Already committed as {commit_arg})", True
         return "(None - Milestone was verification/audit only; no application code changes)", False
-    return build_commit_suggestion(ps, target_idx, changed_files=code_changes), True
+    return build_commit_suggestion(ps, target_idx, changed_files=code_changes, title=title), True
 
 
 def _module_subsystem(path: str) -> str | None:

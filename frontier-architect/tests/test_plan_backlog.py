@@ -89,7 +89,7 @@ class TestInitBacklog(unittest.TestCase):
         text = plan.read_text(encoding="utf-8")
         milestones = parse_plan_markdown(text)["milestones"]
         self.assertEqual([m["index"] for m in milestones], [1, 2, 3, 4, 5])
-        self.assertEqual(milestones[0]["title"], "a.py: Fix the first thing")
+        self.assertEqual(milestones[0]["title"], "Fix the first thing")
         self.assertEqual([m["is_complete"] for m in milestones], [False, False, True, False, False])
         self.assertEqual({milestone_command(text, i) for i in range(1, 5)}, {_VERIFY})
         self.assertEqual(milestone_command(text, 5), "pytest tests/own.py")
@@ -146,6 +146,20 @@ class TestInitBacklog(unittest.TestCase):
         rc, _out, plan = self._run(["--backlog"], real)
         self.assertEqual(rc, 0)
         self.assertEqual(plan.read_text(encoding="utf-8"), real)
+
+    def test_leading_bold_paths_stripped_before_truncating(self) -> None:
+        text = (
+            "# B\n\n"
+            "- [ ] **dir/sub/first.py** and **other/second.py**: Strip leading bold file paths before truncating "
+            "so the milestone title starts with the action verb. Extra sentence.\n"
+            "- [ ] **OBS-1**: Keep non-path label.\n"
+        )
+        _rc, _out, plan = self._run(["--backlog", "--verify", _VERIFY], text)
+        titles = [m["title"] for m in parse_plan_markdown(plan.read_text(encoding="utf-8"))["milestones"]]
+        self.assertTrue(titles[0].startswith("Strip leading bold file paths"), titles[0])
+        self.assertNotIn("first.py", titles[0])
+        self.assertNotIn("second.py", titles[0])
+        self.assertEqual(titles[1], "OBS-1: Keep non-path label")
 
 
 if __name__ == "__main__":
