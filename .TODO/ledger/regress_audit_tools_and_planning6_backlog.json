@@ -82,6 +82,33 @@
       "went_wrong": [
         "Skipped plan_engine.py verify before advance so Verification line initially defaulted to not run; also made one typo in edit_file target (exc vs e) and passed unittest flags directly to diagnose.py tests | Better: Run plan_engine.py verify or check diagnose.py tests CLI flags before invoking, and verify exact Target identifier names before edit_file"
       ]
+    },
+    "regress_audit_tools_and_planning6_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 61,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Found exact early-return mismatch in debug_retro.py and aligned it with plan_digest.py and docs; all unit, consumer, eval, and audit checks passed."
+      ],
+      "went_wrong": [
+        "Initial new test fixture omitted a Verifier line and then used bare python, which plan_engine init rejected before switching to echo ok. | Better: Include a portable Verifier line (e.g. echo ok) when initializing synthetic .TODO fixtures in tests."
+      ]
     }
   },
   "schema": 2,

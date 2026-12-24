@@ -67,7 +67,7 @@ class TestDebugRetroScaffoldAndTimeout(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n\nVerifier: `echo ok`\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             plan_engine.main(["advance", "demo", "--milestone", "1"], root=root)
             plan_engine.main(["retrospective", "demo", "--milestone", "1", "--grade", "A", "--cid", "aaaaaaaa"], root=root)
@@ -87,6 +87,9 @@ class TestDebugRetroScaffoldAndTimeout(unittest.TestCase):
             scaf = (root / ".frontier" / "plans" / "demo" / "LEARNING_SCAFFOLD.md").read_text(encoding="utf-8")
             self.assertIn("bbbbbbbb", scaf)
             self.assertIn("Use monotonic", scaf)
+            queue = (root / ".frontier" / "LEARN_QUEUE.md").read_text(encoding="utf-8")
+            self.assertIn("demo", queue)
+            self.assertIn("Use monotonic", queue)
 
     def test_debug_retro_with_completed_plan_preserves_followup_cid(self) -> None:
         fa_scripts = Path(__file__).resolve().parents[2] / "frontier-architect" / "scripts"
@@ -96,7 +99,7 @@ class TestDebugRetroScaffoldAndTimeout(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / ".TODO").mkdir()
-            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n".encode("utf-8"))
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n\nVerifier: `echo ok`\n".encode("utf-8"))
             plan_engine.main(["init", ".TODO/demo.md"], root=root)
             plan_engine.main(["advance", "demo", "--milestone", "1"], root=root)
             plan_engine.main(["retrospective", "demo", "--milestone", "1", "--grade", "A", "--cid", "aaaaaaaa"], root=root)
@@ -115,6 +118,33 @@ class TestDebugRetroScaffoldAndTimeout(unittest.TestCase):
             self.assertEqual(rc, 0)
             scaf = (root / ".frontier" / "plans" / "demo" / "LEARNING_SCAFFOLD.md").read_text(encoding="utf-8")
             self.assertIn("cccccccc", scaf)
+            queue = (root / ".frontier" / "LEARN_QUEUE.md").read_text(encoding="utf-8")
+            self.assertIn("demo", queue)
+
+    def test_debug_retro_with_plan_keeps_scaffold_if_queue_refresh_fails(self) -> None:
+        fa_scripts = Path(__file__).resolve().parents[2] / "frontier-architect" / "scripts"
+        if str(fa_scripts) not in sys.path:
+            sys.path.insert(0, str(fa_scripts))
+        import plan_digest
+        import plan_engine
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / ".TODO").mkdir()
+            (root / ".TODO" / "demo.md").write_bytes("# Demo\n\n## Milestone 1: M1\n- [ ] **a.py**: add\n\nVerifier: `echo ok`\n".encode("utf-8"))
+            plan_engine.main(["init", ".TODO/demo.md"], root=root)
+            argv = [
+                "diagnose.py", "debug-retro", "--path", str(root), "--plan", "demo",
+                "--symptom", "queue boom", "--cause", "simulated failure",
+            ]
+            with (
+                patch.object(plan_digest, "build_workspace_digest", side_effect=RuntimeError("boom")),
+                patch.object(sys, "argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = diagnose.main()
+            self.assertEqual(rc, 0)
+            self.assertTrue((root / ".frontier" / "plans" / "demo" / "LEARNING_SCAFFOLD.md").is_file())
+            self.assertFalse((root / ".diagnostics" / "LEARNING_SCAFFOLD.md").exists())
 
     def test_debug_retro_records_baseline_commit_save_point(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

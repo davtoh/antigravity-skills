@@ -25,7 +25,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 4: SKILL.md, app-debugger/references/environment-and-reporting.md…
 
-- [ ] **app-debugger/SKILL.md**, **app-debugger/references/environment-and-reporting.md**, **system-diagnostics/scripts/debug_retro.py**: align `debug-retro --plan <slug>` behavior with docs (currently `debug_retro.py:137-143` returns early after `write_learning_scaffold`, which only writes `LEARNING_SCAFFOLD.md` and does not update `.frontier/LEARN_QUEUE.md`).
+- [x] **app-debugger/SKILL.md**, **app-debugger/references/environment-and-reporting.md**, **system-diagnostics/scripts/debug_retro.py**: align `debug-retro --plan <slug>` behavior with docs (currently `debug_retro.py:137-143` returns early after `write_learning_scaffold`, which only writes `LEARNING_SCAFFOLD.md` and does not update `.frontier/LEARN_QUEUE.md`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 
