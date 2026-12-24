@@ -16,6 +16,7 @@ import observation_choice
 import observation_identity
 import observation_merge as merge
 import observation_revisions
+import observation_site
 import observation_store as store
 import observation_token
 
@@ -167,6 +168,7 @@ def _merge_items(
             observation_revisions.follow(local, remote)
             noted = True
         noted |= observation_identity.adopt_uid(local, remote)
+        noted |= observation_site.adopt(local, remote)
         observation_identity.map_id(id_map, source_id, local["id"])
         if outcome == "new":
             fresh.append(local)

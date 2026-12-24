@@ -11,6 +11,7 @@ from typing import Any
 import observation_identity
 import observation_perf
 import observation_revisions
+import observation_site
 from observation_import import MAX_IMPORT_ITEMS, MAX_RECORD_BYTES, validate_import_payload  # noqa: F401
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace, trim_timeline,
@@ -33,8 +34,9 @@ MUTABLE_IMPORT_FIELDS = (
 
 
 def hydrate_record_extras(rec: dict[str, Any], max_timeline: int) -> None:
-    """Hydrate `traces[]` and validate optional `perf_snapshot` on incoming records."""
+    """Hydrate `traces[]`, clean `site` and validate optional `perf_snapshot` on incoming records."""
     hydrate_traces(rec, max_timeline)
+    rec["site"] = observation_site.site_of(rec)
     if "perf_snapshot" in rec:
         rec["perf_snapshot"] = observation_perf.normalize_perf_snapshot(rec["perf_snapshot"])
 
@@ -93,7 +95,8 @@ def apply_followup_patch(
 
 
 def merge_dedup_record(entry: dict[str, Any], rec: dict[str, Any]) -> None:
-    """On a deduplicated POST: adopt the first trace and merge `related_ids` without losing existing links."""
+    """On a deduplicated POST: adopt a missing site and the first trace, and merge `related_ids` without losing links."""
+    observation_site.adopt(entry, rec)
     if entry.get("recording_id") is None and rec.get("traces"):
         entry["traces"] = list(rec["traces"])
         sync_primary_trace(entry)
@@ -329,6 +332,7 @@ def apply_import_candidates(
             counts["imported"] += 1
             continue
         adopted |= observation_identity.adopt_uid(entry, cand)
+        adopted |= observation_site.adopt(entry, cand)
         before = observation_revisions.snapshot(entry)
         counts["updated" if merge_imported_entry(entry, cand, now) else "skipped"] += 1
         adopted |= observation_revisions.after_import(entry, before, cand)

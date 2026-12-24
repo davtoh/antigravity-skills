@@ -37,12 +37,12 @@ Rules: write the failing test before each fix. `observation_store.py` (349 lines
 
 *Active Execution Target.*
 
-- [ ] **system-diagnostics/tests/test_observation_site.py** (new): the store, lookup, import, pull and export rows of the table.
-- [ ] **system-diagnostics/scripts/observation_site.py** (new): clean the value, compare two sites, find the matching entry for a record.
-- [ ] **system-diagnostics/scripts/observation_store.py** and **observation_queries.py**: save `site` and use the new match in `add_observation`; an export drops it unless asked; a fingerprint that names two entries is refused.
-- [ ] **system-diagnostics/scripts/observation_identity.py** and **observation_merge.py**: the same rule for import and pull.
-- [ ] **system-diagnostics/scripts/observation_routes.py**: `site` in list rows, and the export option.
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and its schema: the field, the matching rule and the export option.
+- [x] **system-diagnostics/tests/test_observation_site.py** (new): the store, lookup, import, pull and export rows of the table.
+- [x] **system-diagnostics/scripts/observation_site.py** (new): clean the value, compare two sites, find the matching entry for a record.
+- [x] **system-diagnostics/scripts/observation_store.py** and **observation_queries.py**: save `site` and use the new match in `add_observation`; an export drops it unless asked; a fingerprint that names two entries is refused.
+- [x] **system-diagnostics/scripts/observation_identity.py** and **observation_merge.py**: the same rule for import and pull.
+- [x] **system-diagnostics/scripts/observation_routes.py**: `site` in list rows, and the export option.
+- [x] **system-diagnostics/references/observation-connector-contract.md** and its schema: the field, the matching rule and the export option.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

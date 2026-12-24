@@ -19,8 +19,8 @@ Run commands as `python "<skill_dir>/scripts/diagnose.py" ...` where `<skill_dir
 | :--- | :--- | :--- |
 | `GET /health` | `200 {"schema":1,"enabled":true,"contract_version":1,"store":"ok","extension_build":"1a2b3c4d"}`; `extension_build` (additive, OBS-059) is the hash of the browser extension that the store's sources build, which the extension compares with its own; it is left out when those sources are absent (a vendored copy) and by older stores | n/a |
 | `POST /observation` | `201` new, `200` deduplicated, `200` with `"dry_run":true` when `?dry_run=1` (nothing stored) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
-| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); `count` is the rows sent, `total` (additive; older stores leave it out) is every entry that matches the filters, and `truncated` is `true` when `total` is over `limit`; rows include `uid` (`null` on old records), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`, and `slow` when clicks were timed) | `400 invalid_record`, `403` |
-| `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`) | `400 invalid_record`, `403` |
+| `GET /observations` | `200` list (`status` default `active`, `kind`, `sort` `recent`\|`id_asc`\|`id_desc`, `limit` default 20, max 200); `count` is the rows sent, `total` (additive; older stores leave it out) is every entry that matches the filters, and `truncated` is `true` when `total` is over `limit`; rows include `uid` (`null` on old records), `site` (additive, see [Site](#site); empty or `null` when unknown), `linked_plan` and a `traces[]` summary (`recording_id`, `window`, `count`, and `slow` when clicks were timed) | `400 invalid_record`, `403` |
+| `GET /observations/export` | `200` redacted JSON export bundle (`status` default `all`, optional `kind`, `Content-Disposition: attachment`); `site` is left out of every entry unless `?site=1` asks for it | `400 invalid_record`, `403` |
 | `POST /observations/import` | `200 {"schema":1,"imported":N,"updated":M,"skipped":K,"dropped_links":[{"id":"OBS-014","link":"OBS-002"}],"total":T}` validated/redacted merge; the bundle is at most 8 MiB (`413` above that) and 5000 items, and each item keeps the 64 KB record limit (`400` that names the item, nothing saved) | `400 invalid_json\|invalid_record`, `403`, `413`, `415` |
 | `GET /observations/{id_or_fingerprint}` | `200` full entry | `404`, `403` |
 | `PATCH /observations/{id_or_fingerprint}` | `200` updated full entry (edit message/kind, attach `elements`/pick/trace, link `related_ids`, update status) | `400 invalid_json\|invalid_record`, `403`, `404`, `413`, `415` |
@@ -66,6 +66,8 @@ Import and pull look for the local observation in this order:
 2. Same `fingerprint`, even with two different uids: the same finding logged on two machines becomes one, and the local `uid` stays.
 3. Same ID **and** same `first_seen`, only when at least one side has no `uid` (for an observation that came from a source, the ID it had there).
 
+Steps 2 and 3 never join two known, different sites (see [Site](#site)); the same `uid` does, and the local site stays.
+
 Anything else is new and gets the next local ID. The ID alone never matches. IDs are never reused, even after deleting the newest observation (the catalog keeps `highest_id`).
 
 `related_ids` are translated to the local IDs of the observations in the same import or pull. A link to an observation that is not among them (or whose ID appears twice for different observations) is dropped and listed in `dropped_links`: `id` is the local observation, `link` the ID it had at the source. When a list is incomplete this way, an import keeps the links the local observation already has. Pull sets links only on new observations.
@@ -82,6 +84,19 @@ Pull changes the wording of an observation (kind, page, message, elements) only 
 | Anything else: both edited, or a source without `revisions` that says something new | keeps the local wording and lists the pair in `conflicts` |
 
 A `conflicts` item has `id` (local), `source_id`, `version` and the two sides (`ours`, `theirs`). It is listed on every pull until someone decides (`ours`, `theirs` or `both`; see [`observations.md`](./observations.md#when-pull-cannot-tell-which-side-is-newer)) or both sides say the same. A source that sends no `revisions` works: new wording there is always listed, never taken. If it goes back to something this observation said before, that looks like a stale copy and is not listed. Importing a file is an explicit choice and always replaces the local wording.
+
+## Site
+
+`site` is where the page was: `http` or `https`, host and port, such as `https://host.example.test` (additive, OBS-054; v1 clients can leave it out). The server lowers the case and drops a default port, and never keeps a user, path or query. An opaque or malformed value (`null`, a `file:` page) is stored as empty, which means unknown, and the record is still accepted.
+
+The site is not part of the `fingerprint` or of the wording, so older records and stores keep matching. It is compared next to the fingerprint:
+
+| New record | Counts on |
+| :--- | :--- |
+| Known site | the observation of that site, else one without a site (which then takes this site), else a new one |
+| No site | the most recently seen observation with that fingerprint |
+
+So two observations can share a fingerprint. A route or command that is given such a fingerprint refuses (`400 invalid_record`, CLI exit 2) and lists the IDs; use an ID. A site can identify a client: an export leaves it out unless asked, and a pull keeps it. `PATCH` ignores `site`.
 
 ## Access token
 

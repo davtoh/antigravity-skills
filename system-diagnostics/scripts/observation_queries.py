@@ -52,13 +52,20 @@ def allocate_id(catalog: dict[str, Any]) -> str:
     return f"OBS-{catalog['highest_id']:03d}"
 
 
+class AmbiguousKey(ValueError):
+    """A fingerprint that names more than one observation (the same finding on two sites)."""
+
+
 def find_entry(catalog: dict[str, Any], id_or_fp: str) -> dict[str, Any] | None:
-    """Find a catalog observation by case-insensitive ID or fingerprint."""
+    """Find a catalog observation by case-insensitive ID or fingerprint; AmbiguousKey when a fingerprint is shared."""
     key = (id_or_fp or "").strip().upper()
-    return next(
-        (e for e in catalog["observations"] if key in (e["id"].upper(), e["fingerprint"].upper())),
-        None,
-    )
+    by_id = next((e for e in catalog["observations"] if e["id"].upper() == key), None)
+    if by_id is not None:
+        return by_id
+    found = [e for e in catalog["observations"] if e["fingerprint"].upper() == key]
+    if len(found) > 1:
+        raise AmbiguousKey(f"{key} names {len(found)} observations: {', '.join(e['id'] for e in found)}; use an ID")
+    return found[0] if found else None
 
 
 def parse_missed_by(value: Any, allowed: tuple[str, ...]) -> list[str]:

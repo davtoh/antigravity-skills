@@ -53,7 +53,7 @@ OPEN_PATHS = ("/health", "/hud.js")  # readable without the opt-in token
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 20
 LIST_FIELDS = (
-    "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "page_path", "selector", "elements",
+    "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "site", "page_path", "selector", "elements",
     "related_ids", "message", "original_message", "followups", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
     "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
     "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "screenshots",
@@ -113,7 +113,7 @@ def _post(body: bytes, headers: dict[str, str], query: dict[str, list[str]], wor
         return _error(400, "invalid_record", str(exc))
     fp = store.make_fingerprint(rec["kind"], rec.get("page_path", ""), store._target(rec), rec["message"])
     if query.get("dry_run", [""])[0] == "1":
-        known = any(e.get("fingerprint") == fp for e in store.load_catalog(workspace)["observations"])
+        known = store.observation_site.match(store.load_catalog(workspace)["observations"], fp, rec) is not None
         return _json(200, {"dry_run": True, "fingerprint": fp, "status": "open", "deduplicated": known})
     entry, dedup = store.add_observation(workspace, raw)
     payload = {"id": entry["id"], "fingerprint": entry["fingerprint"], "status": entry["status"], "deduplicated": dedup}
@@ -169,7 +169,7 @@ def _export(query: dict[str, list[str]], workspace: Path) -> Response:
     kind = query.get("kind", [""])[0] or None
     if status not in valid or (kind and kind not in store.KINDS):
         return _error(400, "invalid_record", "invalid status or kind filter")
-    bundle = store.export_observations(workspace, status=status, kind=kind)
+    bundle = store.export_observations(workspace, status=status, kind=kind, include_site=query.get("site", [""])[0] == "1")
     extra = {"Content-Disposition": 'attachment; filename="observations-export.json"', "Cache-Control": "no-store"}
     return _json(200, bundle, extra)
 
@@ -240,7 +240,10 @@ def handle(
     method, path = method.upper(), "/" + rel_path.strip("/")
     if path not in OPEN_PATHS and not observation_token.authorized(ws, hdrs, env):
         return _error(401, "unauthorized", observation_token.DENIED)
-    return _route(method, path, qs, hdrs, body, ws, env)
+    try:
+        return _route(method, path, qs, hdrs, body, ws, env)
+    except store.observation_queries.AmbiguousKey as exc:  # any route that takes {id_or_fingerprint}
+        return _error(400, "invalid_record", str(exc))
 
 
 def _health() -> dict[str, Any]:

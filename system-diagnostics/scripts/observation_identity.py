@@ -10,6 +10,8 @@ import re
 from typing import Any, Iterable
 import uuid
 
+import observation_site
+
 _UID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _OBS_ID_RE = re.compile(r"OBS-\d+")
 
@@ -38,24 +40,25 @@ def _same_old_record(entry: dict[str, Any], cand: dict[str, Any]) -> bool:
 def match_index(entries: list[dict[str, Any]], cand: dict[str, Any], claimed: Iterable[int] = ()) -> int | None:
     """Find the local entry for *cand*: uid, then fingerprint, then ID + `first_seen`. Never the ID alone.
 
+    The last two never join two known, different sites; the same uid does, whatever the site.
     *claimed* entries already matched another record of the same run: two records of one source are two observations.
     """
-    uid, fp = clean_uid(cand.get("uid")), cand.get("fingerprint")
+    uid, taken = clean_uid(cand.get("uid")), set(claimed)
     if uid:
         idx = next((i for i, e in enumerate(entries) if e.get("uid") == uid), None)
         if idx is not None:
             return idx
-    free = [i for i in range(len(entries)) if i not in claimed]
-    idx = next((i for i in free if fp and entries[i].get("fingerprint") == fp), None)
+    idx = observation_site.match(entries, cand.get("fingerprint"), cand, taken)
     if idx is None:
-        idx = next((i for i in free if _same_old_record(entries[i], cand)), None)
+        idx = next((i for i, e in enumerate(entries) if i not in taken and _same_old_record(e, cand)
+                    and not observation_site.differ(e, cand)), None)
     return idx
 
 
 def uid_matches_first(entries: list[dict[str, Any]], cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Order candidates so a weaker match cannot claim an entry that another candidate owns by uid."""
+    """Order candidates so a weaker match cannot claim an entry that another candidate owns by uid or by site."""
     known = {e["uid"] for e in entries if clean_uid(e.get("uid"))}
-    return sorted(cands, key=lambda c: clean_uid(c.get("uid")) not in known)
+    return sorted(cands, key=lambda c: (clean_uid(c.get("uid")) not in known, not observation_site.site_of(c)))
 
 
 def same_record(entry: dict[str, Any], cand: dict[str, Any]) -> bool:

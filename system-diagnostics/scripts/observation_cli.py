@@ -166,7 +166,7 @@ def _collect_ids(a: Any) -> list[str]:
 
 def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
     print(format_line(entry))
-    for key in ("rect", "attrs", "recording_id", "window", "root_cause", "missed_by", "proposed_guard",
+    for key in ("site", "rect", "attrs", "recording_id", "window", "root_cause", "missed_by", "proposed_guard",
                 "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone",
                 "resolved_task", "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "created_source", "created_cid", "source_url"):
         if entry.get(key):
@@ -193,7 +193,11 @@ def _show(ws: Path, a: Any) -> int:
     entries: list[dict[str, Any]] = []
     rc = 0
     for oid in ids:
-        entry = store.get_observation(ws, oid)
+        try:
+            entry = store.get_observation(ws, oid)
+        except store.observation_queries.AmbiguousKey as exc:
+            rc = _err("show", str(exc), 2)
+            continue
         if entry is None:
             rc = rc or _err("show", f"'{oid}' not found", 1)
             continue
@@ -303,7 +307,7 @@ def cmd_observations(args: Any) -> int:
     action = getattr(args, "action", None) or "list"
     try:
         rc = handlers[action](ws, args)
-    except store_link.StoreLinkError as exc:
+    except (store_link.StoreLinkError, store.observation_queries.AmbiguousKey) as exc:
         return _err(action, str(exc), 2)
     if rc == 0 and action in ("add", "pull") and not getattr(args, "path", None) and (note := store_link.saved_here_note(ws)):
         print(f"[diagnose observations {action}] Note: {note}", file=sys.stderr, flush=True)
