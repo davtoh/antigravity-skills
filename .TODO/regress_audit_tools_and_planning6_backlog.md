@@ -31,7 +31,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 5: py.cmd, app-debugger/scripts/py.cmd, refactor-monolith/scripts/py.cmd…
 
-- [ ] **frontier-architect/scripts/py.cmd**, **app-debugger/scripts/py.cmd**, **refactor-monolith/scripts/py.cmd**: align Windows `py.cmd` launchers with `system-diagnostics/scripts/py.cmd:6-10` so they check `%CD%\.venv\Scripts\python.exe` before `%VIRTUAL_ENV%` (per `AGENTS.md` Rule 10).
+- [x] **frontier-architect/scripts/py.cmd**, **app-debugger/scripts/py.cmd**, **refactor-monolith/scripts/py.cmd**: align Windows `py.cmd` launchers with `system-diagnostics/scripts/py.cmd:6-10` so they check `%CD%\.venv\Scripts\python.exe` before `%VIRTUAL_ENV%` (per `AGENTS.md` Rule 10).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

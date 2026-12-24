@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import venv
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
@@ -20,6 +21,11 @@ class LauncherPackagingInvariantsTests(unittest.TestCase):
         raw_sh = SH_LAUNCHER.read_bytes()
         self.assertNotIn(b"\r\n", raw_sh, "py.sh must keep LF line endings even on Windows checkouts")
         self.assertTrue(raw_sh.startswith(b"#!/bin/sh\n"))
+
+    def test_py_cmd_checks_cwd_venv_before_virtual_env(self):
+        text = CMD_LAUNCHER.read_text(encoding="utf-8")
+        self.assertIn(r"%CD%\.venv\Scripts\python.exe", text)
+        self.assertLess(text.index("%CWD_VENV%"), text.index("%VIRTUAL_ENV%"))
 
 
 @unittest.skipIf(os.name == "nt" and not SH_BIN, "sh not available on this Windows host")
@@ -130,6 +136,26 @@ class PyCmdLauncherTests(unittest.TestCase):
             )
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.strip(), "cwd-ok")
+
+    def test_prefers_cwd_venv_over_virtual_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws = root / "ws"
+            ws.mkdir()
+            cwd_venv = ws / ".venv"
+            env_venv = root / "other_venv"
+            venv.EnvBuilder(with_pip=False).create(cwd_venv)
+            venv.EnvBuilder(with_pip=False).create(env_venv)
+            script = ws / "which_py.py"
+            script.write_text("import sys; print(sys.executable)\n", encoding="utf-8")
+            out = subprocess.run(
+                ["cmd", "/c", str(CMD_LAUNCHER), str(script)],
+                cwd=ws, capture_output=True, text=True,
+                env=self._clean_env(VIRTUAL_ENV=str(env_venv)), timeout=30,
+            )
+        self.assertEqual(out.returncode, 0, out.stderr)
+        resolved = Path(out.stdout.strip()).resolve()
+        self.assertEqual(resolved, (cwd_venv / "Scripts" / "python.exe").resolve())
 
 
 if __name__ == "__main__":
