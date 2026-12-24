@@ -7,8 +7,6 @@ import transcript_auditor as ta
 from transcript_checks import append_row_notes
 from transcript_proposals import append_proposal_notes
 
-SAID_SHOWN = 20  # printed per session; ``--json`` holds all of them
-
 
 def _tokens_cell(row: dict[str, Any]) -> str:
     tok = row.get("tokens")
@@ -18,20 +16,13 @@ def _tokens_cell(row: dict[str, Any]) -> str:
 
 
 def _append_claude_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
-    """Notes only the Claude reader can produce: hidden exit codes, denied or skipped calls, and what the user typed."""
+    """Notes only the Claude reader can produce: hidden exit codes and skipped calls."""
     if r.get("masked_failures"):
         notes.append(f"- NOTE {cid8}: fails is a floor; {r['masked_failures']} piped (| head/tail) command(s) hid a failing exit code")
         notes += [f"  - masked: {m}" for m in r.get("masked_samples") or []]
-    if r.get("hook_blocks"):
-        notes.append(f"- NOTE {cid8}: {len(r['hook_blocks'])} hook denial(s), not counted in fails; classify each as correct deny or false positive")
-        notes += [f"  - hook_block: {h}" for h in r["hook_blocks"]]
     if not_run := r.get("not_run"):
         notes.append(f"- NOTE {cid8}: {len(not_run)} call(s) never ran (pause or safety denial), not counted in fails")
         notes += [f"  - not_run: {n}" for n in not_run]
-    if said := r.get("user_said"):
-        more = f" (+{len(said) - SAID_SHOWN} more)" if len(said) > SAID_SHOWN else ""
-        notes.append(f"- USER SAID {cid8}: {len(said)} message(s) after the first prompt; judge each, no cue filter{more}")
-        notes += [f"  - {s}" for s in said[:SAID_SHOWN]]
 
 
 def format_rows(rows: list[dict[str, Any]]) -> str:

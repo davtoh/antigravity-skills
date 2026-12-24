@@ -16,11 +16,9 @@ from collections import Counter
 from typing import Any
 
 from transcript_auditor import _matches_any, _norm_path
-from transcript_checks import _PASTED_RE, detect_manual_regress_prompt, extract_user_correction
+from transcript_checks import SAID_MAX_CHARS, _INTERRUPT_RE, _PASTED_RE, detect_manual_regress_prompt, extract_user_correction
 
 NOT_RUN_LABELS = {"turn_paused": "skipped by a pause", "safety_denial": "safety denial"}
-SAID_MAX_CHARS = 300  # a complaint often comes last in a long message
-_INTERRUPT_RE = re.compile(r"\[Request interrupted by user[^\]]*\]")
 _CAT_RE = re.compile(r"^\s*cat\s+(?:--\s+)?(\S+)\s*$")
 _REJECTED_RE = re.compile(r"user doesn't want to proceed|tool use was rejected", re.I)
 _DOC_TOKENS = ("/.todo/", "/.frontier/", "/docs/", "/brain/", "/agents.md", "/.agents/", "/claude.md")

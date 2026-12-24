@@ -21,10 +21,10 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/scripts/transcript_auditor.py** and **system-diagnostics/scripts/transcript_claude.py**: share message-first `has_commit_hint` detection (`commit-hint --commit`, `files:` + `Verification:`, `Suggested Commit` / `commit:` markers) so compliant message-first sessions are not falsely flagged `without commit-hint block`.
-- [ ] **system-diagnostics/scripts/retro_commit_scope.py**: parse stringified JSON tool `args` via `transcript_io._tool_args` and recognize child `skills/` repos under a non-git parent cwd (`config/` -> `config/skills/`) so `COMMITS` checks run on Gemini sessions.
-- [ ] **system-diagnostics/scripts/transcript_auditor.py** and **system-diagnostics/scripts/transcript_checks.py**: add `user_messages` (`USER SAID`) and `hook_blocks` extraction and rendering for Gemini sessions (parity with `transcript_claude*`).
-- [ ] **system-diagnostics/tests/**: add unit/contract tests in `test_transcript_auditor.py`, `test_retro_commit_check.py`, and `test_transcript_missed_complaints.py` covering message-first `has_commit_hint`, Gemini `COMMITS` checks, Gemini `USER SAID`, and Gemini `hook_blocks`.
+- [x] **system-diagnostics/scripts/transcript_auditor.py** and **system-diagnostics/scripts/transcript_claude.py**: share message-first `has_commit_hint` detection (`commit-hint --commit`, `files:` + `Verification:`, `Suggested Commit` / `commit:` markers) so compliant message-first sessions are not falsely flagged `without commit-hint block`.
+- [x] **system-diagnostics/scripts/retro_commit_scope.py**: parse stringified JSON tool `args` via `transcript_io._tool_args` and recognize child `skills/` repos under a non-git parent cwd (`config/` -> `config/skills/`) so `COMMITS` checks run on Gemini sessions.
+- [x] **system-diagnostics/scripts/transcript_auditor.py** and **system-diagnostics/scripts/transcript_checks.py**: add `user_messages` (`USER SAID`) and `hook_blocks` extraction and rendering for Gemini sessions (parity with `transcript_claude*`).
+- [x] **system-diagnostics/tests/**: add unit/contract tests in `test_transcript_auditor.py`, `test_retro_commit_check.py`, and `test_transcript_missed_complaints.py` covering message-first `has_commit_hint`, Gemini `COMMITS` checks, Gemini `USER SAID`, and Gemini `hook_blocks`.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

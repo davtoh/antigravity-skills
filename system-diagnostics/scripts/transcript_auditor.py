@@ -16,7 +16,8 @@ from typing import Any, Iterator
 
 from transcript_checks import (
     append_row_notes, classify_result, compute_grade_cap,
-    extract_user_correction, failure_snippet, is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_rejected,
+    extract_user_correction, extract_user_said, failure_snippet, has_commit_hint_marker,
+    is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_rejected,
 )
 from transcript_proposals import append_proposal_notes, extract_proposals_from_text, tag_proposals
 
@@ -29,12 +30,9 @@ from transcript_steps import (  # noqa: F401
 )
 
 
-def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> dict[str, Any]:
-    """Audit one conversation; returns ``{"cid", "missing": True}`` when no transcript exists."""
-    path = brain_dir / cid / _LOG_REL
-    if not path.is_file():
-        return {"cid": cid, "missing": True}
-    acc: dict[str, Any] = {
+def _new_accumulators() -> dict[str, Any]:
+    """Initialize per-conversation counters and tracking collections."""
+    return {
         "tools": Counter(), "reads": Counter(), "subagents": [], "first_subagent_step": None,
         "pending_unnamed": [], "pending_cids": {}, "subagent_cids": [], "reads_while_pending": 0,
         "post_dispatch_reads": [], "edited_paths": set(), "parallel_same_file_edits": [],
@@ -42,7 +40,16 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
         "audit_catches": 0, "tooling_cli_fails": 0, "failure_samples": [], "user_corrections": [], "workflow_redirects": [], "plan_mode_calls": 0,
         "schedule_while_subagent": 0, "has_commit_hint": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
         "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "proposals": [],
+        "user_said": [], "hook_blocks": [],
     }
+
+
+def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> dict[str, Any]:
+    """Audit one conversation; returns ``{"cid", "missing": True}`` when no transcript exists."""
+    path = brain_dir / cid / _LOG_REL
+    if not path.is_file():
+        return {"cid": cid, "missing": True}
+    acc = _new_accumulators()
     steps = planner = 0
     for idx, step in enumerate(_iter_steps(path)):
         steps += 1
@@ -50,7 +57,7 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
         if kind == "PLANNER_RESPONSE":
             planner += 1
             if (sm := str(step.get("model") or "").strip()) and sm not in acc["observed_models"]: acc["observed_models"].append(sm)
-            if "git commit" in content: acc["has_commit_hint"] = True
+            if has_commit_hint_marker(content): acc["has_commit_hint"] = True
             if "Continuous Learning & Introspective Options" in content: acc["has_learning_block"] = True
             if content: acc["proposals"].extend(extract_proposals_from_text(content, idx))
             _record_calls(step, idx, acc)
@@ -58,6 +65,7 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
             acc["awaiting_user_answer"] = False
             if is_debug_slash_prompt(content): acc["is_debug_session"] = True
             acc["models"].extend(_extract_models(content))
+            extract_user_said(content, idx, acc)
             extract_user_correction(content, idx, acc)
         else:
             _track_subagent_events(kind, content, cid, acc)
@@ -92,6 +100,8 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         **({"last_tool": acc["last_tool"]} if acc["last_tool"] else {}),
         **({"is_debug_session": True} if acc["is_debug_session"] else {}),
         **({"proposals": acc["proposals"]} if acc.get("proposals") else {}),
+        **({"user_said": acc["user_said"]} if acc.get("user_said") else {}),
+        **({"hook_blocks": acc["hook_blocks"]} if acc.get("hook_blocks") else {}),
         **({"awaiting_user_answer": True} if acc["awaiting_user_answer"] else {}), **({"plan_only_edits": True} if acc.get("plan_only_edits") else {}),
     }
 

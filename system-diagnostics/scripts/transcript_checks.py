@@ -44,6 +44,49 @@ _SIG_GUESS_ERR_RE = re.compile(
     re.I,
 )
 _PROBE_OR_BENCH_RE = re.compile(r"(?:probe|bench|python3?|py\.sh|py\.cmd|\.venv|scripts/| -c\b)", re.I)
+SAID_MAX_CHARS, SAID_SHOWN = 300, 20
+_INTERRUPT_RE = re.compile(r"\[Request interrupted by user[^\]]*\]")
+_HOOK_BLOCK_RE = re.compile(r"PreToolUse:\w+ hook (?:error|blocked)")
+_COMMIT_HINT_CMD_RE = re.compile(r"\bcommit-hint\s+--commit\b|(?:^|\n)\s*commit:\s+\S", re.M)
+_COMMIT_HINT_FILES_RE = re.compile(r"\bfiles:\s*\S", re.I)
+_COMMIT_HINT_VERIFY_RE = re.compile(r"\bVerification:\s*\S")
+
+
+def has_commit_hint_marker(text: str) -> bool:
+    """True when assistant text includes a legacy or message-first commit-hint block."""
+    if not text:
+        return False
+    if "git commit" in text or "Suggested Commit" in text or _COMMIT_HINT_CMD_RE.search(text):
+        return True
+    return bool(_COMMIT_HINT_FILES_RE.search(text) and _COMMIT_HINT_VERIFY_RE.search(text))
+
+
+def is_hook_block_text(text: str) -> bool:
+    """True when tool output indicates a harness PreToolUse hook block or error."""
+    return bool(_HOOK_BLOCK_RE.search(text[:400]))
+
+
+def extract_user_said(content: str, idx: int, acc: dict[str, Any]) -> None:
+    """Record every non-empty user message after the first prompt (no cue filter)."""
+    if not acc["seen_first_user"]:
+        return
+    matches = _USER_REQ_RE.findall(content)
+    body = "\n".join(matches) if matches else content
+    typed = " ".join(_INTERRUPT_RE.sub(" ", _PASTED_RE.sub(" ", body)).split())
+    if typed:
+        acc.setdefault("user_said", []).append(f"step {idx}: {typed[:SAID_MAX_CHARS]}")
+
+
+def append_parity_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
+    """Render hook denials and post-opening user messages shared across Gemini and Claude rows."""
+    if blocks := r.get("hook_blocks"):
+        qualifier = "(counted as hook_fail)" if (r.get("failures") or {}).get("hook_fail") else "not counted in fails"
+        notes.append(f"- NOTE {cid8}: {len(blocks)} hook denial(s), {qualifier}; classify each as correct deny or false positive")
+        notes += [f"  - hook_block: {h}" for h in blocks]
+    if said := r.get("user_said"):
+        more = f" (+{len(said) - SAID_SHOWN} more)" if len(said) > SAID_SHOWN else ""
+        notes.append(f"- USER SAID {cid8}: {len(said)} message(s) after the first prompt; judge each, no cue filter{more}")
+        notes += [f"  - {s}" for s in said[:SAID_SHOWN]]
 
 
 def is_debug_retro_cmd(cmd_line: str) -> bool:
@@ -281,3 +324,4 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     notes += [f"- PATTERN {cid8}: {pt} (suggest /frontier-architect regress-audit)" for pt in r.get("patterns", [])]
     notes += [f"- CORRECTION {cid8}: {c}" for c in r.get("user_corrections", [])]
     notes += [f"- REDIRECT {cid8}: {c}" for c in r.get("workflow_redirects", [])]
+    append_parity_notes(r, cid8, notes)

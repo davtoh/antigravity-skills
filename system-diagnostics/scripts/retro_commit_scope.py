@@ -5,6 +5,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from transcript_io import _tool_args
+
 _EDIT_TOOLS = frozenset({"edit_file", "write_file", "Edit", "Write", "NotebookEdit"})
 _SHARED_SKILL_REF = re.compile(r"/[\w.-]+/(?:scripts|references)/[^\s\"'&;|)]+|/[\w.-]+/skill\.md\b", re.I)
 _ABS_PATH_RE = re.compile(r"^(?:[a-z]:/|/)", re.I)
@@ -32,14 +34,24 @@ def _extract_arg_path(mapping: Any, keys: tuple[str, ...]) -> str:
     return ""
 
 
+def _is_child_skills_parent(cwd_val: Any, root: Path) -> bool:
+    """True when ``cwd_val`` is the non-git parent directory of a ``skills/`` git repo."""
+    if not cwd_val or root.name.lower() != "skills" or (root.parent / ".git").exists():
+        return False
+    norm = str(cwd_val).strip().strip('"').replace("\\", "/").rstrip("/").lower()
+    return norm == root.parent.as_posix().rstrip("/").lower()
+
+
 def _iter_edit_paths(steps: list[dict[str, Any]]) -> list[str]:
     """Collect edit/write target paths across Antigravity and Claude step shapes."""
     paths: list[str] = []
     for step in steps:
         for call in step.get("tool_calls") or []:
             if isinstance(call, dict) and call.get("name") in _EDIT_TOOLS:
-                raw = call.get("args") or call.get("arguments") or call.get("input") or {}
-                if p := _extract_arg_path(raw, ("Path", "file_path", "path", "TargetFile", "notebook_path")):
+                decoded = _tool_args(call)
+                if not decoded and call.get("input") is not None:
+                    decoded = _tool_args({"args": call.get("input")})
+                if p := _extract_arg_path(decoded, ("Path", "file_path", "path", "TargetFile", "notebook_path")):
                     paths.append(p)
         msg = step.get("message")
         content = msg.get("content") if isinstance(msg, dict) else None
@@ -63,7 +75,8 @@ def session_scope(steps: list[dict[str, Any]], root: Path, blob: str) -> dict[st
     root_l = root.as_posix().rstrip("/").lower()
     cwds = _workspace_cwds(steps, blob)
     has_repo_cwd = any(is_under_root(c, root_l) for c in cwds)
-    has_external_cwd = bool(cwds) and not has_repo_cwd
+    has_parent_skills_cwd = not has_repo_cwd and any(_is_child_skills_parent(c, root) for c in cwds)
+    has_external_cwd = bool(cwds) and not has_repo_cwd and not has_parent_skills_cwd
     touched_in_root: set[str] = set()
     touched_outside: set[str] = set()
     touched_rel: set[str] = set()
@@ -78,11 +91,14 @@ def session_scope(steps: list[dict[str, Any]], root: Path, blob: str) -> dict[st
             touched_outside.add(abs_norm)
         elif norm:
             touched_rel.add(norm)
+            if has_parent_skills_cwd and norm.startswith("skills/"):
+                touched_rel.add(norm[len("skills/") :])
     touched_for_root = set(touched_in_root)
     if not has_external_cwd and not touched_outside:
         touched_for_root |= touched_rel
     return {
         "has_repo_cwd": has_repo_cwd,
+        "has_parent_skills_cwd": has_parent_skills_cwd,
         "has_external_cwd": has_external_cwd,
         "touched_in_root": touched_in_root,
         "touched_outside": touched_outside,
