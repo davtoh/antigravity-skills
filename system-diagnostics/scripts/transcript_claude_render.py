@@ -5,6 +5,7 @@ from typing import Any
 
 import transcript_auditor as ta
 from transcript_checks import append_row_notes
+from transcript_claude_time import shared_run_notes, time_note
 from transcript_proposals import append_proposal_notes
 
 
@@ -41,6 +42,8 @@ def format_rows(rows: list[dict[str, Any]]) -> str:
         append_row_notes(r, cid8, notes)
         append_proposal_notes(r, cid8, notes)
         _append_claude_notes(r, cid8, notes)
+        notes += time_note(r, cid8)
         if r.get("token_note"):
             notes.append(f"- NOTE {cid8}: {r['token_note']} (informational, grade unchanged)")
+    notes += shared_run_notes(rows)
     return "\n".join(out + ([""] + notes if notes else [""]))

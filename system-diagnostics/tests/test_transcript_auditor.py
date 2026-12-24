@@ -653,6 +653,8 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
             "feat(demo): ship fix\n\nfiles: 1\nVerification: make test",
             "Suggested Commit: feat(demo): ship fix",
             "Run commit-hint --commit cafe1234 after review.",
+            "Run commit-hint --root . --commit cafe1234 after review.",
+            'Run commit-hint --why "two words" --json --commit cafe1234 after review.',
             "feat(demo): ship fix\n\ncommit: commit-hint --commit 0123abcd",
         )
         for idx, msg in enumerate(samples):
@@ -668,6 +670,7 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
             self.assertIn("commit_hint", tc._text_markers("assistant", msg), msg)
             self.assertNotIn("commit_hint", tc._text_markers("user", msg), msg)
 
+        self.assertNotIn("commit_hint", tc._text_markers("assistant", "commit-hint prints the text; other-tool --commit is unrelated"))
         plain = "Updated profiles: everything passed and I can commit later."
         _write(self.brain, "mf-hint-neg", [
             _planner(("edit_file", {"Path": "src/app.py"})),

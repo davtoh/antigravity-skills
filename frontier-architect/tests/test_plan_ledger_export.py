@@ -90,6 +90,48 @@ class LedgerExportTests(_LedgerExportBase):
         self.assertEqual((got["learn_candidates"], got["retries"]), (["a", "b"], 0))
 
 
+class ClosedGapMergeTests(_LedgerExportBase):
+    """A ``[fixed]`` mark wins over an open copy of the same gap; nothing else in the merge changes."""
+
+    OPEN, FIXED = "The viewer drops a line", "[fixed] The viewer drops a line (abc1234)"
+
+    def sides(self, local: dict, shared: dict) -> None:
+        rows = [{"milestone_index": 1, **local}]
+        (self.root / ".frontier" / "plans" / "p" / "retrospectives.json").write_text(json.dumps(rows), encoding="utf-8")
+        self.out.parent.mkdir(parents=True, exist_ok=True)
+        retros = {"p#1": {"milestone_index": 1, **shared}}
+        doc = {"schema": 2, "slug": "p", "parent": {"slug": "m", "milestone": 1}, "retrospectives": retros}
+        self.out.write_text(le.render(doc), encoding="utf-8", newline="\n")
+
+    def test_a_mark_from_either_side_survives_the_export(self) -> None:
+        for mine, theirs in ((self.OPEN, self.FIXED), (self.FIXED, self.OPEN)):
+            self.sides({"tool_gaps": [mine, "Other"], "retries": 0}, {"tool_gaps": [theirs], "retries": 3})
+            le.export_plan(self.root, "p")
+            got = json.loads(self.out.read_text(encoding="utf-8"))["retrospectives"]["p#1"]
+            self.assertEqual(got["tool_gaps"], [self.FIXED, "Other"])
+            self.assertEqual(got["retries"], 0, "the local copy still wins for everything else")
+
+    def test_stale_says_the_export_is_behind(self) -> None:
+        self.sides({"tool_gaps": [self.FIXED]}, {"tool_gaps": [self.OPEN]})
+        (msg,) = le.stale_exports(self.root)
+        self.assertIn("p.json: the export is behind", msg)
+        self.assertIn("plan_ledger_export.py --write", msg)
+        le.refresh_all(self.root)
+        self.assertEqual(le.stale_exports(self.root), [])
+
+    def test_stale_says_the_local_ledger_is_behind(self) -> None:
+        self.sides({"tool_gaps": [self.OPEN]}, {"tool_gaps": [self.FIXED]})
+        (msg,) = le.stale_exports(self.root)
+        self.assertIn("p.json: the local ledger is behind", msg)
+        self.assertIn("--close-gap 'The viewer drops a line' --commit abc1234", msg)
+
+    def test_stale_does_not_guess_when_each_side_has_something(self) -> None:
+        self.sides({"went_well": ["mine"]}, {"went_well": ["theirs"]})
+        (msg,) = le.stale_exports(self.root)
+        self.assertIn("p.json: the two sides differ", msg)
+        self.assertIn("git log -p -- .TODO/ledger/p.json", msg)
+
+
 class LedgerGlobalAndIntegrationTests(_LedgerExportBase):
     def test_deterministic_and_noop_when_unchanged(self) -> None:
         le.export_plan(self.root, "p")

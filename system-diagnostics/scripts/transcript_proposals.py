@@ -36,6 +36,7 @@ _INLINE_SKIP_RE = re.compile(
     r"review\s+`?\.frontier/|verified|not\s+verified|(?:what\s+)?went\s+(?:well|wrong)|token\s+(?:efficiency\s+)?grade|tri)\b",
     re.I,
 )
+_REGISTERED_RE = re.compile(r"^backlog(?:\s+item)?\s*[:\u2014-]\s*\S+\s+(?:is|was)\s+(?:now\s+|already\s+)?registered\b")  # "<slug> is registered": a status
 _BOILERPLATE_PHRASES = (
     "commit reminder", "paste the `suggested commit`", "never run `git commit`",
     "review `.frontier/plans/", "continuous learning & introspective options",
@@ -78,7 +79,7 @@ def _extract_ids(text: str) -> set[str]:
 
 def _is_boilerplate(cleaned: str) -> bool:
     low = re.sub(r"[*`]+", "", cleaned).strip().lower()
-    if len(low) < 12 or _INLINE_SKIP_RE.match(low):
+    if len(low) < 12 or _INLINE_SKIP_RE.match(low) or _REGISTERED_RE.match(low):
         return True
     raw_low = cleaned.lower()
     return any(p in raw_low for p in _BOILERPLATE_PHRASES)

@@ -278,6 +278,21 @@ class TestTimeoutAndParallelSuites(unittest.TestCase):
             self.assertEqual(out["counts"]["passed"], 1)
             self.assertEqual(out["counts"]["skipped"], 1)
 
+    def test_a_part_that_sees_the_deadline_before_the_loop_is_still_a_timeout(self) -> None:
+        import tempfile
+        real_wait = regress_audit.wait
+
+        def late_wait(futures, timeout, return_when):  # the loop wakes after the worker has stopped its own process
+            return real_wait(futures, timeout=timeout + 20, return_when=return_when)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            write(root, "s1/tests/test_hang.py", "import time, unittest\nclass H(unittest.TestCase):\n    def test_hang(self): time.sleep(30)\n")
+            suite = [sys.executable, "-m", "unittest", "discover", "-s", "s1/tests", "-p", "test_*.py"]
+            with mock.patch.object(regress_audit, "wait", late_wait):
+                out = regress_audit._run_suites(root, [suite], root / "run.log", 1, {})
+        self.assertEqual((out["status"], out["exit"], out["last_running"]), ("timeout", -1, ["s1/tests/test_hang.py"]))
+
 
 if __name__ == "__main__":
     unittest.main()

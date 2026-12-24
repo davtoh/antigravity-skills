@@ -270,10 +270,17 @@ def _refute_milestone(root: Path, ps: dict[str, Any], milestone_idx: int, args: 
     """Amend a logged retrospective with ``--refuted-by`` and refresh the scaffold and parent rollup."""
     if not mark_refuted(root, ps["slug"], milestone_idx, args):
         return 1
-    from plan_digest import write_learning_scaffold
-    write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
-    _refresh_parent_rollup(root, ps, getattr(args, "brain_dir", None))
+    _refresh_records(root, ps, getattr(args, "brain_dir", None))
     return 0
+
+
+def _refresh_records(root: Path, ps: dict[str, Any], brain_dir: str | None) -> str | None:
+    """Rewrite the plan's scaffold, its parent's rollup, then the learn queue, which reads both. Returns the scaffold path."""
+    from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
+    scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=brain_dir)
+    _refresh_parent_rollup(root, ps, brain_dir)
+    write_workspace_scaffold(root, build_workspace_digest(root, brain_dir, backfill=False))
+    return scaffold_rel
 
 
 def _save_retro_entry(root: Path, slug: str, entry: dict[str, Any]) -> None:
@@ -291,7 +298,7 @@ def _save_retro_entry(root: Path, slug: str, entry: dict[str, Any]) -> None:
 
 
 def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
-    """Record Token Efficiency Grade, TRI, /learn candidates, and refresh LEARNING_SCAFFOLD.md."""
+    """Record Token Efficiency Grade, TRI, /learn candidates, and refresh LEARNING_SCAFFOLD.md and LEARN_QUEUE.md."""
     if getattr(args, "close_gap", None) is not None:
         return close_gap(root, args)
     plan_p = resolve_plan_path(root, args.plan)
@@ -316,11 +323,7 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     _save_retro_entry(root, ps["slug"], entry)
     from plan_sessions import current_session, record_session
     record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid, inferred=bool(cid and not raw_cid and cid != current_session()[1]))
-    from plan_digest import build_workspace_digest, write_learning_scaffold, write_workspace_scaffold
-    scaffold_rel = write_learning_scaffold(root, ps["slug"], backfill=False, brain_dir=getattr(args, "brain_dir", None))
-    if ps.get("status") == "completed":
-        write_workspace_scaffold(root, build_workspace_digest(root, getattr(args, "brain_dir", None), backfill=False))
-    _refresh_parent_rollup(root, ps, getattr(args, "brain_dir", None))
+    scaffold_rel = _refresh_records(root, ps, getattr(args, "brain_dir", None))
     print_retrospective_summary(entry, ps["slug"], scaffold_rel)
     return 0
 

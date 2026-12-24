@@ -193,8 +193,7 @@ class GeminiParityTests(unittest.TestCase):
         self.assertIn("rm -rf /tmp/x", row["hook_blocks"][1])
         self.assertEqual(row["failures"].get("hook_fail"), 1)
         md = ta.format_markdown([row])
-        self.assertIn("- NOTE gemh1111: 2 hook denial(s)", md)
-        self.assertIn("counted as hook_fail", md)
+        self.assertIn("- NOTE gemh1111: 2 hook denial(s), 1 of them counted as hook_fail;", md)
         self.assertIn("  - hook_block: step", md)
 
 

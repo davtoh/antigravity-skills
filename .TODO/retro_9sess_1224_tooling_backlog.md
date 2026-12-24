@@ -20,12 +20,12 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **frontier-architect/scripts/plan_telemetry.py**: refresh `.frontier/LEARN_QUEUE.md` on every `retrospective`, not only when the plan is completed.
-- [ ] **frontier-architect/scripts/plan_ledger_export.py**: a `[fixed]` mark wins over an open copy of the same gap, whichever side has it, and nothing else in the merge changes. The STALE message says which side is behind and names the command for that case.
-- [ ] **frontier-architect/scripts/plan_gap_close.py**: `advance` names open tool gaps that mention a file changed in the milestone, with the `--close-gap` command. It never closes one itself. Then close the two gaps that are already fixed: "plan_engine verify adopts any diagnose run" (`776c25b`) and "regress-audit deletes the log" (`9b0bbdc`).
-- [ ] **system-diagnostics/scripts/transcript_checks.py** and **system-diagnostics/scripts/transcript_proposals.py**: recognize `commit-hint` with other flags before `--commit`. The hook note says how many denials were counted when only some were. A status line such as "**Backlog:** ... is registered" is not a proposal.
-- [ ] **system-diagnostics/scripts/transcript_claude_render.py**: print agent time and waiting time (from a question to its answer) for each session, and name each GitHub run that more than one audited session opened.
-- [ ] **system-diagnostics/tests/** and **frontier-architect/tests/**: one failing test first for each case above, with neutral wording in the fixtures.
+- [x] **frontier-architect/scripts/plan_telemetry.py**: refresh `.frontier/LEARN_QUEUE.md` on every `retrospective`, not only when the plan is completed.
+- [x] **frontier-architect/scripts/plan_ledger_export.py**: a `[fixed]` mark wins over an open copy of the same gap, whichever side has it, and nothing else in the merge changes. The STALE message says which side is behind and names the command for that case.
+- [x] **frontier-architect/scripts/plan_gap_close.py**: `advance` names open tool gaps that mention a file changed in the milestone, with the `--close-gap` command. It never closes one itself. Then close the two gaps that are already fixed: "plan_engine verify adopts any diagnose run" (`776c25b`) and "regress-audit deletes the log" (`9b0bbdc`).
+- [x] **system-diagnostics/scripts/transcript_checks.py** and **system-diagnostics/scripts/transcript_proposals.py**: recognize `commit-hint` with other flags before `--commit`. The hook note says how many denials were counted when only some were. A status line such as "**Backlog:** ... is registered" is not a proposal.
+- [x] **system-diagnostics/scripts/transcript_claude_render.py**: print agent time and waiting time (from a question to its answer) for each session, and name each GitHub run that more than one audited session opened.
+- [x] **system-diagnostics/tests/** and **frontier-architect/tests/**: one failing test first for each case above, with neutral wording in the fixtures.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

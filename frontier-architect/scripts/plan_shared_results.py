@@ -148,7 +148,7 @@ def stale_global(root: Path) -> list[str]:
     fdir = root / ".frontier"
     has_local = any((fdir / n).exists() for n in ("spikes", "retro_history.jsonl", "retro_issues.json"))
     if out.is_file() and has_local and render(build_global_doc(root)) != out.read_text(encoding="utf-8"):
-        return [f"{out.name}: export differs from local results"]
+        return [f"{out.name}: the export is behind the local results. Run `plan_ledger_export.py --write --root .`"]  # the merge is a union
     return []
 
 

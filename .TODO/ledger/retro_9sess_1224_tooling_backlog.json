@@ -26,6 +26,33 @@
       "went_wrong": [
         "The first cut rule stopped at an 'and' joining two nouns and at a colon inside a code span; one import was added with sed on a tracked file | Better: Mask code spans before looking for punctuation; use the edit tools for every tracked file"
       ]
+    },
+    "retro_9sess_1224_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 97,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "every retrospective and close-gap now rebuilds the learn queue, which takes about 9 s with 87 plans"
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Each case had a failing test first, and the new SHARED RUN line reproduced finding 5 on the real sessions: four sessions opened one red run"
+      ],
+      "went_wrong": [
+        "The first version of the gap note listed 16 gaps, because most gaps name plan_engine and plan_engine.py had changed; the fixtures did not show it, the real advance did | Better: Run a new advance note against the real ledger before the full verifier, so a noisy rule does not cost a second full run"
+      ]
     }
   },
   "schema": 2,

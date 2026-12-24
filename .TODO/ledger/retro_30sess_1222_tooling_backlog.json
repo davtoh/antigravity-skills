@@ -11,7 +11,7 @@
       "steps": 14,
       "token_efficiency_grade": "A",
       "tool_gaps": [
-        "plan_engine verify adopts any diagnose run started during its window by another process and takes that run's exit code; it should adopt only runs started by its own child process"
+        "[fixed] plan_engine verify adopts any diagnose run started during its window by another process and takes that run's exit code; it should adopt only runs started by its own child process (776c25b)"
       ],
       "tool_reliability_scores": {
         "diagnose": 5,

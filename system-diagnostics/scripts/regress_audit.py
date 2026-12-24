@@ -133,24 +133,21 @@ def _run_parts_parallel(cwd: Path, parts: list[mini_ci_parallel.Part], deadline:
             pool.submit(_run_part_proc, p, cwd, env, log, deadline, chrome_sem, cancel, lock, active): p.name
             for p, (_, log) in zip(parts, ordered_logs)
         }
-        pending = set(futures)
-        while pending:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                timed_out = True
-                break
-            done, pending = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
-            if not done:
-                timed_out = True
-                break
+        pending, expired = set(futures), set()
+        while pending and not timed_out:
+            done, pending = wait(pending, timeout=max(0.0, deadline - time.monotonic()), return_when=FIRST_COMPLETED)
+            timed_out = not done
             for fut in done:
                 rc = fut.result()
+                if rc == -1 and time.monotonic() >= deadline:  # the part saw the deadline before this loop did
+                    timed_out = True
+                    expired.add(futures[fut])
                 code = rc if code == 0 and rc != 0 else code
         if timed_out:
             cancel.set()
             with lock:
                 procs = list(active.values())
-                last_running = sorted({*(futures[f] for f in pending), *active.keys()})
+                last_running = sorted({*expired, *(futures[f] for f in pending), *active.keys()})
             for proc in procs:
                 _terminate_proc(proc)
     return code, timed_out, last_running, [log for _, log in ordered_logs if log.is_file()]

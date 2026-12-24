@@ -47,7 +47,8 @@ _PROBE_OR_BENCH_RE = re.compile(r"(?:probe|bench|python3?|py\.sh|py\.cmd|\.venv|
 SAID_MAX_CHARS, SAID_SHOWN = 300, 20
 _INTERRUPT_RE = re.compile(r"\[Request interrupted by user[^\]]*\]")
 _HOOK_BLOCK_RE = re.compile(r"PreToolUse:\w+ hook (?:error|blocked)")
-_COMMIT_HINT_CMD_RE = re.compile(r"\bcommit-hint\s+--commit\b|(?:^|\n)\s*commit:\s+\S", re.M)
+_COMMIT_HINT_CMD_RE = re.compile(  # other flags, with or without a value, may come before --commit
+    r"\bcommit-hint(?:\s+--[\w-]+(?:(?:=|[ \t]+)(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s\"'-]\S*))?)*?\s+--commit\b|(?:^|\n)\s*commit:\s+\S", re.M)
 _COMMIT_HINT_FILES_RE = re.compile(r"\bfiles:\s*\S", re.I)
 _COMMIT_HINT_VERIFY_RE = re.compile(r"\bVerification:\s*\S")
 
@@ -80,7 +81,8 @@ def extract_user_said(content: str, idx: int, acc: dict[str, Any]) -> None:
 def append_parity_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     """Render hook denials and post-opening user messages shared across Gemini and Claude rows."""
     if blocks := r.get("hook_blocks"):
-        qualifier = "(counted as hook_fail)" if (r.get("failures") or {}).get("hook_fail") else "not counted in fails"
+        counted = int((r.get("failures") or {}).get("hook_fail") or 0)
+        qualifier = "not counted in fails" if not counted else "(counted as hook_fail)" if counted >= len(blocks) else f"{counted} of them counted as hook_fail"
         notes.append(f"- NOTE {cid8}: {len(blocks)} hook denial(s), {qualifier}; classify each as correct deny or false positive")
         notes += [f"  - hook_block: {h}" for h in blocks]
     if said := r.get("user_said"):

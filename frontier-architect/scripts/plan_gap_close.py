@@ -3,20 +3,22 @@
 
 A closed gap stays in its retrospective as ``[fixed] <gap> (<sha>)``: the learn queue already hides that form and the
 ledger export carries it to other machines. One gap is often recorded in a plan and in its parent, so every copy closes.
+``advance`` names the open gaps that mention a changed file (``print_matching_gaps``); closing stays a decision.
 """
 
 import argparse
 from pathlib import Path
+import re
+import shlex
 from typing import Any
 
 from plan_commit_resolve import _git
+from plan_ledger_marks import CLOSED_PREFIX, is_closed_gap
+from plan_milestone_verify import _script, launcher
 from plan_state import get_frontier_dir, ledger_lock, load_json, save_json
 
-CLOSED_PREFIX = "[fixed] "
-
-
-def is_closed_gap(text: Any) -> bool:
-    return str(text).strip().startswith(CLOSED_PREFIX)
+_QUOTE_CHARS, _MAX_LISTED = 60, 5
+_ENTRY_POINTS = {"plan_engine.py", "diagnose.py"}  # most gaps name the command they ran, which says nothing about the module
 
 
 def _rows(entries: Any) -> list[dict[str, Any]]:
@@ -27,12 +29,57 @@ def _retro_paths(root: Path) -> list[Path]:
     return sorted((get_frontier_dir(root) / "plans").glob("*/retrospectives.json"))
 
 
+def _open_gaps(paths: list[Path]) -> list[str]:
+    """Every open gap once, in ledger order."""
+    return list(dict.fromkeys(str(g) for p in paths for e in _rows(load_json(p, [])) for g in e.get("tool_gaps") or [] if not is_closed_gap(g)))
+
+
 def _matching_gaps(paths: list[Path], query: str) -> list[str]:
     """Open gaps that contain ``query`` (case ignored); an exact match wins over longer ones."""
     low = query.lower()
-    open_gaps = [str(g) for p in paths for e in _rows(load_json(p, [])) for g in e.get("tool_gaps") or [] if not is_closed_gap(g)]
-    hits = list(dict.fromkeys(g for g in open_gaps if low in g.lower()))
+    hits = [g for g in _open_gaps(paths) if low in g.lower()]
     return [g for g in hits if g.lower() == low] or hits
+
+
+def _mentions(gap: str, changed: str) -> bool:
+    """True when the gap names the file: ``log_viewer.py``, ``log-viewer``, or ``plan_engine verify`` for ``plan_verify.py``.
+
+    A one-word stem such as ``run`` counts only with its extension, because it is also an ordinary word.
+    """
+    name = Path(changed).name.lower().replace("-", "_")
+    if name in _ENTRY_POINTS:
+        return False
+    stem = name.split(".")[0]
+    names = [re.escape(name)] if "." in name else []
+    if "_" in stem.strip("_"):
+        names.append(re.escape(stem))
+    if stem.startswith("plan_"):
+        names.append(rf"plan_engine(?:\.py)?\s+{re.escape(stem[len('plan_'):])}")
+    text = gap.lower().replace("-", "_")
+    return any(re.search(rf"(?<!\w){n}(?!\w)", text) for n in names)
+
+
+def _short_query(gap: str, open_gaps: list[str]) -> str:
+    """The start of the gap when that is enough to find it alone, else all of it."""
+    head = gap[:_QUOTE_CHARS].rsplit(" ", 1)[0] if len(gap) > _QUOTE_CHARS else gap
+    return head if sum(head.lower() in g.lower() for g in open_gaps) == 1 else gap
+
+
+def print_matching_gaps(root: Path, changed: list[str], sha: str | None) -> None:
+    """In ``advance``: name open gaps that mention a file of this milestone, with the command that closes each. Closes nothing."""
+    ref = "HEAD"  # the changes are not committed yet; HEAD is this milestone once they are
+    if not changed and sha:
+        code, out = _git(root, "show", "--name-only", "--format=", sha)
+        changed, ref = out.splitlines() if code == 0 else [], sha
+    open_gaps = _open_gaps(_retro_paths(root)) if changed else []
+    hits = [g for g in open_gaps if any(_mentions(g, c) for c in changed)]
+    if not hits:
+        return
+    print(f"[plan_engine] NOTE: {len(hits)} open tool gap(s) mention a changed file. If this milestone fixed one, close it after the commit:")
+    for gap in hits[:_MAX_LISTED]:
+        print(f"  - {gap}\n    {launcher(root)} {_script(root, 'plan_engine.py')} retrospective --close-gap {shlex.quote(_short_query(gap, open_gaps))} --commit {ref}")
+    if len(hits) > _MAX_LISTED:
+        print(f"  ... and {len(hits) - _MAX_LISTED} more in .frontier/LEARN_QUEUE.md")
 
 
 def _replace_gap(path: Path, gap: str, closed: str, key: str | None = None) -> bool:
