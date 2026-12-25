@@ -168,10 +168,10 @@ def derive(steps: list[dict[str, Any]], cues: dict[str, Any], shell_edits: list[
         s["idx"] > calls[-1]["idx"] and (s["kind"] == "tool_result" or s["role"] == "user") for s in main
     ):
         extra["awaiting_user_answer"] = True
-    edited = [str(s["args"].get("path") or "").lower() for s in calls if s["tool"] == "edit_file"]
+    edited = [_norm_path(str(s["args"].get("path") or "")) for s in calls if s["tool"] == "edit_file"]
     if shell_edits:
         extra["shell_edits"] = shell_edits
-    paths = [*edited, *(p.lower() for p in shell_edits or [])]
+    paths = [*edited, *(_norm_path(p) for p in shell_edits or [])]
     if edited and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/")) for ep in paths):
         extra["plan_only_edits"] = True  # plan/ledger writes only: the commit-hint FLAG is not owed (same rule as the Gemini reader)
     if spent := session_time(main):
