@@ -45,7 +45,7 @@ def describe(folder: Path, source: str) -> str:
 
 
 def _catalog_problem(folder: Path) -> str:
-    """Why the catalog of *folder* cannot be read, or ''. ``load_catalog`` would show a broken one as empty."""
+    """Why the catalog of *folder* cannot be read, or ''. Unlike ``load_catalog``, a missing one is a problem too."""
     if not folder.is_dir():
         return "the folder does not exist"
     name = f".diagnostics/{store.CATALOG_NAME}"

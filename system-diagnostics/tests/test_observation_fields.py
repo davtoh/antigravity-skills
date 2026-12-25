@@ -8,6 +8,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import observation_fields as f
+import observation_import_apply as apply
 
 
 class ObservationFieldsTests(unittest.TestCase):
@@ -84,8 +85,9 @@ class ObservationFieldsTests(unittest.TestCase):
         cands = [dict(base, id="OBS-001", fingerprint="fp1", status="resolved"),
                  dict(base, id="OBS-050", fingerprint="fp2", status="open")]
         ids = iter(["OBS-002"])
-        res = f.apply_import_candidates(entries, cands, lambda: next(ids), "NOW")
-        self.assertEqual(res, ({"imported": 1, "updated": 1, "skipped": 0, "dropped_links": []}, True))
+        res = apply.apply_import_candidates(entries, cands, lambda: next(ids), "NOW")
+        rows = [{"name": "Unsorted", "imported": 1, "updated": 1, "skipped": 0}]
+        self.assertEqual(res, ({"imported": 1, "updated": 1, "skipped": 0, "dropped_links": [], "projects": rows}, True))
         self.assertEqual([e["id"] for e in entries], ["OBS-001", "OBS-002"])
 
 

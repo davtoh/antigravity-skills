@@ -18,6 +18,7 @@ from transcript_checks import compute_grade_cap
 from transcript_claude import read_session
 from transcript_claude_checks import derive, plan_mode_calls, token_note
 from transcript_claude_render import format_rows  # noqa: F401  (re-exported for the CLI hook)
+from transcript_claude_shell import session_shell_edits
 from transcript_cues import load_cues
 from transcript_proposals import tag_proposals
 from transcript_sources import default_claude_dir, detect_vendor, find_claude_sessions
@@ -68,7 +69,8 @@ def _claude_row(cid: str, path: Path, workspace: Path | None = None) -> dict[str
     main = [s for s in steps if s["agent_id"] is None]
     t = _tally(steps)
     n_steps = sum(1 for s in main if s["kind"] == "tool_call" or (s["kind"] == "text" and s["role"] == "user"))
-    derived = derive(steps, load_cues(workspace or Path.cwd()))
+    here = workspace or Path.cwd()
+    derived = derive(steps, load_cues(here), session_shell_edits(main, here, path.parent.name))
     row = _empty_row(cid)
     raw_props = [{**p, "step": s["idx"]} for s in main for p in (s.get("proposals") or [])]
     proposals = tag_proposals(raw_props, workspace)

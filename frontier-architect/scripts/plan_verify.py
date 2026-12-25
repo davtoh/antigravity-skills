@@ -23,6 +23,7 @@ from plan_milestone_verify import record_result, resolve_command
 from plan_parser import parse_plan_markdown, slugify
 from plan_verify_limits import last_duration, record_duration, resolve_limit
 from plan_test_counts import _parse_test_counts
+from plan_verify_parallel import flaky_files, parallel_command
 from plan_state import _calc_active_milestone, get_frontier_dir, ledger_lock, load_json, resolve_plan_path, save_json
 
 
@@ -280,7 +281,7 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         print(f"[plan_engine] Error: No verification command found for {where}. Pass --command \"<cmd>\", or add a line to the milestone: Verifier: `<cmd>`")
         return 1
     extra_env, stripped_cmd = _extract_leading_env(cmd)
-    exec_cmd = _normalize_verify_cmd(stripped_cmd, root)
+    exec_cmd = _normalize_verify_cmd(parallel_command(stripped_cmd, root), root)
     run_env = dict(os.environ)
     run_env.setdefault("PYTHONUNBUFFERED", "1")
     verify_id = uuid.uuid4().hex
@@ -301,7 +302,7 @@ def cmd_verify(root: Path, args: argparse.Namespace) -> int:
         record_duration(root, cmd, seconds)
     _record_baseline(root, cmd, rc, run, output)
     if slug:
-        record_result(root, slug, index, cmd, rc)
+        record_result(root, slug, index, cmd, rc, flaky_files(output, *run.get("outputs", [])))
     return rc
 
 

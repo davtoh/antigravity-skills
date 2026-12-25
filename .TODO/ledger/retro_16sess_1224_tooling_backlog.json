@@ -1,0 +1,52 @@
+{
+  "retrospectives": {
+    "retro_16sess_1224_tooling_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 22,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "On macOS and Linux a verify timeout stops only the runner, so test files already running in parallel parts keep going"
+      ],
+      "tool_reliability_scores": {
+        "ci": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Tests first for all three changes; the real observation suite ran in 52 s with 819 tests"
+      ],
+      "went_wrong": [
+        "The first verify failed: two cheatsheet notes grew the continue reading set past its token baseline | Better: After editing a skill doc, run test_token_baseline.py before the full verify"
+      ]
+    },
+    "retro_16sess_1224_tooling_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 40,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "ci": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Tests failed first; the reused queue was compared with a full rebuild of the real workspace and was identical (0.32 s with one plan changed)"
+      ],
+      "went_wrong": [
+        "A cd in one call moved the next calls out of the repository root, and a longer recipe line broke the token baseline twice | Better: Use a subshell for cd; shorten a skill doc in the same edit that adds to it, then run test_token_baseline.py"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_16sess_1224_tooling_backlog"
+}

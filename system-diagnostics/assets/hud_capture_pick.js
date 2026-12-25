@@ -71,6 +71,7 @@ function capResolve(item) {
 }
 H.missingText = function (item) {
   var path = item && item.page_path;
+  if (item && H.otherSite(item.site)) return 'Picked element not found on this page (navigate to ' + item.site + (path || '') + ')';
   return 'Picked element not found on this page (' + (path && path === H.pagePath() ? 'it may only show while hovered or open: pick what is behind it' : 'navigate to ' + (path || 'its page')) + ')';
 };
 H.capturePlan = capResolve;

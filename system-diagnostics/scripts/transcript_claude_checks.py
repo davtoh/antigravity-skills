@@ -17,7 +17,7 @@ from typing import Any
 
 from transcript_auditor import _matches_any, _norm_path
 from transcript_checks import SAID_MAX_CHARS, _INTERRUPT_RE, _PASTED_RE, detect_manual_regress_prompt, extract_user_correction
-from transcript_claude_time import github_runs, session_time
+from transcript_claude_time import github_runs, session_time, slow_commands
 
 NOT_RUN_LABELS = {"turn_paused": "skipped by a pause", "safety_denial": "safety denial"}
 _CAT_RE = re.compile(r"^\s*cat\s+(?:--\s+)?(\S+)\s*$")
@@ -158,8 +158,8 @@ def plan_mode_calls(tools: Counter[str]) -> int:
     return max(0, tools["enter_plan_mode"] - 1) + max(0, tools["exit_plan_mode"] - 2)
 
 
-def derive(steps: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, Any]:
-    """All Milestone 2 row fields for one session (main thread + subagent reads)."""
+def derive(steps: list[dict[str, Any]], cues: dict[str, Any], shell_edits: list[str] | None = None) -> dict[str, Any]:
+    """All row fields for one session (main thread + subagent reads); ``shell_edits`` are tracked files its shell commands edited."""
     main = [s for s in steps if s["agent_id"] is None]
     calls = [s for s in main if s["kind"] == "tool_call" and s.get("tool")]
     last_tool = calls[-1]["tool"] if calls else ""
@@ -168,11 +168,16 @@ def derive(steps: list[dict[str, Any]], cues: dict[str, Any]) -> dict[str, Any]:
         s["idx"] > calls[-1]["idx"] and (s["kind"] == "tool_result" or s["role"] == "user") for s in main
     ):
         extra["awaiting_user_answer"] = True
-    edited = [str(s["args"].get("path") or "").lower() for s in calls if s["tool"] == "edit_file"]
-    if edited and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/")) for ep in edited):
+    edited = [_norm_path(str(s["args"].get("path") or "")) for s in calls if s["tool"] == "edit_file"]
+    if shell_edits:
+        extra["shell_edits"] = shell_edits
+    paths = [*edited, *(_norm_path(p) for p in shell_edits or [])]
+    if edited and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/")) for ep in paths):
         extra["plan_only_edits"] = True  # plan/ledger writes only: the commit-hint FLAG is not owed (same rule as the Gemini reader)
     if spent := session_time(main):
         extra["session_time"] = spent
+    if slow := slow_commands(main):
+        extra["slow_commands"] = slow
     if runs := github_runs(steps):
         extra["github_runs"] = runs
     return {**failure_metrics(main), **subagent_metrics(steps), **marker_metrics(main), **cue_metrics(main, cues), **extra}

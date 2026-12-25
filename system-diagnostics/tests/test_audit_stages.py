@@ -102,6 +102,16 @@ class AuditStagesTests(unittest.TestCase):
         self.assertTrue(any("stderr" in ln for ln in logs))
         self.assertTrue(any("unknown rule selector" in ln for ln in logs))
 
+    def test_mypy_with_no_python_to_check_is_no_defect(self) -> None:
+        def fake(cmd, *a, **k):
+            if "--version" in cmd:
+                return MagicMock(returncode=0, stdout="mypy 2.5.0")
+            return MagicMock(returncode=2, stdout="", stderr="There are no .py[i] files in directory 'assets'\n")
+        with tempfile.TemporaryDirectory() as d, patch("subprocess.run", side_effect=fake):
+            code, logs = audit_stages.run_typecheck_stages(Path(d).resolve(), "python", only="mypy")
+        self.assertEqual((code, logs), (0, ["[mypy] PASS: no Python files to check."]))
+        self.assertEqual(static_auditor._checks_not_run(logs), [], "nothing was left unchecked")
+
     def test_unparsed_stdout_used_when_stderr_empty(self) -> None:
         status, _, logs = self._linter_with("usage error without colon\n", "")
         self.assertEqual(status, "ERROR")

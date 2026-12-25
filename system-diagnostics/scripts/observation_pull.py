@@ -16,6 +16,7 @@ import observation_choice
 import observation_identity
 import observation_merge as merge
 import observation_revisions
+import observation_site
 import observation_store as store
 import observation_token
 
@@ -167,6 +168,7 @@ def _merge_items(
             observation_revisions.follow(local, remote)
             noted = True
         noted |= observation_identity.adopt_uid(local, remote)
+        noted |= observation_site.adopt(local, remote)
         observation_identity.map_id(id_map, source_id, local["id"])
         if outcome == "new":
             fresh.append(local)
@@ -174,21 +176,35 @@ def _merge_items(
     return counts, bool(counts["new"] or counts["updated"] or counts["resolved"] or noted)
 
 
+def _check_project(listing: dict[str, Any], project: str) -> None:
+    """An older source ignores the filter and would send every project; an unknown name would look like an empty one."""
+    rows = listing.get("projects")
+    if not isinstance(rows, list):
+        raise PullError("the source is older than --project and would send everything; update it, or pull without --project")
+    names = [str(r.get("name")) for r in rows if isinstance(r, dict)]
+    if project.strip().lower() not in (n.lower() for n in names):
+        raise PullError(f"the source has no project {project!r}; it has: {', '.join(names)}")
+
+
 def pull(
     ws: Path, url: str, status: str = "all", kind: str | None = None, timeout: float = 10.0, token: str | None = None,
-    choices: Choices | None = None, dry_run: bool = False,
+    choices: Choices | None = None, dry_run: bool = False, project: str = "",
 ) -> dict[str, Any]:
     """Fetch and merge; one atomic save at the end (none with `dry_run`).
 
     Returns counts, `conflicts` (undecided pairs, left as they are), `resolved`, `dropped_links` and `truncated`.
-    `choices` maps a local ID to (ours|theirs|both, version listed in `conflicts`).
+    `project` is one that the source knows; its filter runs there. `choices` maps a local ID to (ours|theirs|both, version listed in `conflicts`).
     """
     base = api_base(url)
     preflight(base, timeout)
     query = {"status": status, "limit": "200"}
     if kind:
         query["kind"] = kind
+    if project:
+        query["project"] = project
     listing, _ = get_json(base + "/observations?" + urllib.parse.urlencode(query), timeout, token)
+    if project:
+        _check_project(listing, project)
     catalog = store.load_catalog(ws)
     items = listing.get("observations")
     if items is None:

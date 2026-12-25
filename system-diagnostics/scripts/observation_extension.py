@@ -17,12 +17,13 @@ import observation_token
 ACTIONS = ["extension"]
 SOURCE_DIR = Path(__file__).resolve().parent.parent / "extension"
 STATIC_FILES = ("bridge.js", "options.html", "options.js", "prelude.js", "settings.js", "sw.js")
+README_FILE = "README.md"  # excluded from _digest() so doc edits do not force a store/extension hash mismatch
 TAP_ASSETS = ("hud_core.js", "hud_recorder.js")  # what the main-world tap reuses; tap_main.js closes over their functions
 OUT_NAME = "hud_extension"
 
 
 def add_flags(p: Any) -> None:
-    p.add_argument("--out", default=None, help=f"extension: output folder (default: <workspace>/.diagnostics/{OUT_NAME})")
+    p.add_argument("--out", default=None, help=f"extension: output folder (default: <workspace>/.diagnostics/{OUT_NAME}); export: the file to write; backup: the new folder")
 
 
 def _text(path: Path) -> str:
@@ -35,24 +36,60 @@ def tap_bundle() -> str:
     return "(function (win) {\n'use strict';\nvar H = {};\n" + "\n".join(parts) + "\n})(window);\n"
 
 
-def extension_files() -> dict[str, str]:
-    """Every file of the unpacked extension. ``version_name`` ends in a content hash, so a stale install shows on chrome://extensions."""
-    files = {name: _text(SOURCE_DIR / name) for name in STATIC_FILES}
+def _sources() -> dict[str, str]:
+    """Every file as built, except that the manifest has no ``version_name`` yet."""
+    files = {name: _text(SOURCE_DIR / name) for name in (*STATIC_FILES, "manifest.json")}
     files["hud.js"] = observation_assets.hud_bundle()
     files["tap.js"] = tap_bundle()
-    manifest = json.loads(_text(SOURCE_DIR / "manifest.json"))
-    digest = hashlib.sha256("\0".join(files[k] for k in sorted(files)).encode("utf-8")).hexdigest()[:8]
-    manifest["version_name"] = f"{manifest['version']} ({digest})"
-    files["manifest.json"] = json.dumps(manifest, indent=2) + "\n"
     return files
 
 
-def _is_ours(out: Path, name: str) -> bool:
+def _digest(files: dict[str, str]) -> str:
+    return hashlib.sha256("\0".join(files[k] for k in sorted(files)).encode("utf-8")).hexdigest()[:8]
+
+
+def extension_build() -> str:
+    """Content hash of the extension these sources build. ``OSError`` when they are absent, as in a vendored copy."""
+    return _digest(_sources())
+
+
+def _render_readme(version_name: str) -> str:
+    """Stamp the built version under the title without altering the standalone source README."""
+    text = _text(SOURCE_DIR / README_FILE)
+    head, sep, rest = text.partition("\n")
+    return f"{head}\n\n> Built version: `{version_name}`\n{rest}" if sep else f"{text}\n\n> Built version: `{version_name}`\n"
+
+
+def extension_files() -> dict[str, str]:
+    """Every file of the unpacked extension. ``version_name`` ends in the build hash: chrome://extensions shows it, and sw.js compares
+    it with ``extension_build`` of the store's ``/health`` (OBS-059). ``README.md`` is added after hashing."""
+    files = _sources()
+    manifest = json.loads(files["manifest.json"])
+    manifest["version_name"] = f"{manifest['version']} ({_digest(files)})"
+    files["manifest.json"] = json.dumps(manifest, indent=2) + "\n"
+    files[README_FILE] = _render_readme(manifest["version_name"])
+    return files
+
+
+def _manifest(out: Path) -> dict[str, Any]:
     try:
         found = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
-    return isinstance(found, dict) and found.get("name") == name
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _is_ours(out: Path, name: str) -> bool:
+    return _manifest(out).get("name") == name
+
+
+def _other_build(ws: Path, built: dict[str, Any]) -> dict[str, str] | None:
+    """The build in the default folder, when this one went elsewhere: the browser may still run that copy."""
+    default = ws.resolve() / defect_catalog.DIAGNOSTICS_DIRNAME / OUT_NAME
+    version = _manifest(default).get("version_name")
+    if not version or default.resolve() == Path(built["path"]).resolve():
+        return None
+    return {"path": str(default), "version_name": str(version)}
 
 
 def build(out: Path) -> dict[str, Any]:
@@ -76,10 +113,13 @@ def _extension(ws: Path, a: Any) -> int:
     except (OSError, ValueError) as exc:
         print(f"[diagnose observations extension] Error: {exc}", flush=True)
         return 2
+    other = _other_build(ws, built)
     if a.json:
-        print(json.dumps(built, indent=2))
+        print(json.dumps({**built, "other_build": other}, indent=2))
         return 0
     print(f"Built {built['version_name']} in {built['path']}")
+    if other:
+        print(f"Another build exists: {other['path']} ({other['version_name']}). Check on the extensions page which folder the browser loaded.")
     print("1. Open chrome://extensions (Edge: edge://extensions), turn on Developer mode, Load unpacked, choose that folder.")
     print(f"2. In the options page set the store address and, if it asks for one, the token from .diagnostics/{observation_token.TOKEN_NAME}.")
     print("3. Open a page and click the toolbar icon.")

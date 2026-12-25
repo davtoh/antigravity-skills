@@ -83,13 +83,15 @@ class TestObservationTraceAndExportBackend(unittest.TestCase):
         bundle = json.loads(self._call("GET", "/observations/export")[2])
 
         same = self._call("POST", "/observations/import", headers=JSON_H, body=json.dumps(bundle).encode("utf-8"))
-        self.assertEqual((same[0], json.loads(same[2])), (200, {"schema": 1, "imported": 0, "updated": 0, "skipped": 1, "dropped_links": [], "total": 1}))
+        self.assertEqual((same[0], json.loads(same[2])), (200, {"schema": 1, "imported": 0, "updated": 0, "skipped": 1, "dropped_links": [],
+                         "projects": [{"name": "Unsorted", "imported": 0, "updated": 0, "skipped": 1}], "total": 1}))
 
         bundle["observations"][0]["message"] = "edited offline"
         bundle["observations"][0]["status"] = "triaged"
         bundle["observations"].append({"kind": "idea", "message": "added offline", "attrs": {"cookie": "bad", "tag": "div"}})
         edited = self._call("POST", "/observations/import", headers=JSON_H, body=json.dumps(bundle).encode("utf-8"))
-        self.assertEqual((edited[0], json.loads(edited[2])), (200, {"schema": 1, "imported": 1, "updated": 1, "skipped": 0, "dropped_links": [], "total": 2}))
+        self.assertEqual((edited[0], json.loads(edited[2])), (200, {"schema": 1, "imported": 1, "updated": 1, "skipped": 0, "dropped_links": [],
+                         "projects": [{"name": "Unsorted", "imported": 1, "updated": 1, "skipped": 0}], "total": 2}))
 
         obs1 = S.get_observation(self.ws, "OBS-001")
         obs2 = S.get_observation(self.ws, "OBS-002")
@@ -208,10 +210,11 @@ class TestObservationSession4Backend(unittest.TestCase):
 
     def test_trace_cap_and_validation(self) -> None:
         self._call("POST", "/observation", {"kind": "note", "message": "cap"})
-        for i in range(12):
-            self._call("PATCH", "/observations/OBS-001", {"add_trace": {"recording_id": f"rec-{i}", "timeline": []}})
+        answers = [self._call("PATCH", "/observations/OBS-001", {"add_trace": {"recording_id": f"rec-{i}", "timeline": []}})[0]
+                   for i in range(12)]
+        self.assertEqual(answers, [200] * 10 + [400] * 2)  # OBS-052: refused, never pushed out
         ids = [t["recording_id"] for t in S.get_observation(self.ws, "OBS-001")["traces"]]
-        self.assertEqual((len(ids), ids[0], ids[-1]), (10, "rec-2", "rec-11"))
+        self.assertEqual((len(ids), ids[0], ids[-1]), (10, "rec-0", "rec-9"))
         self.assertEqual(self._call("PATCH", "/observations/OBS-001", {"add_trace": {"timeline": []}})[0], 400)
         self.assertEqual(self._call("PATCH", "/observations/OBS-001", {"add_trace": "nope"})[0], 400)
 

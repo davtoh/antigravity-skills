@@ -18,7 +18,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 
 from plan_learn_fold import fold_learning_proposals
 from plan_proposals import collect_retro_proposals
-from plan_rollup import sync_and_rollup_plan
+from plan_rollup import refresh_exports, sync_and_rollup_plan
 from plan_transcripts import (  # noqa: F401
     _dedupe_cids, _load_auditor, _resolve_one_cid, _transcript_rows, audit_single_cid,
     find_foreign_cids, norm_transcript_text, pick_timestamp_cid, session_ledger_cid,
@@ -230,6 +230,7 @@ def build_digest(root: Path, plan: str | None, cids: list[str] | None = None, br
     backfilled = backfill_retrospectives(root, ps, cids, brain_dir) if backfill else 0
     if backfill:
         sync_and_rollup_plan(root, ps)
+        refresh_exports(root, ps)
     entries = _load_entries(root, ps)
     learns, escalations = _unresolved(entries)
     skill_learns, tool_gaps = _unresolved_skill_items(entries)
@@ -270,7 +271,11 @@ from plan_scaffold import (  # noqa: E402, F401
 
 def build_workspace_digest(root: Path, brain_dir: str | None = None, backfill: bool = False) -> dict[str, Any]:
     """Aggregate active and completed plans across the workspace into one /learn queue."""
-    digest = _build_workspace_digest_core(root, brain_dir, backfill, build_digest)
+    from plan_digest_cache import DigestCache
+    cache = DigestCache(root, brain_dir)
+    digest = _build_workspace_digest_core(root, brain_dir, backfill, build_digest if backfill else cache.wrap(build_digest))
+    if not backfill:
+        cache.save()
     digest["spikes"] = summary_lines(root)
     from plan_status import portfolio_overrides
     digest["plans"] = portfolio_overrides(root, digest["plans"])

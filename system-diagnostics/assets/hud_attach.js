@@ -200,7 +200,7 @@ H.logAndLink = function () {
   var p = H.panelEl, kindEl = p.querySelector('[data-a=kind]'), msg = p.querySelector('[data-a=msg]'), editId = H.editingId, parked = H.parkedCount ? H.parkedCount() : 0;
   return H.logObservation(kindEl ? kindEl.value : 'note', msg ? msg.value : '').then(function (res) {
     var id = editId || (res && res.id);
-    if (!res || res.http < 200 || res.http >= 300 || !id) return res;
+    if (!res || res.http < 200 || res.http >= 300 || !id || res.traces_left) return res; /* traces_left: the dialog shows what was not saved (hud_trace_save.js) */
     /* Save brought a parked card back (hud_parking.js): linking now would attach the link to that card, so leave it to Link New. */
     if (parked) attSay('Saved ' + id + ' and restored your parked card: use Link New on ' + id + ' in Observations for the follow-up');
     else H.openFollowUp(id);

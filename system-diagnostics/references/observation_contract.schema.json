@@ -22,6 +22,7 @@
         "schema": {"const": 1},
         "ts": {"type": "string"},
         "kind": {"$ref": "#/$defs/kind"},
+        "site": {"type": ["string", "null"], "description": "Origin of the page (scheme, host, port). Additive (OBS-054): cleaned by the server, empty when unknown; an export leaves it out unless ?site=1."},
         "page_path": {"type": "string"},
         "selector": {"type": "string"},
         "rect": {"type": ["object", "null"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}}},
@@ -79,7 +80,9 @@
       "type": "object", "required": ["recording_id"],
       "properties": {
         "recording_id": {"type": "string", "minLength": 1},
-        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}, "types": {"type": "array", "items": {"enum": ["click", "network", "console", "nav"]}, "description": "Record types chosen in the HUD (OBS-020)."}, "timing": {"type": "array", "items": {"enum": ["event", "long-animation-frame", "resource"]}, "description": "Click timing was on; the browser entry types it could use (OBS-034)."}, "console_levels": {"type": "array", "items": {"enum": ["error", "warn", "log"]}}}},
+        "group": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$", "description": "ID of the whole recording when it has parts (OBS-052)."},
+        "part": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Comes with group (OBS-052)."},
+        "window": {"type": ["object", "null"], "properties": {"full": {"type": "boolean", "description": "The recording stopped because it was full (OBS-052)."},"started_at": {"type": "string"}, "stopped_at": {"type": "string"}, "types": {"type": "array", "items": {"enum": ["click", "network", "console", "nav"]}, "description": "Record types chosen in the HUD (OBS-020)."}, "timing": {"type": "array", "items": {"enum": ["event", "long-animation-frame", "resource"]}, "description": "Click timing was on; the browser entry types it could use (OBS-034)."}, "console_levels": {"type": "array", "items": {"enum": ["error", "warn", "log"]}}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}}
       }
     },
@@ -91,9 +94,13 @@
         "count": {"type": "integer"},
         "total": {"type": "integer", "description": "Entries that match the filters, before limit. Additive: older stores leave it out."},
         "truncated": {"type": "boolean"},
+        "project": {"type": "string", "description": "Project filter used, empty for every project. Additive (OBS-055), like projects, pages and projects_error."},
+        "projects": {"type": "array", "items": {"type": "object", "required": ["name", "count"], "properties": {"name": {"type": "string"}, "count": {"type": "integer"}}}},
+        "pages": {"type": "array", "items": {"type": "string"}},
+        "projects_error": {"type": "string"},
         "observations": {"type": "array", "items": {"type": "object",
           "required": ["id", "fingerprint", "status", "kind", "occurrence_count", "last_seen"],
-          "properties": {"uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}, "revisions": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "same_wording": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "wording_key": {"type": ["string", "null"], "pattern": "^c[0-9a-f]{16}$"}}}}
+          "properties": {"site": {"type": ["string", "null"]}, "project": {"type": "string"}, "uid": {"oneOf": [{"$ref": "#/$defs/uid"}, {"type": "null"}]}, "revisions": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "same_wording": {"oneOf": [{"$ref": "#/$defs/revisions"}, {"type": "null"}]}, "wording_key": {"type": ["string", "null"], "pattern": "^c[0-9a-f]{16}$"}}}}
       }
     },
     "error": {

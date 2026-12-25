@@ -53,15 +53,28 @@ async function inject(id, store) {
   if (!res[0].result) throw new Error('This page already has its own HUD. If the extension was just reloaded, reload this page and click again');
   await chrome.scripting.executeScript({ target: target, files: ['prelude.js', 'hud.js', 'bridge.js'] });
 }
+/* OBS-059: what to do when the store's sources build another extension than the loaded one. '' when they match or the store does not say. */
+async function staleText(store) {
+  var mine = /\(([0-9a-f]{8})\)$/.exec(chrome.runtime.getManifest().version_name || ''), r, theirs;
+  try {
+    r = await fetch(store + FHUD.API + '/health', { credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    theirs = (await r.json()).extension_build;
+  } catch (e) { return ''; } /* the HUD itself reports a store that is down */
+  if (!mine || typeof theirs !== 'string' || !theirs || theirs === mine[1]) return '';
+  return 'This extension is not the build the store expects (' + mine[1] + ', expected ' + theirs.slice(0, 8) + '): run "diagnose.py observations extension",' +
+    ' press Reload on the extensions page, then reload this tab';
+}
 async function turnOn(id) {
-  var s = await FHUD.load();
+  var s = await FHUD.load(), stale;
   if (!s.store) { await chrome.runtime.openOptionsPage(); return; }
   await show(id, LOADING, TITLE_LOADING);
   try {
     await inject(id, s.store);
     await chrome.tabs.sendMessage(id, { type: 'show' });
     await mark(id, true);
-  } catch (e) { await mark(id, false, 'Frontier HUD could not start here: ' + errText(e)); }
+  } catch (e) { await mark(id, false, 'Frontier HUD could not start here: ' + errText(e)); return; }
+  stale = await staleText(s.store);
+  try { if (stale) await chrome.tabs.sendMessage(id, { type: 'say', text: stale }); } catch (e) { /* the tab closed or moved on */ }
 }
 async function toggle(id) {
   if (!(await isOn(id))) return turnOn(id);

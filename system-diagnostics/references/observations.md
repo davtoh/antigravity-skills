@@ -29,7 +29,7 @@ Flags: `--framework auto|django|fastapi|flask|generic`, `--dest <dir>`, `--write
 ## Workflow
 
 1. **Enable** (app owner, local dev only): start the app with `FRONTIER_DEBUG_OBSERVATIONS=1`; the HUD loads when `window.__FRONTIER_DEBUG__ === true`.
-2. **Record**: in the browser, pick an element, record a short session, log a finding or an idea. The ▾ next to Record chooses what a recording keeps (Clicks, optionally with timing, Network, Console with optional warn/log, Navigation). With timing, each click also records its slowest step (script, rendering or request) and the trace chip shows the slowest one; wait for the page to settle before Stop, because a request still running is not measured; the choice is remembered for the site, and each type keeps its own last events so a noisy page never pushes a click out. Kinds: `element`, `error`, `network`, `note` (findings) and `idea`. Agents in debug/review sessions may also log unresolved findings via CLI with provenance (`observations add --kind <kind> --source agent --cid <cid> ...`), while `observations confirm` remains strictly human-only.
+2. **Record**: in the browser, pick an element, record a short session, log a finding or an idea. The ▾ next to Record chooses what a recording keeps (Clicks, optionally with timing, Network, Console with optional warn/log, Navigation). With timing, each click also records its slowest step (script, rendering or request) and the trace chip shows the slowest one; wait for the page to settle before Stop, because a request still running is not measured; the choice is remembered for the site. A recording keeps up to 250 events, saved as parts of 50 (`rec-abc123`, `rec-abc123-p2`, ...); then it stops and the status line says so. Each part counts toward the 10 traces of an observation, and a part the store refuses is named and stays in the dialog, where Save tries again. Kinds: `element`, `error`, `network`, `note` (findings) and `idea`. Agents in debug/review sessions may also log unresolved findings via CLI with provenance (`observations add --kind <kind> --source agent --cid <cid> ...`), while `observations confirm` remains strictly human-only.
 3. **Read**: `observations list` (active only by default; `--kind`, `--status all`, `--json`), `observations show --id <ID> [--full]`. Remote or containerized app: `observations pull --url http://127.0.0.1:<port>` first (loopback only unless `--allow-remote`).
 4. **Triage**: `observations triage --id <ID> --root-cause "..." [--missed-by tests,surface,scan,audit,ui,probes,trace,other] [--guard "..."] [--plan <slug>]`. Status moves `open -> triaged -> in_progress`.
 5. **Fix, resolve, and confirm**: after a **verified** fix, close with provenance via `observations resolve --id <ID> --resolution "..." [--commit <sha>] [--plan <slug>] [--milestone M<N>] [--task "..."] [--base-commit <sha>] [--repo <path>]` (when `--commit` is omitted, `--base-commit` defaults to `pending:<short-head>`). The commit is looked up in `--repo`, else in the repository of the current folder, else in the store's, so run it from the project even when the store is elsewhere. `commit_repo` records which one: the `origin` address without credentials, or the folder name. A commit that repository does not have gives a warning and is still recorded. After a rebase, `observations relink` lists stored commits that no branch contains with their new ids; ask the user before `--apply`. Humans then verify the fix in the HUD (`Resolved` filter -> `Confirm` or `Reopen`) or via CLI `observations confirm --id <ID> [--note "..."]` (`resolved -> confirmed`; recurrence or `Reopen` transitions back to `open`). Not a bug or not worth doing: `observations dismiss --id <ID> --reason "..."`. Never resolve on an unverified patch.
@@ -59,6 +59,55 @@ The command is refused, and nothing is written, when either side changed after i
 
 To combine two texts, answer `ours` and edit the observation.
 
+## Projects
+
+One store can hold notes of several projects. A rule gives a site its project, and one project can have several sites (localhost, staging, production). Observations without a rule are Unsorted.
+
+```bash
+diagnose.py observations projects                                                  # projects, their sites, and sites without a rule
+diagnose.py observations projects --project "My app" --site http://localhost:3000  # shows what would change
+diagnose.py observations projects --project "My app" --site http://localhost:3000 --apply
+```
+
+- **Old entries without a site** get a label by hand: `--project "My app" OBS-003 OBS-004`, or `--page /app/page` for every entry of a page. A label wins over the rule of the site.
+- **Undo:** `--project Unsorted` with the same `--site`, `--page` or IDs removes the rule or the label.
+- **Read one project:** `observations list --project "My app"`; `--page` and `--search` narrow it more.
+- **In the drawer:** the list starts on the project of the page's site, or on all when no rule names it; **All** shows every project. The project, page and text filters search the whole store, not only the 50 entries shown. A card shows its host when the list has more than one site; the full address and the project are in its tooltip. The badge on the Observations button always counts every active entry.
+- **Move one project:** see [Export and import](#export-and-import).
+- **Confidential work:** labels only sort the list, they do not hide anything. Use a separate store when notes must stay apart.
+
+## Export and import
+
+```bash
+diagnose.py observations export --out shop.json --project "My app"      # or --page /app/page, or OBS-003 OBS-004; without a choice, everything
+diagnose.py observations import shop.json                               # new, updated and skipped per project; saves nothing
+diagnose.py observations import shop.json --project "My app" --apply    # saves only that project
+diagnose.py observations pull --url http://127.0.0.1:<port> --project "My app"
+```
+
+- **In the drawer:** **Export** opens a panel: all, one project (it starts on the drawer's), one page of it, or **Chosen cards**, which puts a checkbox on every card. Every status is included. **Import** shows the counts per project first and saves only the ticked ones. A store too old for this exports everything, and warns before it imports without a preview.
+- **Names stay private:** an export leaves out site and project names, because they can identify a client. `--with-site` includes them, and then the import can group by project. Without them, new observations are Unsorted.
+- **Where imported entries go:** a new one follows the rule for its site here, else the project name in the file. One that is already here keeps its project.
+- **Links** to observations that were not moved are dropped and listed. Screenshot files are not in an export.
+- **Refused, nothing written:** a damaged store on this side, an unknown project or ID, a choice that matches nothing, an `--out` file that exists, and `pull --project` from a source too old to filter.
+
+## Backup and restore
+
+An export moves some notes between stores. A backup keeps the whole store: the observations, the raw log, the project rules and the images.
+
+```bash
+diagnose.py observations backup --out ~/backups/obs-2026-12-24        # a new or empty folder, outside .diagnostics/
+diagnose.py observations restore ~/backups/obs-2026-12-24             # checks every file and shows what would change; writes nothing
+diagnose.py observations restore ~/backups/obs-2026-12-24 --apply     # into a store without data
+diagnose.py observations restore ~/backups/obs-2026-12-24 --apply --replace
+```
+
+- **Privacy:** screenshots and notes can show personal data, and the backup has site and project names. Keep the folder private; never commit or share it. The access token is never in it, and a restore keeps the store's own token.
+- **Restore replaces, it does not merge.** The preview names the observations that only the current store has. The replaced files stay in `.diagnostics/replaced-<time>/`; delete that folder when you no longer need it.
+- **Stop the app or sidecar before `--apply`:** a note saved during the restore can be lost.
+- **Refused, nothing written:** a damaged or empty store to back up, a backup with a changed or missing file, and a store that holds data without `--replace`.
+- **Agents:** show the preview to the user and add `--replace` only when they say yes.
+
 ## Link a store
 
 When a repository's observations are kept in another folder (for example a sidecar next to the app), link that folder. The commands that follow the link use the first of these that is set:
@@ -76,7 +125,7 @@ mkdir -p .diagnostics && echo "/path/to/sidecar" > .diagnostics/observation_stor
 In Windows PowerShell 5 write the file with `Set-Content -Encoding utf8`; `>` writes UTF-16, which is reported as unreadable.
 
 - The path is different on every machine: never commit it (`git check-ignore .diagnostics/observation_store` must print the path).
-- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list` and `observations show`. Each names the linked store in its output; `list` and `show` print the name on stderr with `--json`. For these two an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
+- **Follow the link:** `plan_engine.py advance`, `brief`, `audit-brief`, `observations list`, `observations show`, `observations export`, `observations backup`, and `observations projects`, `observations import` and `observations restore` (with `--apply` they refuse and name the `--path` to add). Each names the linked store in its output; the `observations` ones print the name on stderr with `--json`. For these an explicit `--path` always means that folder, link or not; for the briefs `--path` is the repository, so its link is followed.
 - **Do not follow it:** every other `observations` command (`add`, `triage`, `resolve`, `pull` and the rest). Pass `--path <store>`; the commands in the `advance` banner already carry it. When the ID is not in the repository, the error names the linked store and the `--path` to use. The same number can be a different observation in each store, so pass `--path` even when the ID exists here. `add` and `pull` without `--path` say on stderr that they saved in the repository.
 - **A linked store that is missing or unreadable** is never replaced by the local one, where the same number may be a different observation. `advance` prints `OBSERVATION STORE NOT READ` with the IDs it could not check, and continues; the briefs show `UNAVAILABLE (reason)`; `list` and `show` exit 2.
 
@@ -89,7 +138,7 @@ The HUD "Capture" action (picked element or full page) stores up to 5 images per
 | 1 | In page, direct | Same-origin content | Closed shadow roots and cross-document iframes unsupported; `<video>` is one frame. Web fonts the page loaded are embedded and a picked element gets its ancestors' background; a font, or a background image behind the element, that cannot be captured is named in `failures[]` |
 | 2 | In page, CORS retry | Cross-origin image whose host sends `Access-Control-Allow-Origin` | none extra |
 | 3 | Sidecar fetch (`fetch_url`) | Cross-origin image, **public** URL, no login | The HUD tries it automatically for a cross-origin `<img>` it cannot read (tier 2 failed), before the tier 5 placeholder; if the sidecar refuses, the placeholder records `tier3: <code>` in `failures`. Public `http`/`https` only; no cookies; PNG/JPEG/GIF/WebP up to 5 MiB; 8 s; 3 redirects |
-| 4 | CDP clip: `observations capture --id <ID> [--url <page>] [--debug-port N] [--full]` | Authenticated or DRM-free media the browser can render; needs the browser debug port | Needs `chrome://inspect/#remote-debugging` (auto-discovered via `DevToolsActivePort`), or a browser started with its remote-debugging-port option set to N, passed as `--debug-port N`; the `edge://inspect` toggle alone gives no fixed port, so `--debug-port` will not work with it. Needs an open tab of the observation's page; may show "Allow remote debugging?". The HUD is hidden (`display:none`) during the clip and restored afterwards. If the stored selector matches nothing the command says so; re-run with `--full` for the whole page |
+| 4 | CDP clip: `observations capture --id <ID> [--url <page>] [--debug-port N] [--full]` | Authenticated or DRM-free media the browser can render; needs the browser debug port | Needs `chrome://inspect/#remote-debugging` (auto-discovered via `DevToolsActivePort`), or a browser started with its remote-debugging-port option set to N, passed as `--debug-port N`; the `edge://inspect` toggle alone gives no fixed port, so `--debug-port` will not work with it. Needs an open tab of the observation's page, on its site when that is known (`--url` overrides both); may show "Allow remote debugging?". The HUD is hidden (`display:none`) during the clip and restored afterwards. If the stored selector matches nothing the command says so; re-run with `--full` for the whole page |
 | 5 | Placeholder | Everything failed | No file; `capture_failed` says why |
 
 Each shot keeps the `selector` it was taken from. Capture picked (drawer) and Shot picked (dialog) skip a picked element that already has a shot, stored, uploading or queued, and say "Capturing 1 new of 3 picked"; when every pick has one they shoot nothing and say so. Old shots without a `selector`, and shots marked for removal, never block a capture. Full page and agent captures (`request-capture`) never skip.
@@ -118,9 +167,11 @@ python "<skill_dir>/scripts/diagnose.py" observations extension --path .
 
 After a skill update:
 
-1. Run the command again. It prints the folder it built (default `<workspace>/.diagnostics/hud_extension`).
+1. Restart the store (the app or sidecar) if its Python code changed: a running store keeps the old code, and one from before OBS-059 cannot report its build. Then run the command again. It prints the folder it built (default `<workspace>/.diagnostics/hud_extension`). With `--out`, it also names a build in the default folder, so you notice two copies.
 2. On the extensions page press Reload on the entry loaded from that folder. The version there ends in a hash of the built files.
 3. Reload the tab, then click the toolbar icon again. Reloading the extension turns the HUD off everywhere; tabs where it was on show an `off` badge until you click.
+
+If you forget, the HUD still starts, and its status line says that the extension is not the build the store expects. The check runs each time the HUD turns on; a store that does not report its build gives no message.
 
 - **Permissions:** the clicked tab only, plus the store on this machine. The service worker holds the token; the page and the HUD's own world cannot read it. The store needs no CORS headers for it.
 - **Record** adds a script to the page only while it is on, because network, console, errors and `pushState` cannot be seen from outside the page. Stop puts the page's functions back. The first moments after clicking Record, until that script loads, have clicks only.
@@ -131,7 +182,7 @@ After a skill update:
 The agent can ask the person at the browser for a shot instead of asking them to click Capture: `observations request-capture --id <ID> --url <app or sidecar> [--selector S | --full] [--note N]` (flags and exit codes: [`cli-reference.md`](./cli-reference.md)). With neither flag it captures the observation's picked elements, like Shot picked.
 
 1. The request waits on the store (`/capture-requests`, see the connector contract). Every visible HUD tab checks for one every 2 s; a tab in the background does not check, so a request nobody sees expires after 120 s.
-2. A tab on the observation's page, where at least one target is shown, puts a banner at the top of the page: what will be captured, for which observation, the agent's note, and **Allow once**, **Allow for this session** or **Deny**. On another page, or when no target is shown, the banner names the page to open and offers only Deny; the HUD never navigates.
+2. A tab on the observation's page, where at least one target is shown, puts a banner at the top of the page: what will be captured, for which observation, the agent's note, and **Allow once**, **Allow for this session** or **Deny**. On another page, on the same path of another site, or when no target is shown, the banner names the page to open and offers only Deny; the HUD never navigates.
 3. Allow claims the request (the first tab to answer wins; the others drop their banner), captures with the same code as Shot picked, uploads, and tells the agent `captured` with the shot number and tier. Deny tells it `denied`. The CLI waits for that outcome.
 
 Limits, enforced by the store: one request at a time, 5 created a minute, and none on an observation that already has 5 shots. An agent capture never deletes a stored shot: just before uploading the HUD reads the count again and keeps only what fits under 5 (the outcome says how many were skipped), and each upload carries `no_evict`, so if another tab or the CLI adds a shot meanwhile the store refuses the upload (`409 shot_cap`) instead of dropping the oldest. The outcome is `captured` when at least one shot was stored (its message says what was refused) and `failed` when none was. A claimed request gets 30 s more to finish uploading.

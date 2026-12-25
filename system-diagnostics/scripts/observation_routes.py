@@ -13,12 +13,15 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_extension
 import observation_import
 import observation_open
+import observation_projects
 import observation_requests
 import observation_screenshots
 import observation_store as store
 import observation_token
+import observation_transfer
 from observation_traces import trace_summary
 
 CONTRACT_VERSION = 1
@@ -52,7 +55,7 @@ OPEN_PATHS = ("/health", "/hud.js")  # readable without the opt-in token
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 20
 LIST_FIELDS = (
-    "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "page_path", "selector", "elements",
+    "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "site", "project", "page_path", "selector", "elements",
     "related_ids", "message", "original_message", "followups", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
     "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
     "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "screenshots",
@@ -112,7 +115,7 @@ def _post(body: bytes, headers: dict[str, str], query: dict[str, list[str]], wor
         return _error(400, "invalid_record", str(exc))
     fp = store.make_fingerprint(rec["kind"], rec.get("page_path", ""), store._target(rec), rec["message"])
     if query.get("dry_run", [""])[0] == "1":
-        known = any(e.get("fingerprint") == fp for e in store.load_catalog(workspace)["observations"])
+        known = store.observation_site.match(store.load_catalog(workspace)["observations"], fp, rec) is not None
         return _json(200, {"dry_run": True, "fingerprint": fp, "status": "open", "deduplicated": known})
     entry, dedup = store.add_observation(workspace, raw)
     payload = {"id": entry["id"], "fingerprint": entry["fingerprint"], "status": entry["status"], "deduplicated": dedup}
@@ -132,8 +135,10 @@ def _list(query: dict[str, list[str]], workspace: Path) -> Response:
         return _error(400, "invalid_record", "limit must be an integer")
     limit = min(max(limit, 1), MAX_LIMIT)
     entries = store.list_observations(workspace, status=status, limit=0, kind=kind, sort=sort)
+    asked = {name: query.get(key, [""])[0] for name, key in (("project", "project"), ("site", "site"), ("page", "page"), ("text", "q"))}
+    entries, choices = observation_projects.narrow(workspace, entries, **asked)
     shown = [_list_row(e) for e in entries[:limit]]
-    return _json(200, {"schema": 1, "count": len(shown), "total": len(entries), "truncated": len(entries) > limit, "observations": shown})
+    return _json(200, {"schema": 1, "count": len(shown), "total": len(entries), "truncated": len(entries) > limit, **choices, "observations": shown})
 
 
 def _patch(id_or_fp: str, body: bytes, headers: dict[str, str], workspace: Path) -> Response:
@@ -168,12 +173,19 @@ def _export(query: dict[str, list[str]], workspace: Path) -> Response:
     kind = query.get("kind", [""])[0] or None
     if status not in valid or (kind and kind not in store.KINDS):
         return _error(400, "invalid_record", "invalid status or kind filter")
-    bundle = store.export_observations(workspace, status=status, kind=kind)
+    try:
+        bundle = observation_transfer.export_bundle(
+            workspace, status, kind, include_site=query.get("site", [""])[0] == "1",
+            project=query.get("project", [""])[0], page=query.get("page", [""])[0], ids=query.get("id", []))
+    except store.observation_queries.AmbiguousKey:
+        raise  # answered by handle()
+    except ValueError as exc:
+        return _error(400, "invalid_record", str(exc))
     extra = {"Content-Disposition": 'attachment; filename="observations-export.json"', "Cache-Control": "no-store"}
     return _json(200, bundle, extra)
 
 
-def _import(body: bytes, headers: dict[str, str], workspace: Path) -> Response:
+def _import(body: bytes, headers: dict[str, str], query: dict[str, list[str]], workspace: Path) -> Response:
     if not headers.get("content-type", "").lower().startswith("application/json"):
         return _error(415, "unsupported_media_type", "Content-Type must be application/json")
     if len(body) > observation_import.MAX_BUNDLE_BYTES:
@@ -183,10 +195,11 @@ def _import(body: bytes, headers: dict[str, str], workspace: Path) -> Response:
     except (ValueError, UnicodeDecodeError):
         return _error(400, "invalid_json", "body is not valid JSON")
     try:
-        res = store.import_observations(workspace, raw)
+        dry_run = query.get("dry_run", [""])[0] == "1"
+        res = store.import_observations(workspace, raw, query.get("project", []), dry_run)
     except ValueError as exc:
         return _error(400, "invalid_record", str(exc))
-    return _json(200, res)
+    return _json(200, {**res, "dry_run": True} if dry_run else res)
 
 
 def _dispatch_one(method: str, key: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response:
@@ -239,13 +252,25 @@ def handle(
     method, path = method.upper(), "/" + rel_path.strip("/")
     if path not in OPEN_PATHS and not observation_token.authorized(ws, hdrs, env):
         return _error(401, "unauthorized", observation_token.DENIED)
-    return _route(method, path, qs, hdrs, body, ws, env)
+    try:
+        return _route(method, path, qs, hdrs, body, ws, env)
+    except (store.observation_queries.AmbiguousKey, store.observation_queries.DamagedCatalog) as exc:  # any route that reads the catalog
+        return _error(400, "invalid_record", str(exc))
+
+
+def _health() -> dict[str, Any]:
+    payload = {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok", "selective_transfer": True}
+    try:
+        payload["extension_build"] = observation_extension.extension_build()
+    except (OSError, ValueError):
+        pass  # a vendored copy has no extension sources
+    return payload
 
 
 def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str], body: bytes, ws: Path, env: Any) -> Response:
     """Dispatch a request that already passed the enabled, loopback and token gates."""
     if method == "GET" and path == "/health":
-        return _json(200, {"schema": 1, "enabled": True, "contract_version": CONTRACT_VERSION, "store": "ok"})
+        return _json(200, _health())
     if method == "POST" and path == "/observation":
         return _post(body, hdrs, qs, ws)
     if method == "GET" and path == "/observations":
@@ -253,7 +278,7 @@ def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str
     if method == "GET" and path == "/observations/export":
         return _export(qs, ws)
     if method == "POST" and path == "/observations/import":
-        return _import(body, hdrs, ws)
+        return _import(body, hdrs, qs, ws)
     asked = observation_requests.route(method, path, body, hdrs, ws)
     if asked is not None:
         return _json(*asked)

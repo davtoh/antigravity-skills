@@ -6,13 +6,13 @@
       "learn_candidates": [],
       "milestone_index": 1,
       "refuted_by": [],
-      "retries": 0,
+      "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 214,
+      "steps": 241,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min",
+        "[fixed] The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min (d5a6f3c)",
         "[fixed] Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones (cb59f72)"
       ],
       "tool_reliability_scores": {
@@ -27,6 +27,132 @@
         "Better: Check the last GitHub run before the first edit: it was already failing on this branch",
         "Doc text exceeded the audit token baseline and was only caught by Checks at advance | Better: Run ci --checks before advance when reference docs changed",
         "Cheatsheet trims removed phrases the evals require, which cost two extra verifier runs; first fixtures used scratch/, already on the fixed ignore list | Better: Run test_token_baseline and test_skill_evals together after any cheatsheet edit, before the full run"
+      ]
+    },
+    "obs_projects_and_safe_data_master_roadmap#2": {
+      "child_slug": "step_2_observation_site",
+      "hypotheses_tested": 3,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "refuted_by": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 143,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "[fixed] plan_engine verify runs a wide unittest discover verifier in one process; mini_ci_parallel could split it, and a long --command floods the commit message (d5a6f3c)",
+        "plan_engine status prints the whole Baseline command: 66 test paths, most of the output"
+      ],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Tests failed first on behavior; one match function serves store, dry run, import and pull.",
+        "Six failing tests first; one also showed that the drawer Capture button dropped the site, in a file the plan did not name. Live check on two real origins with one store."
+      ],
+      "went_wrong": [
+        "The plan verifier ran the suite in one process (184 s) and had to run twice because the store reached 350 lines. | Better: Run the file budget audit before the verifier, and use mini_ci_parallel for wide test patterns (47 s, same 700 tests).",
+        "Better: When a plan adds a field to a record, list every place that copies the record field by field."
+      ]
+    },
+    "obs_projects_and_safe_data_master_roadmap#3": {
+      "child_slug": "step_3_recording_parts",
+      "hypotheses_tested": 3,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "refuted_by": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 171,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "[fixed] plan_engine advance checks off the tasks and moves on even when the last verify FAILED; it only withholds the commit (d5a6f3c)",
+        "diagnose.py audit on a folder with no Python files reports DEFECTS_FOUND because mypy exits 2"
+      ],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Measuring a real 5-part export before planning showed that import would refuse it (70 KB over a 64 KB limit)",
+        "failing tests first; the live check in Chrome covered real clicks, the real store and observations show"
+      ],
+      "went_wrong": [
+        "advance ran in the same command as reading the verifier result, after a trailing tail had hidden exit 1; the tool refused the commit | Better: Grep all tests for the old limit before the full run, and never put a command after verify in a background call",
+        "robot-speed clicks left the last clicks without timing, which looked like a bug in the parts until the clicks were paced 100 ms apart | Better: pace the clicks of a live check like a person"
+      ]
+    },
+    "obs_projects_and_safe_data_master_roadmap#4": {
+      "child_slug": "step_4_project_labels",
+      "hypotheses_tested": 3,
+      "learn_candidates": [],
+      "milestone_index": 4,
+      "refuted_by": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 100,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Tests written before the code passed on the first run; the UI choices were settled before any edit",
+        "The browser test used the real store routes, so both sides of the filter were checked together"
+      ],
+      "went_wrong": [
+        "Five tracked files were edited with a Python script, against the edit-tools rule; the diff was then reviewed line by line | Better: Use the Edit tool for tracked files from the first change",
+        "Better: The plan's resolve step could name --path for the linked store"
+      ]
+    },
+    "obs_projects_and_safe_data_master_roadmap#5": {
+      "child_slug": "step_5_selective_export_import",
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "ci --tests <folder> --jobs 5 runs the whole system-diagnostics suite in about 85 s; use it as a milestone verifier"
+      ],
+      "milestone_index": 5,
+      "refuted_by": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 92,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "Tests written first; a health flag protects against older stores that ignore the new parameters",
+        "The project filter's Chrome probe was reusable, so real routes and a real browser covered both panels in one 2 s test"
+      ],
+      "went_wrong": [
+        "The first full verify failed on 12 tests: exact-answer assertions, hand-built Namespaces and a docs table read as routes | Better: Before adding a field to a route's answer, grep the tests for exact-answer assertions on it",
+        "A wait in the new test matched an earlier request in its log and hid the order it meant to check | Better: Clear a request log before waiting for an entry in it"
+      ]
+    },
+    "obs_projects_and_safe_data_master_roadmap#6": {
+      "child_slug": "step_6_backup_and_restore",
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 6,
+      "refuted_by": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 47,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "overall": 5
+      },
+      "went_well": [
+        "The live round trip on a copy of the real store was byte-identical"
+      ],
+      "went_wrong": [
+        "A new test imported a script before the path was set | Better: Print the privacy warning before writing, as the observation asked, from the start"
       ]
     }
   },

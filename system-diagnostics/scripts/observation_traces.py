@@ -1,9 +1,12 @@
 """Trace attachment (`traces[]`) normalization and patch ops for observation records."""
 
+import re
 from typing import Any
 
 MAX_TRACES = 10
-# OBS-020: per-type share of a timeline (the HUD keeps the same limits while recording). Events of other types share OTHER_LIMIT.
+MAX_PARTS = 5  # OBS-052: a full recording continues in a new trace; each part counts toward MAX_TRACES
+_GROUP_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+# OBS-020: per-type share of a timeline over the cap (the HUD never sends one, it continues in parts). Events of other types share OTHER_LIMIT.
 TYPE_LIMITS = {"click": 15, "network": 15, "console": 10, "nav": 10}
 TYPE_GROUP = {"click": "click", "fetch": "network", "console": "console", "error": "console", "nav": "nav"}
 OTHER_LIMIT = 10
@@ -59,12 +62,43 @@ def trace_summary(trace: dict[str, Any]) -> dict[str, Any]:
     """One `traces[]` row for the list route: no events, but `slow` when the recording timed its clicks."""
     timeline = trace.get("timeline") or []
     row = {"recording_id": trace.get("recording_id"), "window": trace.get("window"), "count": len(timeline)}
+    row.update({k: trace[k] for k in ("group", "part") if k in trace})
     slow = slow_actions(timeline)
     return {**row, "slow": slow} if slow else row
 
 
+def _part_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """`group` and `part` of a recording in parts (OBS-052); empty for an ordinary trace."""
+    group, part = raw.get("group"), raw.get("part")
+    if group is None and part is None:
+        return {}
+    if not isinstance(group, str) or not _GROUP_RE.fullmatch(group):
+        raise ValueError("trace group must be 1 to 64 letters, digits, '-', '_' or '.', and comes with part")
+    if type(part) is not int or not 1 <= part <= MAX_PARTS:
+        raise ValueError(f"trace part must be a number from 1 to {MAX_PARTS}, and comes with group")
+    return {"group": group, "part": part}
+
+
+def recording_parts(entry: dict[str, Any]) -> list[dict[str, Any]]:
+    """The traces of the newest recording in part order: one, or every part of it."""
+    traces = entry.get("traces") or []
+    group = traces[-1].get("group") if traces else None
+    return sorted((t for t in traces if t.get("group") == group), key=lambda t: t["part"]) if group else traces[-1:]
+
+
+def recordings_line(entry: dict[str, Any]) -> str:
+    """Every recording of an entry with its size, or '' when it has at most one trace."""
+    traces = entry.get("traces") or []
+    found: dict[str, list[int]] = {}
+    for t in traces:
+        found.setdefault(t.get("group") or t["recording_id"], []).append(len(t.get("timeline") or []))
+    names = [f"{name} ({sum(sizes)} event{'' if sum(sizes) == 1 else 's'}{f' in {len(sizes)} parts' if len(sizes) > 1 else ''})"
+             for name, sizes in found.items()]
+    return ", ".join(names) if len(traces) > 1 else ""
+
+
 def normalize_traces(value: Any, max_timeline: int = 50) -> list[dict[str, Any]]:
-    """Validate the append-only `traces[]` attachment list (OBS-109); newest last, capped at MAX_TRACES."""
+    """Validate the `traces[]` attachment list (OBS-109), newest last. More than MAX_TRACES is refused, never cut (OBS-052)."""
     if value is None:
         return []
     if not isinstance(value, list):
@@ -81,8 +115,10 @@ def normalize_traces(value: Any, max_timeline: int = 50) -> list[dict[str, Any]]
         if win is not None and not isinstance(win, dict):
             raise ValueError("trace window must be an object or null")
         out = [t for t in out if t["recording_id"] != rid]
-        out.append({"recording_id": rid, "window": win, "timeline": trim_timeline(tl, max_timeline)})
-    return out[-MAX_TRACES:]
+        out.append({"recording_id": rid, "window": win, "timeline": trim_timeline(tl, max_timeline), **_part_fields(raw)})
+    if len(out) > MAX_TRACES:
+        raise ValueError(f"an observation holds at most {MAX_TRACES} traces: remove one first, or log a new observation and link it")
+    return out
 
 
 def apply_trace_ops(entry: dict[str, Any], clean: dict[str, Any], max_timeline: int = 50) -> None:
@@ -99,11 +135,11 @@ def apply_trace_ops(entry: dict[str, Any], clean: dict[str, Any], max_timeline: 
     if traces is None:
         legacy = entry.get("recording_id")
         traces = [{"recording_id": legacy, "window": entry.get("window"), "timeline": list(entry.get("timeline") or [])}] if legacy else []
-    if "add_trace" in clean:
-        traces = normalize_traces(list(traces) + [clean["add_trace"]], max_timeline)
-    if "remove_trace" in clean:
+    if "remove_trace" in clean:  # first, so that one patch can make room and add
         gone = str(clean["remove_trace"] or "")
         traces = [t for t in traces if t["recording_id"] != gone]
+    if "add_trace" in clean:
+        traces = normalize_traces(list(traces) + [clean["add_trace"]], max_timeline)
     entry["traces"] = traces
     sync_primary_trace(entry)
 

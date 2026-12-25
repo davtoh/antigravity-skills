@@ -18,16 +18,20 @@ try:
     import defect_catalog
     import observation_fields
     import observation_identity
+    import observation_import_apply
     import observation_queries
     import observation_revisions
+    import observation_site
 except ImportError:  # pragma: no cover - package-style import
     import importlib
 
     defect_catalog = importlib.import_module(".defect_catalog", __package__)
     observation_fields = importlib.import_module(".observation_fields", __package__)
     observation_identity = importlib.import_module(".observation_identity", __package__)
+    observation_import_apply = importlib.import_module(".observation_import_apply", __package__)
     observation_queries = importlib.import_module(".observation_queries", __package__)
     observation_revisions = importlib.import_module(".observation_revisions", __package__)
+    observation_site = importlib.import_module(".observation_site", __package__)
 
 SCHEMA_VERSION = "1.0"
 ACTIVE_STATUSES = ("open", "triaged", "in_progress")
@@ -77,14 +81,14 @@ def _strip_forbidden(node: Any) -> Any:
     return observation_queries.strip_forbidden(node, FORBIDDEN_KEYS)
 
 
-def sanitize_record(raw: dict[str, Any]) -> dict[str, Any]:
-    """Validate and clean a raw record; raise ValueError when it must be rejected."""
+def sanitize_record(raw: dict[str, Any], limit: int = MAX_RECORD_BYTES) -> dict[str, Any]:
+    """Validate and clean a raw record of at most *limit* bytes; raise ValueError when it must be rejected."""
     if not isinstance(raw, dict):
         raise ValueError("record must be a JSON object")
     if raw.get("kind") not in KINDS:
         raise ValueError(f"invalid kind {raw.get('kind')!r}; expected one of {', '.join(KINDS)}")
-    if len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) > MAX_RECORD_BYTES:
-        raise ValueError(f"record exceeds {MAX_RECORD_BYTES} bytes")
+    if len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) > limit:
+        raise ValueError(f"record exceeds {limit} bytes")
     rec = _strip_forbidden(raw)
     rec["message"] = str(rec.get("message") or "")[:MAX_MESSAGE]
     timeline = rec.get("timeline")
@@ -147,14 +151,10 @@ def summarize(catalog: dict[str, Any]) -> dict[str, int]:
 
 
 def load_catalog(workspace: Path) -> dict[str, Any]:
-    path = _diag(workspace) / CATALOG_NAME
-    if path.exists():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("observations"), list):
-                return data
-        except ValueError:
-            pass
+    """The catalog, or a new one when there is no file. Raises DamagedCatalog (a ValueError) for one that cannot be used."""
+    found = observation_queries.read_catalog(_diag(workspace) / CATALOG_NAME)
+    if found is not None:
+        return found
     return {"schema_version": SCHEMA_VERSION, "workspace": Path(workspace).resolve().as_posix(),
             "updated_at": _now(), "summary": summarize({}), "observations": []}
 
@@ -174,7 +174,7 @@ def _new_entry(rec: dict[str, Any], fp: str, entry_id: str) -> dict[str, Any]:
     return observation_revisions.begin({
         "id": entry_id, "uid": observation_identity.new_uid(), "fingerprint": fp, "kind": rec["kind"], "status": "open",
         "first_seen": rec["ts"], "last_seen": rec["ts"], "updated_at": rec["ts"], "occurrence_count": 1,
-        "page_path": rec.get("page_path", ""), "selector": rec.get("selector", ""),
+        "site": rec.get("site", ""), "page_path": rec.get("page_path", ""), "selector": rec.get("selector", ""),
         "rect": rec.get("rect"), "attrs": rec.get("attrs", {}),
         "elements": rec.get("elements", []), "related_ids": rec.get("related_ids", []),
         "message": rec["message"],
@@ -198,15 +198,16 @@ def add_observation(workspace: Path, raw: dict[str, Any]) -> tuple[dict[str, Any
     """Sanitize, append and upsert. Returns (entry, deduplicated)."""
     rec = sanitize_record(raw)
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
+    catalog = load_catalog(workspace)  # first: a damaged catalog refuses the note before anything is written
     append_raw(workspace, rec)
-    catalog = load_catalog(workspace)
     entries = catalog["observations"]
-    entry = next((e for e in entries if e.get("fingerprint") == fp), None)
-    dedup = entry is not None
-    if entry is None:
+    idx = observation_site.match(entries, fp, rec)
+    dedup = idx is not None
+    if idx is None:
         entry = _new_entry(rec, fp, _allocate_id(catalog))
         entries.append(entry)
     else:
+        entry = entries[idx]
         entry["occurrence_count"] = entry.get("occurrence_count", 1) + 1
         entry["last_seen"] = rec["ts"]
         observation_fields.merge_dedup_record(entry, rec)
@@ -215,10 +216,6 @@ def add_observation(workspace: Path, raw: dict[str, Any]) -> tuple[dict[str, Any
             entry["status"] = "open"
     save_catalog(workspace, catalog)
     return entry, dedup
-
-
-def _find(catalog: dict[str, Any], id_or_fp: str) -> dict[str, Any] | None:
-    return observation_queries.find_entry(catalog, id_or_fp)
 
 
 def get_observation(workspace: Path, id_or_fp: str) -> dict[str, Any] | None:
@@ -255,7 +252,7 @@ def update_status(workspace: Path, id_or_fp: str, new_status: str, note: str = "
     return entry
 
 
-_id_num = observation_queries.id_num
+_find = observation_queries.find_entry
 _allocate_id = observation_queries.allocate_id
 
 
@@ -321,29 +318,28 @@ def delete_observation(workspace: Path, id_or_fp: str) -> dict[str, Any]:
     return entry
 
 
-def export_observations(workspace: Path, status: str = "all", kind: str | None = None) -> dict[str, Any]:
-    """Return a deep-redacted JSON export bundle of observations."""
-    clean = [_strip_forbidden(e) for e in list_observations(workspace, status=status, limit=0, kind=kind)]
+def export_observations(workspace: Path, status: str = "all", kind: str | None = None, include_site: bool = False, chosen: Any = None) -> dict[str, Any]:
+    """A deep-redacted bundle of all entries or the *chosen* IDs; `site` and `project` can identify a client, so only when asked."""
+    found = [e for e in list_observations(workspace, status=status, limit=0, kind=kind) if chosen is None or e["id"] in chosen]
+    clean = [_strip_forbidden({k: v for k, v in e.items() if include_site or k not in ("site", "project")}) for e in found]
     return {"schema": 1, "schema_version": SCHEMA_VERSION, "exported_at": _now(), "count": len(clean), "observations": clean}
 
 
 def _import_candidate(raw: dict[str, Any]) -> dict[str, Any]:
-    rec = sanitize_record(raw)
+    rec = sanitize_record(raw, observation_fields.MAX_ENTRY_BYTES)
     fp = make_fingerprint(rec["kind"], rec.get("page_path", ""), _target(rec), rec["message"])
     cand = _new_entry(rec, fp, str(raw.get("id") or "").strip().upper())
-    cand["uid"] = observation_identity.clean_uid(raw.get("uid"))
+    cand.update(uid=observation_identity.clean_uid(raw.get("uid")), project=raw.get("project"))
     observation_revisions.record(cand, observation_revisions.revisions(raw), observation_revisions.standing(raw))
     observation_fields.apply_import_metadata(cand, raw, ACTIVE_STATUSES + CLOSED_STATUSES, _parse_missed_by)
     return cand
 
 
-def import_observations(workspace: Path, payload: Any) -> dict[str, Any]:
-    """Validate and merge an exported JSON bundle into the local catalog."""
+def import_observations(workspace: Path, payload: Any, only: Any = (), dry_run: bool = False) -> dict[str, Any]:
+    """Validate and merge an exported bundle; *only* names the projects to take, *dry_run* counts without saving."""
     candidates = [_import_candidate(item) for item in observation_fields.validate_import_payload(payload)]
     catalog = load_catalog(workspace)
-    entries = catalog["observations"]
-    counts, changed = observation_fields.apply_import_candidates(
-        entries, candidates, lambda: _allocate_id(catalog), _now())
-    if changed:
+    answer, changed = observation_import_apply.run(workspace, catalog, candidates, _now(), only)
+    if changed and not dry_run:
         save_catalog(workspace, catalog)
-    return {"schema": 1, **counts, "total": len(entries)}
+    return answer

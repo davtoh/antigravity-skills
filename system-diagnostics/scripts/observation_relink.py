@@ -29,7 +29,7 @@ TIMEOUT = 60
 
 
 def add_flags(p: Any) -> None:
-    p.add_argument("--apply", action="store_true", help="relink: write the proposed commit ids (default: only list them)")
+    p.add_argument("--apply", action="store_true", help="relink/projects/import/restore: save the change (default: only show it)")
     p.add_argument("--undo", action="store_true", help="relink: reverse the last --apply")
 
 
@@ -190,8 +190,8 @@ def _undo(ws: Path, as_json: bool) -> int:
     batches = _read_batches(ws)
     if not batches:
         return _err("nothing to undo", 1)
-    if not store.load_catalog(ws)["observations"]:  # also what an unreadable catalog looks like
-        return _err("the store has no readable observations; the undo record was kept", 2)
+    if not store.load_catalog(ws)["observations"]:
+        return _err("the store has no observations; the undo record was kept", 2)
     last = batches.pop()
     undone = _set_fields(ws, [{**c, "from": c["to"], "to": c["from"]} for c in last], "undo relink")
     _write_batches(ws, batches)

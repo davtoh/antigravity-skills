@@ -140,6 +140,18 @@ class HudRequestPrompt(_HudPage):
         self.assertFalse([c for c in state["calls"] if "/claim" in c], state["calls"])
         self.assertEqual(state["reqs"][0]["status"], "pending")
 
+    def test_same_path_on_another_site_is_not_offered_and_names_that_site(self):
+        async def steps(t):
+            await t.ev("__addReq({site: 'https://a.example.test'}); window.__FRONTIER_HUD__.reqState.session = true")
+            other = await t.poll(), await t.ev(BANNER), await t.ev(STATE)
+            await t.ev("__srv.reqs[0].status = 'denied'; __addReq({site: location.origin}); window.__FRONTIER_HUD__.reqState.session = false")
+            return other, await t.poll(), await t.ev(BANNER)
+        (res, banner, state), _, here = self.run_page(steps)
+        self.assertEqual((res, banner["once"], banner["deny"]), ("waiting", False, True))  # not even with the session approval
+        self.assertIn("Open https://a.example.test/fixture.html", banner["text"])
+        self.assertFalse([c for c in state["calls"] if "/claim" in c], state["calls"])
+        self.assertTrue(here["once"])
+
     def test_missing_selector_names_it_and_never_claims(self):
         async def steps(t):
             await t.ev("__addReq({targets: ['#nope']})")

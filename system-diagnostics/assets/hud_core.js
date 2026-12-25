@@ -84,8 +84,7 @@ H.log = function (type, target, extra) {
   var ev = { t: Date.now() - (H.t0 || Date.now()), type: type, target: String(target || '').slice(0, 200) }, k;
   for (k in (extra || {})) ev[k] = extra[k];
   if (H.recordingId) {
-    if (H.pushTimeline) { if (!H.pushTimeline(ev)) return; } /* OBS-020 per-type limits, hud_record_opts.js */
-    else { H.timeline.push(ev); if (H.timeline.length > 50) H.timeline.shift(); }
+    if (!H.pushTimeline(ev)) return; /* hud_record_parts.js */
     if (H.updateUi) H.updateUi();
   }
 };
@@ -96,6 +95,9 @@ H.scrub = function (obj) {
   return obj;
 };
 H.pagePath = function () { return ((win.location && win.location.pathname) || '/') + ((win.location && win.location.hash) || ''); };
+// OBS-054: this page's scheme, host and port; '' when it has none (a file: page), which means unknown and differs from nothing.
+H.site = function () { var o = String((win.location && win.location.origin) || ''); return /^https?:\/\//.test(o) ? o : ''; };
+H.otherSite = function (site) { return !!site && !!H.site() && site !== H.site(); };
 H.normalizePick = function (p) { return (p && p.selector) ? { selector: String(p.selector), rect: p.rect || null, attrs: p.attrs || {} } : null; };
 H.activePicks = function () {
   if (H.picks && H.picks.length) return H.picks.slice(0, H.MAX_ELEMENTS);
@@ -114,7 +116,7 @@ H.removePick = function (idx) { if (idx >= 0 && idx < H.picks.length) H.picks.sp
 H.clearPicks = function () { H.picks = []; H.lastPick = null; };
 H.buildRecord = function (kind, message) {
   var picks = H.activePicks(), rec = {
-    schema: 1, ts: new Date().toISOString(), kind: kind, page_path: H.pagePath(),
+    schema: 1, ts: new Date().toISOString(), kind: kind, page_path: H.pagePath(), site: H.site(),
     message: String(message || '').slice(0, H.MAX_MESSAGE)
   };
   if (H.pendingRelated.length) rec.related_ids = H.pendingRelated.slice();
@@ -140,7 +142,7 @@ H.req = function (url, method, body) {
   });
 };
 H.post = function (rec) { return H.req(H.endpoint, 'POST', rec); };
-H.listObservations = function (status, limit) { return H.req(H.baseEndpoint + '/observations?status=' + encodeURIComponent(status || 'active') + '&limit=' + (limit || 50), 'GET'); };
+H.listObservations = function (status, limit, filters) { return H.req(H.baseEndpoint + '/observations?status=' + encodeURIComponent(status || 'active') + '&limit=' + (limit || 50) + (filters || ''), 'GET'); };
 H.getObservation = function (id) { return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id), 'GET'); };
 H.patchObservation = function (id, data) { return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id), 'PATCH', data); };
 H.deleteObservation = function (id) { return H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id), 'DELETE'); };
@@ -200,10 +202,12 @@ H.logObservation = function (kind, message) {
     }
     if (picks.length && newPts.length) text = '[element+trace] ' + picks[0].selector;
     else if (picks.length) text = '[element] ' + picks[0].selector;
-    else if (newPts.length > 1) text = '[traces] ' + newPts.length + ' traces (' + newPts[newPts.length - 1].id + ')';
-    else text = '[trace] ' + newPts[0].id + ' (' + newPts[0].timeline.length + ' events)';
+    else text = H.traceNote(newPts);
   }
-  return H.post(H.buildRecord(resolvedKind, text)).then(function (res) {
+  var record = H.buildRecord(resolvedKind, text);
+  return H.post(record).then(function (res) {
+    return (res && res.http >= 200 && res.http < 300) ? H.saveOtherTraces(res, newPts, record).then(function () { return res; }) : res;
+  }).then(function (res) {
     if (res && res.http >= 200 && res.http < 300) {
       H.clearPendingTraces(); H.clearPicks(); H.pendingRelated = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave();
       if (H.onSaved) H.onSaved(res);
@@ -241,7 +245,7 @@ H.buildPanel = function () {
     var titleEl = p.querySelector('[data-a=title]'), logBtn = p.querySelector('[data-a=log]'), cancelBtn = p.querySelector('[data-a=cancel-edit]');
     if (st && statusText !== undefined) { st.textContent = statusText; st.className = isErr ? 'fh-status err' : 'fh-status'; }
     if (pickBtn) pickBtn.className = (H.isPicking && H.isPicking()) ? 'fh-btn active' : 'fh-btn';
-    if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Stop (' + H.timeline.length + ')') : 'Record'; }
+    if (recBtn) { recBtn.className = (H.isRecording && H.isRecording()) ? 'fh-btn active' : 'fh-btn'; recBtn.textContent = (H.isRecording && H.isRecording()) ? ('Stop (' + H.recCount() + ')') : 'Record'; }
     if (titleEl) titleEl.textContent = H.editingId ? ('Editing ' + H.editingId) : 'Debug Observation';
     if (logBtn) { logBtn.textContent = H.editingId ? 'Save' : 'Log'; logBtn.title = H.editingId ? 'Save your changes to ' + H.editingId : H.LOG_TITLE; }
     H.syncToggle(p);
@@ -256,7 +260,7 @@ H.buildPanel = function () {
       chtml += H.traceChips(trs);
       var ptHtml = H.pendingTraceChips ? H.pendingTraceChips() : '';
       chtml += ptHtml;
-      if (H.recordingId) chtml += '<span class="fh-chip"><span class="fh-dot"></span> <span class="fh-chip-label">' + H.htmlEsc(H.recordingId) + ' (' + H.timeline.length + ')</span></span>';
+      if (H.recordingId) chtml += '<span class="fh-chip"><span class="fh-dot"></span> <span class="fh-chip-label">' + H.htmlEsc(H.recordingId) + ' (' + H.recCount() + ')</span></span>';
       else if (!ptHtml && H.finished && !(trs.length && H.finished.restored)) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
       chips.innerHTML = chtml;
     }

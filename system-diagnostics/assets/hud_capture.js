@@ -283,7 +283,7 @@ H.captureObservation = function (item, full, onStep) {
 H.captureAction = function (item, full, say) {
   if (!item || !item.id) { say('Observation not found in the list: reload Observations and retry'); return; }
   if (!full && !capPicked(item).length) { say(CAP_PICK_FIRST); return; }
-  var it = { id: item.id, page_path: item.page_path, elements: capPicked(item), shot_selectors: H.shotSelectors(item.id, item.screenshots) },
+  var it = { id: item.id, page_path: item.page_path, site: item.site, elements: capPicked(item), shot_selectors: H.shotSelectors(item.id, item.screenshots) },
       plan = full ? null : capResolve(it), warn;
   if (H.nothingNew(plan)) { say(H.nothingNewText(plan)); return; }
   warn = H.captureWarning(item.id, full, (item.screenshots || []).length + H.uploadingShots(item.id), full ? 1 : plan.picked - plan.skipped);
