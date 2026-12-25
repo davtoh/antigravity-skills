@@ -84,11 +84,24 @@ class ExtensionBuildTests(unittest.TestCase):
         shutil.copytree(ext.SOURCE_DIR, source)
         with mock.patch.object(ext, "SOURCE_DIR", source):
             self.assertEqual(ext.extension_build(), build)
+            readme = source / ext.README_FILE
+            readme.write_text(readme.read_text(encoding="utf-8") + "\nExtra note.\n", encoding="utf-8")
+            self.assertEqual(ext.extension_build(), build, "README edits must not invalidate the build hash")
             for name in ("sw.js", "tap_main.js", "manifest.json"):
                 before, path = ext.extension_build(), source / name
                 text = path.read_text(encoding="utf-8")
                 path.write_text(text.replace("Frontier Debug HUD", "Other HUD") if name == "manifest.json" else text + "\n// new\n", encoding="utf-8")
                 self.assertNotEqual(ext.extension_build(), before, name)
+
+    def test_readme_documents_build_version_setup_and_modes(self):
+        proc = self.run_cli("--json")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        built = json.loads(proc.stdout)
+        readme = (Path(built["path"]) / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"> Built version: `{built['version_name']}`", readme)
+        for section in ("## Install & Run", "## Toolbar Badge States", "## HUD Modes & Controls",
+                        "## Scenario Combinations Matrix", "request-capture", "FRONTIER_DEBUG_OBSERVATIONS=1"):
+            self.assertIn(section, readme)
 
     def test_a_build_elsewhere_names_the_one_in_the_default_folder(self):
         elsewhere = ("--out", str(self.ws / "out"))

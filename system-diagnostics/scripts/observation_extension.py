@@ -17,6 +17,7 @@ import observation_token
 ACTIONS = ["extension"]
 SOURCE_DIR = Path(__file__).resolve().parent.parent / "extension"
 STATIC_FILES = ("bridge.js", "options.html", "options.js", "prelude.js", "settings.js", "sw.js")
+README_FILE = "README.md"  # excluded from _digest() so doc edits do not force a store/extension hash mismatch
 TAP_ASSETS = ("hud_core.js", "hud_recorder.js")  # what the main-world tap reuses; tap_main.js closes over their functions
 OUT_NAME = "hud_extension"
 
@@ -52,13 +53,21 @@ def extension_build() -> str:
     return _digest(_sources())
 
 
+def _render_readme(version_name: str) -> str:
+    """Stamp the built version under the title without altering the standalone source README."""
+    text = _text(SOURCE_DIR / README_FILE)
+    head, sep, rest = text.partition("\n")
+    return f"{head}\n\n> Built version: `{version_name}`\n{rest}" if sep else f"{text}\n\n> Built version: `{version_name}`\n"
+
+
 def extension_files() -> dict[str, str]:
     """Every file of the unpacked extension. ``version_name`` ends in the build hash: chrome://extensions shows it, and sw.js compares
-    it with ``extension_build`` of the store's ``/health`` (OBS-059)."""
+    it with ``extension_build`` of the store's ``/health`` (OBS-059). ``README.md`` is added after hashing."""
     files = _sources()
     manifest = json.loads(files["manifest.json"])
     manifest["version_name"] = f"{manifest['version']} ({_digest(files)})"
     files["manifest.json"] = json.dumps(manifest, indent=2) + "\n"
+    files[README_FILE] = _render_readme(manifest["version_name"])
     return files
 
 
