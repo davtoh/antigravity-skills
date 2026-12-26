@@ -31,7 +31,7 @@
         "related_ids": {"type": "array", "maxItems": 30, "items": {"type": "string", "pattern": "^OBS-\\d+$"}},
         "message": {"type": "string", "maxLength": 4000},
         "recording_id": {"type": "string"},
-        "window": {"type": ["object", "null"], "properties": {"started_at": {"type": "string"}, "stopped_at": {"type": "string"}, "types": {"type": "array", "items": {"enum": ["click", "network", "console", "nav"]}, "description": "Record types chosen in the HUD (OBS-020)."}, "timing": {"type": "array", "items": {"enum": ["event", "long-animation-frame", "resource"]}, "description": "Click timing was on; the browser entry types it could use (OBS-034)."}, "console_levels": {"type": "array", "items": {"enum": ["error", "warn", "log"]}}}},
+        "window": {"type": ["object", "null"], "properties": {"full": {"type": "boolean", "description": "The recording stopped because it was full (OBS-052)."}, "started_at": {"type": "string"}, "stopped_at": {"type": "string"}, "types": {"type": "array", "items": {"enum": ["click", "network", "console", "nav"]}, "description": "Record types chosen in the HUD (OBS-020)."}, "timing": {"type": "array", "items": {"enum": ["event", "long-animation-frame", "resource"]}, "description": "Click timing was on; the browser entry types it could use (OBS-034)."}, "console_levels": {"type": "array", "items": {"enum": ["error", "warn", "log"]}}}},
         "timeline": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/timeline_event"}},
         "traces": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/trace_ref"}},
         "screenshots": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/screenshot"}, "description": "Server-written only (POST .../screenshot, removed by DELETE .../screenshot/{n}); read-only for clients."},
@@ -107,7 +107,7 @@
       "type": "object",
       "required": ["error", "message"],
       "properties": {
-        "error": {"enum": ["invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type", "unauthorized", "request_pending", "rate_limited", "shot_cap", "request_closed", "open_failed"]},
+        "error": {"enum": ["invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type", "unauthorized", "request_pending", "rate_limited", "shot_cap", "request_closed", "open_failed", "forbidden_target", "fetch_failed", "fetch_timeout"]},
         "message": {"type": "string"}
       }
     }

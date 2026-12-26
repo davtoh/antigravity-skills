@@ -14,6 +14,7 @@ from urllib.parse import parse_qs
 
 import observation_assets
 import observation_extension
+import observation_fetch
 import observation_import
 import observation_open
 import observation_projects
@@ -34,7 +35,7 @@ CORS_ALLOW_HEADERS = ("Content-Type", "X-Debug-Recording-Id", "X-Diagnostics-Cli
 ERROR_CODES = (
     "invalid_json", "invalid_record", "payload_too_large", "forbidden", "not_found", "unsupported_media_type",
     "unauthorized",
-) + observation_requests.ERROR_CODES + observation_open.ERROR_CODES
+) + observation_requests.ERROR_CODES + observation_open.ERROR_CODES + observation_fetch.ERROR_CODES
 ROUTES = (
     "GET /health",
     "POST /observation",

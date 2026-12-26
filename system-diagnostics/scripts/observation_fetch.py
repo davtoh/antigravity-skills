@@ -24,6 +24,7 @@ from urllib.parse import urljoin, urlsplit
 MAX_FETCH_BYTES = 5 * 1024 * 1024
 FETCH_TIMEOUT = 8.0
 MAX_REDIRECTS = 3
+ERROR_CODES = ("forbidden_target", "fetch_failed", "fetch_timeout")
 MAGIC = ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF87a", "gif"), (b"GIF89a", "gif"))
 
 
