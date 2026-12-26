@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-26] fix: Fix regress-audit doc, schema, and Windows py.sh launcher mismatches (D1-D7)
+- **Type**: fix
+- **Summary**: Completed both milestones (162ab8b, 47132eb), synced 3 stale local tool gaps, and verified the full suite (2654 passed, 0 failed, 38 skipped).
+- **Files** (2):
+  - `.TODO/regress_audit_tools_and_planning8_followup_backlog.md`
+  - `.TODO/ledger/regress_audit_tools_and_planning8_followup_backlog.json`
+- **Verification**: diagnose.py ci --root . --fast
+
 ## [2026-12-24] fix: Finish the tools-and-planning-8 regress-audit backlog
 - **Type**: fix
 - **Summary**: verify records flaky test files by name, observation import and export refuse a damaged catalog (exit 2, file untouched), and the docs say that advance refuses after a failed verify
