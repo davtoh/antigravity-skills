@@ -6,10 +6,10 @@
       "learn_candidates": [],
       "milestone_index": 1,
       "refuted_by": [],
-      "retries": 1,
+      "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 241,
+      "steps": 214,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "[fixed] The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min (d5a6f3c)",

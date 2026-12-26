@@ -29,6 +29,17 @@ class LauncherPackagingInvariantsTests(unittest.TestCase):
         self.assertIn(r"%CD%\.venv\Scripts\python.exe", text)
         self.assertLess(text.index("%CWD_VENV%"), text.index("%VIRTUAL_ENV%"))
 
+    def test_py_sh_checks_windows_scripts_python_exe_after_bin_python(self):
+        text = SH_LAUNCHER.read_text(encoding="utf-8")
+        tokens = (
+            '"$PWD/.venv/bin/python"',
+            '"$PWD/.venv/Scripts/python.exe"',
+            '"$VIRTUAL_ENV/bin/python"',
+            '"$VIRTUAL_ENV/Scripts/python.exe"',
+        )
+        positions = [text.index(tok) for tok in tokens]
+        self.assertEqual(positions, sorted(positions), f"Unexpected venv lookup order in py.sh: {dict(zip(tokens, positions))}")
+
     def test_all_four_skills_ship_the_same_launchers(self):
         for launcher in (SH_LAUNCHER, CMD_LAUNCHER):
             expected = launcher.read_bytes()
@@ -42,12 +53,14 @@ class LauncherPackagingInvariantsTests(unittest.TestCase):
 class PyShVenvOrderTests(unittest.TestCase):
     """Every skill's py.sh tries ./.venv, then $VIRTUAL_ENV; stub interpreters print which one ran."""
 
-    def _run_order(self, skill: str, cwd_venv_ok: bool) -> str:
+    def _run_order(self, skill: str, cwd_venv_ok: bool, cwd_rel: str = "bin/python", env_rel: str = "bin/python", include_cwd: bool = True) -> str:
         with tempfile.TemporaryDirectory() as tmp:
             ws, other = Path(tmp).resolve() / "ws", Path(tmp).resolve() / "other venv"
-            for venv_dir, label, check_exit in ((ws / ".venv", "cwd", 0 if cwd_venv_ok else 1), (other, "env", 0)):
-                stub = venv_dir / "bin" / "python"
-                stub.parent.mkdir(parents=True)
+            ws.mkdir(parents=True, exist_ok=True)
+            entries = ([(ws / ".venv", "cwd", 0 if cwd_venv_ok else 1, cwd_rel)] if include_cwd else []) + [(other, "env", 0, env_rel)]
+            for venv_dir, label, check_exit, rel in entries:
+                stub = venv_dir / rel
+                stub.parent.mkdir(parents=True, exist_ok=True)
                 stub.write_text(f'#!/bin/sh\n[ "$1" = "-c" ] && exit {check_exit}\necho {label}\n', encoding="utf-8")
                 stub.chmod(0o755)
             out = subprocess.run(
@@ -67,6 +80,13 @@ class PyShVenvOrderTests(unittest.TestCase):
         for skill in SKILLS:
             with self.subTest(skill=skill):
                 self.assertEqual(self._run_order(skill, cwd_venv_ok=False), "env")
+
+    def test_resolves_windows_scripts_python_exe_when_bin_absent(self):
+        for skill in SKILLS:
+            with self.subTest(skill=skill, case="cwd"):
+                self.assertEqual(self._run_order(skill, cwd_venv_ok=True, cwd_rel="Scripts/python.exe", env_rel="bin/python"), "cwd")
+            with self.subTest(skill=skill, case="env"):
+                self.assertEqual(self._run_order(skill, cwd_venv_ok=True, env_rel="Scripts/python.exe", include_cwd=False), "env")
 
 
 @unittest.skipIf(os.name == "nt" and not SH_BIN, "sh not available on this Windows host")
@@ -110,6 +130,28 @@ class PyShLauncherTests(unittest.TestCase):
             )
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.strip(), "ran")
+
+
+    @unittest.skipUnless(os.name == "nt" and SH_BIN, "Windows .venv/Scripts layout via sh")
+    def test_windows_sh_resolves_scripts_python_exe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ws = root / "ws"
+            ws.mkdir()
+            env_venv = root / "env_venv"
+            venv.EnvBuilder(with_pip=False).create(env_venv)
+            script = ws / "which_py.py"
+            script.write_text("import sys; print(sys.executable)\n", encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k.upper() != "VIRTUAL_ENV"}
+            env["VIRTUAL_ENV"] = str(env_venv)
+            out_env = subprocess.run([self._sh, str(SH_LAUNCHER), str(script)], cwd=ws, capture_output=True, text=True, env=env, timeout=30)
+            self.assertEqual(out_env.returncode, 0, out_env.stderr)
+            self.assertEqual(Path(out_env.stdout.strip()).resolve(), (env_venv / "Scripts" / "python.exe").resolve())
+            cwd_venv = ws / ".venv"
+            venv.EnvBuilder(with_pip=False).create(cwd_venv)
+            out_cwd = subprocess.run([self._sh, str(SH_LAUNCHER), str(script)], cwd=ws, capture_output=True, text=True, env=env, timeout=30)
+            self.assertEqual(out_cwd.returncode, 0, out_cwd.stderr)
+            self.assertEqual(Path(out_cwd.stdout.strip()).resolve(), (cwd_venv / "Scripts" / "python.exe").resolve())
 
 
 @unittest.skipUnless(os.name == "nt", "py.cmd requires Windows cmd.exe")

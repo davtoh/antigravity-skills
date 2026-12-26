@@ -12,7 +12,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 45,
+      "steps": 40,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -34,7 +34,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 84,
+      "steps": 81,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "[fixed] The milestone verifier runs the observation suite in sequence (about 3 min); ci --tests --jobs 5 runs the same files in 1 min (d5a6f3c)"
@@ -55,10 +55,10 @@
       "learn_candidates": [],
       "milestone_index": 3,
       "proposals": [],
-      "retries": 1,
+      "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 112,
+      "steps": 93,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "[fixed] Milestone verifiers limited to observation suites did not run the token baseline, so a failure from bb28c43 stayed hidden for two milestones (cb59f72)"
