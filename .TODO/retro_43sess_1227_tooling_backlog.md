@@ -18,7 +18,7 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 ## Milestone 1: scrub scheme://user:pass@, bearer tokens
 
-- [ ] **system-diagnostics/scripts/trace_recorder.py** and **system-diagnostics/scripts/trace_cli.py**: scrub `scheme://user:pass@`, bearer tokens, and secret query parameters on trace write (`trace_recorder.py`) and render (`trace_cli.py`), with failing-first unit tests covering RTSP/HTTP URIs, `Authorization: Bearer ...`, and query tokens (`token=`, `password=`, `api_key=`).
+- [x] **system-diagnostics/scripts/trace_recorder.py** and **system-diagnostics/scripts/trace_cli.py**: scrub `scheme://user:pass@`, bearer tokens, and secret query parameters on trace write (`trace_recorder.py`) and render (`trace_cli.py`), with failing-first unit tests covering RTSP/HTTP URIs, `Authorization: Bearer ...`, and query tokens (`token=`, `password=`, `api_key=`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

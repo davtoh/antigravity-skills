@@ -1,0 +1,35 @@
+{
+  "retrospectives": {
+    "retro_43sess_1227_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Shared trace_redact keeps write-time and render-time scrubbing consistent and non-mutating without inverting the recorder->cli dependency."
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 80,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_observation_hud_projects.py has a BROKEN->OLDER debounce race under parallel CI load (12/12 standalone, occasional 1/12 failure in ci --fast)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean shared trace_redact module kept trace_recorder.py (338L) and trace_cli.py (124L) well under 350L; TDD failing-first tests caught both write-time fingerprint stability and render-time legacy catalog scrubbing; full ci --fast passed 2657/2657."
+      ],
+      "went_wrong": [
+        "Initial test addition pushed test_trace_recorder.py to 363L (over 350L budget), caught by regress-audit; also first ci --fast run hit an unrelated timing race in test_observation_hud_projects.py (BROKEN -> OLDER debounce timer). | Better: Audit test file line counts before adding new test classes and split into dedicated test_*.py files up front; add timer flush before OLDER in test_observation_hud_projects.py in a separate task."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_43sess_1227_tooling_backlog"
+}
