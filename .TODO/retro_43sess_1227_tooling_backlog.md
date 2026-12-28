@@ -30,7 +30,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 3: keep 0-task Master Roadmap milestones transitioned to
 
-- [ ] **frontier-architect/scripts/plan_state.py** and **frontier-architect/scripts/plan_engine_sync.py**: keep 0-task Master Roadmap milestones transitioned to and preserved as `completed` when their linked child plan has `status == "completed"` so `plan_engine.py status` agrees with `plan-status` and `LEARN_QUEUE.md`, with unit tests.
+- [x] **frontier-architect/scripts/plan_state.py** and **frontier-architect/scripts/plan_engine_sync.py**: keep 0-task Master Roadmap milestones transitioned to and preserved as `completed` when their linked child plan has `status == "completed"` so `plan_engine.py status` agrees with `plan-status` and `LEARN_QUEUE.md`, with unit tests.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

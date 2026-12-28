@@ -57,6 +57,33 @@
       "went_wrong": [
         "Initial git grep interpreted --repos as an option without -e, and diagnose.py audit flagged pre-existing TestRules (15 methods > 12 budget) in test_retro_commit_check.py. | Better: Pass -e before dashed patterns in git grep and avoid chaining audit on untouched test classes when adding tests in a separate file."
       ]
+    },
+    "retro_43sess_1227_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When deriving 0-task milestone completion from child_plans inside _build_plan_state, check persisted parent state before bootstrap_plan inside _auto_sync_parent so auto-sync still records commit_sha, completed_at, and retrospective rollup"
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 82,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Caught the _auto_sync_parent early-return race before coding and verified all 249 test files (2666 passed, 0 failed) via ci --fast"
+      ],
+      "went_wrong": [
+        "First audit flagged a 42L test function and first test run asserted the 100%-complete parent sync message instead of the intermediate-step message | Better: Check exact sync message string and test function length before running audit/tests"
+      ]
     }
   },
   "schema": 2,

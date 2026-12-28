@@ -148,6 +148,77 @@ class TestFrontierRegressions(unittest.TestCase):
         self.assertIn("8 subagent dup reads", md)
         self.assertIn("Escalated: budget failed", md)
 
+    @staticmethod
+    def _cli_json(root: Path, argv: list[str]) -> dict:
+        import io
+        import json
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            assert engine_main(argv, root=root) == 0
+        return json.loads(buf.getvalue())
+
+    def test_zero_task_master_milestone_syncs_and_persists_completed_status(self) -> None:
+        """0-task Master milestones transition to and stay completed when their child plan completes."""
+        import io
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            todo = root / ".TODO"
+            todo.mkdir()
+            (todo / "master.md").write_text("# Zero Task Master\nTests: `pytest tests/`\n\n## Step 1: Core\n- **Child Plan**: `.TODO/child_one.md`\n\n## Step 2: Followup\n- [ ] Finish\n", encoding="utf-8")
+            (todo / "child_one.md").write_text("# Child One\nTests: `pytest tests/`\n\n## Milestone 1: Work\n- [ ] Do work\n", encoding="utf-8")
+            self.assertEqual(engine_main(["init", ".TODO/master.md"], root=root), 0)
+            self.assertEqual(engine_main(["init", ".TODO/child_one.md", "--parent", "master", "--milestone", "1"], root=root), 0)
+            buf_adv = io.StringIO()
+            with redirect_stdout(buf_adv):
+                self.assertEqual(engine_main(["advance", "child_one", "--milestone", "1", "--commit", "abc1234"], root=root), 0)
+            self.assertIn("Master Sync (Auto): Marked parent 'master' Master Step 1 complete", buf_adv.getvalue())
+            master_ps = self._cli_json(root, ["status", "master", "--json"])["plan"]
+            self.assertEqual((master_ps["milestones"][0]["status"], master_ps["milestones"][0]["commit_sha"]), ("completed", "abc1234"))
+            self.assertTrue(master_ps["milestones"][0].get("completed_at"))
+            self.assertEqual((master_ps["active_milestone_index"], master_ps["status"]), (2, "in_progress"))
+            self.assertEqual(engine_main(["advance", "master", "--milestone", "2", "--commit", "def5678"], root=root), 0)
+            done_ps = self._cli_json(root, ["status", "master", "--json"])["plan"]
+            self.assertEqual((done_ps["status"], [m["status"] for m in done_ps["milestones"]]), ("completed", ["completed", "completed"]))
+
+    def test_zero_task_master_all_steps_completed_matches_plan_status_and_no_sync_parent(self) -> None:
+        """0-task Master with --no-sync-parent still reports completed across status, plan-status, and digest."""
+        import plan_digest
+        from plan_engine_sync import _auto_sync_parent
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            todo = root / ".TODO"
+            todo.mkdir()
+            (todo / "master_zero.md").write_text("# All Zero Master\nTests: `pytest tests/`\n\n## Step 1: Only\n- **Child Plan**: `.TODO/child_only.md`\n", encoding="utf-8")
+            (todo / "child_only.md").write_text("# Child Only\nTests: `pytest tests/`\n\n## Milestone 1: Work\n- [ ] Do work\n", encoding="utf-8")
+            self.assertEqual(engine_main(["init", ".TODO/master_zero.md"], root=root), 0)
+            self.assertEqual(engine_main(["init", ".TODO/child_only.md", "--parent", "master_zero", "--milestone", "1"], root=root), 0)
+            self.assertEqual(engine_main(["advance", "child_only", "--milestone", "1", "--no-sync-parent"], root=root), 0)
+            st_ps = self._cli_json(root, ["status", "master_zero", "--json"])["plan"]
+            self.assertEqual((st_ps["status"], st_ps["milestones"][0]["status"]), ("completed", "completed"))
+            self.assertEqual(self._cli_json(root, ["plan-status", "master_zero", "--json"])["plans"][0]["state"], "completed")
+            ws_digest = plan_digest.build_workspace_digest(root, brain_dir=str(root / "empty_brain"))
+            self.assertEqual(next(p for p in ws_digest["plans"] if p["slug"] == "master_zero")["status"], "completed")
+            child_ps = load_json(get_frontier_dir(root) / "plans" / "child_only" / "state.json", {})
+            self.assertIsNone(_auto_sync_parent(root, child_ps, "9999999", "2026-12-28T00:00:00Z", False))
+
+    def test_milestone_with_unchecked_tasks_not_overridden_by_completed_child(self) -> None:
+        """Milestones that explicitly declare unchecked tasks stay governed by their checkboxes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            todo = root / ".TODO"
+            todo.mkdir()
+            (todo / "master_tasks.md").write_text("# Tasked Master\nTests: `pytest tests/`\n\n## Step 1: Work\n- [ ] Explicit task\n- **Child Plan**: `.TODO/child_t.md`\n", encoding="utf-8")
+            (todo / "child_t.md").write_text("# Child T\nTests: `pytest tests/`\n\n## Milestone 1: Work\n- [ ] Do work\n", encoding="utf-8")
+            self.assertEqual(engine_main(["init", ".TODO/master_tasks.md"], root=root), 0)
+            self.assertEqual(engine_main(["init", ".TODO/child_t.md", "--parent", "master_tasks", "--milestone", "1"], root=root), 0)
+            self.assertEqual(engine_main(["advance", "child_t", "--milestone", "1", "--no-sync-parent"], root=root), 0)
+            st_ps = self._cli_json(root, ["status", "master_tasks", "--json"])["plan"]
+            self.assertEqual((st_ps["status"], st_ps["milestones"][0]["status"]), ("in_progress", "active"))
+
 
 if __name__ == "__main__":
     unittest.main()
