@@ -13,7 +13,7 @@
       "steps": 75,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent."
+        "[fixed] plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent. (615beb7)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
@@ -94,7 +94,7 @@
       "steps": 65,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent."
+        "[fixed] plan_engine.py verify fails on sh .../py.sh verifier lines on Windows PowerShell when sh is absent. (615beb7)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
@@ -148,7 +148,7 @@
       "steps": 96,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_engine.py verify still requires sh on Windows when a plan's Verifier line starts with sh .../py.sh; had to pass --command with py.cmd."
+        "[fixed] plan_engine.py verify still requires sh on Windows when a plan's Verifier line starts with sh .../py.sh; had to pass --command with py.cmd. (615beb7)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
