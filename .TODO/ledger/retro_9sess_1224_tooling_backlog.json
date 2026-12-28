@@ -11,7 +11,7 @@
       "steps": 79,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "test_regress_audit_runs timeout test is flaky under parallel load ('fail' instead of 'timeout')"
+        "[fixed] test_regress_audit_runs timeout test is flaky under parallel load ('fail' instead of 'timeout') (9ac797e)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,

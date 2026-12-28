@@ -48,11 +48,11 @@ class TestHudRecordOptions(unittest.TestCase):
         self.assertFalse(self.out["lockedSet"])
         self.assertEqual(self.out["unlocked"], [False] * 5)
 
-    def test_a_chatty_page_cannot_push_a_click_out(self):
-        # 1 click, 60 errors, 20 requests, 1 click: once full, console (furthest over its 10) loses its oldest each time.
-        self.assertEqual(self.out["counts"], {"click": 2, "console": 28, "fetch": 20})
+    def test_a_chatty_page_drops_nothing(self):
+        # 1 click, 60 errors, 20 requests, 1 click: the recording continues in a second part (OBS-052).
+        self.assertEqual(self.out["counts"], {"click": 2, "console": 60, "fetch": 20})
         self.assertEqual((self.out["first"], self.out["last"]), ("#a", "#b"))
-        self.assertEqual(self.out["consoleKept"], "boom 32")
+        self.assertEqual(self.out["consoleKept"], "boom 0")
         self.assertTrue(self.out["ordered"])
 
     def test_a_type_turned_off_is_not_kept_and_the_window_says_so(self):
@@ -84,11 +84,10 @@ class TestHudRecordOptions(unittest.TestCase):
     def test_network_off_still_sends_the_recording_id(self):
         self.assertEqual(self.out["quiet"], {"kept": 0, "header": True})
 
-    def test_menu_lists_the_four_types_and_the_limits(self):
+    def test_menu_lists_the_four_types(self):
         menu = self.out["menu"]
         for key in ("click", "network", "console", "verbose", "nav"):
             self.assertIn(f'data-rt="{key}"', menu)
-        self.assertIn("Keeps 50 events. When full, the type over its share drops its oldest first: 15 clicks, 15 requests, 10 console lines, 10 page changes", menu)
 
 
 class TestTrimTimeline(unittest.TestCase):

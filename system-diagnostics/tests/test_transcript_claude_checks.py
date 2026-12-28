@@ -302,8 +302,10 @@ class TestTranscriptSignals(_Base):
 
     def test_plan_only_edits_are_flagged_only_when_every_edit_is_under_todo_or_frontier(self) -> None:
         plan = rec("assistant", use("1", "Write", file_path="/r/.TODO/p.md", content="x"))
+        win_plan = rec("assistant", use("3", "Write", file_path=r"C:\r\.TODO\p.md", content="x"))
         code = rec("assistant", use("2", "Edit", file_path="/r/src/a.py", old_string="a", new_string="b"))
         self.assertTrue(self.row([plan])["plan_only_edits"])
+        self.assertTrue(self.row([win_plan])["plan_only_edits"])
         self.assertNotIn("plan_only_edits", self.row([plan, code]))
 
     def test_masked_failures_list_the_piped_command_and_render_it(self) -> None:

@@ -64,6 +64,13 @@ async function drawer(elements, screenshots, mark) {
   shotOf.length = 0;
   const req = await H.captureShots({ id: 'OBS-001', elements: els(['#a']) }, false);
   out.request = { shot: shotOf.slice(), selector: req.results[0].selector };
+  // OBS-054: a pick that is not here, on the same path of another site, this site, and an unknown one (through the drawer button).
+  out.missing = [];
+  for (const site of ['https://a.example.test', 'http://x.test', '']) {
+    const said = [];
+    H.captureAction({ id: 'OBS-001', page_path: '/', site, elements: els(['#gone']), screenshots: [] }, false, t => said.push(t)); await flush();
+    out.missing.push(said[said.length - 1]);
+  }
   // Dialog, new observation: the queued shots count, so a second Shot picked shoots nothing.
   H.activePicks = () => els(['#a', '#b']);
   shotOf.length = 0;

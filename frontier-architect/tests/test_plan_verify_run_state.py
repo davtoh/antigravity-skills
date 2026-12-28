@@ -98,5 +98,18 @@ class ConsumeRunStateTests(unittest.TestCase):
         self.assertEqual(self._verify(command=f"{quote(sys.executable)} {quote(str(script))}"), 3)
 
 
+class TestStatusBaseline(unittest.TestCase):
+    def test_status_prints_a_long_baseline_command_on_one_short_line(self):
+        import plan_cli_output
+        long = "python3 -m unittest " + " ".join(f"tests/test_{i}.py" for i in range(66)) + "\n  --verbose"
+        line = plan_cli_output.baseline_line({"command": long, "last_exit_code": 0, "passed_tests": 700})
+        self.assertLessEqual(len(line), 180)
+        self.assertNotIn("\n", line)
+        self.assertTrue(line.startswith("Baseline: python3 -m unittest tests/test_0.py"), line)
+        self.assertTrue(line.endswith("… -> Exit: 0 (700 passed)"), line)
+        short = plan_cli_output.baseline_line({"command": "make test", "last_exit_code": 1, "passed_tests": 0})
+        self.assertEqual(short, "Baseline: make test -> Exit: 1 (0 passed)")
+
+
 if __name__ == "__main__":
     unittest.main()

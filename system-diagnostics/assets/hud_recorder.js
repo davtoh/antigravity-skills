@@ -94,10 +94,10 @@ H.stop = function () {
   if (!rec.on) return null;
   rec.on = false;
   H.window.stopped_at = new Date().toISOString();
-  var done = { id: H.recordingId, window: H.window, timeline: H.timeline };
-  if (!Array.isArray(H.pendingTraces)) H.pendingTraces = [];
-  H.pendingTraces.push(done);
-  H.finished = done;
+  /* The extension's page side (tap_main.js) has no hud_record_parts.js and keeps no events. */
+  var parts = H.recordedParts ? H.recordedParts() : [{ id: H.recordingId, window: H.window, timeline: H.timeline }], full = !!H.window.full;
+  H.pendingTraces = (Array.isArray(H.pendingTraces) ? H.pendingTraces : []).concat(parts);
+  H.finished = parts[parts.length - 1];
   H.roots.forEach(function (r) { r.removeEventListener('click', clickLog, true); });
   win.removeEventListener('error', errLog); win.removeEventListener('unhandledrejection', rejectLog);
   win.removeEventListener('popstate', navLog); win.removeEventListener('hashchange', navLog);
@@ -106,7 +106,7 @@ H.stop = function () {
   if (win.XMLHttpRequest) { win.XMLHttpRequest.prototype.open = rec.origOpen; win.XMLHttpRequest.prototype.send = rec.origSend; }
   var id = H.recordingId;
   H.recordingId = null;
-  if (H.updateUi) H.updateUi('Stopped ' + id + ' (' + done.timeline.length + ' events)');
+  if (H.updateUi) H.updateUi('Stopped ' + id + ' (' + H.partsText(parts) + ')' + (full ? ': the recording is full. Log it, then Record again to go on' : ''), full);
   return id;
 };
 H.isRecording = function () { return rec.on; };
@@ -137,24 +137,42 @@ H.pendingTraceChips = function () {
   }
   return h;
 };
-H.applyTracesToRecord = function (rec) {
-  var pts = H.allPendingTraces();
-  if (H.recordingId) pts = pts.concat([{ id: H.recordingId, window: H.window, timeline: H.timeline }]);
-  if (!pts.length) return;
-  rec.traces = pts.map(function (t) { return { recording_id: t.id, window: t.window || {}, timeline: (t.timeline || []).slice(-50) }; });
-  var last = rec.traces[rec.traces.length - 1];
-  rec.recording_id = last.recording_id; rec.window = last.window; rec.timeline = last.timeline;
+/* What the store gets for one trace; `group` and `part` only for a recording in parts (OBS-052). */
+H.tracePayload = function (t) {
+  var out = { recording_id: t.id, window: t.window || {}, timeline: t.timeline || [] };
+  if (t.group) { out.group = t.group; out.part = t.part; }
+  return out;
 };
+/* Stored traces as the dialog lists them: the events stay in the store. */
+H.traceRows = function (traces) {
+  return (traces || []).map(function (t) { return { recording_id: t.recording_id, window: t.window, count: (t.timeline || []).length, slow: H.traceSlow(t) }; });
+};
+/* Only the first trace goes with the note: one request holds 64 KB, so each other trace gets its own (H.saveOtherTraces). */
+H.applyTracesToRecord = function (rec) {
+  var pts = H.allPendingTraces(), first;
+  if (H.recordingId) pts = pts.concat(H.recordedParts());
+  if (!pts.length) return;
+  first = H.tracePayload(pts[0]);
+  rec.traces = [first];
+  rec.recording_id = first.recording_id; rec.window = first.window; rec.timeline = first.timeline;
+};
+function traceStored(id, t) {
+  return H.patchObservation(id, { add_trace: H.tracePayload(t) }).then(function (res) {
+    if (!(res && res.http >= 200 && res.http < 300 && Array.isArray(res.traces) && res.traces.some(function (x) { return x && x.recording_id === t.id; }))) return res || { http: 0 };
+    H.removePendingTrace(t.id);
+    if (H.editingId === id) H.editTraces = H.traceRows(res.traces);
+    if (H.saveComposerDraft) H.saveComposerDraft();
+    return null;
+  }, function (err) { return { http: 0, message: (err && err.message) || 'network' }; });
+}
+/* One request per trace, in order. Stops at the first one the store does not take and names it and the ones after it; they stay pending. */
 H.addTraces = function (id, list) {
   var chain = Promise.resolve(null);
-  (list || []).forEach(function (t) {
+  (list || []).forEach(function (t, i) {
     chain = chain.then(function (bad) {
-      if (bad) return bad;
-      var payload = { recording_id: t.id, window: t.window || {}, timeline: (t.timeline || []).slice(-50) };
-      return H.patchObservation(id, { add_trace: payload }).then(function (res) {
-        var ok = res && res.http >= 200 && res.http < 300 && Array.isArray(res.traces) && res.traces.some(function (x) { return x && x.recording_id === t.id; });
-        if (ok) { H.removePendingTrace(t.id); return null; }
-        return res || { http: 0, message: 'error' };
+      return bad || traceStored(id, t).then(function (res) {
+        var names = list.slice(i).map(function (x) { return x.id; }).join(', ');
+        return res && { http: res.http, message: 'not saved: ' + names + ': ' + (res.message || 'error') };
       });
     });
   });
@@ -162,7 +180,7 @@ H.addTraces = function (id, list) {
 };
 H.saveEditWithTraces = function (editId, patch) {
   var pts = H.allPendingTraces();
-  if (pts.length) patch.add_trace = { recording_id: pts[0].id, window: pts[0].window || {}, timeline: (pts[0].timeline || []).slice(-50) };
+  if (pts.length) patch.add_trace = H.tracePayload(pts[0]);
   else if (!H.finished && H.traceCleared && !H.removedTraces.length) { patch.recording_id = null; patch.window = null; patch.timeline = []; }
   return H.removeTraces(editId, H.removedTraces.slice()).then(function (bad) {
     return bad || H.patchObservation(editId, patch);
@@ -170,6 +188,7 @@ H.saveEditWithTraces = function (editId, patch) {
     if (!(res && res.http >= 200 && res.http < 300)) return res;
     if (pts.length) H.removePendingTrace(pts[0].id);
     if (pts.length <= 1) return res;
+    H.editTraces = H.traceRows(res.traces);
     return H.addTraces(editId, pts.slice(1)).then(function (bad) { return bad || res; });
   });
 };

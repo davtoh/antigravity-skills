@@ -87,7 +87,7 @@ function fakeFetch(url, opts) {
     if (item && body && body.add_trace) {
       item.traces = (item.traces || []).concat([{ recording_id: body.add_trace.recording_id, count: (body.add_trace.timeline || []).length }]);
     }
-    return Promise.resolve({ status: 200, json: () => Promise.resolve({ id, traces: item ? item.traces : [] }) });
+    return Promise.resolve({ status: 200, json: () => Promise.resolve({ id, traces: item ? item.traces : (body && body.add_trace ? [body.add_trace] : []) }) });
   }
   return Promise.resolve({ status: 200, json: () => Promise.resolve({}) });
 }
@@ -152,8 +152,10 @@ const flush = () => new Promise(r => setImmediate(r));
   out.pendingTargets = H.pendingTraces.map(t => t.timeline[0] && t.timeline[0].target);
   out.composerPendingChipCount = (panelNodes.chips.innerHTML.match(/data-a="pending-trace-chip"/g) || []).length;
 
+  const postFrom = calls.length;
   await H.logObservation('note', 'two traces post');
   const postCall = calls.filter(c => c.method === 'POST').pop();
+  out.postThenPatchIds = calls.slice(postFrom).filter(c => c.method === 'PATCH').map(c => c.body.add_trace.recording_id);
   out.postTracesIds = postCall && postCall.body && Array.isArray(postCall.body.traces) ? postCall.body.traces.map(t => t.recording_id) : [];
   out.postLegacyRid = postCall && postCall.body && postCall.body.recording_id;
   out.pendingClearedAfterPost = H.pendingTraces.length === 0 && H.finished === null;

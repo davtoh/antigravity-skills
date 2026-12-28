@@ -59,6 +59,21 @@ class ExtensionRecordTests(fixture.ExtensionCase):
         self.assertEqual(timing["step"], "script")
         self.assertGreaterEqual(timing["ms"], 100)
 
+    def test_the_tap_works_in_part_two_and_a_full_recording_puts_the_page_back(self):
+        page, _ = self.open_with_hud()
+        PageHandler.calls.clear()
+        rid = self.hud(page, "return H.record();")
+        wait_for(lambda: not self.native_fetch(page))
+        fill = "for (let i = 0; i < {}; i++) H.log('click', '#fill');"
+        self.hud(page, fill.format(50))
+        self.click(page, "#target")
+        wait_for(lambda: self.hud(page, FETCHES) == 2)
+        self.assertEqual(self.hud(page, "return H.recordedParts().map(p => p.id);"), [rid, f"{rid}-p2"])
+        self.assertEqual(sorted(PageHandler.calls), [("/ping", rid), ("/xhr", rid)])
+        self.hud(page, fill.format(250))
+        self.assertEqual(self.hud(page, "return [H.isRecording(), H.pendingTraces.map(p => p.timeline.length), H.finished.window.full];"), [False, [50] * 5, True])
+        wait_for(lambda: self.native_fetch(page))
+
     def test_unhandled_rejection_is_one_error_event(self):
         page, _ = self.open_with_hud()
         self.hud(page, "H.record();")

@@ -125,10 +125,26 @@ class TestBackgroundExitCode(unittest.TestCase):
                         '(pytest; echo "exit $?") > o.txt', '{ pytest; echo "exit $?"; } > o.txt'):
             self.assertTrue(self.v(command), command)
 
+    def test_denies_any_later_command_that_replaces_the_code(self) -> None:
+        for command in ("pytest > o.txt 2>&1; echo exit $?; tail -5 o.txt", "pytest > o.txt; echo done; grep FAILED o.txt", "pytest > o.txt\ntail o.txt",
+                        "pytest > o.txt; echo 'exit $?'", "pytest > o.txt || true", "pytest && echo ok; tail o.txt", "pytest && echo ok || echo bad",
+                        "pytest a > a.txt; pytest b > b.txt", "pytest > o.txt; rc=$?; echo $rc", "pytest > o.txt; tail o.txt; exit $?",
+                        "pytest > o.txt; tail o.txt; exit", "pytest > o.txt; exit 0", "if pytest; then echo ok; else echo bad; fi",
+                        't() { pytest -q; }; t > o.txt; tail o.txt', "pytest || exit 1; pytest b; tail o.txt"):
+            self.assertTrue(self.v(command), command)
+
+    def test_allows_later_commands_that_keep_the_code(self) -> None:
+        for command in ("pytest > o.txt; rc=$?; tail -5 o.txt; exit $rc", 'pytest > o.txt; rc=$?; tail o.txt; exit "$rc"', "pytest > o.txt; rc=$?; tail o.txt; (exit $rc)",
+                        "pytest a && pytest b && tail o.txt", "pytest > o.txt; exit $?", "pytest > o.txt || exit 1; tail o.txt", "pytest > o.txt || exit; tail o.txt",
+                        "pytest > o.txt || { tail o.txt; exit 1; }", "set -e; pytest > o.txt; tail o.txt", "set -euo pipefail\npytest > o.txt\ntail o.txt",
+                        "for f in a b; do pytest $f; done", "pytest \\\n  -q > o.txt", "pytest &&\n  tail o.txt", "cd x; ls; pytest > o.txt", "pytest > o.txt;\n# done", "if pytest; then echo ok; else exit 1; fi",
+                        't() { pytest -q; }; t > o.txt', "grep -n pytest a.md; tail o.txt", "cat > n.md <<'EOF'\npytest\nEOF\nls"):
+            self.assertFalse(self.v(command), command)
+
     def test_allows_forms_that_keep_the_code_and_other_commands(self) -> None:
         for command in ('pytest > o.txt; rc=$?; echo "exit $rc"; exit $rc', 'pytest > o.txt; echo "exit $?"; exit 1', "pytest > o.txt",
                         'pytest > o.txt && echo "exit $?"', 'npm run build; echo "exit $?"', 'pytest --help; echo "exit $?"',
-                        "pytest > o.txt; echo 'exit $?'", "git grep pytest; echo $?", ""):
+                        "git grep pytest; echo $?", ""):
             self.assertFalse(self.v(command), command)
 
 
@@ -169,6 +185,12 @@ class TestHookWiring(unittest.TestCase):
             proc = subprocess.run([sys.executable, str(HOOK)], input=payload, text=True, capture_output=True)
             self.assertEqual(proc.returncode, code)
             self.assertEqual('rc=$?; echo "exit $rc"; exit $rc' in proc.stderr, background)
+
+    def test_hidden_background_failure_names_the_form_that_keeps_the_code(self) -> None:
+        payload = json.dumps({"tool_input": {"command": "plan_engine.py verify x > f; echo exit $?; tail f", "run_in_background": True}})
+        proc = subprocess.run([sys.executable, str(HOOK)], input=payload, text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("exit $rc", proc.stderr)
 
     def test_exit_codes_via_stdin(self) -> None:
         self.assertEqual(self._run("python -m unittest | tail -5"), 2)

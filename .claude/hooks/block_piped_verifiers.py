@@ -8,7 +8,8 @@ diagnose.py ci/audit/tests, plan_engine.py verify) and ends in ``| head`` /
 ``ls | head`` or ``git grep unittest | head`` stay allowed, and so do ``--help``
 calls and a verifier named only inside a quoted argument.
 
-With ``run_in_background``, a verifier followed by a final ``echo "exit $?"`` is denied: the task reports the echo's 0.
+With ``run_in_background``, a verifier is denied when a later command can replace its exit code (``verify; tail f``,
+``verify || true``): the task then reports that command's 0. ``&&`` chains and ``rc=$?; ...; exit $rc`` stay allowed.
 
 ``P="sh x.py"; $P`` is denied too: zsh does not split an unquoted variable, so it looks for a program named
 ``sh x.py``. ``P=path; sh "$P"``, a variable used as an argument, and ``setopt shwordsplit`` stay allowed.
@@ -32,12 +33,15 @@ QUOTED_ARG = re.compile(r"""\\.|\$'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|'[^']*'"""
 RUNS_STRING = re.compile(r"(?:\s-\w*c|\beval)\s+$")  # bash -c "...", eval "..."
 LONG_OPTION = re.compile(r"\s--[\w-]+(?:=|\s+)$")
 SPACED_PATH = re.compile(r"[^\s/]*/.*(?:\.py|/pytest)$")  # "/my dir/diagnose.py"
-ECHO_STATUS = re.compile(r"\s*(?:echo|printf)\b.*\$(?:\?|\{\?\})", re.S)
+ERREXIT = re.compile(r"\s*set\s+(?:\S+\s+)*(?:-\w*e\w*|-o\s+errexit)(?!\S)")
+BLOCK_END = re.compile(r"\s*(?:[})#]|(?:fi|done|esac)\b)")  # these and comments keep the last exit code
+LEAVES = re.compile(r"\s*(?:[({]\s*|(?:then|else|do)\s+)*(?:exit|return)\b[ \t]*[\"']?([^\s\"')}]*)")
+FUNCTION = re.compile(r"\s*(?:function\s+)?([\w-]+)\s*\(\)\s*\{")
 
 
-def split_segments(command: str) -> list[str]:
-    """Split on newline, ``;``, ``&&``, ``||`` outside quotes; single ``|`` is kept."""
-    segs, buf, quote, ansi, i = [], [], "", False, 0
+def split_chain(command: str) -> list[tuple[str, str]]:
+    """``(operator before it, segment)``, split on newline, ``;``, ``&&``, ``||`` outside quotes; single ``|`` is kept."""
+    segs, buf, quote, ansi, i, op = [], [], "", False, 0, ""
     while i < len(command):
         ch = command[i]
         if quote:
@@ -49,14 +53,21 @@ def split_segments(command: str) -> list[str]:
         elif ch in "\"'":
             quote, ansi = ch, ch == "'" and bool(buf) and buf[-1] == "$"
         elif ch in ";\n" or command.startswith(("&&", "||"), i):
-            segs.append("".join(buf))
+            if seg := "".join(buf).strip():
+                segs.append((op, "".join(buf)))
+            if seg or ch != "\n":  # a line break after `&&` does not end the chain
+                op = command[i : i + 2] if ch in "&|" else ch
             buf = []
             i += 2 if ch in "&|" else 1
             continue
         buf.append(ch)
         i += 1
-    segs.append("".join(buf))
-    return [s for s in segs if s.strip()]
+    segs.append((op, "".join(buf)))
+    return [(before, seg) for before, seg in segs if seg.strip()]
+
+
+def split_segments(command: str) -> list[str]:
+    return [seg for _, seg in split_chain(command)]
 
 
 HEREDOC_START = re.compile(r"<<-?\s*(?:\\?([\w-]+)|\"([\w-]+)\"|'([\w-]+)')")
@@ -135,15 +146,40 @@ def violates(command: str) -> bool:
     return False
 
 
+def _called_steps(command: str) -> list[tuple[str, str, bool]]:
+    """``(operator, segment, runs a verifier)`` in order; a function's body counts where the function is called."""
+    steps, checks, defining = [], set(), ""
+    for op, seg in split_chain(strip_heredoc_bodies(command).replace("\\\n", " ")):
+        if match := FUNCTION.match(seg):
+            defining = match[1]
+        elif BLOCK_END.match(seg):
+            defining = ""
+            continue
+        runs = runs_verifier(drop_quoted_data(seg))
+        if defining:
+            checks |= {defining} if runs else set()
+        else:
+            steps.append((op, seg, runs or seg.split()[0] in checks))
+    return steps
+
+
 def hides_background_exit(command: str) -> bool:
-    """True when the last command is ``echo "exit $?"`` after a verifier: the task then reports the echo's exit 0."""
-    text = strip_heredoc_bodies(command)
-    segs = [s for s in split_segments(text) if not re.match(r"\s*[})#]", s)]
-    if len(segs) < 2 or not ECHO_STATUS.match(re.sub(r"'[^']*'", "", segs[-1])):
-        return False
-    if text[: text.rfind(segs[-1])].rstrip().endswith("&&"):  # a failed verifier skips the echo and keeps its code
-        return False
-    return any(runs_verifier(drop_quoted_data(s)) for s in segs[:-1])
+    """True when a command after a verifier can replace its exit code, so a failed background task reports 0."""
+    live = hidden = errexit = False  # live: a verifier's code is the current one; hidden: another command replaced it
+    for op, seg, runs in _called_steps(command):
+        if ERREXIT.match(seg):
+            errexit = True
+        if live and (op == "&&" or (errexit and op != "||")):  # a failed verifier never gets this far
+            continue
+        if leaves := LEAVES.match(seg):
+            if leaves[1] == "0" or (hidden and leaves[1] in ("", "$?", "${?}")):
+                if live or hidden:
+                    return True
+            live = hidden = False
+            continue
+        hidden = hidden or live
+        live = runs
+    return hidden
 
 
 ASSIGN = re.compile(r"""(\w+)=("(?:[^"\\]|\\.)*"|'[^']*'|[^\s"']*)(?=\s|$)""")
@@ -182,8 +218,8 @@ def main() -> int:
               "Redirect to a file and read it, or use `set -o pipefail`.", file=sys.stderr)
         return 2
     if background and hides_background_exit(str(command)):
-        print("Rule 12: the last command is the echo, so this background task reports exit 0 even when the check fails. "
-              'Keep the code: <verifier> > out.txt 2>&1; rc=$?; echo "exit $rc"; exit $rc', file=sys.stderr)
+        print("Rule 12: a command after the check replaces its exit code, so this background task can report exit 0 when the check fails. "
+              'Join them with &&, or keep the code: <verifier> > out.txt 2>&1; rc=$?; echo "exit $rc"; exit $rc', file=sys.stderr)
         return 2
     if name := var_command(str(command)):
         print(f"Rule 8: zsh does not split ${name} into words, so this fails. Use a function instead: "

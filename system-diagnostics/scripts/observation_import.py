@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Size limits and bundle validation for `POST /observations/import` (OBS-053).
 
-A bundle holds many records, so it has its own limit; each entry in it keeps the limit of a single record.
+A bundle holds many records, so it has its own limit. A stored entry grows over several requests (a recording in parts, OBS-052),
+so an entry in a bundle or a pull may be larger than the record of one request.
 Generated bridges cannot import this module at read time: `connector_templates_obs.py` repeats MAX_BUNDLE_BYTES.
 Python standard library only.
 """
@@ -10,6 +11,7 @@ import json
 from typing import Any
 
 MAX_RECORD_BYTES = 65536
+MAX_ENTRY_BYTES = 1024 * 1024
 MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 MAX_IMPORT_ITEMS = 5000
 
@@ -29,6 +31,6 @@ def validate_import_payload(payload: Any) -> list[dict[str, Any]]:
     for idx, item in enumerate(items):
         if not isinstance(item, dict):
             raise ValueError(f"observation at index {idx} must be an object")
-        if len(json.dumps(item, ensure_ascii=False).encode("utf-8")) > MAX_RECORD_BYTES:
-            raise ValueError(f"observation {_entry_name(item, idx)} exceeds the entry limit of {MAX_RECORD_BYTES} bytes")
+        if len(json.dumps(item, ensure_ascii=False).encode("utf-8")) > MAX_ENTRY_BYTES:
+            raise ValueError(f"observation {_entry_name(item, idx)} exceeds the entry limit of {MAX_ENTRY_BYTES} bytes")
     return items

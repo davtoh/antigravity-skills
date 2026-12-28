@@ -22,7 +22,7 @@ ALL_STATUSES = store.ACTIVE_STATUSES + store.CLOSED_STATUSES
 
 def _clean(remote: dict[str, Any]) -> dict[str, Any]:
     """Re-apply caps and redaction to untrusted remote data."""
-    rec = store.sanitize_record({"kind": remote.get("kind"), **remote})
+    rec = store.sanitize_record({"kind": remote.get("kind"), **remote}, observation_fields.MAX_ENTRY_BYTES)
     rec["ts"] = str(remote.get("last_seen") or rec["ts"])
     return rec
 

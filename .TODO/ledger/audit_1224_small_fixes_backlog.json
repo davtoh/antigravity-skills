@@ -1,0 +1,50 @@
+{
+  "retrospectives": {
+    "audit_1224_small_fixes_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 25,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "The original symptom was replayed on the real repository before and after the fix"
+      ],
+      "went_wrong": [
+        "The first advice text for exit 2 was wrong for relative imports; auditing the scripts folder showed it | Better: Run each command an error message recommends before writing it"
+      ]
+    },
+    "audit_1224_small_fixes_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 42,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "ci": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Failing tests first; the store and a real headless browser run in one process, so a build mismatch was easy to fake"
+      ],
+      "went_wrong": [
+        "The milestone verifier runs 674 browser-heavy tests one after another (183 s), while the Full run does every suite in 105 s | Better: Give a milestone verifier only the test files it changes and leave the wide glob to the Full run"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "audit_1224_small_fixes_backlog"
+}

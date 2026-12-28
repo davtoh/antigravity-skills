@@ -33,12 +33,13 @@ from plan_cli_helpers import (
     add_retrospective_parser, assess_plan_scope, cid_arg,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
+from plan_cli_output import baseline_line
 from plan_commit_hint import advance_commit_context
 from plan_commit_resolve import reused_sha
 from plan_gap_close import print_matching_gaps
 from plan_lint import lint_gate
 from plan_digest import build_workspace_digest, cmd_digest, register_digest_parser, write_learning_scaffold, write_workspace_scaffold
-from plan_milestone_verify import print_ready_commands, resolve_command
+from plan_milestone_verify import failed_verify_refusal, print_ready_commands, resolve_command
 from plan_observations import find_unresolved_observations
 from plan_parser import discover_plans, parse_plan_markdown, patch_milestone_checkboxes, slugify
 from plan_reconcile import _find_duplicate_milestones, cmd_reconcile, register_reconcile_parser
@@ -148,7 +149,7 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
     print(f"Progress: [{bar}] {pct}% (Milestone {ps['active_milestone_index']} of {ps['total_milestones']})")
     vb = ws.get("verification_baseline", {})
     if vb.get("command"):
-        print(f"Baseline: {vb.get('command')} -> Exit: {vb.get('last_exit_code')} ({vb.get('passed_tests')} passed)")
+        print(baseline_line(vb))
     print("\nMilestones:")
     children = ps.get("child_plans", {})
     for m in ps["milestones"]:
@@ -234,7 +235,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     _ws, ps = bootstrap_plan(root, plan_p)
     target_idx = args.milestone if args.milestone is not None else ps["active_milestone_index"]
 
-    if refusal := approval_refusal(plan_p, target_idx):
+    if refusal := approval_refusal(plan_p, target_idx) or failed_verify_refusal(root, ps["slug"], target_idx):
         print(refusal)
         return 1
 

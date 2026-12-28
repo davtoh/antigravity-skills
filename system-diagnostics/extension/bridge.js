@@ -51,6 +51,7 @@
 
   chrome.runtime.onMessage.addListener(function (m) {
     if (m.type === 'show') H.panelEl.style.display = '';
+    if (m.type === 'say') H.updateUi(m.text, true);
     if (m.type === 'hide') {
       if (H.isPicking()) H.exitPick();
       if (H.isRecording()) H.stop(); /* the trace stays attached to the open dialog */

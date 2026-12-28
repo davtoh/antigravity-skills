@@ -66,6 +66,15 @@ class TestCreate(_ReqCase):
                          (self.obs["id"], "/app/course", ["div.a"], False))
         self.assertEqual((req["status"], req["note"], req["expires_in"]), ("pending", "check the header", 120))
 
+    def test_request_carries_the_site_of_its_observation(self):
+        self.assertEqual(self.create()[1]["site"], "")  # logged without a site: unknown
+        self.now += 200
+        rec = {"kind": "note", "message": "on a", "page_path": "/app/course", "site": "https://A.example.test:443/x"}
+        known, _ = S.add_observation(self.ws, rec)
+        st, req = self.create(obs_id=known["id"], full=True)
+        self.assertEqual((st, req["site"], req["page_path"]), (201, "https://a.example.test", "/app/course"))
+        self.assertEqual(self.call("GET", "/capture-requests/next")[1]["request"]["site"], "https://a.example.test")
+
     def test_selector_or_full_but_not_both(self):
         self.assertEqual(self.create(selector="#x")[1]["targets"], ["#x"])
         self.now += 200

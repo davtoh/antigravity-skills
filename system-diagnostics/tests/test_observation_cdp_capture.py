@@ -223,5 +223,29 @@ class ClosestTabNamed(unittest.TestCase):
         self.assertIsNone(CC.closest_tab_url([], "/app"))
 
 
+class TabOfTheSite(unittest.TestCase):
+    """OBS-054: two tabs on the same path, the entry's site decides."""
+    TABS = ["https://b.example.test/app", "https://A.example.test:443/app?x=1"]
+
+    def _pick(self, urls, entry, url=None):
+        return asyncio.run(CC._pick_tab(_TabsCdp(urls), entry, url))
+
+    def test_the_tab_of_the_known_site_is_taken(self):
+        self.assertEqual(self._pick(self.TABS, {"page_path": "/app", "site": "https://a.example.test"}), "T1")
+
+    def test_an_unknown_site_takes_the_first_tab_on_the_path(self):
+        for entry in ({"page_path": "/app"}, {"page_path": "/app", "site": ""}):
+            self.assertEqual(self._pick(self.TABS, entry), "T0")
+
+    def test_only_another_site_open_is_refused_and_named(self):
+        with self.assertRaises(CC.CaptureError) as ctx:
+            self._pick(self.TABS[:1], {"page_path": "/app", "site": "https://a.example.test"})
+        self.assertIn("no open tab matches page https://a.example.test/app; closest open tab is https://b.example.test/app", str(ctx.exception))
+
+    def test_an_explicit_url_wins_over_the_site(self):
+        entry = {"page_path": "/app", "site": "https://a.example.test"}
+        self.assertEqual(self._pick(self.TABS, entry, url="https://b.example.test/app"), "T0")
+
+
 if __name__ == "__main__":
     unittest.main()

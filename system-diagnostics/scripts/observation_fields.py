@@ -8,10 +8,9 @@ validation isolated from `observation_store.py` so both modules stay well under 
 import re
 from typing import Any
 
-import observation_identity
 import observation_perf
-import observation_revisions
-from observation_import import MAX_IMPORT_ITEMS, MAX_RECORD_BYTES, validate_import_payload  # noqa: F401
+import observation_site
+from observation_import import MAX_ENTRY_BYTES, MAX_IMPORT_ITEMS, MAX_RECORD_BYTES, validate_import_payload  # noqa: F401
 from observation_traces import (  # noqa: F401
     MAX_TRACES, _sync_traces_from_legacy, apply_trace_ops, hydrate_traces, normalize_traces, sync_primary_trace, trim_timeline,
 )
@@ -33,8 +32,9 @@ MUTABLE_IMPORT_FIELDS = (
 
 
 def hydrate_record_extras(rec: dict[str, Any], max_timeline: int) -> None:
-    """Hydrate `traces[]` and validate optional `perf_snapshot` on incoming records."""
+    """Hydrate `traces[]`, clean `site` and validate optional `perf_snapshot` on incoming records."""
     hydrate_traces(rec, max_timeline)
+    rec["site"] = observation_site.site_of(rec)
     if "perf_snapshot" in rec:
         rec["perf_snapshot"] = observation_perf.normalize_perf_snapshot(rec["perf_snapshot"])
 
@@ -93,7 +93,8 @@ def apply_followup_patch(
 
 
 def merge_dedup_record(entry: dict[str, Any], rec: dict[str, Any]) -> None:
-    """On a deduplicated POST: adopt the first trace and merge `related_ids` without losing existing links."""
+    """On a deduplicated POST: adopt a missing site and the first trace, and merge `related_ids` without losing links."""
+    observation_site.adopt(entry, rec)
     if entry.get("recording_id") is None and rec.get("traces"):
         entry["traces"] = list(rec["traces"])
         sync_primary_trace(entry)
@@ -286,50 +287,3 @@ def merge_imported_entry(existing: dict[str, Any], candidate: dict[str, Any], no
     existing["occurrence_count"] = max(int(existing.get("occurrence_count") or 1), int(candidate.get("occurrence_count") or 1))
     existing.setdefault("history", []).append({"ts": now, "from": old_status, "to": existing["status"], "note": "imported"})
     return True
-
-
-def _place_candidates(
-    entries: list[dict[str, Any]], candidates: list[dict[str, Any]], allocate_id: Any
-) -> tuple[list[tuple[dict[str, Any], dict[str, Any], str]], dict[str, str]]:
-    """Match or append every candidate; return (entry, candidate, source ID) rows and the source-to-local ID map."""
-    placed = []
-    id_map: dict[str, str] = {}
-    claimed: set[int] = set()
-    for cand in observation_identity.uid_matches_first(entries, candidates):
-        source_id = observation_identity.obs_id(cand)
-        idx = observation_identity.match_index(entries, cand, claimed)
-        if idx is None:
-            cand["id"] = allocate_id()
-            cand["uid"] = cand.get("uid") or observation_identity.new_uid()
-            cand["origin_id"] = source_id
-            entries.append(cand)
-            idx = len(entries) - 1
-        claimed.add(idx)
-        entry = entries[idx]
-        observation_identity.map_id(id_map, source_id, entry["id"])
-        placed.append((entry, cand, source_id))
-    return placed, id_map
-
-
-def apply_import_candidates(
-    entries: list[dict[str, Any]], candidates: list[dict[str, Any]], allocate_id: Any, now: str
-) -> tuple[dict[str, Any], bool]:
-    """Match and merge or append import candidates; return (counts with `dropped_links`, whether entries changed)."""
-    counts: dict[str, Any] = {"imported": 0, "updated": 0, "skipped": 0, "dropped_links": []}
-    adopted = False
-    placed, id_map = _place_candidates(entries, candidates, allocate_id)
-    for entry, cand, source_id in placed:
-        current = [] if entry is cand else entry.get("related_ids") or []
-        links, dropped = observation_identity.remap_links(
-            cand.get("related_ids") or [], id_map, entry["id"],
-            source_id if observation_identity.same_record(entry, cand) else "", current)
-        cand["related_ids"] = links[:MAX_RELATED]
-        counts["dropped_links"] += dropped
-        if entry is cand:
-            counts["imported"] += 1
-            continue
-        adopted |= observation_identity.adopt_uid(entry, cand)
-        before = observation_revisions.snapshot(entry)
-        counts["updated" if merge_imported_entry(entry, cand, now) else "skipped"] += 1
-        adopted |= observation_revisions.after_import(entry, before, cand)
-    return counts, bool(counts["imported"] or counts["updated"] or adopted)

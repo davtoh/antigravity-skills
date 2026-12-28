@@ -145,7 +145,7 @@ def _request_capture(ws: Path, a: Any) -> int:
             raise RequestError(f"{base} answered 201 without a request_id")
         if not a.json:
             print(f"queued {req.get('request_id')} for {oid} ({_what(req)}); allow it in the HUD on "
-                  f"{req.get('page_path') or 'the page'} within {round(float(req.get('expires_in') or 0))} s", flush=True)
+                  f"{(req.get('site') or '') + (req.get('page_path') or '') or 'the page'} within {round(float(req.get('expires_in') or 0))} s", flush=True)
         return _finish(_wait(f"{base}/{req.get('request_id')}", a), a)
     except RequestError as exc:
         return _err(str(exc), 1)

@@ -11,7 +11,7 @@
       "steps": 18,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "build_plan_doc lets a local open gap overwrite a [fixed] mark pulled from another machine, so plan_ledger_export --write reopens closed gaps; the STALE message does not say which side is newer."
+        "[fixed] build_plan_doc lets a local open gap overwrite a [fixed] mark pulled from another machine, so plan_ledger_export --write reopens closed gaps; the STALE message does not say which side is newer. (9ac797e)"
       ],
       "tool_reliability_scores": {
         "plan_engine": 4
@@ -56,7 +56,7 @@
       "steps": 14,
       "token_efficiency_grade": "A",
       "tool_gaps": [
-        "advance cuts a long backlog item title mid-phrase, so the suggested commit subject ends in 'with last'"
+        "[fixed] advance cuts a long backlog item title mid-phrase, so the suggested commit subject ends in 'with last' (0ec7284)"
       ],
       "tool_reliability_scores": {
         "plan_engine": 4
@@ -77,7 +77,7 @@
       "steps": 13,
       "token_efficiency_grade": "A",
       "tool_gaps": [
-        "append_parity_notes labels every Gemini hook denial '(counted as hook_fail)' as soon as one is; in a mixed session (test_gemini_hook_blocks_extracted_and_rendered: 2 denials, 1 counted) the NOTE overstates the count."
+        "[fixed] append_parity_notes labels every Gemini hook denial '(counted as hook_fail)' as soon as one is; in a mixed session (test_gemini_hook_blocks_extracted_and_rendered: 2 denials, 1 counted) the NOTE overstates the count. (9ac797e)"
       ],
       "tool_reliability_scores": {
         "diagnose": 5,

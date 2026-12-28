@@ -9,8 +9,9 @@ function triggerDownload(filename, text) {
   if (win.URL.revokeObjectURL) win.URL.revokeObjectURL(url);
   return true;
 }
-function exportObservations(d) {
-  return H.req(H.baseEndpoint + '/observations/export?status=all', 'GET').then(function (res) {
+/* *choice* is the end of the URL: what the Export panel (hud_transfer_panel.js) picked, or nothing for every observation. */
+function exportObservations(d, choice) {
+  return H.req(H.baseEndpoint + '/observations/export?status=all' + (choice || ''), 'GET').then(function (res) {
     if (!res || res.http < 200 || res.http >= 300) { setStatus(d, 'Export failed: ' + ((res && res.message) || 'error')); return res; }
     var copy = {}, k;
     for (k in res) { if (Object.prototype.hasOwnProperty.call(res, k) && k !== 'http') copy[k] = res[k]; }
@@ -19,8 +20,10 @@ function exportObservations(d) {
     return copy;
   }, function () { setStatus(d, 'Export failed: network error'); return null; });
 }
-function importPayload(d, payload) {
-  return H.req(H.baseEndpoint + '/observations/import', 'POST', payload).then(function (res) {
+/* Saves the file, or only the projects in *names*. */
+function importPayload(d, payload, names) {
+  var only = (names || []).map(function (n) { return 'project=' + encodeURIComponent(n); }).join('&');
+  return H.req(H.baseEndpoint + '/observations/import' + (only ? '?' + only : ''), 'POST', payload).then(function (res) {
     if (!res || res.http < 200 || res.http >= 300) { setStatus(d, 'Import failed: ' + ((res && res.message) || 'error')); return res; }
     var lost = (res.dropped_links || []).length;
     setStatus(d, 'Imported ' + (res.imported || 0) + ', updated ' + (res.updated || 0) + ', skipped ' + (res.skipped || 0) +
@@ -34,7 +37,7 @@ function handleImportFile(d, inp) {
   function parseAndSend(text) {
     var parsed;
     try { parsed = JSON.parse(String(text || '')); } catch (err) { setStatus(d, 'Import failed: invalid JSON'); return Promise.resolve(null); }
-    return importPayload(d, parsed);
+    return previewImport(d, parsed);
   }
   if (typeof file.text === 'function') return file.text().then(parseAndSend);
   if (win.FileReader) {

@@ -38,11 +38,11 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.* Depends on Milestone 1. Write the child plan first.
 
-- [ ] **system-diagnostics/scripts/observation_site.py** (new; `observation_store.py` and `observation_fields.py` are at 349 and 348 lines and must not grow): clean the `site` value (scheme, host, port; no user, path or query) and hold the matching rule. Two known, different sites never merge. An entry without a site still matches as today and takes the site of the new record. A record without a site matches the most recent entry with the same text.
-- [ ] **system-diagnostics/assets/hud_core.js**, **hud_requests.js** and **hud_capture_pick.js**: send `site`; an agent screenshot request is offered only on its own site when the site is known.
-- [ ] **system-diagnostics/scripts/observation_merge.py**, **observation_identity.py** and **observation_cdp_capture.py**: import, pull and tab matching use the same rule.
-- [ ] **system-diagnostics/scripts/observation_queries.py** and the export: leave `site` out of an export unless asked, because it can identify a client.
-- [ ] **system-diagnostics/references/observation-connector-contract.md** and its schema: `site` as an additive field; a client that does not send it keeps working.
+- [x] **system-diagnostics/scripts/observation_site.py** (new; `observation_store.py` and `observation_fields.py` are at 349 and 348 lines and must not grow): clean the `site` value (scheme, host, port; no user, path or query) and hold the matching rule. Two known, different sites never merge. An entry without a site still matches as today and takes the site of the new record. A record without a site matches the most recent entry with the same text.
+- [x] **system-diagnostics/assets/hud_core.js**, **hud_requests.js** and **hud_capture_pick.js**: send `site`; an agent screenshot request is offered only on its own site when the site is known.
+- [x] **system-diagnostics/scripts/observation_merge.py**, **observation_identity.py** and **observation_cdp_capture.py**: import, pull and tab matching use the same rule.
+- [x] **system-diagnostics/scripts/observation_queries.py** and the export: leave `site` out of an export unless asked, because it can identify a client.
+- [x] **system-diagnostics/references/observation-connector-contract.md** and its schema: `site` as an additive field; a client that does not send it keeps working.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
@@ -50,9 +50,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Write the child plan first.
 
-- [ ] **system-diagnostics/assets/** (new module after `hud_record_opts.js`): when the timeline is full, close the part and open the next one with a shared recording group, a part number and a continuous clock. Stop after 5 parts and say so. The perf wrapper and the extension tap keep working across parts.
-- [ ] **system-diagnostics/scripts/observation_traces.py** and the contract: additive `group` and `part` fields; adding a trace to a full observation is refused with a clear message instead of dropping the oldest. Decide in the child plan how a 5-part recording fits next to existing traces under the limit of 10.
-- [ ] **system-diagnostics/assets/hud_attach.js**: save parts one request at a time (64 KB each) and name any part that was not saved.
+- [x] **system-diagnostics/assets/** (new module after `hud_record_opts.js`): when the timeline is full, close the part and open the next one with a shared recording group, a part number and a continuous clock. Stop after 5 parts and say so. The perf wrapper and the extension tap keep working across parts.
+- [x] **system-diagnostics/scripts/observation_traces.py** and the contract: additive `group` and `part` fields; adding a trace to a full observation is refused with a clear message instead of dropping the oldest. Decide in the child plan how a 5-part recording fits next to existing traces under the limit of 10.
+- [x] **system-diagnostics/assets/hud_attach.js**: save parts one request at a time (64 KB each) and name any part that was not saved.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
@@ -60,10 +60,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Depends on Milestone 2. Write the child plan first.
 
-- [ ] **Approval**: show the user where the project filter sits in the drawer and what a card shows (new control), and record the answer before any edit.
-- [ ] **system-diagnostics/scripts/observation_projects.py** (new): rules from site to project kept in the store's `.diagnostics/`, `Unsorted` as the default, several sites per project, and a CLI command that lists, sets and applies labels in bulk with a preview.
-- [ ] **system-diagnostics/scripts/observation_routes.py** and **observation_queries.py**: `project`, `page` and text filters done by the store, with the total count, so older entries are found.
-- [ ] **system-diagnostics/assets/** drawer modules: start on the current project, All one click away, the site only on hover or when the list has more than one.
+- [x] **Approval**: show the user where the project filter sits in the drawer and what a card shows (new control), and record the answer before any edit.
+- [x] **system-diagnostics/scripts/observation_projects.py** (new): rules from site to project kept in the store's `.diagnostics/`, `Unsorted` as the default, several sites per project, and a CLI command that lists, sets and applies labels in bulk with a preview.
+- [x] **system-diagnostics/scripts/observation_routes.py** and **observation_queries.py**: `project`, `page` and text filters done by the store, with the total count, so older entries are found.
+- [x] **system-diagnostics/assets/** drawer modules: start on the current project, All one click away, the site only on hover or when the list has more than one.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
@@ -71,10 +71,10 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Depends on Milestones 1 and 4. Write the child plan first.
 
-- [ ] **Approval**: show the user the export choices and the import preview (new controls), and record the answer before any edit.
-- [ ] **system-diagnostics/scripts/observation_routes.py** and the CLI: export by project, page or chosen IDs; the current project is the default in the HUD.
-- [ ] **system-diagnostics/scripts/** (new import preview module): count new, updated and skipped entries per project without saving; import only what the user picked.
-- [ ] **system-diagnostics/scripts/observation_pull.py**: the same project choice for `pull`.
+- [x] **Approval**: show the user the export choices and the import preview (new controls), and record the answer before any edit.
+- [x] **system-diagnostics/scripts/observation_routes.py** and the CLI: export by project, page or chosen IDs; the current project is the default in the HUD.
+- [x] **system-diagnostics/scripts/** (new import preview module): count new, updated and skipped entries per project without saving; import only what the user picked.
+- [x] **system-diagnostics/scripts/observation_pull.py**: the same project choice for `pull`.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 
@@ -82,9 +82,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 *Deferred to Next Turn / Milestone.* Write the child plan first.
 
-- [ ] **system-diagnostics/scripts/observation_backup.py** (new): `observations backup --out <folder>` writes the catalog and the images with a manifest of hashes, never the access token, and warns that screenshots can show personal data.
-- [ ] **system-diagnostics/scripts/observation_backup.py**: `observations restore` checks the hashes, refuses to replace a store that has entries unless the user confirms, and shows a preview.
-- [ ] **system-diagnostics/tests/test_observation_backup.py** (new): back up, delete the temporary store, restore, compare entries and image bytes; no token in the backup.
+- [x] **system-diagnostics/scripts/observation_backup.py** (new): `observations backup --out <folder>` writes the catalog and the images with a manifest of hashes, never the access token, and warns that screenshots can show personal data.
+- [x] **system-diagnostics/scripts/observation_backup.py**: `observations restore` checks the hashes, refuses to replace a store that has entries unless the user confirms, and shows a preview.
+- [x] **system-diagnostics/tests/test_observation_backup.py** (new): back up, delete the temporary store, restore, compare entries and image bytes; no token in the backup.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
 

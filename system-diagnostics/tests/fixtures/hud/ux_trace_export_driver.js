@@ -169,12 +169,11 @@ const clickEl = (c, t) => (c.listeners.click || []).forEach(fn => fn({ target: t
   const patchCleared = calls.filter(c => c.method === 'PATCH').pop();
   out.patchClearedTrace = { rid: patchCleared.body.recording_id, win: patchCleared.body.window, tl: patchCleared.body.timeline };
 
-  // OBS-021: Export & Import via drawer controls
+  // OBS-021: Export & Import of everything; the drawer's panels (OBS-057) are in test_observation_hud_transfer.py
   H.toggleDrawer(true);
   await flush();
   out.hasExportImportBtns = H.drawerEl.innerHTML.includes('data-da="export"') && H.drawerEl.innerHTML.includes('data-da="import"');
-  clickEl(H.drawerEl, makeEl('button', { 'data-da': 'export' }));
-  await flush();
+  await H.exportObservations();
   const exportedJson = blobs.length ? JSON.parse(blobs[0].text) : {};
   out.exportOk = !('http' in exportedJson) && exportedJson.count === 2 && anchors.length > 0 && anchors[0].download === 'observations-export.json' && anchors[0].clicked === 1 && revoked.length === 1;
   out.exportStatus = drawerNodes.dstatus.textContent;
@@ -185,9 +184,7 @@ const clickEl = (c, t) => (c.listeners.click || []).forEach(fn => fn({ target: t
   out.badImportStatus = drawerNodes.dstatus.textContent;
   out.postCallsAfterBad = calls.filter(c => c.method === 'POST').length;
 
-  drawerNodes['import-file'].files = [{ text: () => Promise.resolve(JSON.stringify({ observations: [{ kind: 'note', message: 'imported item' }] })) }];
-  (H.drawerEl.listeners.change || []).forEach(fn => fn({ target: drawerNodes['import-file'] }));
-  await flush();
+  await H.importObservations({ observations: [{ kind: 'note', message: 'imported item' }] });
   out.importStatus = drawerNodes.dstatus.textContent;
   out.postCallsAfterGood = calls.filter(c => c.method === 'POST').length;
   out.drawerCountAfterImport = store.length;

@@ -23,6 +23,7 @@ from test_observation_bridge_routes import ENV_ON, JSON_H, LOCAL, load_bridge  #
 
 BUNDLE_LIMIT = 8 * 1024 * 1024
 RECORD_LIMIT = 65536
+ENTRY_LIMIT = 1024 * 1024  # OBS-052: a stored entry grows over several requests
 ENTRIES = 30
 IMPORT = "observations/import"
 
@@ -121,7 +122,7 @@ class TestImportByRoute(ImportSizeCase):
         self.assertIn(str(BUNDLE_LIMIT), res["message"])
 
     def test_one_large_entry_is_named_and_nothing_is_saved(self):
-        big = {"kind": "note", "message": "big", "attrs": {"text": "x" * RECORD_LIMIT}}
+        big = {"kind": "note", "message": "big", "attrs": {"text": "x" * ENTRY_LIMIT}}
         for entry, name in (({**big, "id": "OBS-007"}, "OBS-007"), (big, "index 1")):
             with self.subTest(name=name):
                 target = self.workspace("target " + name)
@@ -129,7 +130,7 @@ class TestImportByRoute(ImportSizeCase):
                 status, res = self.send(target, json.dumps(bundle).encode())
                 self.assertEqual((status, res["error"]), (400, "invalid_record"))
                 self.assertIn(name, res["message"])
-                self.assertIn(str(RECORD_LIMIT), res["message"])
+                self.assertIn(str(ENTRY_LIMIT), res["message"])
                 self.assertEqual(self.stored(target), 0)
 
     def test_item_limit(self):

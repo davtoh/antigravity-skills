@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 import observation_screenshots as screenshots
+import observation_site
 import observation_store as store
 from cdp_runtime import find_devtools_active_port, urls_match
 from cdp_transport import CDPSession, connect_ws
@@ -61,6 +62,8 @@ def _page_matches(page_url: str, entry: dict[str, Any], url: str | None) -> bool
     if url:
         return urls_match(url, page_url)
     wanted = str(entry.get("page_path") or "")
+    if observation_site.differ(entry, {"site": page_url}):
+        return False
     return bool(wanted) and urlsplit(page_url).path.rstrip("/") == wanted.split("?", 1)[0].rstrip("/")
 
 
@@ -88,7 +91,8 @@ async def _pick_tab(cdp: CDPSession, entry: dict[str, Any], url: str | None) -> 
     pages = [t for t in targets if t.get("type") == "page"]
     match = next((t for t in pages if _page_matches(str(t.get("url", "")), entry, url)), None)
     if match is None:
-        wanted = url or str(entry.get("page_path") or "")
+        path = str(entry.get("page_path") or "")
+        wanted = url or (observation_site.site_of(entry) + path if path else "")
         msg = f"no open tab matches page {wanted or '(unknown)'}"
         near = closest_tab_url([str(t.get("url", "")) for t in pages], wanted) if wanted else None
         if near:  # single quotes: tab URLs often carry '&', and both POSIX shells and PowerShell accept them

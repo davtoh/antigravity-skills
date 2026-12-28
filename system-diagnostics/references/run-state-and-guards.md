@@ -11,7 +11,7 @@ Read this when a long `diagnose.py` command was cut off, when you need one audit
 
 ## Stage-scoped audit (`audit --only`)
 
-- `audit --only smells|ruff|mypy` runs a single stage, bounded by `--stage-timeout` (default `120`s). Unparsed linter stderr/stdout errors are captured and printed in the audit report on stdout (and written to `output.log`).
+- `audit --only smells|ruff|mypy` runs a single stage, bounded by `--stage-timeout` (default `120`s). Unparsed linter stderr/stdout errors are captured and printed in the audit report on stdout (and written to `output.log`). When `mypy` exits 2 it checked nothing (for example two `tests` packages under one path): the audit shows `ERROR` with the blocking line, not a finding; run `audit --path <folder>` once per folder.
 
 ## Zero-input commit hint (`diagnose.py commit-hint`)
 

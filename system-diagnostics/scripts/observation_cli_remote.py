@@ -47,7 +47,7 @@ def _run_pull(ws: Path, a: Any) -> dict[str, Any]:
     choices = choice.parse(a.resolve or [])
 
     def once(**kw: Any) -> dict[str, Any]:
-        return pull.pull(ws, a.url, a.status or "all", a.kind, a.timeout, a.token, choices=choices, **kw)
+        return pull.pull(ws, a.url, a.status or "all", a.kind, a.timeout, a.token, choices=choices, project=getattr(a, "project", None) or "", **kw)
 
     if _interactive(a):
         choices = {**choices, **_ask(once(dry_run=True)["conflicts"])}

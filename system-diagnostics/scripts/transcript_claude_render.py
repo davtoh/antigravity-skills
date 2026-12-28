@@ -5,8 +5,10 @@ from typing import Any
 
 import transcript_auditor as ta
 from transcript_checks import append_row_notes
-from transcript_claude_time import shared_run_notes, time_note
+from transcript_claude_time import shared_run_notes, shared_slow_notes, time_note
 from transcript_proposals import append_proposal_notes
+
+_FILES_SHOWN = 8
 
 
 def _tokens_cell(row: dict[str, Any]) -> str:
@@ -26,6 +28,12 @@ def _append_claude_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None
         notes += [f"  - not_run: {n}" for n in not_run]
 
 
+def _shell_edit_note(r: dict[str, Any], cid8: str) -> list[str]:
+    files = r.get("shell_edits") or []
+    more = f" (+{len(files) - _FILES_SHOWN} more)" if len(files) > _FILES_SHOWN else ""
+    return [f"- NOTE {cid8}: shell commands wrote to at least {len(files)} tracked file(s) (informational): {', '.join(files[:_FILES_SHOWN])}{more}"] if files else []
+
+
 def format_rows(rows: list[dict[str, Any]]) -> str:
     """Legacy table when no Claude row is present; otherwise the table gains ``vendor`` and ``tokens``."""
     if not any(r.get("vendor") == "claude" for r in rows):
@@ -42,8 +50,8 @@ def format_rows(rows: list[dict[str, Any]]) -> str:
         append_row_notes(r, cid8, notes)
         append_proposal_notes(r, cid8, notes)
         _append_claude_notes(r, cid8, notes)
-        notes += time_note(r, cid8)
+        notes += _shell_edit_note(r, cid8) + time_note(r, cid8)
         if r.get("token_note"):
             notes.append(f"- NOTE {cid8}: {r['token_note']} (informational, grade unchanged)")
-    notes += shared_run_notes(rows)
+    notes += shared_run_notes(rows) + shared_slow_notes(rows)
     return "\n".join(out + ([""] + notes if notes else [""]))

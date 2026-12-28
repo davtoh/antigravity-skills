@@ -97,7 +97,7 @@ function bootHud(storage, store, origin) {
         if (body.kind) item.kind = body.kind;
         if (body.message !== undefined) item.message = body.message;
       }
-      return Promise.resolve({ status: 200, json: () => Promise.resolve({ id, kind: item && item.kind, message: item && item.message }) });
+      return Promise.resolve({ status: 200, json: () => Promise.resolve({ id, kind: item && item.kind, message: item && item.message, traces: body && body.add_trace ? [body.add_trace] : [] }) });
     }
     if (method === 'DELETE' && url.includes('/observations/')) {
       const id = url.split('/').pop();

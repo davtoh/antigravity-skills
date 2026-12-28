@@ -94,18 +94,24 @@ class TestMerge(unittest.TestCase):
 
 
 class TestMergeTraces(unittest.TestCase):
-    """`observations pull` of `traces[]`: new entries keep them (capped, validated); legacy entries are seeded."""
+    """`observations pull` of `traces[]`: new entries keep them (validated, never cut); legacy entries are seeded."""
 
     @staticmethod
     def _trace(i):
         return {"recording_id": f"rec-{i}", "window": None, "timeline": [{"t": i, "type": "click"}]}
 
-    def test_pulled_new_entry_keeps_traces_capped_with_primary_mirrored(self):
+    def test_pulled_new_entry_keeps_traces_with_primary_mirrored(self):
         cat = empty()
-        M.merge_remote(cat, remote(traces=[self._trace(i) for i in range(12)]), URL)
+        M.merge_remote(cat, remote(traces=[self._trace(i) for i in range(10)]), URL)
         e = cat["observations"][0]
-        self.assertEqual([t["recording_id"] for t in e["traces"]], [f"rec-{i}" for i in range(2, 12)])
-        self.assertEqual((e["recording_id"], e["timeline"]), ("rec-11", [{"t": 11, "type": "click"}]))
+        self.assertEqual([t["recording_id"] for t in e["traces"]], [f"rec-{i}" for i in range(10)])
+        self.assertEqual((e["recording_id"], e["timeline"]), ("rec-9", [{"t": 9, "type": "click"}]))
+
+    def test_pulled_entry_over_the_trace_limit_is_refused_not_cut(self):
+        cat = empty()
+        with self.assertRaisesRegex(ValueError, "at most 10 traces"):
+            M.merge_remote(cat, remote(traces=[self._trace(i) for i in range(11)]), URL)
+        self.assertEqual(cat, empty())
 
     def test_pulled_legacy_entry_is_seeded_into_traces(self):
         cat = empty()

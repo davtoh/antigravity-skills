@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -144,6 +145,11 @@ class TestCommitText(EngineCase):
         self.assertEqual(code, 0)
         return out
 
+    def files(self) -> dict[str, str]:
+        """The plan and its ledger, without timestamps: opening a plan updates those."""
+        paths = [self.root / ".TODO" / "demo.md", *(self.root / ".frontier").rglob("*.json")]
+        return {p.relative_to(self.root).as_posix(): re.sub(r"\d{4}-\d\d-\d\dT[\d:.]+", "", p.read_text(encoding="utf-8")) for p in paths}
+
     def test_names_the_command_that_passed(self) -> None:
         self.pe("verify", "demo", "--command", "pytest tests/real.py")
         self.assertIn("\nVerification: pytest tests/real.py (exit 0)\n", self.advance())
@@ -157,11 +163,26 @@ class TestCommitText(EngineCase):
         self.pe("verify", "demo")
         self.rc = 3
         self.pe("verify", "demo")
-        out = self.advance()
-        self.assertIn(f"\nVerification: FAILED (exit 3): {M1}\n", out)
-        self.assertIn("REFUSED", out)
-        self.assertNotIn("git commit -F -", out)
-        self.assertNotIn("(exit 0)", out)
+        self.pe("status", "demo")  # registers the plan
+        before = self.files()
+        code, out = self.pe("advance", "demo", "--milestone", "1")
+        self.assertEqual((code, self.files()), (1, before))
+        self.assertIn("exit 3", out)
+        self.assertIn("plan_engine.py verify demo --milestone 1", out)
+        self.assertNotIn("Verification:", out)
+
+    def test_failed_then_passed(self) -> None:
+        self.rc = 3
+        self.pe("verify", "demo")
+        self.assertEqual(self.pe("advance", "demo")[0], 1)
+        self.rc = 0
+        self.pe("verify", "demo")
+        self.assertIn(f"\nVerification: {M1} (exit 0)\n", self.advance())
+
+    def test_another_milestones_failure_does_not_refuse(self) -> None:
+        self.rc = 3
+        self.pe("verify", "demo", "--milestone", "2")
+        self.assertIn("\nVerification: not run\n", self.advance())
 
 
 class TestNextAndRetrospective(EngineCase):

@@ -71,7 +71,7 @@ function boot(seed) {
   for (let i = 0; i < 20; i++) s.H.log('fetch', '/app/x' + i, { status: 200 });
   s.H.log('click', '#b');
   out.window = { types: s.H.window.types, levels: s.H.window.console_levels || null };
-  const tl = s.H.timeline.slice();
+  const tl = s.H.recordedParts().reduce((all, p) => all.concat(p.timeline), []);
   out.counts = tl.reduce((m, e) => { m[e.type] = (m[e.type] || 0) + 1; return m; }, {});
   out.first = tl[0].target; out.last = tl[tl.length - 1].target;
   out.consoleKept = tl.filter(e => e.type === 'console').map(e => e.target)[0];

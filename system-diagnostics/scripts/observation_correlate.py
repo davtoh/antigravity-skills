@@ -76,6 +76,8 @@ def correlate(obs: dict[str, Any], traces_dir: Path, skew_s: float = 2.0) -> lis
     if not rec_id and (start is None or end is None):
         return []
     files = trace_files_for_window(traces_dir, start, end)
+    # OBS-052: every request of a recording in parts carries the ID of the whole recording, which is the group.
+    rec_ids = {rec_id} | {t.get("group") for t in obs.get("traces") or [] if t.get("recording_id") == rec_id and t.get("group")}
     found: set[str] = set()
     skew = timedelta(seconds=skew_s)
     for ev in _iter_events(files):
@@ -84,7 +86,7 @@ def correlate(obs: dict[str, Any], traces_dir: Path, skew_s: float = 2.0) -> lis
             continue
         if rec_id:
             ctx = ev.get("context")
-            if isinstance(ctx, dict) and ctx.get("recording_id") == rec_id:
+            if isinstance(ctx, dict) and ctx.get("recording_id") in rec_ids:
                 found.add(fp)
             continue
         when = parse_iso(ev.get("timestamp"))

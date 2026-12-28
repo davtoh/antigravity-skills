@@ -122,5 +122,17 @@ class BriefTests(unittest.TestCase):
         self.assertEqual({p for p in self.ws.rglob("*")}, before)
 
 
+class ArchitectureLineTests(unittest.TestCase):
+    def test_line_says_test_files_are_not_counted(self):
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td).resolve()
+            (ws / "tests").mkdir()
+            (ws / "app.py").write_text("A = 1\n", encoding="utf-8")
+            (ws / "tests" / "test_app.py").write_text("B = 1\n" * 400, encoding="utf-8")
+            line = sec.architecture(ws, {})["lines"][0]
+        self.assertIn("1 files, ", line)
+        self.assertIn("0 file(s) over 350 lines (test files not counted)", line)
+
+
 if __name__ == "__main__":
     unittest.main()

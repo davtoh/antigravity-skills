@@ -286,7 +286,7 @@ def architecture(ws: Path, _ctx: dict) -> dict[str, Any]:
     rep = arch_mapper.scan_architecture(ws)
     viol = rep["modularity_violations"]
     over = viol["files_over_500"] + viol["files_350_to_499"]
-    lines = [f"{rep['total_files']} files, {rep['total_lines']} lines; {len(over)} file(s) over 350 lines"]
+    lines = [f"{rep['total_files']} files, {rep['total_lines']} lines; {len(over)} file(s) over 350 lines (test files not counted)"]
     lines += [f"  {f['path']} ({f['lines']}L)" for f in over[:3]]
     lines += [f"coupling: {pkg} -> {', '.join(deps[:3])}" for pkg, deps in list(rep["cross_package_coupling"].items())[:3]]
     return {"lines": lines, "data": {"files_over_350": len(over), "total_files": rep["total_files"]}}
