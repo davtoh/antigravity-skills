@@ -28,6 +28,35 @@
       "went_wrong": [
         "Initial test addition pushed test_trace_recorder.py to 363L (over 350L budget), caught by regress-audit; also first ci --fast run hit an unrelated timing race in test_observation_hud_projects.py (BROKEN -> OLDER debounce timer). | Better: Audit test file line counts before adding new test classes and split into dedicated test_*.py files up front; add timer flush before OLDER in test_observation_hud_projects.py in a separate task."
       ]
+    },
+    "retro_43sess_1227_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When extending retro_commit_check.attach to multi-repo mode, only add the repo key when len(targets) > 1 so single-repo JSON and Markdown outputs stay byte-identical."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 53,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_retro_commit_check.py TestRules has 15 methods (pre-existing class_budget_overrun over <=12)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean minimal edits in transcript_list.py (243L) and retro_commit_check.py (325L) with multi-repo repo tagging gated behind len(targets) > 1; 38/38 targeted tests and 2661/2661 ci --fast passed with 0 flaky and 0 scan defects."
+      ],
+      "went_wrong": [
+        "Initial git grep interpreted --repos as an option without -e, and diagnose.py audit flagged pre-existing TestRules (15 methods > 12 budget) in test_retro_commit_check.py. | Better: Pass -e before dashed patterns in git grep and avoid chaining audit on untouched test classes when adding tests in a separate file."
+      ]
     }
   },
   "schema": 2,

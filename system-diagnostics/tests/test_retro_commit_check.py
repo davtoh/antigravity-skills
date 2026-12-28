@@ -291,12 +291,12 @@ class TestSessionWiring(_Base):
         row = json.loads(out.getvalue())[0]
         self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, sha))
 
-        # Multiple git children in parent must not be guessed.
-        _Repo(parent / "other")
+        # Sibling git repo alongside skills/ still prefers skills/ with warning.
+        _Repo(parent / "rules")
         err2 = io.StringIO()
         with contextlib.redirect_stderr(err2):
-            self.assertEqual(tl._resolve_git_root(parent), parent)
-        self.assertEqual(err2.getvalue(), "")
+            self.assertEqual(tl._resolve_git_root(parent), skills_repo.root)
+        self.assertIn("not a git repo", err2.getvalue())
 
     def test_antigravity_skill_ref_does_not_claim_repo_commit(self) -> None:
         ext_root = (self.brain.parent / "external_repo").resolve()

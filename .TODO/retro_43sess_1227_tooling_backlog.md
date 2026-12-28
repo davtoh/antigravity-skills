@@ -24,7 +24,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 2: update _resolve_git_root() to prefer (root / "skills") whenever (root /…
 
-- [ ] **system-diagnostics/scripts/transcript_list.py** and **system-diagnostics/scripts/retro_commit_check.py**: update `_resolve_git_root()` to prefer `(root / "skills")` whenever `(root / "skills" / ".git").exists()` even when sibling git repos (e.g., `rules/.git`) coexist, and support optional `--repos` / multi-repo commit checks in `retro_commit_check.attach`, with unit tests.
+- [x] **system-diagnostics/scripts/transcript_list.py** and **system-diagnostics/scripts/retro_commit_check.py**: update `_resolve_git_root()` to prefer `(root / "skills")` whenever `(root / "skills" / ".git").exists()` even when sibling git repos (e.g., `rules/.git`) coexist, and support optional `--repos` / multi-repo commit checks in `retro_commit_check.attach`, with unit tests.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

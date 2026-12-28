@@ -15,6 +15,7 @@ so a later fix does not hide the finding. Only commits reachable from HEAD count
 import importlib.util
 import json
 import re
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -256,19 +257,32 @@ def _advancer(
     return None
 
 
-def attach(rows: list[dict[str, Any]], root: Path, brain: Path, claude_dir: Path | None = None) -> None:
-    """Add ``commit_check`` (``checked`` count and ``findings``) to each row whose session made commits in ``root``."""
+def _dedupe_repos(repos: Sequence[Path]) -> list[Path]:
+    """Preserve order while collapsing duplicate or aliased repo paths."""
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for repo in repos:
+        resolved = repo.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            out.append(resolved)
+    return out
+
+
+def _attach_repo(
+    rows: list[dict[str, Any]], repo: Path, brain: Path, claude_dir: Path, multi: bool = False,
+) -> None:
     times: dict[int, list[datetime]] = {}
     blobs: dict[int, str] = {}
     scopes: dict[int, dict[str, Any]] = {}
     for i, row in enumerate(rows):
-        log = None if row.get("missing") else _log_path(row, brain, claude_dir or src.default_claude_dir())
+        log = None if row.get("missing") else _log_path(row, brain, claude_dir)
         blob = _blob(log) if log else ""
-        found, scope = _session_info(log, root, blob) if log else ([], None)
+        found, scope = _session_info(log, repo, blob) if log else ([], None)
         if found and scope is not None:
             times[i], blobs[i], scopes[i] = found, blob, scope
-    for sha, when, message in _commits(root) if times else []:
-        changes = _changes(root, sha)
+    for sha, when, message in _commits(repo) if times else []:
+        changes = _changes(repo, sha)
         commit_paths = {p.replace("\\", "/").lstrip("./").lower() for _, p in changes}
         eligible_times = {idx: ts for idx, ts in times.items() if eligible_for_commit(scopes[idx], commit_paths)}
         i = _owner(when, eligible_times)
@@ -278,7 +292,25 @@ def attach(rows: list[dict[str, Any]], root: Path, brain: Path, claude_dir: Path
             continue
         check = rows[i].setdefault("commit_check", {"checked": 0, "findings": []})
         check["checked"] += 1
-        check["findings"] += check_commit(root, sha, message, " ".join(blobs[i].split()), changes=changes)
+        findings = check_commit(repo, sha, message, " ".join(blobs[i].split()), changes=changes)
+        if multi:
+            findings = [{**f, "repo": repo.name} for f in findings]
+        check["findings"] += findings
+
+
+def attach(
+    rows: list[dict[str, Any]],
+    root: Path,
+    brain: Path,
+    claude_dir: Path | None = None,
+    repos: Sequence[Path] | None = None,
+) -> None:
+    """Add ``commit_check`` (``checked`` count and ``findings``) for commits in ``root`` or ``repos``."""
+    targets = _dedupe_repos(repos if repos is not None else [root])
+    resolved_claude = claude_dir or src.default_claude_dir()
+    multi = len(targets) > 1
+    for repo in targets:
+        _attach_repo(rows, repo, brain, resolved_claude, multi=multi)
 
 
 def format_notes(rows: list[dict[str, Any]]) -> str:
@@ -287,5 +319,7 @@ def format_notes(rows: list[dict[str, Any]]) -> str:
     for row in rows:
         if check := row.get("commit_check"):
             lines.append(f"- COMMITS {row['cid'][:8]}: {check['checked']} checked, {len(check['findings'])} record problem(s)")
-            lines += [f"  - {f['sha']} {f['rule']}: {f['detail']}" for f in check["findings"]]
+            for f in check["findings"]:
+                tag = f"[{f['repo']}] " if f.get("repo") else ""
+                lines.append(f"  - {tag}{f['sha']} {f['rule']}: {f['detail']}")
     return "\n".join(lines)
