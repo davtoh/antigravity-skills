@@ -72,6 +72,11 @@ def _content_hashes(root: Path, paths: list[str]) -> list[str]:
     return [f"{p}\0{blobs.get(p, 'deleted')}" for p in paths]
 
 
+def index_matches_worktree(root: Path, paths: list[str]) -> bool:
+    """True when the staged index matches the working tree for ``paths``."""
+    return bool(paths) and _git(root, "diff", "--quiet", "--", *paths).returncode == 0
+
+
 def fingerprint(root: Path, message: str, paths: list[str], staged: bool) -> str:
     """12-hex id of the message, the paths and their content (the index tree when committing what is staged)."""
     content = [_git(root, "write-tree").stdout.strip()] if staged else _content_hashes(root, sorted(paths))

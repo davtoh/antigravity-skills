@@ -306,9 +306,18 @@ def _commit_by_id(root: Path, args: argparse.Namespace) -> int:
     if not changes:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
-    same = stored.get("id") == args.commit and stored.get("paths") == paths and stored.get("staged") == staged
-    if same and commit_apply.fingerprint(root, str(stored.get("message")), paths, staged) == args.commit:
-        msg = str(stored["message"])
+    msg = str(stored.get("message") or "")
+    same_paths = stored.get("id") == args.commit and stored.get("paths") == paths
+    exact = same_paths and stored.get("staged") == staged and commit_apply.fingerprint(root, msg, paths, staged) == args.commit
+    staged_same = (
+        same_paths and stored.get("staged") is False and staged is True
+        and commit_apply.fingerprint(root, msg, paths, False) == args.commit
+        and commit_apply.index_matches_worktree(root, paths)
+    )
+    if exact or staged_same:
+        if staged_same:
+            print(f"[commit-hint] WARNING: files were staged after hint {args.commit} was generated; "
+                  "paths and contents still match, committing staged changes.", file=sys.stderr)
         if "Plan-Milestone:" in msg and f"Verification: {_NOT_RUN}" in msg:
             print("[commit-hint] WARNING: committing a Plan-Milestone with 'Verification: not run'. "
                   "Run `plan_engine.py verify` or pass --verify '<cmd>' to record verification.", file=sys.stderr)
