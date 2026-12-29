@@ -10,7 +10,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 80,
+      "steps": 84,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "test_observation_hud_projects.py has a BROKEN->OLDER debounce race under parallel CI load (12/12 standalone, occasional 1/12 failure in ci --fast)."
@@ -39,7 +39,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 53,
+      "steps": 102,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "test_retro_commit_check.py TestRules has 15 methods (pre-existing class_budget_overrun over <=12)."
@@ -68,7 +68,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 82,
+      "steps": 90,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -95,7 +95,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 64,
+      "steps": 73,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -119,10 +119,10 @@
       ],
       "milestone_index": 5,
       "proposals": [],
-      "retries": 1,
+      "retries": 2,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 68,
+      "steps": 76,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -147,16 +147,16 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 60,
-      "token_efficiency_grade": "A",
+      "steps": 68,
+      "token_efficiency_grade": "B",
       "tool_gaps": [
         "test_plan_state_io.py hit a transient Windows PermissionError on O_CREAT|O_EXCL lock file under parallel ci --fast load (passed on solo retry)."
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
-        "hypothesis_accuracy": 5,
-        "overall": 5,
-        "token_efficiency": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
         "tool_reliability": 5
       },
       "went_well": [
@@ -164,6 +164,30 @@
       ],
       "went_wrong": [
         "Multi-line python -c snippet via py.cmd returned empty output on PowerShell. | Better: Use PowerShell directly for simple EOL/line-count checks instead of multi-line python -c via py.cmd."
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#7": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When adding text to token-baselined files like audit-recipe.md, trim redundant phrasing in the same edit to stay under byte baseline without regenerating fixtures"
+      ],
+      "milestone_index": 7,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 70,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Verified RA-UNCOVERED-MODE-e3bcff was already covered by Eval 37 before duplicating; trimmed audit-recipe wording so load_set:audit stayed below baseline (20675<=20695); full ci --fast passed 2676/2676"
+      ],
+      "went_wrong": [
+        "Initial edit to rules/windows_shell_hygiene.md put -- before pattern instead of after; caught on diff review and fixed before closeout | Better: Use git grep -n -e <pattern> -- <path> directly from memory and check backlog flag exemption in MASTER STEP PRE-PLAN GATE"
       ]
     }
   },
