@@ -58,4 +58,5 @@
       H.panelEl.style.display = 'none';
     }
   });
+  if (H.isRecording && H.isRecording() && H.recordingId) startTap(H.recordingId);
 })(window);

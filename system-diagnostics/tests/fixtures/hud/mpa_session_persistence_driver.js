@@ -5,6 +5,7 @@ const assert = require('assert');
 
 const bundle = fs.readFileSync(process.argv[2], 'utf8');
 const tapBundle = fs.readFileSync(process.argv[3], 'utf8');
+const bridgeSrc = process.argv[4] ? fs.readFileSync(process.argv[4], 'utf8') : '';
 const SESSION_KEY = 'frontier_hud_session_v1:http://app.example.test';
 
 function makeSessionStorage(opts) {
@@ -89,9 +90,12 @@ function bootHud(opts) {
     'perf-bar': makeEl('div', { 'data-a': 'perf-bar' }, fakeDoc),
     'perf-readout': makeEl('span', { 'data-a': 'perf-readout' }, fakeDoc),
     'drawer-quick': makeEl('button', { 'data-a': 'drawer-quick' }, fakeDoc),
+    'session-cont': makeEl('div', { 'data-a': 'session-cont' }, fakeDoc),
+    dstatus: makeEl('div', { 'data-a': 'dstatus' }, fakeDoc),
   };
   nodes.card.hidden = true;
   nodes['perf-bar'].hidden = true;
+  nodes['session-cont'].hidden = true;
   fakeDoc.createElement = function (tag) {
     const el = makeEl(tag, {}, fakeDoc);
     el._q = (sel) => {
@@ -185,14 +189,18 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.strictEqual(s0.H.isRecording(), false);
   assert.strictEqual(s0.counters.raf, 0);
   assert.strictEqual(s0.counters.po, 0);
+  assert.strictEqual(s0.H.drawerState.open, false);
+  assert.strictEqual(s0.H.drawerEl.hidden, true);
+  assert.strictEqual(s0.nodes['session-cont'].hidden, true);
   assert.strictEqual(cleanStore.getItem(SESSION_KEY), null);
 
-  // 2. Open dialog, set tab, record > 50 events (part rollover), enable perf, collect samples, navigate MPA
+  // 2. Open dialog, set tab, open drawer, record > 50 events (part rollover), enable perf, collect samples, navigate MPA
   const shared = makeSessionStorage();
   const s1 = bootHud({ sessionStorage: shared, pathname: '/page1', initialNow: 100 });
   s1.H.panelOpen = true;
   s1.nodes.card.hidden = false;
   s1.H.setActiveTab('drawer');
+  s1.H.toggleDrawer(true);
   s1.nodes.msg.value = 'Draft note across reload';
   s1.H.updateUi('drafting');
   const recId = s1.H.record();
@@ -200,6 +208,7 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.strictEqual(s1.H.recParts.length, 1);
   assert.strictEqual(s1.H.timeline.length, 3);
   assert.strictEqual(s1.H.recCount(), 53);
+  assert.strictEqual(s1.nodes['session-cont'].hidden, true); // fresh start is not "resumed"
 
   s1.H.togglePerf(true);
   s1.emitRaf(100);
@@ -213,6 +222,7 @@ const flush = () => new Promise(r => setImmediate(r));
   const rawSaved = JSON.parse(shared.getItem(SESSION_KEY));
   assert.strictEqual(rawSaved.v, 1);
   assert.strictEqual(rawSaved.ui.panelOpen, true);
+  assert.strictEqual(rawSaved.ui.drawerOpen, true);
   assert.strictEqual(rawSaved.ui.activeTab, 'drawer');
   assert.strictEqual(rawSaved.draft.hasMessage, true);
   assert.strictEqual(rawSaved.record.active, true);
@@ -227,6 +237,8 @@ const flush = () => new Promise(r => setImmediate(r));
   const s2 = bootHud({ sessionStorage: shared, pathname: '/page2', initialNow: 10 });
   assert.strictEqual(s2.H.panelOpen, true);
   assert.strictEqual(s2.nodes.card.hidden, false);
+  assert.strictEqual(s2.H.drawerState.open, true);
+  assert.strictEqual(s2.H.drawerEl.hidden, false);
   assert.strictEqual(s2.H.activeTab, 'drawer');
   assert.strictEqual(s2.H.isRecording(), true);
   assert.strictEqual(s2.H.recordingId, recId);
@@ -243,6 +255,11 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.ok(snap2.window_ms >= 500);
   assert.ok(snap2.server && snap2.server.cpu_pct === 12);
   assert.strictEqual(s2.nodes['perf-bar'].hidden, false);
+  assert.strictEqual(s2.nodes['session-cont'].hidden, false);
+  assert.ok(s2.nodes['session-cont'].textContent.includes('Resumed from /page1'));
+  assert.ok(s2.nodes['session-cont'].textContent.includes(recId));
+  assert.ok(s2.nodes['session-cont'].textContent.includes('Perf'));
+  assert.ok(s2.nodes.dstatus.textContent.includes('Resumed from /page1'));
 
   // Idempotency: hydrating again or double-registering unload never duplicates listeners
   const unloadBefore = (s2.winListeners.pagehide || []).length;
@@ -258,21 +275,41 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.strictEqual(s2.H.perfEnabled(), true);
   assert.strictEqual(s2.H.recParts.length, 1);
 
-  // 4. Explicit Stop / Perf OFF / Save / Close clear sessionStorage
+  // 4. Explicit Stop / Perf OFF / Save / Close clear sessionStorage & continuation badge
   s2.H.stop();
   let afterStop = JSON.parse(shared.getItem(SESSION_KEY));
   assert.strictEqual(afterStop.record, null);
+  assert.strictEqual(s2.nodes['session-cont'].hidden, false);
+  assert.strictEqual(s2.nodes['session-cont'].textContent, 'Resumed from /page1: Perf');
   s2.H.togglePerf(false);
   let afterPerfOff = JSON.parse(shared.getItem(SESSION_KEY));
   assert.strictEqual(afterPerfOff.perf, null);
+  assert.strictEqual(s2.nodes['session-cont'].hidden, true);
+  assert.strictEqual(s2.nodes['session-cont'].textContent, '');
   assert.strictEqual(s2.win.fetch, s2.origFetch); // wait: see unwrap order note if both active
 
   s2.nodes.msg.value = 'Ready to save';
   await s2.H.logObservation('note', 'Ready to save');
   await flush();
+  s2.H.toggleDrawer(false);
   s2.H.panelOpen = false;
   s2.H.setActiveTab('composer');
   assert.strictEqual(shared.getItem(SESSION_KEY), null);
+
+  // 4b. Resumed Record with panelOpen=false still reopens panel with continuation indicator
+  const closedPanelStore = makeSessionStorage();
+  closedPanelStore.setItem(SESSION_KEY, JSON.stringify({
+    v: 1,
+    ui: { panelOpen: false, activeTab: 'composer', drawerOpen: false },
+    record: { active: true, id: 'rec-closed1', t0: 10, window: {}, timeline: [], parts: [], lastPath: '/prev' },
+    perf: null,
+  }));
+  const sc = bootHud({ sessionStorage: closedPanelStore, pathname: '/next' });
+  assert.strictEqual(sc.H.panelOpen, true);
+  assert.strictEqual(sc.nodes.card.hidden, false);
+  assert.strictEqual(sc.nodes['session-cont'].hidden, false);
+  assert.ok(sc.nodes['session-cont'].textContent.includes('Resumed from /prev'));
+  assert.strictEqual(sc.H.drawerState.open, false);
 
   // 5. Corrupt JSON & wrong schema version degrade safely
   const badStore = makeSessionStorage();
@@ -334,6 +371,53 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.strictEqual(tapEvents.length, 1);
   assert.strictEqual(tapEvents[0].type, 'console');
   tapDoc.listeners.__fhud_tap_control[0]({ detail: JSON.stringify({ cmd: 'stop' }) });
+
+  // 9. Extension bridge.js starts tap automatically on a resumed MPA recording (and stays idle when not recording)
+  if (bridgeSrc) {
+    function runBridge(activeRid) {
+      const sent = [], dispatched = [];
+      const bDoc = {
+        listeners: {},
+        addEventListener(n, f) { (this.listeners[n] = this.listeners[n] || []).push(f); },
+        dispatchEvent(ev) { dispatched.push(JSON.parse(ev.detail)); },
+      };
+      const bWin = {
+        document: bDoc,
+        __FRONTIER_HUD__: {
+          recordingId: activeRid,
+          recSnap: { console: true, verbose: true },
+          isRecording: () => !!activeRid,
+          record: () => activeRid || 'rec-new',
+          stop: () => activeRid,
+          perfSnapshot: () => ({}),
+          unreachableText: () => '',
+          log() {}, updateUi() {}, isPicking: () => false, exitPick() {},
+          panelEl: { style: {} },
+        },
+      };
+      const fakeChrome = {
+        runtime: {
+          sendMessage(msg) { sent.push(msg); return Promise.resolve({ ok: true }); },
+          onMessage: { addListener() {} },
+        },
+      };
+      vm.runInNewContext(bridgeSrc, {
+        window: bWin, document: bDoc, chrome: fakeChrome, JSON, Object,
+        CustomEvent: function (name, opts) { this.type = name; this.detail = opts.detail; },
+      });
+      return { sent, dispatched };
+    }
+    const idleB = runBridge(null);
+    assert.strictEqual(idleB.sent.length, 0);
+    const resumedB = runBridge('rec-resumed1');
+    await flush();
+    assert.strictEqual(resumedB.sent.length, 1);
+    assert.strictEqual(resumedB.sent[0].type, 'tap');
+    assert.strictEqual(resumedB.dispatched.length, 1);
+    assert.strictEqual(resumedB.dispatched[0].cmd, 'start');
+    assert.strictEqual(resumedB.dispatched[0].rid, 'rec-resumed1');
+    assert.strictEqual(resumedB.dispatched[0].verbose, true);
+  }
 
   console.log('OK');
 })().catch((err) => {

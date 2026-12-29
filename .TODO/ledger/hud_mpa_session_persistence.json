@@ -28,6 +28,33 @@
       "went_wrong": [
         "Initial edits pushed hud_core.js (302L) and hud_perf.js (338L) past the 300L test_bundle_order_and_size cap; first full ci --fast caught both that cap and missing sessionStorage.clear() in test_observation_hud_resize.py. | Better: Check test_observation_hud.py per-asset 300L cap and run diagnose.py audit --max-lines 300 before editing assets/hud_*.js."
       ]
+    },
+    "hud_mpa_session_persistence#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When writing headless Chrome E2E tests with inline JS eval blocks, define _PAGE_*_JS constants at module scope so _probe stays under the 40L function budget."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 103,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Reused existing HUD hooks and FeedbackProbe harness to add seamless drawer/panel reopen, continuation badge, extension bridge tap auto-resume, and real headless Chrome MPA E2E coverage while keeping hud_core.js (298L) and hud_perf.js (300L) untouched"
+      ],
+      "went_wrong": [
+        "Initial _probe method in test_hud_mpa_navigation_e2e.py exceeded the 40L function budget (83L) and triggered a pre-CI audit defect, and one edit_file call omitted Path | Better: Hoist multi-line JS evaluation snippets to module-level constants before running the first audit"
+      ]
     }
   },
   "schema": 2,

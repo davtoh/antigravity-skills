@@ -18,8 +18,8 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/assets/hud_drawer.js** and **system-diagnostics/assets/hud_attach.js**: reopen the HUD drawer seamlessly on the next page when a `Record` or `Perf` session is active, with a visible continuation indicator and zero flicker when idle.
-- [ ] **system-diagnostics/tests/**: verify multi-page navigation sequence in headless HUD harness (page A start Record+Perf -> navigate to page B -> verify continuity and combined timeline -> Stop & Save).
+- [x] **system-diagnostics/assets/hud_drawer.js** and **system-diagnostics/assets/hud_attach.js**: reopen the HUD drawer seamlessly on the next page when a `Record` or `Perf` session is active, with a visible continuation indicator and zero flicker when idle.
+- [x] **system-diagnostics/tests/**: verify multi-page navigation sequence in headless HUD harness (page A start Record+Perf -> navigate to page B -> verify continuity and combined timeline -> Stop & Save).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

@@ -30,14 +30,17 @@ class TestHudMpaSessionPersistence(unittest.TestCase):
     def test_mpa_session_persistence_driver(self):
         bundle = observation_assets.hud_bundle()
         tap_bundle = observation_extension.tap_bundle()
+        bridge_src = (observation_extension.SOURCE_DIR / "bridge.js").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             bundle_path = root / "bundle.js"
             tap_path = root / "tap.js"
+            bridge_path = root / "bridge.js"
             bundle_path.write_text(bundle, encoding="utf-8", newline="\n")
             tap_path.write_text(tap_bundle, encoding="utf-8", newline="\n")
+            bridge_path.write_text(bridge_src, encoding="utf-8", newline="\n")
             proc = subprocess.run(
-                ["node", str(DRIVER_PATH), str(bundle_path), str(tap_path)],
+                ["node", str(DRIVER_PATH), str(bundle_path), str(tap_path), str(bridge_path)],
                 capture_output=True,
                 text=True,
                 timeout=30,

@@ -8,6 +8,7 @@ var SESSION_MAX_SAMPLES = 200;
 var SESSION_MAX_FPS = 60;
 var sessionFlushers = {};
 var sessionUnloadBound = false;
+var sessionResumed = { record: false, perf: false, fromPath: '' };
 
 function sessionStore() {
   try { return win.sessionStorage || null; } catch (e) { return null; }
@@ -152,15 +153,51 @@ H.saveSessionDraftMeta = function () {
 };
 H.clearSessionDraft = function () { return H.patchSession({ draft: null }); };
 H.clearSessionAfterSave = function () {
+  sessionResumed.record = false;
   H.patchSession({ draft: null, record: null });
   H.saveSessionUi();
+  if (H.syncSessionIndicator) H.syncSessionIndicator();
+};
+H.markSessionResumed = function (kind, fromPath) {
+  if (kind === 'record') {
+    sessionResumed.record = true;
+    if (typeof fromPath === 'string' && fromPath) sessionResumed.fromPath = fromPath;
+  } else if (kind === 'perf') sessionResumed.perf = true;
+};
+H.getSessionResumed = function () {
+  return { record: !!sessionResumed.record, perf: !!sessionResumed.perf, fromPath: sessionResumed.fromPath || '' };
+};
+H.clearSessionResumed = function () {
+  sessionResumed.record = false; sessionResumed.perf = false; sessionResumed.fromPath = '';
+  if (H.syncSessionIndicator) H.syncSessionIndicator();
+};
+H.sessionResumedText = function () {
+  var recOn = !!(sessionResumed.record && H.isRecording && H.isRecording());
+  var perfOn = !!(sessionResumed.perf && H.perfEnabled && H.perfEnabled());
+  if (!recOn && !perfOn) return '';
+  var parts = [], count = H.recCount ? H.recCount() : (Array.isArray(H.timeline) ? H.timeline.length : 0);
+  if (recOn) parts.push('Record ' + (H.recordingId || '') + ' (' + count + ')');
+  if (perfOn) parts.push('Perf');
+  var from = sessionResumed.fromPath && H.pagePath && sessionResumed.fromPath !== H.pagePath()
+    ? ' from ' + sessionResumed.fromPath : '';
+  return 'Resumed' + from + ': ' + parts.join(' + ');
 };
 H.saveSessionRecord = function (rec) { return H.patchSession({ record: sanitizeRecord(rec) }); };
 H.loadSessionRecord = function () { return H.readSession().record; };
-H.clearSessionRecord = function () { return H.patchSession({ record: null }); };
+H.clearSessionRecord = function () {
+  sessionResumed.record = false;
+  var ok = H.patchSession({ record: null });
+  if (H.syncSessionIndicator) H.syncSessionIndicator();
+  return ok;
+};
 H.saveSessionPerf = function (perf) { return H.patchSession({ perf: sanitizePerf(perf) }); };
 H.loadSessionPerf = function () { return H.readSession().perf; };
-H.clearSessionPerf = function () { return H.patchSession({ perf: null }); };
+H.clearSessionPerf = function () {
+  sessionResumed.perf = false;
+  var ok = H.patchSession({ perf: null });
+  if (H.syncSessionIndicator) H.syncSessionIndicator();
+  return ok;
+};
 H.capturePerfSession = function (st, now, maxFps, maxSamples) {
   if (!st || !st.on) return null;
   return {
@@ -180,6 +217,7 @@ H.restorePerfSession = function (st, saved, now) {
   st.fetchLat = saved.fetchLat || []; st.fetchCount = saved.fetchCount || 0;
   st.xhrLat = saved.xhrLat || []; st.xhrCount = saved.xhrCount || 0;
   st.wsCount = saved.wsCount || 0; st.wsHits = []; st.server = saved.server || null;
+  H.markSessionResumed('perf');
   return true;
 };
 H.flushSessionState = function () {

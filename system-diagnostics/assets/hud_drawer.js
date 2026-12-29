@@ -102,6 +102,7 @@ H.toggleDrawer = function (forceOpen, keepStatus) {
   if (!H.drawerEl) return;
   drawerState.open = typeof forceOpen === 'boolean' ? forceOpen : !drawerState.open;
   H.drawerEl.hidden = !drawerState.open;
+  if (H.saveSessionUi) H.saveSessionUi();
   if (drawerState.open) H.refreshDrawer(keepStatus);
 };
 H.onSaved = function (res) {
@@ -167,8 +168,30 @@ H.buildDrawer = function () {
   return d;
 };
 
+H.hydrateDrawerSession = function () {
+  var ui = H.readSession ? H.readSession().ui : null;
+  var cont = H.sessionResumedText ? H.sessionResumedText() : '';
+  var active = !!(H.isRecording && H.isRecording()) || !!(H.perfEnabled && H.perfEnabled());
+  if (ui && ui.drawerOpen === true && H.drawerEl) {
+    drawerState.open = true;
+    H.drawerEl.hidden = false;
+    if (cont) setStatus(H.drawerEl, cont);
+    H.refreshDrawer(!!cont);
+  }
+  if (active && cont && H.panelEl) {
+    var card = H.panelEl.querySelector ? H.panelEl.querySelector('[data-a=card]') : null;
+    H.panelOpen = true;
+    if (card) card.hidden = false;
+    if (H.syncToggle) H.syncToggle(H.panelEl);
+    if (H.saveSessionUi) H.saveSessionUi();
+  }
+  if (cont && H.syncSessionIndicator) H.syncSessionIndicator();
+  return !!(cont || (ui && ui.drawerOpen === true));
+};
+
 H.buildPanel();
 H.buildDrawer();
 if (H.initDrafts) H.initDrafts();
+if (H.hydrateDrawerSession) H.hydrateDrawerSession();
 H.refreshCounts();
 win.__FRONTIER_HUD__ = H;
