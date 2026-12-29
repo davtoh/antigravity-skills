@@ -27,8 +27,8 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 *Deferred to Next Turn / Milestone.*
 
-- [ ] **system-diagnostics/references/observations.md**: document MPA session persistence behavior, storage bounds, and reset semantics.
-- [ ] **system-diagnostics/tests/**: verify contract/doc tests and full `ci --fast`; note vendor re-sync step for downstream repos (`enterprise_website`).
+- [x] **system-diagnostics/references/observations.md**: document MPA session persistence behavior, storage bounds, and reset semantics.
+- [x] **system-diagnostics/tests/**: verify contract/doc tests and full `ci --fast`; note vendor re-sync step for downstream repos (`enterprise_website`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

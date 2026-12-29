@@ -10,7 +10,7 @@
       "retries": 1,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 123,
+      "steps": 130,
       "token_efficiency_grade": "B",
       "tool_gaps": [
         "diagnose.py tests run with explicit file paths does not add system-diagnostics/tests to sys.path for sibling imports (e.g. test_observation_record_timing.py)."
@@ -39,7 +39,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 103,
+      "steps": 109,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -55,6 +55,29 @@
       "went_wrong": [
         "Initial _probe method in test_hud_mpa_navigation_e2e.py exceeded the 40L function budget (83L) and triggered a pre-CI audit defect, and one edit_file call omitted Path | Better: Hoist multi-line JS evaluation snippets to module-level constants before running the first audit"
       ]
+    },
+    "hud_mpa_session_persistence#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 62,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Accurate docs synced directly to hud_session_state.js/hud_drawer.js/bridge.js, doc contract tests added, full ci --fast passed (2683 passed)"
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,
