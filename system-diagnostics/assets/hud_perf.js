@@ -16,17 +16,9 @@ var perfState = {
   origFetch: null, wrappedFetch: null, origXhrOpen: null, wrappedXhrOpen: null, origXhrSend: null, wrappedXhrSend: null, origWs: null,
   panelEl: null
 };
-function perfNow() {
-  return (win.performance && typeof win.performance.now === 'function') ? win.performance.now() : Date.now();
-}
-function perfIsDiag(url) {
-  var u = String(url || '');
-  return u.indexOf('/api/diagnostics/') !== -1 || (H.baseEndpoint && u.indexOf(H.baseEndpoint) === 0);
-}
-function perfPush(arr, val, cap) {
-  arr.push(val);
-  if (arr.length > cap) arr.splice(0, arr.length - cap);
-}
+function perfNow() { return (win.performance && typeof win.performance.now === 'function') ? win.performance.now() : Date.now(); }
+function perfIsDiag(url) { var u = String(url || ''); return u.indexOf('/api/diagnostics/') !== -1 || (H.baseEndpoint && u.indexOf(H.baseEndpoint) === 0); }
+function perfPush(arr, val, cap) { arr.push(val); if (arr.length > cap) arr.splice(0, arr.length - cap); }
 function perfP95(arr) {
   if (!arr.length) return null;
   var copy = arr.slice().sort(function (a, b) { return a - b; });
@@ -131,9 +123,7 @@ function perfWrapNet() {
       return ws;
     };
     WrappedWs.prototype = OrigWs.prototype;
-    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) {
-      if (k in OrigWs) WrappedWs[k] = OrigWs[k];
-    });
+    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { if (k in OrigWs) WrappedWs[k] = OrigWs[k]; });
     win.WebSocket = WrappedWs;
   }
 }
@@ -145,25 +135,13 @@ function perfUnwrapNet() {
   }
   var Xhr = win.XMLHttpRequest;
   if (Xhr && Xhr.prototype) {
-    if (perfState.origXhrOpen) {
-      if (Xhr.prototype.open === perfState.wrappedXhrOpen) Xhr.prototype.open = perfState.origXhrOpen;
-      else if (H.rewireRecXhr) H.rewireRecXhr(perfState.origXhrOpen, null);
-      perfState.origXhrOpen = null; perfState.wrappedXhrOpen = null;
-    }
-    if (perfState.origXhrSend) {
-      if (Xhr.prototype.send === perfState.wrappedXhrSend) Xhr.prototype.send = perfState.origXhrSend;
-      else if (H.rewireRecXhr) H.rewireRecXhr(null, perfState.origXhrSend);
-      perfState.origXhrSend = null; perfState.wrappedXhrSend = null;
-    }
+    if (perfState.origXhrOpen) { if (Xhr.prototype.open === perfState.wrappedXhrOpen) Xhr.prototype.open = perfState.origXhrOpen; else if (H.rewireRecXhr) H.rewireRecXhr(perfState.origXhrOpen, null); perfState.origXhrOpen = null; perfState.wrappedXhrOpen = null; }
+    if (perfState.origXhrSend) { if (Xhr.prototype.send === perfState.wrappedXhrSend) Xhr.prototype.send = perfState.origXhrSend; else if (H.rewireRecXhr) H.rewireRecXhr(null, perfState.origXhrSend); perfState.origXhrSend = null; perfState.wrappedXhrSend = null; }
   }
   if (perfState.origWs) { win.WebSocket = perfState.origWs; perfState.origWs = null; }
 }
 H.rewirePerfFetch = function (orig) { if (perfState.on) perfState.origFetch = orig; };
-H.rewirePerfXhr = function (origOpen, origSend) {
-  if (!perfState.on) return;
-  if (typeof origOpen === 'function') perfState.origXhrOpen = origOpen;
-  if (typeof origSend === 'function') perfState.origXhrSend = origSend;
-};
+H.rewirePerfXhr = function (o, s) { if (!perfState.on) return; if (typeof o === 'function') perfState.origXhrOpen = o; if (typeof s === 'function') perfState.origXhrSend = s; };
 H.perfEnabled = function () { return !!perfState.on; };
 H.perfSnapshot = function () {
   var fps = null, fpsAvg = null, fpsMin = null, sum = 0, i;
@@ -288,20 +266,12 @@ function perfWire(p) {
   p.appendChild(style);
   var actRow = p.querySelector ? p.querySelector('[data-a=chips]') : null;
   if (actRow && actRow.insertAdjacentHTML) {
-    actRow.insertAdjacentHTML(
-      'beforebegin',
-      '<div class="fh-perf-bar" data-a="perf-bar" hidden>' +
-      '<span data-a="perf-readout">FPS -- | LT 0</span>' +
-      '<button type="button" class="fh-btn" style="padding:1px 6px" data-a="perf-server" title="Fetch optional GET /api/diagnostics/perf">Server</button>' +
-      '</div>'
-    );
+    actRow.insertAdjacentHTML('beforebegin', '<div class="fh-perf-bar" data-a="perf-bar" hidden><span data-a="perf-readout">FPS -- | LT 0</span>' +
+      '<button type="button" class="fh-btn" style="padding:1px 6px" data-a="perf-server" title="Fetch optional GET /api/diagnostics/perf">Server</button></div>');
   }
   var drawerBtn = p.querySelector ? p.querySelector('[data-a=drawer-quick]') : null;
   if (drawerBtn && drawerBtn.insertAdjacentHTML) {
-    drawerBtn.insertAdjacentHTML(
-      'afterend',
-      ' <button type="button" class="fh-btn" data-a="perf-toggle" title="Toggle opt-in Perf Monitor (zero overhead when off)">Perf</button>'
-    );
+    drawerBtn.insertAdjacentHTML('afterend', ' <button type="button" class="fh-btn" data-a="perf-toggle" title="Toggle opt-in Perf Monitor (zero overhead when off)">Perf</button>');
   }
   p.addEventListener('click', function (e) {
     var target = e.target, btn = target && target.closest ? target.closest('[data-a]') : target;
