@@ -34,7 +34,7 @@
       "steps": 108,
       "token_efficiency_grade": "C",
       "tool_gaps": [
-        "plan_checks.py prints 'about 10 s' for ci --checks, which actually took 2m16s during advance on this repo."
+        "[fixed] plan_checks.py prints 'about 10 s' for ci --checks, which actually took 2m16s during advance on this repo. (3c62b3c)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
@@ -64,7 +64,7 @@
       "steps": 104,
       "token_efficiency_grade": "B",
       "tool_gaps": [
-        "plan_checks.py prints 'about 10 s' for ci --checks which took 2m41s; default verify timeout 180s/600s is too low for full 138-file system-diagnostics/tests inside ci --fast."
+        "[fixed] plan_checks.py prints 'about 10 s' for ci --checks which took 2m41s; default verify timeout 180s/600s is too low for full 138-file system-diagnostics/tests inside ci --fast. (3c62b3c)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,
