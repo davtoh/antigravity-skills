@@ -29,7 +29,7 @@ python skills/system-diagnostics/scripts/diagnose.py ui [OPTIONS]
 - `--stability-ms <MS>`: Early-exit layout stability window in milliseconds (default: `0`).
 - `--connect-timeout <SEC>`: Live CDP handshake timeout in seconds (default: `30.0`).
 - `--port <PORT>`: Debugging port override (in `--live` mode, connects via `http://127.0.0.1:<PORT>/json/version` instead of `DevToolsActivePort`; in `--headless` mode, binds Chrome's debugging port; `0` = OS-assigned free port).
-- `--strict`: Exits with code `1` if layout overflow warnings or runtime console/JS/network errors are detected.
+- `--strict`: Exits with code `1` if `--audit-layout` reports layout overflow warnings, layout jitter warnings, or horizontal window scroll (uncaught JS exceptions exit `3` when `--capture-runtime` or `--eval`/`--eval-file` is active).
 - `--no-fallback-headless`: Fails immediately if live Chrome is unreachable instead of falling back to headless (automatically enforced with `--live` unless `--allow-headless-fallback` is set).
 - `--allow-headless-fallback`: Permits silent fallback to headless Chrome if `--live` fails.
 - `--capture-runtime` / `--no-capture-runtime`: Captures console errors, uncaught JS exceptions, HTTP $\ge 400$ / WebSocket errors, and `localStorage` state (default ON when `--eval` or `--eval-file` is set; pass `--no-capture-runtime` to opt out).

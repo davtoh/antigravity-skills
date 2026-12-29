@@ -24,8 +24,8 @@
 
 ## Milestone 3: Fix verified schema and doc contradictions (Sweep-1, Sweep-2, Sweep-3):
 
-- [ ] **Fix verified schema and doc contradictions (`Sweep-1`, `Sweep-2`, `Sweep-3`)**:
-  - `system-diagnostics/references/observation_contract.schema.json`: add additive `perf_snapshot` property (`["object", "null"]`, documenting `ALLOWED_PERF_KEYS` from `observation_perf.py` and `observation-connector-contract.md:52`) under `$defs.record.properties`.
-  - `system-diagnostics/references/cli-reference.md`: update line 32 (`diagnose.py ui --strict`) to match `cdp_viewport.py:75-86`, `cdp_args.py:38`, `diagnose_cli.py:38`, and `cdp_inspect.py:127-132` (exits `1` on layout overflow/jitter/horizontal scroll; uncaught JS exceptions exit `3` when `--capture-runtime` or `--eval`/`--eval-file` is active).
-  - `frontier-architect/references/phase-protocols.md`: update line 58 (`check observations list --path .`) to `check observations list --path <store>` (or omit `--path` to follow `.diagnostics/observation_store`) to match `observation_cli.py:104-109`, `plan-contracts.md`, and `observations.md`.
+- [x] **Fix verified schema and doc contradictions (`Sweep-1`, `Sweep-2`, `Sweep-3`)**:
+  - [x] `system-diagnostics/references/observation_contract.schema.json`: add additive `perf_snapshot` property (`["object", "null"]`, documenting `ALLOWED_PERF_KEYS` from `observation_perf.py` and `observation-connector-contract.md:52`) under `$defs.record.properties`.
+  - [x] `system-diagnostics/references/cli-reference.md`: update line 32 (`diagnose.py ui --strict`) to match `cdp_viewport.py:75-86`, `cdp_args.py:38`, `diagnose_cli.py:38`, and `cdp_inspect.py:127-132` (exits `1` on layout overflow/jitter/horizontal scroll; uncaught JS exceptions exit `3` when `--capture-runtime` or `--eval`/`--eval-file` is active).
+  - [x] `frontier-architect/references/phase-protocols.md`: update line 58 (`check observations list --path .`) to `check observations list --path <store>` (or omit `--path` to follow `.diagnostics/observation_store`) to match `observation_cli.py:104-109`, `plan-contracts.md`, and `observations.md`.
   Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
