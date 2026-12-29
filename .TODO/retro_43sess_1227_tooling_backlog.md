@@ -36,7 +36,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 4: filter Next Milestone headers
 
-- [ ] **system-diagnostics/scripts/transcript_proposals.py**: filter `**Next Milestone**` headers and `Transcript audit:` self-echoes from extracted proposals and deduplicate candidates against `.frontier/LEARN_QUEUE.md` (not only `.TODO/` plans), with unit tests.
+- [x] **system-diagnostics/scripts/transcript_proposals.py**: filter `**Next Milestone**` headers and `Transcript audit:` self-echoes from extracted proposals and deduplicate candidates against `.frontier/LEARN_QUEUE.md` (not only `.TODO/` plans), with unit tests.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

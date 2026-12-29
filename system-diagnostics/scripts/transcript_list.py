@@ -233,7 +233,8 @@ def run_cli(args: argparse.Namespace, brain: Path, root: Path | None = None) -> 
     git_root = _resolve_git_root(root)
     git_repos = _resolve_git_repos(args, root, git_root)
     retro_commit_check.attach(rows, git_root, brain, claude_path, repos=git_repos if getattr(args, "repos", None) else None)
-    transcript_proposals.attach(rows, git_root if not (root / ".TODO").is_dir() else root, brain, claude_path)
+    proposals_root = root if (root / ".TODO").is_dir() or (root / ".frontier" / "LEARN_QUEUE.md").is_file() else git_root
+    transcript_proposals.attach(rows, proposals_root, brain, claude_path)
     if getattr(args, "export_summary", False):
         for r in rows:
             export_summary(root, r)

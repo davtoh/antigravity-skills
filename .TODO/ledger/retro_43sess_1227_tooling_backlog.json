@@ -84,6 +84,33 @@
       "went_wrong": [
         "First audit flagged a 42L test function and first test run asserted the 100%-complete parent sync message instead of the intermediate-step message | Better: Check exact sync message string and test function length before running audit/tests"
       ]
+    },
+    "retro_43sess_1227_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When filtering self-echo prefixes in transcript_proposals._is_boilerplate, guard labeled echoes with a narrow regex on _strip_label() output instead of running the whole _INLINE_SKIP_RE so real proposals starting with words like verified or options are preserved"
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 64,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Verified all callers of transcript_proposals.py, caught the queue-only root drop in transcript_list.py and reverse token-containment gap in _matches_corpus, and passed 57 targeted tests plus full ci --fast (2670 passed)"
+      ],
+      "went_wrong": [
+        "Initial edit to test_transcript_proposals.py grew TestTranscriptProposals to 13 methods and tripped class_budget_overrun in diagnose.py audit | Better: Check existing test class method count before appending new unit tests, and add a new TestCase class when approaching 10-12 methods"
+      ]
     }
   },
   "schema": 2,

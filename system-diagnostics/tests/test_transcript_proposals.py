@@ -51,6 +51,27 @@ class TestRetroNotes(unittest.TestCase):
         body = f"- **Backlog:** `demo_tooling_backlog` is registered with three milestones. None of it is built yet.\n- {kept}"
         self.assertEqual([p["text"] for p in tp.extract_proposals_from_text(body)], [kept])
 
+    def test_filters_next_milestone_and_transcript_audit_echoes(self) -> None:
+        text = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **Next Milestone**: Run `/frontier-architect continue demo_plan` for Milestone 5\n"
+            "- **Next Milestones**: Finish remaining backlog tasks after review\n"
+            "- **Transcript audit**: ab12cd34 had 2 read_fail path-guess errors (use git grep first)\n"
+            "- **Tool gap**: Transcript audit: ef56ab78 repeated reads detected on `helper.py`\n"
+            "- **Suggestion**: Add retry backoff helper for `transcript_fetch.py` network errors\n"
+            "**Next Milestone**\n"
+            "- Continue Milestone 5 and update docs after tests pass\n"
+        )
+        extracted = tp.extract_proposals_from_text(text, step_idx=11)
+        self.assertEqual([p["kind"] for p in extracted], ["suggestion"])
+        self.assertIn("transcript_fetch.py", extracted[0]["text"])
+
+    def test_keeps_real_proposal_mentioning_transcript_audit(self) -> None:
+        text = "- **Suggestion**: Fix transcript audit parser for truncated output lines\n"
+        extracted = tp.extract_proposals_from_text(text, step_idx=3)
+        self.assertEqual(len(extracted), 1)
+        self.assertIn("transcript audit parser", extracted[0]["text"])
+
 
 class TestTranscriptProposals(unittest.TestCase):
     def setUp(self) -> None:
@@ -213,6 +234,65 @@ class TestTranscriptProposals(unittest.TestCase):
         self.assertEqual([p["kind"] for p in extracted], ["suggestion", "suggestion"])
         self.assertIn("config_loader.py", extracted[0]["text"])
         self.assertIn("manifest_store.py", extracted[1]["text"])
+
+
+class TestQueueOnlyDedup(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.base = Path(self._tmp.name).resolve()
+        self.brain = self.base / "brain"
+        self.claude = self.base / "claude"
+
+    def test_attach_marks_longer_learn_queue_paraphrase_in_queue_without_todo(self) -> None:
+        queue_only = self.base / "queue_only"
+        (queue_only / ".frontier").mkdir(parents=True)
+        (queue_only / ".frontier" / "LEARN_QUEUE.md").write_text(
+            "# Workspace Learning Queue\n\n"
+            "## Tooling & Script Gaps\n"
+            "- Add timeout hint flag to `runner_cli.py` summary output\n",
+            encoding="utf-8",
+        )
+        ag_msg = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **Suggestion**: Remember to add timeout hint flag to `runner_cli.py` summary output "
+            "so slow or stuck background runs are easier to diagnose later\n"
+            "- **Follow-up**: Add dry-run summary flag to `archive_tool.py` CLI\n"
+        )
+        _write_ag(self.brain, "ag-queue-005", [{"type": "PLANNER_RESPONSE", "content": ag_msg}])
+        row = {"cid": "ag-queue-005", "steps": 1, "total_failures": 0, "subagents": [], "reads_after_subagent": 0, "suggested_grade_cap": "A"}
+        tp.attach([row], queue_only, self.brain, self.claude)
+        self.assertEqual([p["status"] for p in row["proposals"]], ["in_queue", "unadopted"])
+        notes: list[str] = []
+        tp.append_proposal_notes(row, "ag-queue", notes)
+        rendered = "\n".join(notes)
+        self.assertIn("1 unadopted (2 total)", rendered)
+        self.assertIn("archive_tool.py", rendered)
+        self.assertNotIn("runner_cli.py", rendered)
+
+    def test_run_cli_preserves_queue_only_root_for_proposal_dedup(self) -> None:
+        queue_only = self.base / "cli_queue_only"
+        (queue_only / ".frontier").mkdir(parents=True)
+        (queue_only / ".frontier" / "LEARN_QUEUE.md").write_text(
+            "## Skill & Tooling /learn Candidates\n"
+            "- Add timeout hint flag to `runner_cli.py` summary output\n",
+            encoding="utf-8",
+        )
+        _write_ag(self.brain, "ag-qcli-0006", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nDo work\n</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE", "content": "- **Suggestion**: Add timeout hint flag to `runner_cli.py` summary output\n"},
+        ])
+        ns = argparse.Namespace(
+            cids=["ag-qcli-0006"], latest=None, min_steps=1, workspace=str(queue_only),
+            brain_dir=str(self.brain), claude_dir=str(self.claude), project_dir=None,
+            vendor="gemini", json=True, list=False, plan=None, export_summary=False,
+        )
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = tl.run_cli(ns, self.brain, root=queue_only)
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(payload[0]["proposals"][0]["status"], "in_queue")
 
 
 if __name__ == "__main__":
