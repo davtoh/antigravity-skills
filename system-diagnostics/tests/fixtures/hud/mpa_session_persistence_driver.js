@@ -481,6 +481,18 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.strictEqual(xm.win.XMLHttpRequest.prototype.open, xm.origXhrOpen);
   assert.strictEqual(xm.win.XMLHttpRequest.prototype.send, xm.origXhrSend);
 
+  // 11. Hydrating a full 250-event recording across a path change stops cleanly without overwriting status (S2)
+  const fullStore = makeSessionStorage(), fullDraft = makeSessionStorage();
+  const makeEvs = (p, n) => Array.from({ length: n }, (_, i) => ({ t: i, type: 'click', target: `#p${p}-${i}` }));
+  const fullParts = [1, 2, 3, 4].map(n => ({ id: n === 1 ? 'rec-full1' : `rec-full1-p${n}`, group: 'rec-full1', part: n, window: {}, timeline: makeEvs(n, 50) }));
+  fullStore.setItem(SESSION_KEY, JSON.stringify({ v: 1, ui: { panelOpen: true, activeTab: 'composer', drawerOpen: false }, record: { active: true, id: 'rec-full1', t0: 10, window: {}, timeline: makeEvs(5, 50), parts: fullParts, lastPath: '/p1' }, perf: null }));
+  const sf = bootHud({ sessionStorage: fullStore, localStorage: fullDraft, pathname: '/p2' });
+  assert.strictEqual(sf.H.isRecording(), false); assert.strictEqual(sf.H.recordingId, null); assert.strictEqual(sf.H.allPendingTraces().length, 5);
+  assert.strictEqual(sf.H.finished.window.full, true); assert.strictEqual(sf.H.loadSessionRecord(), null); assert.strictEqual(sf.nodes['session-cont'].hidden, true);
+  assert.ok(sf.nodes.status.textContent.includes('Stopped rec-full1 (250 events in 5 parts): the recording is full'));
+  assert.strictEqual(JSON.parse(fullDraft.getItem('frontier_hud_composer_draft_v1:http://app.example.test')).pendingTraces.length, 5);
+  assert.strictEqual(sf.win.fetch, sf.origFetch); assert.strictEqual(sf.win.XMLHttpRequest.prototype.open, sf.origXhrOpen); assert.strictEqual(sf.win.XMLHttpRequest.prototype.send, sf.origXhrSend);
+  assert.strictEqual(sf.H.hydrateRecording(), false);
   console.log('OK');
 })().catch((err) => {
   console.error(err);

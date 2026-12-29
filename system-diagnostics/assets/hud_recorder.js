@@ -125,6 +125,7 @@ H.hydrateRecording = function () {
   beginCapture();
   if (saved.clickTiming && H.startClickTiming) H.startClickTiming();
   if (saved.lastPath && H.pagePath && H.pagePath() !== saved.lastPath) navLog();
+  if (!rec.on) return false;
   if (H.markSessionResumed) H.markSessionResumed('record', saved.lastPath || '');
   H.persistRecording();
   if (H.panelEl && H.syncRecMenu) H.syncRecMenu(H.panelEl);

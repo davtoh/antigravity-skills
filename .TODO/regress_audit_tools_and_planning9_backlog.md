@@ -25,8 +25,8 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 3: Guard H.hydrateRecording() when navLog() stops a full 250-event…
 
-- [ ] **Guard `H.hydrateRecording()` when `navLog()` stops a full 250-event recording** (`S2`):
-  - [ ] `system-diagnostics/assets/hud_recorder.js`: after `navLog()` at line 120, return early if `!rec.on` (recording hit the 250-event cap and `H.stop()` already cleared state and showed the full-recording status) instead of calling `H.markSessionResumed()`, `H.persistRecording()`, and overwriting the status with `Resumed recording null (...)`.
-  - [ ] `system-diagnostics/tests/test_hud_mpa_session_persistence.py` (and HUD fixture driver if applicable): add regression coverage for hydrating a full 250-event recording across a path change.
+- [x] **Guard `H.hydrateRecording()` when `navLog()` stops a full 250-event recording** (`S2`):
+  - [x] `system-diagnostics/assets/hud_recorder.js`: after `navLog()` at line 120, return early if `!rec.on` (recording hit the 250-event cap and `H.stop()` already cleared state and showed the full-recording status) instead of calling `H.markSessionResumed()`, `H.persistRecording()`, and overwriting the status with `Resumed recording null (...)`.
+  - [x] `system-diagnostics/tests/test_hud_mpa_session_persistence.py` (and HUD fixture driver if applicable): add regression coverage for hydrating a full 250-event recording across a path change.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
