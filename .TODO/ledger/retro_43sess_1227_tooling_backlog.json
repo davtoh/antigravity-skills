@@ -111,6 +111,31 @@
       "went_wrong": [
         "Initial edit to test_transcript_proposals.py grew TestTranscriptProposals to 13 methods and tripped class_budget_overrun in diagnose.py audit | Better: Check existing test class method count before appending new unit tests, and add a new TestCase class when approaching 10-12 methods"
       ]
+    },
+    "retro_43sess_1227_tooling_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When extending _is_audit_catch for truncated background test runs, check the runner allowlist line matches run_diagnose.py and PowerShell variable aliases and guard has_runner_crash against expected missing-file or import strings in truncated test logs while keeping non-truncated crashes and can't open file as cmd_fail"
+      ],
+      "milestone_index": 5,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 68,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py ci": 5,
+        "transcript_auditor": 5,
+        "transcript_checks": 5
+      },
+      "went_well": [
+        "Full Mini-CI passed 2672/2672 (0 failed, 0 flaky) on first run after tightening transcript_checks.py to 345 lines; caught run_diagnose.py/ line-170 gap, truncated test-log crash false positives, and tail exit-code parsing"
+      ],
+      "went_wrong": [
+        "Initial transcript_checks.py edit hit 353 lines (3 over the 350L soft budget) before trimming to 345L; initial git grep targeted nonexistent root tests/ | Better: Estimate line delta against 350L ceiling before editing near-budget files like transcript_checks.py; run git grep without assuming a root tests/ dir in monorepo"
+      ]
     }
   },
   "schema": 2,

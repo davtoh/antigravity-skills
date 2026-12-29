@@ -17,7 +17,7 @@ from typing import Any, Iterator
 from transcript_checks import (
     append_row_notes, classify_result, compute_grade_cap,
     extract_user_correction, extract_user_said, failure_snippet, has_commit_hint_marker,
-    is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_rejected,
+    is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_cancel_text, is_user_rejected,
 )
 from transcript_proposals import append_proposal_notes, extract_proposals_from_text, tag_proposals
 
@@ -39,7 +39,7 @@ def _new_accumulators() -> dict[str, Any]:
         "pending_calls": [], "bg_tasks": {}, "seen_first_user": False, "failures": Counter(),
         "audit_catches": 0, "tooling_cli_fails": 0, "failure_samples": [], "user_corrections": [], "workflow_redirects": [], "plan_mode_calls": 0,
         "schedule_while_subagent": 0, "has_commit_hint": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
-        "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "proposals": [],
+        "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "user_cancelled": False, "proposals": [],
         "user_said": [], "hook_blocks": [],
     }
 
@@ -66,6 +66,7 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
             if is_debug_slash_prompt(content): acc["is_debug_session"] = True
             acc["models"].extend(_extract_models(content))
             extract_user_said(content, idx, acc)
+            if acc["seen_first_user"] and is_user_cancel_text(content): acc["user_cancelled"] = True
             extract_user_correction(content, idx, acc)
         else:
             _track_subagent_events(kind, content, cid, acc)
@@ -103,6 +104,7 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         **({"user_said": acc["user_said"]} if acc.get("user_said") else {}),
         **({"hook_blocks": acc["hook_blocks"]} if acc.get("hook_blocks") else {}),
         **({"awaiting_user_answer": True} if acc["awaiting_user_answer"] else {}), **({"plan_only_edits": True} if acc.get("plan_only_edits") else {}),
+        **({"user_cancelled": True} if acc["user_cancelled"] else {}),
     }
 
 

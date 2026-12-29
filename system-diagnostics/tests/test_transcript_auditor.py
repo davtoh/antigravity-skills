@@ -682,6 +682,51 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertIn("without commit-hint block", ta.format_markdown([row_neg]))
         self.assertNotIn("commit_hint", tc._text_markers("assistant", plain))
 
+    def test_truncated_bg_diagnose_tests_variants_are_audit_catch(self) -> None:
+        pad = "ok line\n" * 170  # >1200 chars before truncation marker
+        _write(self.brain, "diag-bg-m5", [
+            _planner(("run_command", {"CommandLine": "python system-diagnostics/scripts/run_diagnose.py tests tests/test_a.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-bg-m5/task-1", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nsender=diag-bg-m5/task-1\nThe tool's output was truncated due to being too long.\nCommand exited with code 1.\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "& $py $diag tests tests/test_b.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-bg-m5/task-2", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": f"<SYSTEM_MESSAGE>\nsender=diag-bg-m5/task-2\nCommand exited with code 1.\n{pad}The tool's output was truncated due to being too long.\nNo such file or directory\nModuleNotFoundError: inside fixture\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh py.sh system-diagnostics/scripts/diagnose.py tests"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-bg-m5/task-3", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": f"<SYSTEM_MESSAGE>\nsender=diag-bg-m5/task-3\nThe tool's output was truncated due to being too long.\n{'x' * 2600}\nCommand exited with code 1.\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh py.sh system-diagnostics/scripts/diagnose.py tests"})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\ncan't open file 'diagnose.py'\nThe tool's output was truncated due to being too long.\n", "status": "DONE"},
+        ])
+        row = ta.audit_conversation(self.brain, "diag-bg-m5")
+        self.assertEqual(row["audit_catches"], 3)
+        self.assertEqual(row["total_failures"], 1)
+
+    def test_user_cancelled_session_without_commits_skips_commit_hint_flag(self) -> None:
+        _write(self.brain, "cancel-btn", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nFix the cancel button bug\n</USER_REQUEST>"},
+            _planner(("edit_file", {"Path": "src/ui.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nStop using bare python\n</USER_REQUEST>"},
+        ])
+        row_btn = ta.audit_conversation(self.brain, "cancel-btn")
+        self.assertFalse(row_btn.get("user_cancelled", False))
+        self.assertIn("without commit-hint block", ta.format_markdown([row_btn]))
+
+        _write(self.brain, "cancel-plan", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nStart milestone\n</USER_REQUEST>"},
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nNo, cancel the plan\n</USER_REQUEST>"},
+        ])
+        row_cancel = ta.audit_conversation(self.brain, "cancel-plan")
+        self.assertTrue(row_cancel.get("user_cancelled"))
+        self.assertNotIn("without commit-hint block", ta.format_markdown([row_cancel]))
+        self.assertNotIn("without commit-hint block", ta.format_markdown([{**row_cancel, "commit_check": {"checked": 0, "findings": []}}]))
+        self.assertIn("without commit-hint block", ta.format_markdown([{**row_cancel, "commit_check": {"checked": 1, "findings": []}}]))
+
+        corr_row = {**row_btn, "user_cancelled": False, "user_corrections": ["step 3: Cancel this, never mind"]}
+        self.assertNotIn("without commit-hint block", ta.format_markdown([corr_row]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -42,7 +42,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 5: classify truncated background diagnose.py tests exit-1 failures as…
 
-- [ ] **system-diagnostics/scripts/transcript_checks.py** and **system-diagnostics/scripts/transcript_auditor.py**: classify truncated background `diagnose.py tests` exit-1 failures as `audit_catch` instead of `cmd_fail`, and skip `without commit-hint block` flags on user-cancelled `plan_only_edits` sessions with zero repo commits, with unit tests.
+- [x] **system-diagnostics/scripts/transcript_checks.py** and **system-diagnostics/scripts/transcript_auditor.py**: classify truncated background `diagnose.py tests` exit-1 failures as `audit_catch` instead of `cmd_fail`, and skip `without commit-hint block` flags on user-cancelled `plan_only_edits` sessions with zero repo commits, with unit tests.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

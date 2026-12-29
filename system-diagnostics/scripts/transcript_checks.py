@@ -46,6 +46,11 @@ _SIG_GUESS_ERR_RE = re.compile(
 _PROBE_OR_BENCH_RE = re.compile(r"(?:probe|bench|python3?|py\.sh|py\.cmd|\.venv|scripts/| -c\b)", re.I)
 SAID_MAX_CHARS, SAID_SHOWN = 300, 20
 _INTERRUPT_RE = re.compile(r"\[Request interrupted by user[^\]]*\]")
+_USER_CANCEL_RE = re.compile(
+    r"\[Request interrupted by user[^\]]*\]|\bnever\s*mind\b|\bdon['’]?t\s+(?:proceed|continue|commit|apply|write|edit)\b"
+    r"|\b(?:cancel|abort)\s+(?:it|this|that|everything|all|now|the\s+(?:task|plan|edit|change|command|run|session|operation))\b"
+    r"|\bstop\s+(?:here|now|this|working|editing|everything)\b|^\s*(?:step\s+\d+:\s*)?(?:cancel|cancel+ed|abort|aborted|stop)[.!]*\s*$", re.I,
+)
 _HOOK_BLOCK_RE = re.compile(r"PreToolUse:\w+ hook (?:error|blocked)")
 _COMMIT_HINT_CMD_RE = re.compile(  # other flags, with or without a value, may come before --commit
     r"\bcommit-hint(?:\s+--[\w-]+(?:(?:=|[ \t]+)(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s\"'-]\S*))?)*?\s+--commit\b|(?:^|\n)\s*commit:\s+\S", re.M)
@@ -60,6 +65,12 @@ def has_commit_hint_marker(text: str) -> bool:
     if "git commit" in text or "Suggested Commit" in text or _COMMIT_HINT_CMD_RE.search(text):
         return True
     return bool(_COMMIT_HINT_FILES_RE.search(text) and _COMMIT_HINT_VERIFY_RE.search(text))
+
+
+def is_user_cancel_text(text: str) -> bool:
+    """True when a follow-up user message explicitly cancels or interrupts the work."""
+    body = "\n".join(_USER_REQ_RE.findall(text)) if text and _USER_REQ_RE.search(text) else text
+    return bool(body) and bool(_USER_CANCEL_RE.search(" ".join(_PASTED_RE.sub(" ", body).split())))
 
 
 def is_hook_block_text(text: str) -> bool:
@@ -159,15 +170,16 @@ def _is_audit_catch(code: int, low: str, content: str, last_cmd: str) -> bool:
     )
     is_diag_tests = bool(re.search(r"(?:(?:run_)?diagnose\.py|\$[a-z_]\w*\b)[^\n]*\btests\b", last_cmd, re.I | re.M))
     is_test_runner = bool(re.search(r"\b(?:unittest|pytest)\b", last_cmd, re.I)) or is_diag_tests
-    is_truncated = "truncated due to being too long" in content[:1200].lower()
-    has_runner_crash = any(tok in low for tok in ("can't open file", "no such file or directory", "modulenotfounderror", "syntaxerror"))
+    is_truncated = "truncated due to being too long" in (content[:2500] + content[-600:]).lower()
+    raw_crash = any(tok in low for tok in ("can't open file", "no such file or directory", "modulenotfounderror", "syntaxerror"))
+    has_runner_crash = raw_crash and not (is_truncated and is_diag_tests and "can't open file" not in low)
     is_tdd_fail = (
         bool(re.search(r"failed\s*\((?:failures|errors)=", low))
         or bool(re.search(r"fullyqualifiederrorid\s*:\s*(?:[\w-]+\s+)?(?:tests|unittest|pytest|probe)\s+failed", low))
         or (is_test_runner and (is_truncated or bool(re.search(r"(?:^|\s)-f(?:\s|$)", last_cmd, re.M))) and not has_runner_crash)
         or (has_audit_cmd and is_truncated and not has_runner_crash)
     )
-    if is_tdd_fail and not has_runner_crash and (not last_cmd or re.search(r"\b(?:unittest|pytest|diagnose\.py|plan_engine\.py)\b", last_cmd, re.I)):
+    if is_tdd_fail and not has_runner_crash and (not last_cmd or is_test_runner or re.search(r"\b(?:run_)?diagnose\.py\b|\bplan_engine\.py\b", last_cmd, re.I)):
         return True
     return not has_runner_crash and (has_audit_cmd or has_audit_marker) and ("traceback" not in low or has_audit_marker or is_tdd_fail)
 
@@ -203,7 +215,7 @@ def classify_result(content: str, status: str, last_cmd: str = "") -> str | None
     head = content[:2500] if ("<SYSTEM_MESSAGE>" in content[:200] or "truncated" in content[:350]) else content[:600]
     is_read_output = "Showing lines " in content[:220] or "Partial read " in content[:220]
     match = _EXIT_RE.search(head)
-    if not match and not is_read_output and re.search(r"failed\s*\((?:failures|errors)=", content.lower()):
+    if not match and not is_read_output and (re.search(r"failed\s*\((?:failures|errors)=", content.lower()) or "truncated due to being too long" in content.lower()):
         match = _EXIT_RE.search(content[-600:])
     if match and not is_read_output:
         code = int(match.group(1))
@@ -272,6 +284,10 @@ def extract_user_correction(content: str, idx: int, acc: dict[str, Any], cues: d
 def _append_commit_hint_flag(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     """Flag sessions that edited or wrote files without emitting a commit-hint block."""
     if r.get("plan_only_edits"):
+        return
+    checked = int((r.get("commit_check") or {}).get("checked") or 0)
+    cancelled = bool(r.get("user_cancelled")) or any(is_user_cancel_text(c) for c in (r.get("user_corrections") or ()))
+    if cancelled and checked == 0:
         return
     tc = r.get("tool_calls") or {}
     edits = sum(int(tc.get(k, 0)) for k in ("edit_file", "write_file", "Edit", "Write"))
