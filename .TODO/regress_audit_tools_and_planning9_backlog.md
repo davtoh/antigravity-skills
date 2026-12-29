@@ -17,9 +17,9 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 2: Rewire XMLHttpRequest.prototype.open/send cleanly when Record
 
-- [ ] **Rewire `XMLHttpRequest.prototype.open`/`send` cleanly when Record and Perf overlap** (`S1`):
-  - [ ] `system-diagnostics/assets/hud_recorder.js` and `system-diagnostics/assets/hud_perf.js`: track wrapped XHR `open`/`send` references and mirror `rewirePerfFetch`/`rewireRecFetch` for XHR so stopping Record or toggling Perf off (including after MPA reload hydration where Record hydrates before Perf) preserves the other layer's XHR wrapper.
-  - [ ] `system-diagnostics/tests/test_hud_mpa_session_persistence.py` (and HUD fixture driver if applicable): add regression coverage for overlapping Record + Perf XHR stop/toggle-off ordering.
+- [x] **Rewire `XMLHttpRequest.prototype.open`/`send` cleanly when Record and Perf overlap** (`S1`):
+  - [x] `system-diagnostics/assets/hud_recorder.js` and `system-diagnostics/assets/hud_perf.js`: track wrapped XHR `open`/`send` references and mirror `rewirePerfFetch`/`rewireRecFetch` for XHR so stopping Record or toggling Perf off (including after MPA reload hydration where Record hydrates before Perf) preserves the other layer's XHR wrapper.
+  - [x] `system-diagnostics/tests/test_hud_mpa_session_persistence.py` (and HUD fixture driver if applicable): add regression coverage for overlapping Record + Perf XHR stop/toggle-off ordering.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 

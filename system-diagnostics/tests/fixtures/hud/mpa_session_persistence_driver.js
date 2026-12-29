@@ -123,9 +123,17 @@ function bootHud(opts) {
     }
     return { status: 200, ok: true, json: async () => ({ observations: [], total: 0 }) };
   };
+  const origXhrOpen = function (method, url) { this.method = method; this.url = url; this.headers = {}; this.status = 200; this._ls = {}; counters.xhrOpenCalls = (counters.xhrOpenCalls || 0) + 1; };
+  const origXhrSend = function () {
+    counters.xhrSendCalls = (counters.xhrSendCalls || 0) + 1;
+    counters.lastXhrHeaders = Object.assign({}, this.headers || {});
+    ((this._ls && this._ls.loadend) || []).slice().forEach(fn => fn());
+  };
   function OrigXhr() {}
-  OrigXhr.prototype.open = function () {};
-  OrigXhr.prototype.send = function () {};
+  OrigXhr.prototype.open = origXhrOpen;
+  OrigXhr.prototype.send = origXhrSend;
+  OrigXhr.prototype.setRequestHeader = function (k, v) { (this.headers = this.headers || {})[k] = v; };
+  OrigXhr.prototype.addEventListener = function (n, f) { ((this._ls = this._ls || {})[n] = this._ls[n] || []).push(f); };
   function OrigWs() { this.addEventListener = function () {}; }
   const win = {
     __FRONTIER_DEBUG__: true,
@@ -170,7 +178,7 @@ function bootHud(opts) {
     RegExp, Promise, JSON, URL, Uint8Array, encodeURIComponent, parseInt, isFinite,
   });
   return {
-    win, H: win.__FRONTIER_HUD__, nodes, winListeners, counters, origFetch,
+    win, H: win.__FRONTIER_HUD__, nodes, winListeners, counters, origFetch, origXhrOpen, origXhrSend,
     fire(name) { (winListeners[name] || []).slice().forEach(fn => fn({ type: name })); },
     emitLongTask(dur) { if (poCallback) poCallback({ getEntries: () => [{ duration: dur }] }); },
     emitRaf(ts) { if (rafCb) rafCb(ts); },
@@ -287,6 +295,8 @@ const flush = () => new Promise(r => setImmediate(r));
   assert.strictEqual(s2.nodes['session-cont'].hidden, true);
   assert.strictEqual(s2.nodes['session-cont'].textContent, '');
   assert.strictEqual(s2.win.fetch, s2.origFetch); // wait: see unwrap order note if both active
+  assert.strictEqual(s2.win.XMLHttpRequest.prototype.open, s2.origXhrOpen);
+  assert.strictEqual(s2.win.XMLHttpRequest.prototype.send, s2.origXhrSend);
 
   s2.nodes.msg.value = 'Ready to save';
   await s2.H.logObservation('note', 'Ready to save');
@@ -418,6 +428,58 @@ const flush = () => new Promise(r => setImmediate(r));
     assert.strictEqual(resumedB.dispatched[0].rid, 'rec-resumed1');
     assert.strictEqual(resumedB.dispatched[0].verbose, true);
   }
+
+  // 10. Overlapping Record + Perf XHR wrapper rewiring across all start/stop orderings (S1)
+  function sendXhr(inst, url) { const x = new inst.win.XMLHttpRequest(); x.open('GET', url); x.send(); return x; }
+  function checkXhrOrder(first, second, stopFirst, stopSecond, survivor) {
+    const inst = bootHud({ sessionStorage: makeSessionStorage(), pathname: '/xhr-order' });
+    const ops = { startRec: () => inst.H.record(), startPerf: () => inst.H.togglePerf(true), endRec: () => inst.H.stop(), endPerf: () => inst.H.togglePerf(false) };
+    const fetchCount = () => inst.H.timeline.filter(e => e.type === 'fetch').length;
+    ops[first](); ops[second]();
+    sendXhr(inst, '/api/both');
+    assert.strictEqual(inst.counters.xhrOpenCalls, 1);
+    assert.strictEqual(inst.counters.xhrSendCalls, 1);
+    assert.strictEqual(inst.H.perfSnapshot().xhr_count, 1);
+    assert.strictEqual(fetchCount(), 1);
+    assert.ok(inst.counters.lastXhrHeaders['X-Debug-Recording-Id']);
+    ops[stopFirst]();
+    const recBefore = fetchCount(), perfBefore = inst.H.perfSnapshot().xhr_count;
+    sendXhr(inst, '/api/after-first-stop');
+    assert.strictEqual(inst.counters.xhrOpenCalls, 2);
+    assert.strictEqual(inst.counters.xhrSendCalls, 2);
+    assert.strictEqual(inst.H.perfSnapshot().xhr_count, perfBefore + (survivor === 'perf' ? 1 : 0));
+    assert.strictEqual(fetchCount(), recBefore + (survivor === 'rec' ? 1 : 0));
+    assert.strictEqual(!!inst.counters.lastXhrHeaders['X-Debug-Recording-Id'], survivor === 'rec');
+    ops[stopSecond]();
+    assert.strictEqual(inst.win.XMLHttpRequest.prototype.open, inst.origXhrOpen);
+    assert.strictEqual(inst.win.XMLHttpRequest.prototype.send, inst.origXhrSend);
+    sendXhr(inst, '/api/after-both-stop');
+    assert.strictEqual(inst.counters.xhrOpenCalls, 3);
+    assert.strictEqual(inst.counters.xhrSendCalls, 3);
+    assert.strictEqual(inst.counters.lastXhrHeaders['X-Debug-Recording-Id'], undefined);
+  }
+  checkXhrOrder('startRec', 'startPerf', 'endRec', 'endPerf', 'perf');
+  checkXhrOrder('startPerf', 'startRec', 'endPerf', 'endRec', 'rec');
+  checkXhrOrder('startRec', 'startPerf', 'endPerf', 'endRec', 'rec');
+  checkXhrOrder('startPerf', 'startRec', 'endRec', 'endPerf', 'perf');
+
+  // 10b. MPA reload hydration order: Record hydrates before Perf, then Stop Record keeps Perf XHR intact
+  const mpaXhrStore = makeSessionStorage();
+  mpaXhrStore.setItem(SESSION_KEY, JSON.stringify({
+    v: 1, ui: { panelOpen: true, activeTab: 'composer', drawerOpen: false },
+    record: { active: true, id: 'rec-xhr01', t0: 10, window: {}, timeline: [], parts: [], lastPath: '/p1' },
+    perf: { on: true, startedAt: 10, longTasks: 0, ltTotalMs: 0, ltMaxMs: 0, fetchLat: [], fetchCount: 0, xhrLat: [], xhrCount: 0, wsCount: 0, wsHits: [] },
+  }));
+  const xm = bootHud({ sessionStorage: mpaXhrStore, pathname: '/p2' });
+  assert.strictEqual(xm.H.isRecording(), true);
+  assert.strictEqual(xm.H.perfEnabled(), true);
+  xm.H.stop();
+  sendXhr(xm, '/api/hydrated-perf-only');
+  assert.strictEqual(xm.H.perfSnapshot().xhr_count, 1);
+  assert.strictEqual(xm.counters.lastXhrHeaders['X-Debug-Recording-Id'], undefined);
+  xm.H.togglePerf(false);
+  assert.strictEqual(xm.win.XMLHttpRequest.prototype.open, xm.origXhrOpen);
+  assert.strictEqual(xm.win.XMLHttpRequest.prototype.send, xm.origXhrSend);
 
   console.log('OK');
 })().catch((err) => {

@@ -1,5 +1,5 @@
 /* Frontier debug HUD, part 3 of 4: Record / Stop, request tagging, timeline. */
-var rec = { on: false, origFetch: null, wrappedFetch: null, origOpen: null, origSend: null, origErr: null, origWarn: null, origLog: null, origPush: null, origReplace: null };
+var rec = { on: false, origFetch: null, wrappedFetch: null, origOpen: null, origSend: null, wrappedOpen: null, wrappedSend: null, origErr: null, origWarn: null, origLog: null, origPush: null, origReplace: null };
 /* OBS-020: network events add `method` and, when the request never got an answer, `reason` (abort / timeout / network); never bodies. */
 function failReason(err) { var n = err && err.name; return n === 'AbortError' ? 'abort' : (n === 'TimeoutError' ? 'timeout' : 'network'); }
 function netExtra(method, status, started, reason) {
@@ -33,12 +33,17 @@ function wrapFetch() {
   win.fetch = rec.wrappedFetch;
 }
 H.rewireRecFetch = function (orig) { if (rec.on) rec.origFetch = orig; };
+H.rewireRecXhr = function (origOpen, origSend) {
+  if (!rec.on) return;
+  if (typeof origOpen === 'function') rec.origOpen = origOpen;
+  if (typeof origSend === 'function') rec.origSend = origSend;
+};
 function wrapXhr() {
   var proto = win.XMLHttpRequest && win.XMLHttpRequest.prototype;
   if (!proto) return;
   rec.origOpen = proto.open; rec.origSend = proto.send;
-  proto.open = function () { this.__fhud_method = arguments[0]; this.__fhud_url = arguments[1]; return rec.origOpen.apply(this, arguments); };
-  proto.send = function () {
+  rec.wrappedOpen = function () { this.__fhud_method = arguments[0]; this.__fhud_url = arguments[1]; return rec.origOpen.apply(this, arguments); };
+  rec.wrappedSend = function () {
     var x = this, started = Date.now(), why = 'network';
     if (x.__fhud_url && H.sameOrigin(x.__fhud_url)) { try { x.setRequestHeader('X-Debug-Recording-Id', H.recordingId); } catch (e) { /* ignore */ } }
     if (x.__fhud_url) {
@@ -48,6 +53,8 @@ function wrapXhr() {
     }
     return rec.origSend.apply(this, arguments);
   };
+  proto.open = rec.wrappedOpen;
+  proto.send = rec.wrappedSend;
 }
 function argText(a) { try { return typeof a === 'string' ? a : String(a); } catch (e) { return '[' + typeof a + ']'; } }
 // Never throws into the page: a Symbol or a null-prototype object cannot be joined, so each argument is turned to text on its own.
@@ -140,7 +147,16 @@ H.stop = function () {
   rec.wrappedFetch = null;
   unwrapConsole();
   win.history.pushState = rec.origPush; win.history.replaceState = rec.origReplace;
-  if (win.XMLHttpRequest) { win.XMLHttpRequest.prototype.open = rec.origOpen; win.XMLHttpRequest.prototype.send = rec.origSend; }
+  var xp = win.XMLHttpRequest && win.XMLHttpRequest.prototype;
+  if (xp && rec.wrappedOpen) {
+    if (xp.open === rec.wrappedOpen) xp.open = rec.origOpen;
+    else if (H.rewirePerfXhr) H.rewirePerfXhr(rec.origOpen, null);
+  }
+  if (xp && rec.wrappedSend) {
+    if (xp.send === rec.wrappedSend) xp.send = rec.origSend;
+    else if (H.rewirePerfXhr) H.rewirePerfXhr(null, rec.origSend);
+  }
+  rec.wrappedOpen = null; rec.wrappedSend = null; rec.origOpen = null; rec.origSend = null;
   var id = H.recordingId;
   H.recordingId = null;
   if (H.clearSessionRecord) H.clearSessionRecord();

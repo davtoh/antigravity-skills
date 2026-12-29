@@ -13,7 +13,7 @@ var perfState = {
   longTasks: 0, ltTotalMs: 0, ltMaxMs: 0,
   fetchLat: [], fetchCount: 0, xhrLat: [], xhrCount: 0,
   wsCount: 0, wsHits: [], server: null,
-  origFetch: null, wrappedFetch: null, origXhrOpen: null, origXhrSend: null, origWs: null,
+  origFetch: null, wrappedFetch: null, origXhrOpen: null, wrappedXhrOpen: null, origXhrSend: null, wrappedXhrSend: null, origWs: null,
   panelEl: null
 };
 function perfNow() {
@@ -98,11 +98,11 @@ function perfWrapNet() {
   if (Xhr && Xhr.prototype && !perfState.origXhrOpen && !perfState.origXhrSend) {
     perfState.origXhrOpen = Xhr.prototype.open;
     perfState.origXhrSend = Xhr.prototype.send;
-    Xhr.prototype.open = function (_m, url) {
+    perfState.wrappedXhrOpen = function (_m, url) {
       this.__fhPerfUrl = String(url || '');
       return perfState.origXhrOpen.apply(this, arguments);
     };
-    Xhr.prototype.send = function () {
+    perfState.wrappedXhrSend = function () {
       var self = this;
       if (!perfIsDiag(self.__fhPerfUrl) && typeof self.addEventListener === 'function') {
         var t0 = perfNow();
@@ -114,6 +114,8 @@ function perfWrapNet() {
       }
       return perfState.origXhrSend.apply(this, arguments);
     };
+    Xhr.prototype.open = perfState.wrappedXhrOpen;
+    Xhr.prototype.send = perfState.wrappedXhrSend;
   }
   if (typeof win.WebSocket === 'function' && !perfState.origWs) {
     perfState.origWs = win.WebSocket;
@@ -143,12 +145,25 @@ function perfUnwrapNet() {
   }
   var Xhr = win.XMLHttpRequest;
   if (Xhr && Xhr.prototype) {
-    if (perfState.origXhrOpen) { Xhr.prototype.open = perfState.origXhrOpen; perfState.origXhrOpen = null; }
-    if (perfState.origXhrSend) { Xhr.prototype.send = perfState.origXhrSend; perfState.origXhrSend = null; }
+    if (perfState.origXhrOpen) {
+      if (Xhr.prototype.open === perfState.wrappedXhrOpen) Xhr.prototype.open = perfState.origXhrOpen;
+      else if (H.rewireRecXhr) H.rewireRecXhr(perfState.origXhrOpen, null);
+      perfState.origXhrOpen = null; perfState.wrappedXhrOpen = null;
+    }
+    if (perfState.origXhrSend) {
+      if (Xhr.prototype.send === perfState.wrappedXhrSend) Xhr.prototype.send = perfState.origXhrSend;
+      else if (H.rewireRecXhr) H.rewireRecXhr(null, perfState.origXhrSend);
+      perfState.origXhrSend = null; perfState.wrappedXhrSend = null;
+    }
   }
   if (perfState.origWs) { win.WebSocket = perfState.origWs; perfState.origWs = null; }
 }
 H.rewirePerfFetch = function (orig) { if (perfState.on) perfState.origFetch = orig; };
+H.rewirePerfXhr = function (origOpen, origSend) {
+  if (!perfState.on) return;
+  if (typeof origOpen === 'function') perfState.origXhrOpen = origOpen;
+  if (typeof origSend === 'function') perfState.origXhrSend = origSend;
+};
 H.perfEnabled = function () { return !!perfState.on; };
 H.perfSnapshot = function () {
   var fps = null, fpsAvg = null, fpsMin = null, sum = 0, i;
