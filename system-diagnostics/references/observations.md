@@ -233,7 +233,7 @@ In multi-page apps (such as Django templates), full-page navigations clear in-me
   - **UI state & draft metadata**: `panelOpen`, `activeTab`, `drawerOpen`, and lightweight draft metadata (editing ID, kind, and whether message/picks/related entries are present; full unsaved composer text remains in `localStorage`).
   - **Active Record sessions**: recording ID, start timestamp (`t0`), window metadata, current timeline and closed parts, capture options (`recSnap` / click timing), and last page path. Loading a different path automatically appends a `nav` event and resumes capture without duplicating listeners.
   - **Active Perf Monitor sessions**: enabled toggle, elapsed window, Long Task counts/totals/max, rolling FPS and frame-delta samples, rolling same-origin `fetch`/XHR latency samples and counts, WebSocket message count, and the optional `/api/diagnostics/perf` server snapshot.
-  - **Flush timing**: state transitions persist immediately and flush again on `pagehide` and `beforeunload`. SPA `pushState` navigations do not trigger duplicate hydration.
+  - **Flush timing**: `record` and `perf` register `pagehide` and `beforeunload` flushers (`ui` and `draft` do not). Typing in `[data-a=msg]` or changing `[data-a=kind]` saves full composer text to `localStorage` rather than immediately updating `sessionStorage` draft metadata (which updates on `updateUi` / state transitions). SPA `pushState` navigations do not trigger duplicate hydration.
 - **Drawer/panel reopen UX & extension parity**:
   - If the drawer was open on the previous page, it reopens automatically on the next page.
   - When an active `Record` or `Perf` session resumes, the HUD panel opens automatically and displays a continuation badge (`Resumed[ from <prev-path>]: Record <id> (<count>) [+ Perf]`) until stopped or saved. When idle (no saved session), the HUD stays closed with zero flicker.
@@ -244,7 +244,7 @@ In multi-page apps (such as Django templates), full-page navigations clear in-me
 - **Reset semantics**:
   - Clicking **Stop** on a recording (or clearing pending traces while not recording) clears the persisted `record` slice.
   - Toggling **Perf** off clears the persisted `perf` slice.
-  - **Save** / logging an observation clears both `draft` and `record` slices and hides the continuation badge.
+  - **Save** / logging an observation clears both `draft` and `record` slices; if a resumed Perf Monitor is still active, its continuation badge (`Resumed: Perf`) stays visible until Perf is toggled off.
   - Closing the panel and drawer on the default `composer` tab clears the `ui` slice. When all slices (`ui`, `draft`, `record`, `perf`) are empty, the `sessionStorage` key is removed. Closing the tab clears `sessionStorage` automatically.
 - **Downstream vendored app re-sync**: after upgrading the skill, re-sync any downstream app using a vendored HUD copy (`_diagnostics_vendor/`) so `hud_session_state.js` and updated `hud_*.js` assets are copied in:
 

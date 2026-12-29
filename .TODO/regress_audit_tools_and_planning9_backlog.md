@@ -9,9 +9,9 @@
 
 ## Milestone 1: Fix observations.md session persistence doc drift (S3, S4):
 
-- [ ] **Fix `observations.md` session persistence doc drift** (`S3`, `S4`):
-  - [ ] `system-diagnostics/references/observations.md`: clarify at line 247 that Save clears `draft` and `record` slices, while a resumed Perf Monitor keeps the continuation badge (`Resumed: Perf`) visible until Perf is toggled off (`hud_session_state.js:151-156,169-174`).
-  - [ ] `system-diagnostics/references/observations.md`: clarify at line 237 that only `record` and `perf` register `pagehide`/`beforeunload` flushers (not `ui`/`draft`), and typing in `[data-a=msg]` or changing `[data-a=kind]` saves full composer text to `localStorage` rather than immediately updating `sessionStorage` draft metadata (`hud_core.js:293`, `hud_followup.js:244-246`, `hud_session_state.js:236-239`).
+- [x] **Fix `observations.md` session persistence doc drift** (`S3`, `S4`):
+  - [x] `system-diagnostics/references/observations.md`: clarify at line 247 that Save clears `draft` and `record` slices, while a resumed Perf Monitor keeps the continuation badge (`Resumed: Perf`) visible until Perf is toggled off (`hud_session_state.js:151-156,169-174`).
+  - [x] `system-diagnostics/references/observations.md`: clarify at line 237 that only `record` and `perf` register `pagehide`/`beforeunload` flushers (not `ui`/`draft`), and typing in `[data-a=msg]` or changing `[data-a=kind]` saves full composer text to `localStorage` rather than immediately updating `sessionStorage` draft metadata (`hud_core.js:293`, `hud_followup.js:244-246`, `hud_session_state.js:236-239`).
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 
