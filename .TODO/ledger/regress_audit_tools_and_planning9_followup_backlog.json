@@ -1,0 +1,29 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning9_followup_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 32,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5,
+        "unittest": 5
+      },
+      "went_well": [
+        "Root cause matched the plan directly; moving ExtensionCase.reload fixed test_reload_keeps_it_on_and_a_second_click_hides_it and all 23 extension tests passed on first run."
+      ],
+      "went_wrong": [
+        "plan_engine advance flagged 2 pre-existing unrelated CI check failures (plan_ledger_export stale tool gaps and plan-doctor ledger contradiction on plan_layout_and_marking_plan)."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning9_followup_backlog"
+}

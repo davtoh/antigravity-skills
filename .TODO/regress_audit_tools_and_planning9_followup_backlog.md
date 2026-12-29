@@ -9,9 +9,9 @@
 
 ## Milestone 1: Fix ExtensionHudTests missing reload helper causing CI failure
 
-- [ ] **Fix `ExtensionHudTests` missing `reload` helper causing CI failure (`RA-STILL-FAILING-6e4e7d`, runs `52479795706`/`52479783468`)**:
-  - `system-diagnostics/tests/_extension_page.py`: move `reload(self, page, tab)` from `ExtensionShotTests` onto `ExtensionCase` (which already owns `HUD`, `self.browser`, `self.badge`, and `wait_for`), so `ExtensionHudTests`, `ExtensionReloadTests`, and `ExtensionShotTests` all inherit it.
-  - `system-diagnostics/tests/test_observation_extension_e2e.py`: remove the duplicate `reload` method on `ExtensionShotTests` (line 214) and verify `ExtensionHudTests.test_reload_keeps_it_on_and_a_second_click_hides_it` (line 73) passes.
+- [x] **Fix `ExtensionHudTests` missing `reload` helper causing CI failure (`RA-STILL-FAILING-6e4e7d`, runs `52479795706`/`52479783468`)**:
+  - [x] `system-diagnostics/tests/_extension_page.py`: move `reload(self, page, tab)` from `ExtensionShotTests` onto `ExtensionCase` (which already owns `HUD`, `self.browser`, `self.badge`, and `wait_for`), so `ExtensionHudTests`, `ExtensionReloadTests`, and `ExtensionShotTests` all inherit it.
+  - [x] `system-diagnostics/tests/test_observation_extension_e2e.py`: remove the duplicate `reload` method on `ExtensionShotTests` (line 214) and verify `ExtensionHudTests.test_reload_keeps_it_on_and_a_second_click_hides_it` (line 73) passes.
   Verifier: `sh frontier-architect/scripts/py.sh -m unittest system-diagnostics/tests/test_observation_extension_e2e.py system-diagnostics/tests/test_observation_extension_record.py -v`
 
 ## Milestone 2: Classify new HEAD test failures as new failure

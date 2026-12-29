@@ -158,3 +158,9 @@ class ExtensionCase(unittest.TestCase):
 
     def badge(self, tab):
         return self.sw(f"Promise.all([chrome.action.getBadgeText({{tabId: {tab}}}), chrome.action.getTitle({{tabId: {tab}}})])")
+
+    def reload(self, page, tab):
+        self.browser.js(page, "window.beforeReload = true")
+        self.browser.send("Page.reload", session=page)
+        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
+        wait_for(lambda: self.badge(tab)[0] == "on")

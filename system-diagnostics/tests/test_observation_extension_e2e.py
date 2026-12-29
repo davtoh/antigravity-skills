@@ -211,12 +211,6 @@ class ExtensionShotTests(fixture.ExtensionCase):
         self.assertEqual((shot["tier"], shot["failures"]), (1, []))
         self.assertEqual(_lines(_rows(shot)), 1, "text wrapped: the web font was not used")
 
-    def reload(self, page, tab):
-        self.browser.js(page, "window.beforeReload = true")
-        self.browser.send("Page.reload", session=page)
-        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
-        wait_for(lambda: self.badge(tab)[0] == "on")
-
     def test_previews_come_back_after_a_reload(self):
         """OBS-037: in the drawer card and in the dialog, byte for byte, without losing what is being typed."""
         page, tab = self.open_with_hud()
