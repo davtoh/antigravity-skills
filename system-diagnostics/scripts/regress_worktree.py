@@ -107,7 +107,11 @@ def classify_delta(base: dict[str, Any], head: dict[str, Any]) -> str:
         return "new failure"
     if not b_ok and h_ok:
         return "fixed"
-    return "unchanged" if b_ok else "still failing"
+    if b_ok:
+        return "unchanged"
+    # Treat a run with any failure name absent from base as a new failure rather than "still failing".
+    new_failures = set(head.get("failed_tests") or ()) - set(base.get("failed_tests") or ())
+    return "new failure" if new_failures else "still failing"
 
 
 def _related_name(a: str, b: str) -> bool:

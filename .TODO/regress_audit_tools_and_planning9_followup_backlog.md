@@ -16,10 +16,10 @@
 
 ## Milestone 2: Classify new HEAD test failures as new failure
 
-- [ ] **Classify new HEAD test failures as `new failure` (`high`) even when base fails an unrelated test**:
-  - `system-diagnostics/scripts/regress_worktree.py`: in `classify_delta(base, head)` (lines 99–110), when both `base` and `head` fail, return `"new failure"` whenever `set(head.get("failed_tests", [])) - set(base.get("failed_tests", []))` is non-empty (keeping `"still failing"` when HEAD fails with the same/subset of base's failing tests or when test names are unavailable).
-  - `system-diagnostics/scripts/regress_audit.py`: in `_test_findings` (lines 246–257), keep `"tests pass at base but fail at head"` when `base["status"] == "pass"` and use `"new test failure(s) at head"` when `base["status"] != "pass"` (stay under the 350L file budget — currently 345L).
-  - `system-diagnostics/tests/test_regress_audit_tests.py`: add unit tests for `classify_delta` and `_test_findings` covering disjoint base/head failures (`new failure`, `high`, names only head's new failure) and identical base/head failures (`still failing`, `medium`).
+- [x] **Classify new HEAD test failures as `new failure` (`high`) even when base fails an unrelated test**:
+  - [x] `system-diagnostics/scripts/regress_worktree.py`: in `classify_delta(base, head)` (lines 99–110), when both `base` and `head` fail, return `"new failure"` whenever `set(head.get("failed_tests", [])) - set(base.get("failed_tests", []))` is non-empty (keeping `"still failing"` when HEAD fails with the same/subset of base's failing tests or when test names are unavailable).
+  - [x] `system-diagnostics/scripts/regress_audit.py`: in `_test_findings` (lines 246–257), keep `"tests pass at base but fail at head"` when `base["status"] == "pass"` and use `"new test failure(s) at head"` when `base["status"] != "pass"` (stay under the 350L file budget — currently 345L).
+  - [x] `system-diagnostics/tests/test_regress_audit_tests.py`: add unit tests for `classify_delta` and `_test_findings` covering disjoint base/head failures (`new failure`, `high`, names only head's new failure) and identical base/head failures (`still failing`, `medium`).
   Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_regress_audit_*.py"`
 
 ## Milestone 3: Fix verified schema and doc contradictions (Sweep-1, Sweep-2, Sweep-3):

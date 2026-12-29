@@ -22,6 +22,29 @@
       "went_wrong": [
         "plan_engine advance flagged 2 pre-existing unrelated CI check failures (plan_ledger_export stale tool gaps and plan-doctor ledger contradiction on plan_layout_and_marking_plan)."
       ]
+    },
+    "regress_audit_tools_and_planning9_followup_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 48,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "mini_ci_parallel": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Caught existing unit test expecting base={} to default to pass-at-base wording before editing, keeping RA-NEW-FAILURE ID stable and regress_audit.py at 346L (<350L)."
+      ],
+      "went_wrong": [
+        "Milestone 2 verifier did not cover test_regress_origin.py; ran it post-advance. | Better: Note that the plan mixes 1 checkbox with 3 prose bullets (plan_engine format warning)."
+      ]
     }
   },
   "schema": 2,

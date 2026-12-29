@@ -249,7 +249,8 @@ def _test_findings(result: dict[str, Any], head: str) -> list[dict[str, Any]]:
         item = checks.finding("tests", "(repo)", "test-timeout", "high", "(test command)", 0, head, f"test run timed out at {', '.join(timed_out_refs) or 'unknown'}")
         out.append(_timeout_detail(item, result, timed_out_refs))
     elif result["delta"] == "new failure":
-        item = checks.finding("tests", "(repo)", "new-failure", "high", "(test command)", 0, head, "tests pass at base but fail at head")
+        why = "tests pass at base but fail at head" if result.get("base", {}).get("status", "pass") == "pass" else "new test failure(s) at head"
+        item = checks.finding("tests", "(repo)", "new-failure", "high", "(test command)", 0, head, why)
         out.append(_name_failures(item, result))
     elif result["delta"] == "still failing":
         item = checks.finding("tests", "(repo)", "still-failing", "medium", "(test command)", 0, head, "tests fail at both refs")
