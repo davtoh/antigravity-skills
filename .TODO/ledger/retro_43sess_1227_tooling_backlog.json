@@ -136,6 +136,35 @@
       "went_wrong": [
         "Initial transcript_checks.py edit hit 353 lines (3 over the 350L soft budget) before trimming to 345L; initial git grep targeted nonexistent root tests/ | Better: Estimate line delta against 350L ceiling before editing near-budget files like transcript_checks.py; run git grep without assuming a root tests/ dir in monorepo"
       ]
+    },
+    "retro_43sess_1227_tooling_backlog#6": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Override ArgumentParser.error() in plan_cli_helpers.py matching argument subcommand: invalid choice so valid subcommand positional args are never intercepted and plan_engine.py stays under 350L."
+      ],
+      "milestone_index": 6,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 60,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [
+        "test_plan_state_io.py hit a transient Windows PermissionError on O_CREAT|O_EXCL lock file under parallel ci --fast load (passed on solo retry)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 5,
+        "overall": 5,
+        "token_efficiency": 5,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Subclassed ArgumentParser as PlanEngineParser in plan_cli_helpers.py keeping plan_engine.py at 349L and plan_cli_helpers.py at 347L; passed 64 targeted tests and full 2676-test ci --fast on the first pass."
+      ],
+      "went_wrong": [
+        "Multi-line python -c snippet via py.cmd returned empty output on PowerShell. | Better: Use PowerShell directly for simple EOL/line-count checks instead of multi-line python -c via py.cmd."
+      ]
     }
   },
   "schema": 2,

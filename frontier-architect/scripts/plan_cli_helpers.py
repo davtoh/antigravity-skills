@@ -2,7 +2,7 @@
 """Console rendering and parser helpers extracted from plan_engine (keeps plan_engine within budget)."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 import argparse
 import re
 import sys
@@ -10,6 +10,16 @@ import sys
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
 _WRAPPER_DIRS = frozenset({"src", "apps", "packages", "libs", "skills"})
 _NON_SUBSYSTEM_DIRS = frozenset({"tests", "test", "docs", ".todo", ".frontier", ".diagnostics"})
+_SUBCOMMAND_REDIRECTS = {"commit-hint": "diagnose.py commit-hint"}
+
+
+class PlanEngineParser(argparse.ArgumentParser):
+    """ArgumentParser that prints concise redirects for misplaced subcommands."""
+
+    def error(self, message: str) -> NoReturn:
+        if (m := re.search(r"argument subcommand: invalid choice: '([^']+)'", message)) and (dest := _SUBCOMMAND_REDIRECTS.get(m.group(1))):
+            self.exit(2, f"{self.prog}: error: '{m.group(1)}' is not a plan_engine.py subcommand; use {dest}.\n")
+        super().error(message)
 
 
 from plan_commit_hint import build_commit_suggestion, is_message, leak_refusal, verify_refusal, with_trailers

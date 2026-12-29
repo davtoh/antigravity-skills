@@ -48,7 +48,7 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 ## Milestone 6: print a concise redirect hint
 
-- [ ] **frontier-architect/scripts/plan_engine.py**: print a concise redirect hint (`use diagnose.py commit-hint`) when an unrecognized `commit-hint` subcommand is passed to `plan_engine.py`, with unit tests.
+- [x] **frontier-architect/scripts/plan_engine.py**: print a concise redirect hint (`use diagnose.py commit-hint`) when an unrecognized `commit-hint` subcommand is passed to `plan_engine.py`, with unit tests.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

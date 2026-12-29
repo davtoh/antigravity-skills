@@ -30,7 +30,7 @@ from plan_approval import approval_refusal
 from plan_backlog import add_backlog_args, init_backlog, print_shortened
 from plan_checks import print_red_branch, print_tier_notes, run_checks
 from plan_cli_helpers import (
-    add_retrospective_parser, assess_plan_scope, cid_arg,
+    PlanEngineParser, add_retrospective_parser, assess_plan_scope, cid_arg,
     export_after_command, print_advance_summary, print_child_init_gate, print_master_gate, print_milestone_body, resolve_commit_hint,
 )
 from plan_cli_output import baseline_line
@@ -274,7 +274,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     """Construct CLI argument parser with subcommands."""
-    parser = argparse.ArgumentParser(description="Frontier Architect Plan & Continuation Engine")
+    parser = PlanEngineParser(description="Frontier Architect Plan & Continuation Engine")
     parser.add_argument("--root", "--path", dest="root", type=Path, default=None, help="Optional workspace root override")
     sub = parser.add_subparsers(dest="subcommand", help="Engine subcommands")
 
