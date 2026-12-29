@@ -3,7 +3,7 @@ var doc = win.document;
 H.endpoint = win.__FRONTIER_OBS_ENDPOINT__ || '/api/diagnostics/observation';
 H.baseEndpoint = H.endpoint.replace(/\/observation$/, '');
 H.roots = [doc]; H.recordingId = null; H.finished = null; H.pendingTraces = []; H.traceCleared = false; H.timeline = []; H.t0 = 0;
-H.lastPick = null; H.picks = []; H.editingId = null; H.panelOpen = false; H.MAX_ELEMENTS = 20;
+H.lastPick = null; H.picks = []; H.editingId = null; H.panelOpen = false; H.activeTab = 'composer'; H.MAX_ELEMENTS = 20;
 H.MAX_MESSAGE = 4000; H.pendingRelated = []; H.editTraces = []; H.removedTraces = [];
 var FORBIDDEN = { value: 1, password: 1, authorization: 1, cookie: 1 };
 
@@ -156,7 +156,7 @@ H.openInComposer = function (entry) {
   H.lastPick = H.picks.length ? H.picks[0] : null;
   var tl = Array.isArray(entry.timeline) ? entry.timeline.slice() : [], tc = typeof entry.trace_count === 'number' ? entry.trace_count : tl.length;
   H.finished = (entry.recording_id || entry.window || tl.length || tc > 0) ? { id: entry.recording_id || 'trace', window: entry.window || {}, timeline: tl, count: tc, restored: true } : null; H.traceCleared = false;
-  function showCard() { H.panelOpen = true; if (card) card.hidden = false; }
+  function showCard() { H.panelOpen = true; H.activeTab = 'composer'; if (card) card.hidden = false; if (H.saveSessionUi) H.saveSessionUi(); }
   if (H.anchorPill && p) H.anchorPill(p, showCard); else showCard();
   if (kindEl) kindEl.value = entry.kind || 'note';
   if (msg) { msg.value = entry.message || ''; if (msg.focus) msg.focus(); }
@@ -166,7 +166,7 @@ H.openInComposer = function (entry) {
 H.cancelEdit = function () {
   var p = H.panelEl, msg = p && p.querySelector('[data-a=msg]'), kindEl = p && p.querySelector('[data-a=kind]');
   H.editingId = null; H.clearPicks(); if (H.clearPendingTraces) H.clearPendingTraces(); else H.finished = null; H.traceCleared = false; H.pendingRelated = []; H.editTraces = []; H.removedTraces = [];
-  if (msg) msg.value = ''; if (kindEl) kindEl.value = 'note';
+  if (msg) msg.value = ''; if (kindEl) kindEl.value = 'note'; if (H.clearSessionDraft) H.clearSessionDraft();
   if (H.updateUi) H.updateUi('Edit cancelled');
 };
 H.logObservation = function (kind, message) {
@@ -187,7 +187,7 @@ H.logObservation = function (kind, message) {
     var editId = H.editingId, patch = { kind: resolvedKind, message: text, elements: picks };
     return H.saveEditWithTraces(editId, patch).then(function (res) {
       if (res && res.http >= 200 && res.http < 300) {
-        H.editingId = null; H.clearPendingTraces(); H.traceCleared = false; H.clearPicks(); H.editTraces = []; H.removedTraces = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave();
+        H.editingId = null; H.clearPendingTraces(); H.traceCleared = false; H.clearPicks(); H.editTraces = []; H.removedTraces = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave(); if (H.clearSessionAfterSave) H.clearSessionAfterSave();
         if (H.onSaved) H.onSaved(res);
         if (H.updateUi) H.updateUi('Saved ' + editId);
       } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -209,7 +209,7 @@ H.logObservation = function (kind, message) {
     return (res && res.http >= 200 && res.http < 300) ? H.saveOtherTraces(res, newPts, record).then(function () { return res; }) : res;
   }).then(function (res) {
     if (res && res.http >= 200 && res.http < 300) {
-      H.clearPendingTraces(); H.clearPicks(); H.pendingRelated = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave();
+      H.clearPendingTraces(); H.clearPicks(); H.pendingRelated = []; if (H.clearComposerAfterSave) H.clearComposerAfterSave(); if (H.clearSessionAfterSave) H.clearSessionAfterSave();
       if (H.onSaved) H.onSaved(res);
       if (H.updateUi) H.updateUi((res.deduplicated ? 'Updated ' : 'Saved ') + (res.id || 'observation'));
     } else if (H.updateUi) H.updateUi('Save failed (' + ((res && res.http) || '?') + '): ' + ((res && res.message) || 'error'), true);
@@ -264,13 +264,13 @@ H.buildPanel = function () {
       else if (!ptHtml && H.finished && !(trs.length && H.finished.restored)) chtml += '<span class="fh-chip"><span class="fh-chip-label">Trace: ' + H.htmlEsc(H.finished.id) + ' (' + (typeof H.finished.count === 'number' ? H.finished.count : H.finished.timeline.length) + ')</span><button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" data-a="clear-trace">x</button></span>';
       chips.innerHTML = chtml;
     }
-    if (H.saveComposerDraft) H.saveComposerDraft();
+    if (H.saveComposerDraft) H.saveComposerDraft(); if (H.saveSessionDraftMeta) H.saveSessionDraftMeta();
   };
   p.addEventListener('click', function (e) {
     var target = e.target, btn = target && target.closest ? target.closest('[data-a]') : target, a = btn && btn.getAttribute ? btn.getAttribute('data-a') : null;
     if (!a) return;
     var msg = p.querySelector('[data-a=msg]'), card = p.querySelector('[data-a=card]'), kindEl = p.querySelector('[data-a=kind]');
-    if (a === 'toggle') { H.anchorPill(p, function () { H.panelOpen = !H.panelOpen; if (card) card.hidden = !H.panelOpen; H.syncToggle(p); }); if (H.panelOpen && msg && msg.focus) msg.focus(); }
+    if (a === 'toggle') { H.anchorPill(p, function () { H.panelOpen = !H.panelOpen; if (card) card.hidden = !H.panelOpen; H.syncToggle(p); if (H.saveSessionUi) H.saveSessionUi(); }); if (H.panelOpen && msg && msg.focus) msg.focus(); }
     else if (a === 'pick') { if (H.isPicking && H.isPicking()) { H.exitPick(); H.updateUi('Pick cancelled'); } else H.pick(); }
     else if (a === 'rec') { if (H.isRecording && H.isRecording()) H.stop(); else H.record(); }
     else if (a === 'cancel-edit') H.cancelEdit();
@@ -293,5 +293,6 @@ H.buildPanel = function () {
   p.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'msg') { if (H.updateMsgCount) H.updateMsgCount(p); if (H.saveComposerDraft) H.saveComposerDraft(); } });
   H.attachDrag(p);
   (doc.body || doc.documentElement).appendChild(p);
+  if (H.hydrateSessionUi) H.hydrateSessionUi(p);
   return p;
 };

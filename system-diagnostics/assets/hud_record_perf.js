@@ -131,7 +131,11 @@ H.traceSlowTitle = function (t) {
   return H.traceSlow(t).map(function (a) { return '\n' + a.target + ': ' + a.step + ' ' + a.name + ' ' + a.ms + ' ms'; }).join('');
 };
 
-var rpBasePush = H.pushTimeline, rpBaseRecord = H.record, rpBaseStop = H.stop, rpBaseApply = H.applyTracesToRecord;
+H.startClickTiming = function () {
+  if (rp.obs.length || !(H.recSnap && H.recSnap.click && H.recSnap.perf)) return [];
+  return rpStart();
+};
+var rpBasePush = H.pushTimeline, rpBaseRecord = H.record, rpBaseStop = H.stop, rpBaseApply = H.applyTracesToRecord, rpBaseBuild = H.buildPanel;
 H.pushTimeline = function (ev) {
   var kept = rpBasePush(ev);
   if (kept && ev.type === 'click' && rp.obs.length) rpMark(ev);
@@ -139,8 +143,14 @@ H.pushTimeline = function (ev) {
 };
 H.record = function () {
   var fresh = !H.isRecording(), id = rpBaseRecord.apply(this, arguments);
-  if (fresh && H.recSnap.click && H.recSnap.perf) H.window.timing = rpStart();
+  if (fresh && H.recSnap.click && H.recSnap.perf) { H.window.timing = rpStart(); if (H.persistRecording) H.persistRecording(); }
   return id;
+};
+H.buildPanel = function () {
+  var p = rpBaseBuild();
+  if (H.registerSessionFlusher && H.persistRecording) H.registerSessionFlusher('record', H.persistRecording);
+  if (H.hydrateRecording) H.hydrateRecording();
+  return p;
 };
 H.stop = function () {
   if (H.isRecording() && rp.obs.length) {

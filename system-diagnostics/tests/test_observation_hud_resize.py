@@ -17,7 +17,7 @@ WIDE, SMALL, TINY = (1200, 900), (800, 600), (330, 200)
 # Gaps from the dialog to each viewport edge, its height, and whether a drag position is set.
 BOX = """(() => { const p = H.panelEl, r = p.getBoundingClientRect();
   return { left: r.left, top: r.top, right: innerWidth - r.right, bottom: innerHeight - r.bottom, height: r.height, dragged: !!p.style.left }; })()"""
-BOOT = "localStorage.clear();window.__FRONTIER_DEBUG__=true;window.__FRONTIER_OBS_ENDPOINT__='/x/observation'"
+BOOT = "localStorage.clear();sessionStorage.clear();window.__FRONTIER_DEBUG__=true;window.__FRONTIER_OBS_ENDPOINT__='/x/observation'"
 OPEN = "(() => { window.H = window.__FRONTIER_HUD__; H.panelEl.querySelector('[data-a=toggle]').click(); return H.panelOpen; })()"
 
 

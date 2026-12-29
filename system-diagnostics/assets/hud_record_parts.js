@@ -29,6 +29,7 @@ H.pushTimeline = function (ev) {
     nextPart();
   }
   H.timeline.push(ev);
+  if (H.persistRecording) H.persistRecording();
   return true;
 };
 H.partsText = function (parts) {

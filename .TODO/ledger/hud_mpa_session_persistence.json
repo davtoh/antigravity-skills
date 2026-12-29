@@ -1,0 +1,35 @@
+{
+  "retrospectives": {
+    "hud_mpa_session_persistence#1": {
+      "hypotheses_tested": 3,
+      "learn_candidates": [
+        "All assets/hud_*.js files must stay <=300 lines (test_observation_hud.py), and Chrome tests sharing a file:// URL must clear sessionStorage alongside localStorage."
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 123,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "diagnose.py tests run with explicit file paths does not add system-diagnostics/tests to sys.path for sibling imports (e.g. test_observation_record_timing.py)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean hud_session_state.js envelope with guarded tap_bundle compatibility; caught and fixed order-independent fetch unwrapping and Chrome resize sessionStorage isolation before advancing; full ci --fast passed 2678/2678."
+      ],
+      "went_wrong": [
+        "Initial edits pushed hud_core.js (302L) and hud_perf.js (338L) past the 300L test_bundle_order_and_size cap; first full ci --fast caught both that cap and missing sessionStorage.clear() in test_observation_hud_resize.py. | Better: Check test_observation_hud.py per-asset 300L cap and run diagnose.py audit --max-lines 300 before editing assets/hud_*.js."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "hud_mpa_session_persistence"
+}

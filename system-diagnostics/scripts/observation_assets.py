@@ -13,6 +13,7 @@ from pathlib import Path
 
 HUD_FILES = (
     "hud_core.js",
+    "hud_session_state.js",  # OBS-010: versioned sessionStorage envelope for MPA reload persistence
     "hud_styles.js",
     "hud_picker.js",
     "hud_recorder.js",
