@@ -120,7 +120,7 @@ def has_recent_debug_retro(root: Path, max_age_sec: float = 7200.0) -> bool:
 
 def _env_debug_session_missing_retro() -> bool:
     """Inspect only an explicitly configured active session env var (safe in unit tests)."""
-    agy_cid = os.getenv("AGY_CONVERSATION_ID", "").strip()
+    agy_cid = os.getenv("ANTIGRAVITY_CONVERSATION_ID", "").strip() or os.getenv("AGY_CONVERSATION_ID", "").strip()
     claude_sid = os.getenv("CLAUDE_CODE_SESSION_ID", "").strip()
     if not agy_cid and not claude_sid:
         return False

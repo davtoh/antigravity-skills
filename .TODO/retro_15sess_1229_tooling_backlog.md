@@ -6,9 +6,9 @@
 
 ## Milestone 1: Fix Antigravity PTY interactive hang in commit-hint and add PTY-agent matrix test
 
-- [ ] **system-diagnostics/scripts/commit_audience.py**: In `detect()`, treat `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_CONVERSATION_ID`, `CURSOR_AGENT`, and `CODEX_CI` as `"agent"` alongside `CLAUDECODE` and `FRONTIER_AGENT=1` so PTY-backed agent shells never block on `ask_human()`.
-- [ ] **system-diagnostics/scripts/commit_hint_gate.py**: In `_env_debug_session_missing_retro()`, check `ANTIGRAVITY_CONVERSATION_ID` with fallback to `AGY_CONVERSATION_ID`.
-- [ ] **system-diagnostics/tests/test_commit_hint.py**: Add a PTY-agent matrix test (`isatty() == True` with `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_CONVERSATION_ID`, `CLAUDECODE`, `FRONTIER_AGENT=1`, and plain human TTY) verifying agents get non-interactive agent layout and humans get interactive prompt.
+- [x] **system-diagnostics/scripts/commit_audience.py**: In `detect()`, treat `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_CONVERSATION_ID`, `CURSOR_AGENT`, and `CODEX_CI` as `"agent"` alongside `CLAUDECODE` and `FRONTIER_AGENT=1` so PTY-backed agent shells never block on `ask_human()`.
+- [x] **system-diagnostics/scripts/commit_hint_gate.py**: In `_env_debug_session_missing_retro()`, check `ANTIGRAVITY_CONVERSATION_ID` with fallback to `AGY_CONVERSATION_ID`.
+- [x] **system-diagnostics/tests/test_commit_hint.py**: Add a PTY-agent matrix test (`isatty() == True` with `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_CONVERSATION_ID`, `CLAUDECODE`, `FRONTIER_AGENT=1`, and plain human TTY) verifying agents get non-interactive agent layout and humans get interactive prompt.
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest system-diagnostics/tests/test_commit_hint.py -v`
 
 ## Milestone 2: Fix bare commit-hint wording after advance and retrospective

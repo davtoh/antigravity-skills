@@ -1,6 +1,7 @@
 """Tests for commit_hint_gate: regress-audit result -> tag, findings and what is still owed for each."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -106,6 +107,22 @@ class GateNoteTests(unittest.TestCase):
     def test_archived_plan_is_not_a_record(self) -> None:
         self._plan(".TODO/archive/b.md")
         self.assertIn("OPEN", self._notes())
+
+
+class EnvDebugRetroTests(unittest.TestCase):
+    def test_antigravity_cid_preferred_with_agy_fallback(self) -> None:
+        import transcript_auditor as ta
+        row = {"is_debug_session": True, "has_debug_retro": False}
+        with mock.patch.dict(os.environ, {"ANTIGRAVITY_CONVERSATION_ID": "primary-id", "AGY_CONVERSATION_ID": "fallback-id"}, clear=True), \
+                mock.patch.object(ta, "default_brain_dir", return_value=Path("/tmp")), \
+                mock.patch.object(ta, "audit_conversation", return_value=row) as audit:
+            self.assertTrue(gate._env_debug_session_missing_retro())
+            self.assertEqual(audit.call_args.args[1], "primary-id")
+        with mock.patch.dict(os.environ, {"AGY_CONVERSATION_ID": "fallback-id"}, clear=True), \
+                mock.patch.object(ta, "default_brain_dir", return_value=Path("/tmp")), \
+                mock.patch.object(ta, "audit_conversation", return_value=row) as audit:
+            self.assertTrue(gate._env_debug_session_missing_retro())
+            self.assertEqual(audit.call_args.args[1], "fallback-id")
 
 
 if __name__ == "__main__":

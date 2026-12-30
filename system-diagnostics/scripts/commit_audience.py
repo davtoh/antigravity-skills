@@ -15,14 +15,15 @@ from typing import Any, Callable
 import commit_apply
 
 PROMPT = "Commit {n} files{new} with this message? [y/e/N] "
+_AGENT_ENV_VARS = ("CLAUDECODE", "ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID", "CURSOR_AGENT", "CODEX_CI")
 
 
 def detect(args: Any) -> str:
-    """``--for`` wins; else ``CLAUDECODE`` or ``FRONTIER_AGENT=1`` means agent; else a terminal stdout means human."""
+    """``--for`` wins; else agent env vars or ``FRONTIER_AGENT=1`` mean agent; else a terminal stdout means human."""
     chosen = getattr(args, "for_audience", None)
     if chosen in ("human", "agent"):
         return chosen
-    if os.getenv("CLAUDECODE", "") or os.getenv("FRONTIER_AGENT", "") == "1":
+    if any(os.getenv(k, "").strip().lower() not in ("", "0", "false") for k in _AGENT_ENV_VARS) or os.getenv("FRONTIER_AGENT", "").strip() == "1":
         return "agent"
     return "human" if sys.stdout.isatty() else "agent"
 
