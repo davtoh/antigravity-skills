@@ -13,9 +13,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest system-diagnostics/te
 
 ## Milestone 2: Fix bare commit-hint wording after advance and retrospective
 
-- [ ] **frontier-architect/scripts/plan_cli_output.py**: Update `REFRESH` (line 15) to use `commit_audience`'s CLI resolution (`commit-hint` if on `PATH`, else `diagnose.py commit-hint`) instead of hardcoding bare `commit-hint`.
-- [ ] **frontier-architect/scripts/plan_cli_retro.py**: Update the Commit Reminder (line 84) to reference `diagnose.py commit-hint --commit <id>` (or `commit_audience` CLI helper) so agents do not guess `plan_engine.py commit-hint`.
-- [ ] **frontier-architect/tests/test_plan_commit_hint.py**: Add unit tests verifying `REFRESH` and retro Commit Reminder emit `diagnose.py commit-hint` when `commit-hint` is not on `PATH`.
+- [x] **frontier-architect/scripts/plan_cli_output.py**: Update `REFRESH` (line 15) to use `commit_audience`'s CLI resolution (`commit-hint` if on `PATH`, else `diagnose.py commit-hint`) instead of hardcoding bare `commit-hint`.
+- [x] **frontier-architect/scripts/plan_cli_retro.py**: Update the Commit Reminder (line 84) to reference `diagnose.py commit-hint --commit <id>` (or `commit_audience` CLI helper) so agents do not guess `plan_engine.py commit-hint`.
+- [x] **frontier-architect/tests/test_plan_commit_hint.py**: Add unit tests verifying `REFRESH` and retro Commit Reminder emit `diagnose.py commit-hint` when `commit-hint` is not on `PATH`.
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest frontier-architect/tests/test_plan_commit_hint.py -v`
 
 ## Milestone 3: Tighten transcript-audit proposal filter, user-correction cues, and commit-hint hash check

@@ -19,6 +19,26 @@
         "Fixed Antigravity PTY hang cleanly with full PTY-agent matrix coverage"
       ],
       "went_wrong": []
+    },
+    "retro_15sess_1229_tooling_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 46,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Reused commit_audience.commit_line resolution directly in plan_cli_output.commit_hint_cli without modifying system-diagnostics, kept diffs surgical, and verified both PATH-absent and PATH-present cases plus all related tests including test_plan_verify_run_state.py."
+      ],
+      "went_wrong": []
     }
   },
   "schema": 2,

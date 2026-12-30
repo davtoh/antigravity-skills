@@ -1,17 +1,21 @@
 """Tests for ``plan_commit_hint`` full path-token stripping and ``advance --title``."""
 
 import contextlib
+import importlib
 import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import plan_cli_output  # noqa: E402
+import plan_cli_retro  # noqa: E402
 import plan_commit_hint  # noqa: E402
 import plan_engine  # noqa: E402
 
@@ -95,6 +99,51 @@ class TestAdvanceCidPlaceholder(unittest.TestCase):
             with self.subTest(total=total):
                 self.assertNotIn("--cid <cid>", self._advance(("claude", "abc-123"), 1, total))
                 self.assertIn("--milestone 1 --cid <cid> --tri", self._advance(("", ""), 1, total))
+
+
+class TestCommitHintCliResolution(unittest.TestCase):
+    def test_refresh_uses_diagnose_fallback_when_not_on_path(self) -> None:
+        try:
+            with patch("shutil.which", return_value=None):
+                reloaded = importlib.reload(plan_cli_output)
+                self.assertIn("run diagnose.py commit-hint:", reloaded.REFRESH)
+                self.assertIn("run diagnose.py commit-hint:", reloaded.refresh_line())
+            with patch("shutil.which", return_value="/usr/local/bin/commit-hint"):
+                reloaded = importlib.reload(plan_cli_output)
+                self.assertIn("run commit-hint:", reloaded.REFRESH)
+                self.assertNotIn("diagnose.py commit-hint", reloaded.REFRESH)
+        finally:
+            importlib.reload(plan_cli_output)
+
+    def test_commit_lines_uses_commit_audience_resolution(self) -> None:
+        fake_record = {"id": "abcdef123456", "changes": [("M", "a.py")]}
+        fake_audience = SimpleNamespace(
+            commit_line=lambda cid: f"commit: diagnose.py commit-hint --commit {cid}",
+            render_agent=lambda msg, changes, cid: f"{msg}\n\nfiles: {len(changes)}\ncommit: diagnose.py commit-hint --commit {cid}",
+        )
+        with (
+            patch.object(plan_cli_output, "store_commit", return_value=fake_record),
+            patch.dict(sys.modules, {"commit_audience": fake_audience}),
+        ):
+            out = plan_cli_output.commit_lines(Path("."), "feat: demo", "demo")
+        self.assertIn("run diagnose.py commit-hint:", out)
+        self.assertIn("commit: diagnose.py commit-hint --commit abcdef123456", out)
+
+    def test_retro_commit_reminder_uses_diagnose_fallback_when_not_on_path(self) -> None:
+        entry = {
+            "milestone_index": 2,
+            "token_efficiency_grade": "A",
+            "tool_reliability_scores": {"pytest": 5},
+        }
+        buf = io.StringIO()
+        with patch("shutil.which", return_value=None), contextlib.redirect_stdout(buf):
+            plan_cli_retro.print_retrospective_summary(entry, "demo", None)
+        self.assertIn("run `diagnose.py commit-hint --commit <id>` only on yes", buf.getvalue())
+
+        buf = io.StringIO()
+        with patch("shutil.which", return_value="/usr/local/bin/commit-hint"), contextlib.redirect_stdout(buf):
+            plan_cli_retro.print_retrospective_summary(entry, "demo", None)
+        self.assertIn("run `commit-hint --commit <id>` only on yes", buf.getvalue())
 
 
 if __name__ == "__main__":

@@ -7,14 +7,30 @@ No shell heredoc: nothing in the block is meant to be pasted into a shell.
 """
 
 from pathlib import Path
+import shutil
 from typing import Any
 
 from plan_commit_hint import is_message, store_commit
 
 HEADER = "[plan_engine] Suggested Commit (show the message and the files: line, ask the user to commit them, run the commit: line only on yes):"
-REFRESH = "# After the retrospective or any other edit, run commit-hint: it keeps this message and prints a fresh id."
+_REFRESH_TEMPLATE = "# After the retrospective or any other edit, run {cli}: it keeps this message and prints a fresh id."
 _BASELINE_CHARS = 120
 NO_TOOL = "# No commit id (not a git repository, nothing changed, or system-diagnostics is missing); commit with the message above."
+
+
+def commit_hint_cli(commit_audience_mod: Any | None = None) -> str:
+    """Resolve ``commit-hint`` via ``commit_audience`` when provided, else ``PATH`` lookup."""
+    if commit_audience_mod is not None:
+        return commit_audience_mod.commit_line("x").removeprefix("commit: ").removesuffix(" --commit x")
+    return "commit-hint" if shutil.which("commit-hint") else "diagnose.py commit-hint"
+
+
+def refresh_line(commit_audience_mod: Any | None = None) -> str:
+    """Build the refresh hint using the resolved ``commit-hint`` CLI invocation."""
+    return _REFRESH_TEMPLATE.format(cli=commit_hint_cli(commit_audience_mod))
+
+
+REFRESH = refresh_line()
 
 
 def baseline_line(baseline: dict[str, Any]) -> str:
@@ -31,7 +47,7 @@ def commit_lines(root: Path | None, message: str, slug: str) -> str:
     if record is None:
         return f"{message}\n\n{NO_TOOL}"
     import commit_audience  # importable once store_commit found system-diagnostics
-    return f"{commit_audience.render_agent(message, record['changes'], record['id'])}\n{REFRESH}"
+    return f"{commit_audience.render_agent(message, record['changes'], record['id'])}\n{refresh_line(commit_audience)}"
 
 
 def print_commit_block(block: str, root: Path | None = None, slug: str = "plan") -> None:
