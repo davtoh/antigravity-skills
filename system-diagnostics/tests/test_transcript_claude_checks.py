@@ -18,7 +18,7 @@ GEMINI_KEYS = (
     "cid steps planner_turns models observed_models tool_calls failures total_failures audit_catches tooling_cli_fails "
     "failure_samples user_corrections workflow_redirects subagents reads_after_subagent reads_while_pending "
     "subagent_overlap_reads repeated_reads parallel_same_file_edits plan_mode_calls schedule_while_subagent has_debug_retro "
-    "has_commit_hint has_learning_block cdp_live_fallbacks cdp_live_failures changelog_adds suggested_grade_cap"
+    "has_commit_hint has_commit_hint_id has_learning_block cdp_live_fallbacks cdp_live_failures changelog_adds suggested_grade_cap"
 ).split()
 
 
@@ -193,6 +193,9 @@ class TestPlanModeAndMarkers(_Base):
     def test_suggested_commit_wording_counts_as_commit_hint(self) -> None:
         row = self.row([rec("assistant", text("Suggested Commit: feat(x): [Plan - M1] do it"))])
         self.assertTrue(row["has_commit_hint"])
+        self.assertFalse(row["has_commit_hint_id"])
+        with_id = self.row([rec("assistant", text("Suggested Commit: feat(x): y\ncommit-hint --commit deadbeef"))])
+        self.assertTrue(with_id["has_commit_hint_id"])
         self.assertFalse(self.row([rec("user", text("Suggested Commit please"))])["has_commit_hint"])
 
     def test_tool_printed_commit_hint_is_credited_but_not_echoed(self) -> None:

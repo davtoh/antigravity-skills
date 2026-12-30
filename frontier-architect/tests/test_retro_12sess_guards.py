@@ -78,7 +78,7 @@ class TestCommitHintDebugRetroWarning(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def test_warns_for_unplanned_bugfix_and_explicit_debug(self) -> None:
-        with patch.dict(os.environ, {"AGY_CONVERSATION_ID": "", "CLAUDE_CODE_SESSION_ID": ""}):
+        with patch.dict(os.environ, {"ANTIGRAVITY_CONVERSATION_ID": "", "AGY_CONVERSATION_ID": "", "CLAUDE_CODE_SESSION_ID": ""}):
             rc, _out, err = self._invoke(as_json=False)
             self.assertEqual(rc, 0)
             self.assertIn("WARNING (debug-retro missing)", err)
@@ -91,17 +91,17 @@ class TestCommitHintDebugRetroWarning(unittest.TestCase):
 
     def test_warns_for_active_debug_env_and_stale_retro_then_clears(self) -> None:
         import debug_retro as dr
-        with patch.dict(os.environ, {"AGY_CONVERSATION_ID": self.cid, "AGY_BRAIN_DIR": str(self.brain), "CLAUDE_CODE_SESSION_ID": ""}):
+        with patch.dict(os.environ, {"ANTIGRAVITY_CONVERSATION_ID": "", "AGY_CONVERSATION_ID": self.cid, "AGY_BRAIN_DIR": str(self.brain), "CLAUDE_CODE_SESSION_ID": ""}):
             rc_e, out_e, _err_e = self._invoke(title="update logic", as_json=True)
             self.assertEqual(rc_e, 0)
             self.assertIn("debug_retro_warning", json.loads(out_e))
         retro_p = dr.record_debug_retro(self.root, "old bug", "old cause", status="verified")
         old_ts = retro_p.stat().st_mtime - 99999
         os.utime(retro_p, (old_ts, old_ts))
-        with patch.dict(os.environ, {"AGY_CONVERSATION_ID": "", "CLAUDE_CODE_SESSION_ID": ""}):
+        with patch.dict(os.environ, {"ANTIGRAVITY_CONVERSATION_ID": "", "AGY_CONVERSATION_ID": "", "CLAUDE_CODE_SESSION_ID": ""}):
             self.assertIn("WARNING (debug-retro missing)", self._invoke()[2])
         dr.record_debug_retro(self.root, "crash", "null guard", status="verified")
-        with patch.dict(os.environ, {"AGY_CONVERSATION_ID": self.cid, "AGY_BRAIN_DIR": str(self.brain), "CLAUDE_CODE_SESSION_ID": ""}):
+        with patch.dict(os.environ, {"ANTIGRAVITY_CONVERSATION_ID": "", "AGY_CONVERSATION_ID": self.cid, "AGY_BRAIN_DIR": str(self.brain), "CLAUDE_CODE_SESSION_ID": ""}):
             rc_ok, out_ok, err_ok = self._invoke()
             self.assertEqual(rc_ok, 0)
             self.assertNotIn("WARNING (debug-retro missing)", err_ok)

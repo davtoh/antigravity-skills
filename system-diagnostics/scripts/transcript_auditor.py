@@ -16,7 +16,7 @@ from typing import Any, Iterator
 
 from transcript_checks import (
     append_row_notes, classify_result, compute_grade_cap,
-    extract_user_correction, extract_user_said, failure_snippet, has_commit_hint_marker,
+    extract_user_correction, extract_user_said, failure_snippet, has_commit_hint_id, has_commit_hint_marker,
     is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_cancel_text, is_user_rejected,
 )
 from transcript_proposals import append_proposal_notes, extract_proposals_from_text, tag_proposals
@@ -38,7 +38,7 @@ def _new_accumulators() -> dict[str, Any]:
         "post_dispatch_reads": [], "edited_paths": set(), "parallel_same_file_edits": [],
         "pending_calls": [], "bg_tasks": {}, "seen_first_user": False, "failures": Counter(),
         "audit_catches": 0, "tooling_cli_fails": 0, "failure_samples": [], "user_corrections": [], "workflow_redirects": [], "plan_mode_calls": 0,
-        "schedule_while_subagent": 0, "has_commit_hint": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
+        "schedule_while_subagent": 0, "has_commit_hint": False, "has_commit_hint_id": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
         "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "user_cancelled": False, "proposals": [],
         "user_said": [], "hook_blocks": [],
     }
@@ -58,6 +58,7 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
             planner += 1
             if (sm := str(step.get("model") or "").strip()) and sm not in acc["observed_models"]: acc["observed_models"].append(sm)
             if has_commit_hint_marker(content): acc["has_commit_hint"] = True
+            if has_commit_hint_id(content): acc["has_commit_hint_id"] = True
             if "Continuous Learning & Introspective Options" in content: acc["has_learning_block"] = True
             if content: acc["proposals"].extend(extract_proposals_from_text(content, idx))
             _record_calls(step, idx, acc)
@@ -94,7 +95,7 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         "repeated_reads": dict(sorted(repeats.items(), key=lambda kv: -kv[1])[:5]),
         "parallel_same_file_edits": acc["parallel_same_file_edits"], "plan_mode_calls": max(0, acc["plan_mode_calls"] - 3),
         "schedule_while_subagent": acc["schedule_while_subagent"], "has_debug_retro": acc["has_debug_retro"],
-        "has_commit_hint": acc["has_commit_hint"], "has_learning_block": acc["has_learning_block"],
+        "has_commit_hint": acc["has_commit_hint"], "has_commit_hint_id": acc["has_commit_hint_id"], "has_learning_block": acc["has_learning_block"],
         "cdp_live_fallbacks": acc["cdp_live_fallbacks"], "cdp_live_failures": acc["cdp_live_failures"], "changelog_adds": acc["changelog_adds"],
         "suggested_grade_cap": compute_grade_cap(steps, total_failures),
         **({"user_rejected": acc["user_rejected"]} if acc["user_rejected"] else {}),

@@ -727,6 +727,71 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         corr_row = {**row_btn, "user_cancelled": False, "user_corrections": ["step 3: Cancel this, never mind"]}
         self.assertNotIn("without commit-hint block", ta.format_markdown([corr_row]))
 
+    def test_filters_new_conversation_and_compact_closing_boilerplate(self) -> None:
+        import transcript_proposals as tp
+        text = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **Context hygiene**: Open a **New Conversation (+)** before the next milestone\n"
+            "- **Suggestion**: Start a **New Conversation** (+) or run `/compact` to free context\n"
+            "- **Tip**: Run /compact after finishing this step\n"
+            "- **Suggestion**: Add compact mode toggle to table view in `table_ui.py`\n"
+        )
+        extracted = tp.extract_proposals_from_text(text, step_idx=5)
+        self.assertEqual(len(extracted), 1)
+        self.assertIn("compact mode toggle", extracted[0]["text"])
+        _write(self.brain, "boiler-1", [{"type": "PLANNER_RESPONSE", "content": text}])
+        row = ta.audit_conversation(self.brain, "boiler-1")
+        self.assertEqual(len(row["proposals"]), 1)
+        self.assertIn("table_ui.py", row["proposals"][0]["text"])
+
+    def test_interactive_hang_and_slow_task_user_correction_cues(self) -> None:
+        import transcript_cues as cues_mod
+        import transcript_checks as tc
+        phrases = (
+            "it seems stuck in interactive mode",
+            "this command does not seem to be finishing",
+            "this step is taking so much time",
+        )
+        claude_cues = cues_mod.load_cues()
+        for idx, msg in enumerate(phrases):
+            cid = f"hang-cue-{idx}"
+            _write(self.brain, cid, [
+                {"type": "USER_INPUT", "content": "<USER_REQUEST>\nContinue plan\n</USER_REQUEST>"},
+                {"type": "USER_INPUT", "content": f"<USER_REQUEST>\n{msg}\n</USER_REQUEST>"},
+            ])
+            row = ta.audit_conversation(self.brain, cid)
+            self.assertEqual(len(row["user_corrections"]), 1, msg)
+            acc: dict = {"seen_first_user": True, "user_corrections": [], "workflow_redirects": []}
+            tc.extract_user_correction(msg, 1, acc, claude_cues)
+            self.assertEqual(len(acc["user_corrections"]), 1, f"claude cue missed: {msg}")
+
+    def test_has_commit_hint_id_and_missing_hash_flag(self) -> None:
+        import transcript_checks as tc
+        for good in ("--commit deadbeef", "--commit=0123456789abcdef", "commit-hint --commit DEADBEEF"):
+            self.assertTrue(tc.has_commit_hint_id(good), good)
+        for bad in ("", "Suggested Commit: feat(x): y", "--commit <id>", "--commit deadbee", "--commit 0123456789abcdef0", "--commit deadbeefx"):
+            self.assertFalse(tc.has_commit_hint_id(bad), bad)
+
+        _write(self.brain, "hint-no-id", [
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "PLANNER_RESPONSE", "content": "Suggested Commit: feat(x): ship fix"},
+        ])
+        row_no_id = ta.audit_conversation(self.brain, "hint-no-id")
+        self.assertTrue(row_no_id["has_commit_hint"])
+        self.assertFalse(row_no_id["has_commit_hint_id"])
+        self.assertIn("FLAG hint-no-: commit-hint block omitted --commit <id> hash", ta.format_markdown([row_no_id]))
+
+        _write(self.brain, "hint-with-id", [
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "PLANNER_RESPONSE", "content": "Suggested Commit: feat(x): ship fix\ndiagnose.py commit-hint --commit deadbeef"},
+        ])
+        row_with_id = ta.audit_conversation(self.brain, "hint-with-id")
+        self.assertTrue(row_with_id["has_commit_hint"])
+        self.assertTrue(row_with_id["has_commit_hint_id"])
+        self.assertNotIn("omitted --commit <id> hash", ta.format_markdown([row_with_id]))
+
 
 if __name__ == "__main__":
     unittest.main()

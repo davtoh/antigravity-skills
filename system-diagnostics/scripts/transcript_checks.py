@@ -7,7 +7,7 @@ from typing import Any
 
 _EXIT_RE = re.compile(r"(?:^|\n)Command exited with code (-?\d+)")
 _USER_REQ_RE = re.compile(r"<USER_REQUEST>(.*?)</USER_REQUEST>", re.DOTALL)
-_CORRECTION_RE = re.compile(r"\b(no|instead|wrong|failed|don't|do not|stop|worthless|why did you)\b", re.I)
+_CORRECTION_RE = re.compile(r"\b(no|instead|wrong|failed|don't|do not|stop|worthless|why did you|in interactive|not seem to be finishing|taking so much time)\b", re.I)
 _BUG_SYMPTOM_RE = re.compile(r"\b(bug|broken|error|fail(?:ed|ing)?|crash(?:ed|ing)?|exception|overflow|black|blank|stuck|regression|/app-debugger)\b", re.I)
 _WORKFLOW_REDIRECT_RE = re.compile(r"\b(agent|model|hydrogen|neon|opus|sonnet|flash|plan\s+mode|swarm|unchecked|cleanup|housekeeping)\b", re.I)
 _REDIRECT_VERB_RE = re.compile(r"\b(switch|change\s+to)\b", re.I)
@@ -56,15 +56,20 @@ _COMMIT_HINT_CMD_RE = re.compile(  # other flags, with or without a value, may c
     r"\bcommit-hint(?:\s+--[\w-]+(?:(?:=|[ \t]+)(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s\"'-]\S*))?)*?\s+--commit\b|(?:^|\n)\s*commit:\s+\S", re.M)
 _COMMIT_HINT_FILES_RE = re.compile(r"\bfiles:\s*\S", re.I)
 _COMMIT_HINT_VERIFY_RE = re.compile(r"\bVerification:\s*\S")
+_COMMIT_HINT_ID_RE = re.compile(r"--commit(?:=|[ \t]+)[0-9a-f]{8,16}\b", re.I)
 
 
 def has_commit_hint_marker(text: str) -> bool:
     """True when assistant text includes a legacy or message-first commit-hint block."""
-    if not text:
-        return False
-    if "git commit" in text or "Suggested Commit" in text or _COMMIT_HINT_CMD_RE.search(text):
-        return True
-    return bool(_COMMIT_HINT_FILES_RE.search(text) and _COMMIT_HINT_VERIFY_RE.search(text))
+    return bool(text) and (
+        "git commit" in text or "Suggested Commit" in text or bool(_COMMIT_HINT_CMD_RE.search(text))
+        or bool(_COMMIT_HINT_FILES_RE.search(text) and _COMMIT_HINT_VERIFY_RE.search(text))
+    )
+
+
+def has_commit_hint_id(text: str) -> bool:
+    """True when assistant text includes ``--commit <8-16 hex id>``."""
+    return bool(text) and bool(_COMMIT_HINT_ID_RE.search(text))
 
 
 def is_user_cancel_text(text: str) -> bool:
@@ -113,16 +118,12 @@ def is_debug_slash_prompt(content: str) -> bool:
     """Return True when USER_REQUEST invokes /app-debugger (ignoring retrospect/audit meta-prompts)."""
     m = _USER_REQ_RE.search(content)
     req = (m.group(1) if m else content).strip()
-    if not req or _RETRO_META_PROMPT_RE.search(req):
-        return False
-    return bool(re.search(r"(?:^|\s)/app-debugger\b", req, re.I))
+    return bool(req) and not _RETRO_META_PROMPT_RE.search(req) and bool(re.search(r"(?:^|\s)/app-debugger\b", req, re.I))
 
 
 def is_user_rejected(content: str, status: str = "") -> bool:
     """True when the user declined or cancelled a tool call (not an agent defect or grade input)."""
-    if status.upper() in ("REJECTED", "CANCELED", "CANCELLED"):
-        return True
-    return bool(_USER_REJECTED_RE.search(content))
+    return status.upper() in ("REJECTED", "CANCELED", "CANCELLED") or bool(_USER_REJECTED_RE.search(content))
 
 
 def compute_grade_cap(steps: int, total_failures: int) -> str:
@@ -137,12 +138,9 @@ def compute_grade_cap(steps: int, total_failures: int) -> str:
 def is_cli_usage_error(content: str) -> bool:
     """Return True when output is an argparse/CLI usage error rather than a runtime defect."""
     low = content.lower()
-    return (
-        "error: unrecognized arguments" in low
-        or "error: the following arguments are required" in low
-        or "error: argument -" in low
-        or ("usage:" in low and "error: argument " in low)
-    )
+    return any(tok in low for tok in (
+        "error: unrecognized arguments", "error: the following arguments are required", "error: argument -",
+    )) or ("usage:" in low and "error: argument " in low)
 
 
 def is_signature_guess_error(text: str, cmd: str = "") -> bool:
@@ -289,10 +287,13 @@ def _append_commit_hint_flag(r: dict[str, Any], cid8: str, notes: list[str]) -> 
     cancelled = bool(r.get("user_cancelled")) or any(is_user_cancel_text(c) for c in (r.get("user_corrections") or ()))
     if cancelled and checked == 0:
         return
-    tc = r.get("tool_calls") or {}
-    edits = sum(int(tc.get(k, 0)) for k in ("edit_file", "write_file", "Edit", "Write"))
-    if edits > 0 and not r.get("has_commit_hint") and not r.get("awaiting_user_answer"):
+    edits = sum(int((r.get("tool_calls") or {}).get(k, 0)) for k in ("edit_file", "write_file", "Edit", "Write"))
+    if not edits or r.get("awaiting_user_answer"):
+        return
+    if not r.get("has_commit_hint"):
         notes.append(f"- FLAG {cid8}: {edits} file edit/write call(s) without commit-hint block")
+    elif r.get("has_commit_hint_id") is False:
+        notes.append(f"- FLAG {cid8}: commit-hint block omitted --commit <id> hash")
 
 
 def _append_thrash_flags(r: dict[str, Any], cid8: str, notes: list[str]) -> None:

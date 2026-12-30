@@ -8,7 +8,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 36,
+      "steps": 45,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -28,7 +28,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 46,
+      "steps": 55,
       "token_efficiency_grade": "A",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -39,6 +39,31 @@
         "Reused commit_audience.commit_line resolution directly in plan_cli_output.commit_hint_cli without modifying system-diagnostics, kept diffs surgical, and verified both PATH-absent and PATH-present cases plus all related tests including test_plan_verify_run_state.py."
       ],
       "went_wrong": []
+    },
+    "retro_15sess_1229_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 104,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_retro_12sess_guards.py lacked ANTIGRAVITY_CONVERSATION_ID clearing under Antigravity shells (fixed in this milestone)."
+      ],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "mini_ci": 4,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "All 183 transcript tests, 9 surface contract tests, and repo scan passed; diagnose.py audit caught the 353L budget overrun on transcript_checks.py and fast CI caught M1's ANTIGRAVITY_CONVERSATION_ID env leak in test_retro_12sess_guards.py."
+      ],
+      "went_wrong": [
+        "Initial run hit GOLDEN_KEYS mismatch in test_transcript_router.py and 353L overrun in transcript_checks.py; ci --fast took 759s with 3 flaky e2e tests that passed on retry. | Better: Check golden-key lists and file line budgets before the first test run when adding a new audit row field."
+      ]
     }
   },
   "schema": 2,

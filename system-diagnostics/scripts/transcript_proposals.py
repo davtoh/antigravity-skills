@@ -43,6 +43,7 @@ _BOILERPLATE_PHRASES = (
     "commit reminder", "paste the `suggested commit`", "never run `git commit`",
     "review `.frontier/plans/", "continuous learning & introspective options",
 )
+_CLOSING_HYGIENE_RE = re.compile(r"\bnew\s+conversation\s*\(\+\)|(?:^|[\s(*])/compact\b", re.I)
 _STOP_WORDS = frozenset(
     "the and for with from that this when into only must never always before after instead rather than also "
     "keep stay under files file will should could would have has are was were not but can may your our all any "
@@ -82,7 +83,7 @@ def _extract_ids(text: str) -> set[str]:
 def _is_boilerplate(cleaned: str) -> bool:
     low = re.sub(r"[*`]+", "", cleaned).strip().lower()
     unlabeled = re.sub(r"[*`]+", "", _strip_label(cleaned)).strip().lower()
-    if len(low) < 12 or _INLINE_SKIP_RE.match(low) or _SELF_ECHO_RE.match(unlabeled) or _REGISTERED_RE.match(low):
+    if len(low) < 12 or _INLINE_SKIP_RE.match(low) or _SELF_ECHO_RE.match(unlabeled) or _REGISTERED_RE.match(low) or _CLOSING_HYGIENE_RE.search(low):
         return True
     raw_low = cleaned.lower()
     return any(p in raw_low for p in _BOILERPLATE_PHRASES)

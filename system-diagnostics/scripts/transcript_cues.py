@@ -22,7 +22,8 @@ _EN = {
                    # something expected did not happen
                    "we didn't", "you didn't", "i didn't see", "i didn't find", "i didn't get", "still don't", "still doesn't",
                    "still not", "didn't work", "doesn't work", "does not work", "not working", "doesn't load", "does not load",
-                   "anymore", "not the one", "not captured"],
+                   "anymore", "not the one", "not captured",
+                   "in interactive", "not seem to be finishing", "taking so much time"],
     "bug_symptom": ["bug", "broken", "error", "fail", "failed", "failing", "crash", "crashed", "crashing", "exception",
                     "overflow", "black", "blank", "stuck", "regression", "/app-debugger"],
     "workflow_redirect": ["agent", "model", "hydrogen", "neon", "opus", "sonnet", "flash", "plan mode", "swarm",
