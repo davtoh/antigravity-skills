@@ -211,10 +211,12 @@ class TestCliWithGit(unittest.TestCase):
             {"CLAUDECODE": "1"},
             {"FRONTIER_AGENT": "1"},
         )
+        # Preserve PATH/SystemRoot so Windows subprocesses can locate git.exe.
+        base_env = {k: v for k, v in os.environ.items() if k not in (*audience._AGENT_ENV_VARS, "FRONTIER_AGENT")}
         ns = argparse.Namespace(root=str(self.root), plan=None, title="t", verify=None, json=False, no_regress=True, for_audience=None)
         for env in agent_envs:
             out, err = _Tty(), io.StringIO()
-            with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True), \
+            with self.subTest(env=env), mock.patch.dict(os.environ, {**base_env, **env}, clear=True), \
                     mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stdin", _Tty()), \
                     redirect_stderr(err), mock.patch("builtins.input", side_effect=AssertionError("agent must not prompt")), \
                     mock.patch.object(ch, "push_status", return_value={}), mock.patch.object(ch, "render", return_value=[]):
@@ -226,7 +228,7 @@ class TestCliWithGit(unittest.TestCase):
             self.assertRegex(text, r"commit: (?:diagnose\.py )?commit-hint --commit [0-9a-f]{12}")
             self.assertNotIn("[y/e/N]", text)
         out, prompts = _Tty(), []
-        with mock.patch.dict(os.environ, {}, clear=True), \
+        with mock.patch.dict(os.environ, base_env, clear=True), \
                 mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stdin", _Tty()), \
                 redirect_stderr(io.StringIO()), mock.patch("builtins.input", lambda p: prompts.append(p) or "n"), \
                 mock.patch.object(ch, "push_status", return_value={}), mock.patch.object(ch, "render", return_value=[]):
