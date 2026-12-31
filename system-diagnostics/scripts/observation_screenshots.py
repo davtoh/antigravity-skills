@@ -19,12 +19,15 @@ import observation_fetch as fetch
 import observation_store as store
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-MAX_PNG_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_PNG_BYTES = MAX_IMAGE_BYTES  # backward-compatible alias
 MAX_BODY_BYTES = 8 * 1024 * 1024  # base64 inflates by 4/3, plus the JSON envelope
 MAX_SCREENSHOTS = 5
 MAX_FAILURES = 10
 MAX_TEXT = 200
 MAX_SELECTOR = 500
+MAX_FILENAME = 120
+VALID_ORIGINS = ("manual", "capture")
 SHOT_DIR = "screenshots"
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 _ID_RE = re.compile(r"^OBS-\d+$")
@@ -43,26 +46,45 @@ def _err(status: int, code: str, message: str) -> Result:
     return status, {"error": code, "message": message}
 
 
-def _decode_png(raw: Any) -> bytes:
-    """Return PNG bytes or raise :class:`UploadError`. Accepts a bare base64 string or a `data:image/png;base64,` URL."""
+def _sanitize_filename(raw: Any) -> str | None:
+    """Return a safe basename (no dirs/traversal/control chars) or None."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    base = re.split(r"[/\\]", raw.strip())[-1]
+    base = re.sub(r"[\x00-\x1f\x7f<>:\"|?*]", "_", base).lstrip(".")
+    if not base:
+        return None
+    if len(base) > MAX_FILENAME:
+        stem, dot, ext = base.rpartition(".")
+        if dot and stem and len(ext) <= 8:
+            base = stem[: MAX_FILENAME - len(ext) - 1] + "." + ext
+        else:
+            base = base[:MAX_FILENAME]
+    return base
+
+
+def _decode_image(raw: Any) -> tuple[bytes, str]:
+    """Return `(bytes, ext)` for PNG/JPEG/WebP/GIF or raise :class:`UploadError`. Accepts bare base64 or a `data:` URL."""
     if not isinstance(raw, str) or not raw:
-        raise UploadError(400, "invalid_record", "png must be a non-empty base64 string")
+        raise UploadError(400, "invalid_record", "image must be a non-empty base64 string")
     b64 = raw.split(",", 1)[1] if raw.startswith("data:") and "," in raw else raw
     try:
         data = base64.b64decode(b64, validate=True)
     except (binascii.Error, ValueError):
-        raise UploadError(400, "invalid_record", "png is not valid base64")
-    if not data.startswith(PNG_MAGIC):
-        raise UploadError(415, "unsupported_media_type", "png must be a PNG image")
-    if len(data) > MAX_PNG_BYTES:
-        raise UploadError(413, "payload_too_large", f"png exceeds {MAX_PNG_BYTES} bytes")
-    return data
+        raise UploadError(400, "invalid_record", "image is not valid base64")
+    ext = fetch.sniff_ext(data)
+    if ext is None:
+        raise UploadError(415, "unsupported_media_type", "image must be PNG, JPEG, WebP, or GIF")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise UploadError(413, "payload_too_large", f"image exceeds {MAX_IMAGE_BYTES} bytes")
+    return data, ext
 
 
 def _image_bytes(payload: dict[str, Any]) -> tuple[bytes | None, str]:
-    """Image bytes and extension from `png` (base64) or `fetch_url` (tier 3); `(None, "png")` for a placeholder."""
-    if payload.get("png") is not None:
-        return _decode_png(payload["png"]), "png"
+    """Image bytes and extension from `image`/`data_url`/legacy `png` (base64) or `fetch_url` (tier 3); `(None, "png")` for a placeholder."""
+    for key in ("image", "data_url", "png"):
+        if payload.get(key) is not None:
+            return _decode_image(payload[key])
     if payload.get("fetch_url") is not None:
         try:
             return fetch.fetch_image(payload["fetch_url"])
@@ -95,6 +117,12 @@ def _meta(payload: dict[str, Any]) -> dict[str, Any]:
     if isinstance(selector, str) and selector.strip():
         # OBS-032: the element the shot was taken from, so Capture picked can skip it next time; optional, old shots have none.
         meta["selector"] = selector.strip()[:MAX_SELECTOR]
+    origin = payload.get("origin")
+    if isinstance(origin, str) and origin in VALID_ORIGINS:
+        meta["origin"] = origin
+    fname = _sanitize_filename(payload.get("filename"))
+    if fname:
+        meta["filename"] = fname
     return meta
 
 

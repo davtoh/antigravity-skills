@@ -34,6 +34,7 @@ HUD_FILES = (
     "hud_capture.js",
     "hud_shot_thumbs.js",  # OBS-037: previews of stored shots after a reload; wraps drawerUi.renderShots and H.deleteShot
     "hud_attach.js",
+    "hud_manual_attach.js",  # OBS-179-1: manual image upload via picker, Ctrl+V paste, and drag-and-drop
     "hud_links.js",
     "hud_parking.js",
     "hud_trace_save.js",  # OBS-052: one request per trace; wraps Log after parking, so a refused trace is shown and not the parked card

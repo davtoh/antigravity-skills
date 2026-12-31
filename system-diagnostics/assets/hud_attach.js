@@ -22,6 +22,7 @@ H.cardAttachMenu = function (id) {
     ['attach-pick', H.activePicks().length ? 'Attach Pick' : 'Pick element', 'Attach the element you picked, or pick one now'],
     ['capture', 'Capture picked', 'Screenshot the elements attached to ' + id],
     ['capture-full', 'Full page', 'Screenshot the whole visible page'],
+    ['attach-file', 'Upload file', 'Attach an image file (PNG, JPEG, WebP, GIF) to ' + id],
     ['attach-trace', 'Trace', 'Attach what you recorded with Record in the dialog']]);
 };
 
@@ -66,7 +67,8 @@ H.dialogCapture = function (full) {
 };
 // One chip for a shot that is not stored yet: `attrs` marks the chip, `drop` the x button ('' for no button).
 function shotChip(s, attrs, label, title, isErr, drop) {
-  return '<span class="fh-chip' + (isErr ? ' fh-chip-err' : '') + '" ' + attrs + ' title="' + H.htmlEsc(title) + '"><span class="fh-chip" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
+  var badge = s.origin === 'manual' ? 'IMG' : 'T' + String(s.tier);
+  return '<span class="fh-chip' + (isErr ? ' fh-chip-err' : '') + '" ' + attrs + ' title="' + H.htmlEsc(title) + '"><span class="fh-chip" style="padding:0 4px;flex-shrink:0">' + H.htmlEsc(badge) + '</span>' +
     (s.png ? '<img alt="" src="' + H.htmlEsc(s.png) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
     '<span class="fh-chip-label">' + H.htmlEsc(label) + '</span>' +
     (drop ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" title="Remove this shot" ' + drop + '>x</button>' : '') + '</span>';
@@ -74,7 +76,8 @@ function shotChip(s, attrs, label, title, isErr, drop) {
 H.pendingShotChips = function () {
   return H.pendingShots.map(function (s, i) {
     var failed = !s.png && !s.fetch_url; /* with a fetch_url the store still gets to download the image */
-    return shotChip(s, 'data-a="pending-shot"', failed ? 'No image: ' + (s.capture_failed || 'unknown') : 'Shot (pending)',
+    var label = failed ? 'No image: ' + (s.capture_failed || 'unknown') : (s.origin === 'manual' ? (s.filename || 'Image') + ' (manual)' : 'Shot (pending)');
+    return shotChip(s, 'data-a="pending-shot"', label,
       failed ? 'Capture failed: ' + (s.failures || []).join('; ') + '. Only this note uploads when you Log' : 'Uploads when you Log', failed, 'data-a="att-drop" data-idx="' + i + '"');
   }).join('');
 };
@@ -250,6 +253,7 @@ function attWire(p) {
     if (menu && btn.tagName !== 'SUMMARY') menu.open = false;
     var a = btn.getAttribute('data-a');
     if (a === 'att-cap' || a === 'att-full') H.dialogCapture(a === 'att-full');
+    else if (a === 'att-upload' && H.openManualPicker) H.openManualPicker(H.editingId || null);
     else if (a === 'shot-link') H.logAndLink();
     else if (a === 'att-drop') { H.pendingShots.splice(parseInt(btn.getAttribute('data-idx'), 10), 1); H.renderPendingShots(); attSay('Removed pending shot'); }
     else if (btn.getAttribute('data-da') === 'up-drop') {

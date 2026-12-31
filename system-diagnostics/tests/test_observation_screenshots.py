@@ -68,9 +68,10 @@ class TestScreenshotRoute(_ShotCase):
         self.assertEqual(res["capture_failed"], "tainted")
         self.assertFalse((self.ws / ".diagnostics" / "screenshots").exists())
 
-    def test_non_png_is_415_and_nothing_written(self):
-        st, res, _ = self.post({"png": b64(b"GIF89a" + b"\x00" * 20), "tier": 1})
-        self.assertEqual((st, res["error"]), (415, "unsupported_media_type"))
+    def test_non_image_is_415_and_nothing_written(self):
+        for raw in (b"not an image" + b"\x00" * 20, b"<svg xmlns='http://www.w3.org/2000/svg'></svg>"):
+            st, res, _ = self.post({"png": b64(raw), "tier": 1})
+            self.assertEqual((st, res["error"]), (415, "unsupported_media_type"))
         self.assertEqual(self.post(b"x", headers={"Content-Type": "text/plain"})[0], 415)
         self.assertFalse(list((self.ws / ".diagnostics").glob("screenshots/*")))
         self.assertNotIn("screenshots", S.get_observation(self.ws, self.obs["id"]))

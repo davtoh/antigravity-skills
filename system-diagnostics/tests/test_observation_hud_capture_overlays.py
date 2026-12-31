@@ -233,6 +233,74 @@ class HudCaptureOverlaysTests(HudPageMixin, unittest.TestCase):
         self.assertEqual(shot["fetch_url"], xo_url)
         self.assertIsNone(shot["png"])
 
+    def test_picked_canvas_composites_underlying_sibling_img(self):
+        """OBS-179-1: picking a transparent canvas stacked above an <img> composites both layers cropped to canvas rect."""
+        draw_corner = (
+            "const c = document.getElementById('interactive-canvas'); const x = c.getContext('2d'); "
+            "x.clearRect(0, 0, c.width, c.height); x.fillStyle = '#ffffff'; x.fillRect(10, 10, 40, 40); 0"
+        )
+        html = (
+            f'<div id="stage" style="position:relative;width:300px;height:200px">'
+            f'<img id="live-stream-img" src="{DARK_PNG_URI}" style="position:absolute;left:0;top:0;width:200px;height:150px">'
+            f'<canvas id="interactive-canvas" width="200" height="150" style="position:absolute;left:0;top:0;width:200px;height:150px;z-index:2"></canvas>'
+            f'</div>'
+        )
+        shot = self._run(
+            _set_body(html), draw_corner, WAIT_IMG,
+            "window.__FRONTIER_HUD__.capture(document.getElementById('interactive-canvas'), {})",
+        )[3]
+        self.assertEqual((shot["tier"], shot["failures"]), (1, []))
+        self.assertEqual(shot["rect"], {"x": 0, "y": 0, "w": 200, "h": 150})
+        w, h, rows = _rows(shot)
+        self.assertEqual((w, h), (200, 150))
+        self.assertGreater(rows[25][25], 220, "canvas stroke must remain visible")
+        self.assertLess(rows[120][150], 40, "underlying dark <img> must show through transparent canvas")
+
+    def test_picked_canvas_without_underlying_media_keeps_fast_path(self):
+        html = (
+            '<div id="stage" style="position:relative;width:300px;height:200px">'
+            '<img id="live-stream-img" src="' + DARK_PNG_URI + '" style="display:none;width:200px;height:150px">'
+            '<canvas id="interactive-canvas" width="100" height="80" style="position:absolute;left:0;top:0;width:100px;height:80px"></canvas>'
+            '</div>'
+        )
+        paint = (
+            "const c = document.getElementById('interactive-canvas'); const x = c.getContext('2d'); "
+            "x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); 0"
+        )
+        out = self._run(
+            _set_body(html), paint, WRAP_SERIALIZE,
+            "window.__FRONTIER_HUD__.capture(document.getElementById('interactive-canvas'), {}).then(r => ({tier:r.tier,calls:window.__serCalls,png:r.png}))",
+        )[3]
+        self.assertEqual((out["tier"], out["calls"]), (1, 0))
+        _, _, rows = _rows(out)
+        self.assertGreater(rows[20][20], 220)
+
+    def test_picked_canvas_svg_decode_failure_falls_back_to_media(self):
+        draw_white = (
+            "const c = document.getElementById('interactive-canvas'); const x = c.getContext('2d'); "
+            "x.fillStyle = '#ffffff'; x.fillRect(10, 10, 50, 50); 0"
+        )
+        html = (
+            f'<div id="stage" style="position:relative;width:300px;height:200px">'
+            f'<img id="live-stream-img" src="{DARK_PNG_URI}" style="position:absolute;left:0;top:0;width:200px;height:150px">'
+            f'<canvas id="interactive-canvas" width="200" height="150" style="position:absolute;left:0;top:0;width:200px;height:150px;z-index:2"></canvas>'
+            f'</div>'
+        )
+        break_svg = (
+            "const _Img = window.Image; window.Image = function () { const im = new _Img(); "
+            "Object.defineProperty(im, 'src', { set(v) { if (String(v).indexOf('data:image/svg+xml') === 0) "
+            "{ setTimeout(() => im.onerror && im.onerror(new Error('bad_svg')), 0); } else { "
+            "Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src').set.call(this, v); } } }); return im; }; 0"
+        )
+        shot = self._run(
+            _set_body(html), draw_white, WAIT_IMG, break_svg,
+            "window.__FRONTIER_HUD__.capture(document.getElementById('interactive-canvas'), {})",
+        )[4]
+        self.assertEqual(shot["tier"], 1)
+        self.assertTrue(any("svg_decode_failed" in f and "fell back to media" in f for f in shot["failures"]), shot["failures"])
+        _, _, rows = _rows(shot)
+        self.assertGreater(rows[25][25], 220)
+
 
 if __name__ == "__main__":
     unittest.main()
