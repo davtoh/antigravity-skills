@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "scripts")]
+import observation_attachments as attachments  # noqa: E402
 import observation_backup as backup  # noqa: E402
 import observation_projects as projects  # noqa: E402
 import observation_screenshots as screenshots  # noqa: E402
@@ -37,6 +38,7 @@ class BackupCase(ProjectCase):
         self.out, self.diag = self.tmp / "saved", self.ws / ".diagnostics"
         self.a, self.b = self.add("first", LOCAL), self.add("second")
         self.shot = screenshots.attach(self.ws, self.a, {"png": PNG, "tier": 1})["path"]
+        self.att = attachments.attach(self.ws, self.a, {"filename": "trace.log", "data": "bG9nIGxpbmUK"})["path"]
         projects.save_rules(self.ws, {LOCAL: "Shop"})
         self.secret = token.load_or_create(self.ws)
 
@@ -65,7 +67,7 @@ class Create(BackupCase):
         manifest = json.loads(saved.pop(backup.MANIFEST))
         self.assertEqual(saved, before)
         self.assertEqual({f["path"] for f in manifest["files"]}, set(saved))
-        self.assertEqual((done["observations"], done["images"], done["missing_images"]), (2, 1, []))
+        self.assertEqual((done["observations"], done["images"], done["attachments"], done["missing_images"]), (2, 1, 1, []))
         for name, data in tree(self.out).items():
             self.assertNotIn(self.secret.encode(), data, name)
             self.assertNotIn(token.TOKEN_NAME, name)
@@ -116,6 +118,7 @@ class Restore(BackupCase):
         self.assertEqual(self.kept(), [])
         self.assertEqual(self.ids(), [self.a, self.b])
         self.assertTrue(screenshots.read(self.ws, self.a, 1)["data"])
+        self.assertTrue(attachments.read(self.ws, self.a, 1)["data"])
 
     def test_replacing_needs_a_yes_and_keeps_the_old_files(self):
         self.save()
@@ -128,6 +131,7 @@ class Restore(BackupCase):
         self.assertEqual(self.store_files(), before)
         done = backup.restore(self.ws, self.out, replace=True)
         self.assertEqual(self.store_files(), saved)
+        self.assertIn(f"attachments/{Path(self.att).name}", saved)
         self.assertEqual([Path(done["kept"])], self.kept())
         self.assertEqual(tree(self.kept()[0]), before)
         self.assertEqual(token.load_or_create(self.ws), self.secret)

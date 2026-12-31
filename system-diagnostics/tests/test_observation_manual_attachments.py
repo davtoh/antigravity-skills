@@ -102,6 +102,8 @@ class TestManualAttachBundle(unittest.TestCase):
         styles = (ROOT / "assets" / "hud_styles.js").read_text(encoding="utf-8")
         self.assertIn('data-a="att-upload"', styles)
         self.assertIn(".fh-drop-active", styles)
+        drawer = (ROOT / "assets" / "hud_drawer_render.js").read_text(encoding="utf-8")
+        self.assertIn("H.renderAttachments(it, open)", drawer)
 
 
 NODE_HARNESS = r"""
@@ -239,7 +241,15 @@ H.panelEl = p;
     { name: 'evil.svg', type: 'image/svg+xml', size: 42 },
   ], null);
 
-  // 4. Drop onto an expanded drawer card uploads immediately with origin='manual' and sanitized filename
+  // 4. Generic .log queued when no editingId, and rendered via H.renderAttachments
+  H.pendingFiles = [];
+  const docRes = await H.manualUploadFiles([
+    { name: '../../trace.log', type: 'text/plain', size: 14, bytes: 'ERR line 1\n' },
+  ], null);
+  const pendingFileChips = H.pendingFileChips();
+  const renderedAtt = H.renderAttachments({ id: 'OBS-042', attachments: [{ n: 3, filename: 'app.log', bytes: 2048 }] }, true);
+
+  // 5. Drop onto an expanded drawer card uploads immediately with origin='manual' and sanitized filename
   const cardZone = makeEl('div');
   cardZone.setAttribute('data-obs-id', 'OBS-042');
   cardZone.closest = () => cardZone;
@@ -268,6 +278,11 @@ H.panelEl = p;
     rejectedCount: rej.rejected.length,
     activeDuringDrag,
     activeAfterDrop,
+    pendingFilesLen: H.pendingFiles.length,
+    pendingFileName: H.pendingFiles[0] && H.pendingFiles[0].filename,
+    docAdded: docRes.added,
+    pendingFileChips,
+    renderedAtt,
     sent,
   }));
   process.exit(0);
@@ -297,6 +312,11 @@ class TestManualAttachNode(unittest.TestCase):
         self.assertEqual(out["sent"][0]["url"], "/api/diagnostics/observations/OBS-042/screenshot")
         self.assertEqual(out["sent"][0]["body"]["origin"], "manual")
         self.assertEqual(out["sent"][0]["body"]["filename"], "cap.webp")
+        self.assertEqual((out["pendingFilesLen"], out["pendingFileName"], out["docAdded"]), (1, "trace.log", 1))
+        self.assertIn('data-a="att-file-drop"', out["pendingFileChips"])
+        self.assertIn('data-da="att-open"', out["renderedAtt"])
+        self.assertIn('data-da="att-del"', out["renderedAtt"])
+        self.assertIn("app.log (2.0 KB)", out["renderedAtt"])
 
 
 if __name__ == "__main__":

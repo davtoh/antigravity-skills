@@ -1,5 +1,18 @@
 # Changelog
 
+## [2026-12-31] refactor: Add picked-canvas compositing and manual image/file attachments
+- **Type**: refactor
+- **Files** (15):
+  - `.TODO/hud_picked_compositing_and_manual_attachments.md`
+  - `ARCHITECTURE.md`
+  - `system-diagnostics/assets/hud_drawer_render.js`
+  - `system-diagnostics/assets/hud_manual_attach.js`
+  - `system-diagnostics/references/observation-connector-contract.md`
+  - `system-diagnostics/scripts/connector_templates_obs.py`
+  - `system-diagnostics/scripts/observation_backup.py`
+  - `system-diagnostics/scripts/observation_cli.py`
+  - ... (+7 more)
+
 ## [2026-12-29] feat: Persist HUD Record and Perf Monitor sessions across MPA navigations
 - **Type**: feat
 - **Summary**: Added versioned sessionStorage HUD persistence (hud_session_state.js), seamless drawer/panel reopen with continuation badge, extension tap parity, and observations.md documentation (OBS-010)
@@ -130,15 +143,3 @@
   - `system-diagnostics/references/observation-connector-contract.md`
   - `system-diagnostics/references/observations.md`
 - **Verification**: python -m unittest discover -s system-diagnostics/tests -p test_*.py (1348 ok, 3 skipped)
-
-## [2026-12-20] feat: Complete retro_18sess_dec08_dec19_tooling_backlog tooling and recipe hardening
-- **Type**: feat
-- **Summary**: Scoped retro_commit_check, expanded transcript_checks, synced workspace CID and LEARN_QUEUE parity, added Symbol Lookup Gate, >=20-step debug-retro closeout, 1-milestone-per-session rule, 7 retro-history correctives, and Eval 38 rule mappings.
-- **Files** (6):
-  - `.TODO/ledger/_global.json`
-  - `.TODO/retro_18sess_dec08_dec19_tooling_backlog.md`
-  - `app-debugger/SKILL.md`
-  - `frontier-architect/references/audit-recipe.md`
-  - `frontier-architect/references/phase-protocols.md`
-  - `system-diagnostics/tests/test_skill_evals.py`
-- **Verification**: sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast

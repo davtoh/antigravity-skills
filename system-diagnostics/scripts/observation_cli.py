@@ -197,6 +197,8 @@ def _show_one(ws: Path, entry: dict[str, Any], full: bool) -> None:
     for shot in entry.get("screenshots", []):
         where = shot.get("path") or f'none ({shot.get("capture_failed", "placeholder")})'
         print(f'  screenshot: {where} tier={shot.get("tier")} size={shot.get("size")} dpr={shot.get("dpr")}')
+    for att in entry.get("attachments", []):
+        print(f'  attachment: {att.get("path") or "none"} filename={att.get("filename")} type={att.get("type")} bytes={att.get("bytes")}')
     hist = entry.get("history", [])
     for h in (hist if full else hist[-3:]):
         print(f'  history: {h.get("ts")} {h.get("from")} -> {h.get("to")} {h.get("note", "")}')

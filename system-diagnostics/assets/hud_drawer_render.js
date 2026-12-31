@@ -246,6 +246,7 @@ H.drawerUi = {
     h += H.drawerUi.renderFollowUps(it, open);
     h += H.drawerUi.renderElements(it, open);
     h += H.drawerUi.renderShots(it, open);
+    if (H.renderAttachments) h += H.renderAttachments(it, open);
     var advice = open && !closed && H.shotAdvice ? H.shotAdvice((it.screenshots || []).length) : '';
     if (advice) h += '<div class="fh-muted" data-da="shot-advice">' + H.htmlEsc(advice) + ' <button type="button" class="fh-btn" style="padding:0 4px" data-da="link-new" data-id="' + idEsc + '" title="Open Debug Observation pre-linked to ' + idEsc + '">New linked observation</button></div>';
     h += H.upShotsBox(it.id);

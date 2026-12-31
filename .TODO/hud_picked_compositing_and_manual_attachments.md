@@ -53,17 +53,17 @@
 
 **Goal**: Support attaching non-image diagnostic files (logs, text, JSON, CSV) to observations with safe allowlisted storage, connector-template `8 MiB + 1` body limit parity, backup/restore support, and CLI visibility.
 
-- [ ] **system-diagnostics/scripts/observation_attachments.py**: New stdlib module storing allowlisted generic files (`.txt`, `.log`, `.json`, `.csv`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`; `5 MiB` raw / `8 MiB` JSON cap) atomically under `.diagnostics/attachments/<OBS-id>-<n>.<ext>` with strict basename sanitization, path-containment check (`_inside_attachments`), `attach`, `read`, `remove`, and `attachment_route` handlers.
-- [ ] **system-diagnostics/scripts/observation_routes.py**: Add `POST /observations/{id_or_fingerprint}/attachment`, `GET /observations/{id_or_fingerprint}/attachment/{n}`, and `DELETE /observations/{id_or_fingerprint}/attachment/{n}` to `ROUTES`, dispatch them in `_route()`, and include `"attachments"` in `LIST_FIELDS`.
-- [ ] **system-diagnostics/scripts/connector_templates_obs.py**: Update `_max_body_read()` to allow `8 MiB + 1` for `POST /observations/{id}/attachment` (matching `/screenshot` and `/observations/import`).
-- [ ] **system-diagnostics/scripts/observation_backup.py**: Extend backup/restore regexes and manifests to include `.diagnostics/attachments/OBS-\d+-\d+\.[a-z0-9]+` alongside all `screenshots/` image formats.
-- [ ] **system-diagnostics/scripts/observation_cli.py**: Display stored `attachments[]` summary lines (filename, MIME/ext, bytes, path) in `diagnose.py observations show <ID>`.
-- [ ] **system-diagnostics/assets/hud_manual_attach.js**: Route non-image files to `POST /observations/{id}/attachment` (queuing in `H.pendingFiles` for new observations and uploading on `Log`), and render compact file chips (filename, size, download/open, delete).
-- [ ] **system-diagnostics/assets/hud_drawer_render.js**: Invoke `H.renderAttachments(item)` helper from `hud_manual_attach.js` inside expanded observation cards (minimal 1-2 line addition to keep `< 305L`).
-- [ ] **system-diagnostics/tests/test_observation_manual_attachments.py**: Add tests for generic `.log`/`.txt`/`.json`/`.csv` upload/read/delete, allowlist & `413`/`415` enforcement, path-traversal containment, `H.pendingFiles` queueing, and CLI `show` output.
-- [ ] **system-diagnostics/tests/test_observation_routes.py**: Verify `/attachment` route gating (loopback, token, `415`/`413`, `LIST_FIELDS`) and connector template `_max_body_read()` `8 MiB + 1` limit.
-- [ ] **system-diagnostics/tests/test_observation_backup.py**: Verify export/restore preserves multi-format screenshots and `.diagnostics/attachments/OBS-*` files.
+- [x] **system-diagnostics/scripts/observation_attachments.py**: New stdlib module storing allowlisted generic files (`.txt`, `.log`, `.json`, `.csv`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`; `5 MiB` raw / `8 MiB` JSON cap) atomically under `.diagnostics/attachments/<OBS-id>-<n>.<ext>` with strict basename sanitization, path-containment check (`_inside_attachments`), `attach`, `read`, `remove`, and `attachment_route` handlers.
+- [x] **system-diagnostics/scripts/observation_routes.py**: Add `POST /observations/{id_or_fingerprint}/attachment`, `GET /observations/{id_or_fingerprint}/attachment/{n}`, and `DELETE /observations/{id_or_fingerprint}/attachment/{n}` to `ROUTES`, dispatch them in `_route()`, and include `"attachments"` in `LIST_FIELDS`.
+- [x] **system-diagnostics/scripts/connector_templates_obs.py**: Update `_max_body_read()` to allow `8 MiB + 1` for `POST /observations/{id}/attachment` (matching `/screenshot` and `/observations/import`).
+- [x] **system-diagnostics/scripts/observation_backup.py**: Extend backup/restore regexes and manifests to include `.diagnostics/attachments/OBS-\d+-\d+\.[a-z0-9]+` alongside all `screenshots/` image formats.
+- [x] **system-diagnostics/scripts/observation_cli.py**: Display stored `attachments[]` summary lines (filename, MIME/ext, bytes, path) in `diagnose.py observations show <ID>`.
+- [x] **system-diagnostics/assets/hud_manual_attach.js**: Route non-image files to `POST /observations/{id}/attachment` (queuing in `H.pendingFiles` for new observations and uploading on `Log`), and render compact file chips (filename, size, download/open, delete).
+- [x] **system-diagnostics/assets/hud_drawer_render.js**: Invoke `H.renderAttachments(item)` helper from `hud_manual_attach.js` inside expanded observation cards (minimal 1-2 line addition to keep `< 305L`).
+- [x] **system-diagnostics/tests/test_observation_manual_attachments.py**: Add tests for generic `.log`/`.txt`/`.json`/`.csv` upload/read/delete, allowlist & `413`/`415` enforcement, path-traversal containment, `H.pendingFiles` queueing, and CLI `show` output.
+- [x] **system-diagnostics/tests/test_observation_routes.py**: Verify `/attachment` route gating (loopback, token, `415`/`413`, `LIST_FIELDS`) and connector template `_max_body_read()` `8 MiB + 1` limit.
+- [x] **system-diagnostics/tests/test_observation_backup.py**: Verify export/restore preserves multi-format screenshots and `.diagnostics/attachments/OBS-*` files.
 
 **Verifier (OS-agnostic)**:
-- [ ] POSIX: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
-- [ ] Windows: `frontier-architect\scripts\py.cmd -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
+- [x] POSIX: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
+- [x] Windows: `frontier-architect\scripts\py.cmd -m unittest discover -s system-diagnostics/tests -p "test_observation_*.py"`
