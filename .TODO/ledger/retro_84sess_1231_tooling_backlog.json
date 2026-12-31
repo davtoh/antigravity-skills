@@ -1,0 +1,32 @@
+{
+  "retrospectives": {
+    "retro_84sess_1231_tooling_backlog#1": {
+      "hypotheses_tested": 3,
+      "hypotheses_text": "H1: PLAN_SOURCE guard preserves stale ledger safety; H2: _all_changes finds unstaged hint paths when unrelated files are staged; H3: ring-buffer tests belong in test_commit_apply.py to stay under 350L",
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 77,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Red-first tests reproduced all 7 gaps immediately; ci --checks caught test budget-delta issues before commit; auto-refresh wired cleanly in cmd_retrospective"
+      ],
+      "went_wrong": [
+        "Initial match_hint only checked change_set (which drops unstaged paths when an unrelated file is staged) and let PLAN_SOURCE skip unstaged ledger files; initial test additions tripped 350L/40L budgets | Better: Inspect _all_changes for unstaged hint matching, guard PLAN_SOURCE when not other_staged, and place ring-buffer tests inside existing ApplyCase harness"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_84sess_1231_tooling_backlog"
+}

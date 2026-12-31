@@ -199,6 +199,41 @@ def store_commit(root: Path, message: str, slug: str) -> dict[str, Any] | None:
     return {**record, "changes": changes}
 
 
+def _export_plan_and_parents(root: Path, slug: str) -> None:
+    """Export ``slug`` and its parent chain (best effort) before refreshing ``last_commit.json``."""
+    from plan_ledger_export import export_plan
+    from plan_state import load_json
+    seen: list[str] = []
+    cur = slug
+    while cur and cur not in seen:
+        seen.append(cur)
+        try:
+            export_plan(root, cur)
+        except Exception:  # export is best effort, as in export_after_command
+            pass
+        parent = (load_json(root / ".frontier" / "plans" / cur / "state.json", {}) or {}).get("parent_plan")
+        cur = str(parent.get("slug") or "") if isinstance(parent, dict) else ""
+
+
+def refresh_plan_commit(root: Path, slug: str) -> str:
+    """Re-export plan ledgers and refresh ``last_commit.json`` if HEAD still holds ``slug``'s advance message."""
+    tools = _commit_tools(root)
+    if tools is None:
+        return ""
+    saved = tools.plan_message(root)
+    if not saved or not tools.names_plan(saved, slug):
+        return ""
+    _export_plan_and_parents(root, slug)
+    found = tools.change_set(root)
+    if not found or not found[0]:
+        return ""
+    changes, staged = found
+    record = tools.make_record(root, saved, changes, staged, tools.PLAN_SOURCE)
+    tools.save(root, record)
+    import commit_audience
+    return f"{commit_audience.files_line(changes)}\n{commit_audience.commit_line(record['id'])}"
+
+
 def with_trailers(hint: str, ps: dict[str, Any], target_idx: int, ctx: dict[str, Any] | None = None) -> str:
     """Turn the ``git commit -m`` subject hint into the full commit message; pass other hints (already committed, audit-only) through.
 

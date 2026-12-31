@@ -12,7 +12,7 @@ from typing import Any
 
 from plan_commit_hint import is_message, store_commit
 
-HEADER = "[plan_engine] Suggested Commit (show the message and the files: line, ask the user to commit them, run the commit: line only on yes):"
+HEADER = "[plan_engine] Suggested Commit (show the message, the files: line, and the commit: <cli> --commit <id> line verbatim; ask the user to commit them, run the commit: line only on yes):"
 _REFRESH_TEMPLATE = "# After the retrospective or any other edit, run {cli}: it keeps this message and prints a fresh id."
 _BASELINE_CHARS = 120
 NO_TOOL = "# No commit id (not a git repository, nothing changed, or system-diagnostics is missing); commit with the message above."

@@ -301,27 +301,23 @@ def _commit_by_id(root: Path, args: argparse.Namespace) -> int:
     if found is None:
         print("[commit-hint] Not a git repository (or git unavailable).")
         return 2
-    (changes, staged), stored = found, commit_apply.load(root)
-    paths = [p for _, p in changes]
+    (changes, staged), stored = found, commit_apply.lookup(root, args.commit)
     if not changes:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
-    msg = str(stored.get("message") or "")
-    same_paths = stored.get("id") == args.commit and stored.get("paths") == paths
-    exact = same_paths and stored.get("staged") == staged and commit_apply.fingerprint(root, msg, paths, staged) == args.commit
-    staged_same = (
-        same_paths and stored.get("staged") is False and staged is True
-        and commit_apply.fingerprint(root, msg, paths, False) == args.commit
-        and commit_apply.index_matches_worktree(root, paths)
-    )
-    if exact or staged_same:
-        if staged_same:
-            print(f"[commit-hint] WARNING: files were staged after hint {args.commit} was generated; "
-                  "paths and contents still match, committing staged changes.", file=sys.stderr)
+    mode, warnings = commit_apply.match_hint(root, stored, changes, staged, args.commit)
+    if mode:
+        msg = str(stored.get("message") or "")
+        for warn in warnings:
+            print(warn, file=sys.stderr)
         if "Plan-Milestone:" in msg and f"Verification: {_NOT_RUN}" in msg:
             print("[commit-hint] WARNING: committing a Plan-Milestone with 'Verification: not run'. "
                   "Run `plan_engine.py verify` or pass --verify '<cmd>' to record verification.", file=sys.stderr)
-        return commit_apply.apply(root, msg, paths, staged, list(getattr(args, "trailer", None) or []))
+        rec_paths = list(stored.get("paths") or [])
+        rec_staged = bool(stored.get("staged")) if mode == "scoped" else staged
+        return commit_apply.apply(root, msg, rec_paths, rec_staged, list(getattr(args, "trailer", None) or []),
+                                  only_paths=(mode == "scoped"))
+    stored = stored or commit_apply.load(root)
     print(f"[commit-hint] REFUSED: id {args.commit} no longer matches the changes or the message; nothing committed. Fresh hint:")
     ctx = _draft(root, _carried(stored, args))
     if isinstance(ctx, int):

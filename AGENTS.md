@@ -106,9 +106,9 @@ Plan-Milestone: <slug>#<n>      (only from `advance`)
 - **The subject alone is a valid commit:** `[M<i>/<n>]` is enough for `plan_commit_resolve.resolve_sha` to find the milestone's commit.
 - **Tags:** `[M<i>/<n>]` from `advance` (scope names the plan); `[<plan stem>]` from `commit-hint` when code and a plan changed together; none when no plan applies. Plan-only changes are `docs(<plan>)`.
 
-**Commit contract (the tool makes the commit):** `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--why`, `--verify`, `--commit`, `--trailer`, `--message-only`, `--copy`, `--json`) print the message, then `files: N (k new: ...)`, then `commit: commit-hint --commit <id>`. No heredoc. Both work with zero arguments when a plan names the change; without one, `commit-hint` exits 2 and asks for `--title`. `advance --note` / `commit-hint --why` fill the reason. The agent:
-1. shows the message unchanged in a ` ```text ` block, with the `files:` line under it;
+**Commit contract (the tool makes the commit):** `plan_engine advance` and `diagnose.py commit-hint` (shim: `commit-hint`; flags `--why`, `--verify`, `--commit`, `--trailer`, `--message-only`, `--copy`, `--json`) print the message, then `files: N (k new: ...)`, then `commit: <cli> --commit <id>` (`<cli>` is `commit-hint`, or `diagnose.py commit-hint` when the PATH shim is absent). No heredoc. Both work with zero arguments when a plan names the change; without one, `commit-hint` exits 2 and asks for `--title`. `advance --note` / `commit-hint --why` fill the reason. The agent:
+1. shows the message unchanged in a ` ```text ` block, with the `files:` line and the `commit: <cli> --commit <id>` line verbatim under it;
 2. asks "Commit these N files with this message?" (`AskUserQuestion` in Claude);
-3. on yes runs `commit-hint --commit <id>`; on no, stops.
+3. on yes runs `<cli> --commit <id>`; on no, stops.
 
 Never rewrite the message, never give `git add` advice (`--commit` stages the listed paths itself) and never print a `git commit -F` / `<<'EOF'` wrapper. If `--commit` refuses because something changed, show the new hint and ask again. `regress-audit` (so `ci --checks`, `commit-hint` and `advance`) flags an unpushed commit whose message holds that wrapper (`RA-HEREDOC-IN-MESSAGE-*`). `commit-hint` also prints a `Next:` line on stderr (`/frontier-architect continue <slug>` for plan work, a register/retro nudge otherwise).

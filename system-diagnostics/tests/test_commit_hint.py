@@ -313,6 +313,19 @@ class TestSavedPlanMessage(RepoCase):
         self.assertIn("WARNING", err.getvalue())
         self.assertIn("Verification: not run", err.getvalue())
 
+    def test_multi_hint_path_scoped_commit_survives_second_hint(self) -> None:
+        git(self.root, "config", "core.hooksPath", str(self.root / ".git" / "hooks"))
+        id_a = ch.commit_apply.load(self.root)["id"]
+        write(self.root, "s/b.py", "b = 2\n")
+        git(self.root, "add", "s/b.py")
+        ns = argparse.Namespace(root=str(self.root), plan=None, title=None, verify=None, json=False,
+                                commit=id_a, trailer=[], no_regress=True)
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            code = ch.cmd_commit_hint(ns)
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertEqual(git(self.root, "show", "--name-only", "--format=", "HEAD"), "s/a.py")
+        self.assertEqual(git(self.root, "status", "--porcelain", "--", "s"), "A  s/b.py")
+
 
 if __name__ == "__main__":
     unittest.main()

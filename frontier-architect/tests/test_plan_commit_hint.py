@@ -3,6 +3,11 @@
 import contextlib
 import importlib
 import io
+import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -144,6 +149,84 @@ class TestCommitHintCliResolution(unittest.TestCase):
         with patch("shutil.which", return_value="/usr/local/bin/commit-hint"), contextlib.redirect_stdout(buf):
             plan_cli_retro.print_retrospective_summary(entry, "demo", None)
         self.assertIn("run `commit-hint --commit <id>` only on yes", buf.getvalue())
+
+
+class TestCommitContractAndRetroRefresh(unittest.TestCase):
+    def test_header_requires_verbatim_commit_line(self) -> None:
+        self.assertIn("files:", plan_cli_output.HEADER)
+        self.assertIn("commit: <cli> --commit <id>", plan_cli_output.HEADER)
+        self.assertIn("verbatim", plan_cli_output.HEADER)
+
+    def test_retro_commit_reminder_references_refreshed_commit_line(self) -> None:
+        entry = {
+            "milestone_index": 1,
+            "token_efficiency_grade": "A",
+            "tool_reliability_scores": {"pytest": 5},
+        }
+        buf = io.StringIO()
+        with patch("shutil.which", return_value=None), contextlib.redirect_stdout(buf):
+            plan_cli_retro.print_retrospective_summary(entry, "demo", None)
+        text = buf.getvalue()
+        self.assertIn("refreshed", text)
+        self.assertIn("commit: diagnose.py commit-hint --commit <id>", text)
+        self.assertIn("verbatim", text)
+
+    def _setup_demo_repo(self, root: Path, git_cmd: list[str], env: dict[str, str]) -> str:
+        subprocess.run([*git_cmd, "init", "-q"], cwd=root, check=True, capture_output=True)
+        (root / "src").mkdir()
+        (root / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+        (root / ".gitignore").write_text(".frontier/\n", encoding="utf-8")
+        subprocess.run([*git_cmd, "add", "-A"], cwd=root, check=True, capture_output=True)
+        subprocess.run([*git_cmd, "commit", "-q", "-m", "base"], cwd=root, check=True, capture_output=True)
+        (root / ".TODO").mkdir()
+        (root / ".TODO" / "demo.md").write_text(
+            "# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: Initial Slice\n- [ ] Task\n",
+            encoding="utf-8",
+        )
+        with patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(plan_engine.main(["init", ".TODO/demo.md"], root=root), 0)
+        (root / "src" / "app.py").write_text("x = 2\n", encoding="utf-8")
+        adv_out = io.StringIO()
+        with patch.dict(os.environ, env), contextlib.redirect_stdout(adv_out):
+            self.assertEqual(plan_engine.main(["advance", "demo", "--milestone", "1"], root=root), 0)
+        return adv_out.getvalue()
+
+    def test_retrospective_refreshes_last_commit_and_keeps_plan_milestone(self) -> None:
+        diag = SCRIPTS_DIR.parents[1] / "system-diagnostics" / "scripts"
+        if not (shutil.which("git") and (diag / "commit_apply.py").is_file()):
+            self.skipTest("needs git and system-diagnostics")
+        id_re = re.compile(r"^commit: (?:diagnose\.py )?commit-hint --commit ([0-9a-f]{12})$", re.M)
+        env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "", "AGY_CONVERSATION_ID": "",
+               "FRONTIER_NO_PORT_PROBE": "1", "FRONTIER_PRIVATE_TERMS": "",
+               "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.test",
+               "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.test"}
+        git_cmd = ["git", "-c", "user.name=T", "-c", "user.email=t@example.test"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            old_id = id_re.search(self._setup_demo_repo(root, git_cmd, env)).group(1)
+            retro_out = io.StringIO()
+            with patch.dict(os.environ, env), contextlib.redirect_stdout(retro_out):
+                self.assertEqual(plan_engine.main(
+                    ["retrospective", "demo", "--milestone", "1", "--grade", "A", "--tri", "5,5,5,5",
+                     "--steps", "10", "--retries", "0", "--went-well", "clean", "--went-wrong", "none", "--better", "none"],
+                    root=root,
+                ), 0)
+            text = retro_out.getvalue()
+            self.assertIn("\nfiles: ", text)
+            fresh_id = id_re.search(text).group(1)
+            self.assertNotEqual(fresh_id, old_id)
+            stored = json.loads((root / ".frontier" / "last_commit.json").read_text(encoding="utf-8"))
+            self.assertEqual(stored["id"], fresh_id)
+            self.assertIn("Plan-Milestone: demo#1", stored["message"])
+            res = subprocess.run(
+                [sys.executable, str(diag / "diagnose.py"), "commit-hint", "--root", str(root),
+                 "--for", "agent", "--no-regress", "--commit", fresh_id],
+                capture_output=True, text=True, encoding="utf-8", env=env, check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            body = subprocess.run([*git_cmd, "log", "-1", "--format=%B"], cwd=root, check=True,
+                                  capture_output=True, text=True, encoding="utf-8").stdout
+            self.assertIn("Plan-Milestone: demo#1", body)
 
 
 if __name__ == "__main__":

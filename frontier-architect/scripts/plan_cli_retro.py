@@ -83,7 +83,7 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
     print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
     from plan_cli_output import commit_hint_cli
     cli = commit_hint_cli()
-    print(f"- **Commit Reminder (MANDATORY if files changed)**: Show the `Suggested Commit` message from `plan_engine.py advance` (or `diagnose.py commit-hint`) unchanged with its `files:` line, ask, and run `{cli} --commit <id>` only on yes; never run `git commit` yourself.")
+    print(f"- **Commit Reminder (MANDATORY if files changed)**: Show the `Suggested Commit` message unchanged with its `files:` line and refreshed `commit: {cli} --commit <id>` line verbatim, ask, and run `{cli} --commit <id>` only on yes; never run `git commit` yourself.")
 
 
 def register_compile_pending_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:

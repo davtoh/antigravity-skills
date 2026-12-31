@@ -20,12 +20,12 @@ Rules: one milestone = one commit = one `plan_engine.py advance`. Shared diagnos
 
 ## Milestone 1: Commit-hint hash contract, post-retrospective auto-refresh, and multi-hint path-scoped commits
 
-- [ ] **frontier-architect/scripts/plan_cli_output.py**: Tighten `HEADER` to explicitly require echoing the `commit: <cli> --commit <id>` line verbatim alongside the message and `files:` line.
-- [ ] **frontier-architect/scripts/plan_cli_retro.py**: Update the Commit Reminder to reference the refreshed `commit: <cli> --commit <id>` line and match `AGENTS.md` §5.
-- [ ] **AGENTS.md**: Align §5 Commit contract with `plan_cli_output.py` so agents always display `commit: <cli> --commit <id>` verbatim (also coordinate with `regress_audit_tools_and_planning6_followup_backlog` M5).
-- [ ] **frontier-architect/scripts/plan_telemetry.py**: At the end of `cmd_retrospective`, refresh `last_commit.json` after `plan_ledger_export` writes the ledger so the saved `advance` hint `<id>` does not go stale; print the fresh `files:` and `commit:` lines.
-- [ ] **system-diagnostics/scripts/commit_apply.py** and **system-diagnostics/scripts/commit_hint.py**: Store a ring buffer of the last 10 hints (`hints: {id: rec}`) and support path-scoped `--commit <id>` that commits only `<id>`'s recorded paths when their working-tree/index blob hashes match (preserving backward compatibility with legacy single-record `last_commit.json`).
-- [ ] **system-diagnostics/tests/test_commit_hint.py** and **frontier-architect/tests/test_plan_commit_hint.py**: Add unit tests for `HEADER` verbatim `--commit <id>` wording, post-`retrospective` auto-refresh keeping `Plan-Milestone:`, and multi-hint path-scoped `--commit <idA>` after a second hint or unrelated edit.
+- [x] **frontier-architect/scripts/plan_cli_output.py**: Tighten `HEADER` to explicitly require echoing the `commit: <cli> --commit <id>` line verbatim alongside the message and `files:` line.
+- [x] **frontier-architect/scripts/plan_cli_retro.py**: Update the Commit Reminder to reference the refreshed `commit: <cli> --commit <id>` line and match `AGENTS.md` §5.
+- [x] **AGENTS.md**: Align §5 Commit contract with `plan_cli_output.py` so agents always display `commit: <cli> --commit <id>` verbatim (also coordinate with `regress_audit_tools_and_planning6_followup_backlog` M5).
+- [x] **frontier-architect/scripts/plan_telemetry.py**: At the end of `cmd_retrospective`, refresh `last_commit.json` after `plan_ledger_export` writes the ledger so the saved `advance` hint `<id>` does not go stale; print the fresh `files:` and `commit:` lines.
+- [x] **system-diagnostics/scripts/commit_apply.py** and **system-diagnostics/scripts/commit_hint.py**: Store a ring buffer of the last 10 hints (`hints: {id: rec}`) and support path-scoped `--commit <id>` that commits only `<id>`'s recorded paths when their working-tree/index blob hashes match (preserving backward compatibility with legacy single-record `last_commit.json`).
+- [x] **system-diagnostics/tests/test_commit_hint.py** and **frontier-architect/tests/test_plan_commit_hint.py**: Add unit tests for `HEADER` verbatim `--commit <id>` wording, post-`retrospective` auto-refresh keeping `Plan-Milestone:`, and multi-hint path-scoped `--commit <idA>` after a second hint or unrelated edit.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest system-diagnostics/tests/test_commit_hint.py frontier-architect/tests/test_plan_commit_hint.py -v`
 
