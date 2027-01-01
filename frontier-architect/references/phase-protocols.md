@@ -1,6 +1,6 @@
 # Phase Protocols (full detail for Phases 0, 5, 6)
 
-Loaded on demand from `SKILL.md`. Tool names are Antigravity vocabulary; translate with [`claude-adapter.md`](./claude-adapter.md). `<skill_dir>` = this skill's folder; `<config_dir>` = the one holding `skills/` (`~/.claude` or `~/.gemini/config`). `AGENTS.md` §4/§5 = the skills repo's; elsewhere `run-state-and-guards.md`.
+Loaded on demand from `SKILL.md`. Antigravity tool names; Claude: [`claude-adapter.md`](./claude-adapter.md). `<skill_dir>` = this folder; `<config_dir>` holds `skills/`. `AGENTS.md` §4/§5 = skills repo, else `run-state-and-guards.md`.
 
 ### Phase 0: Context Hygiene, Tool Auto-Pickup & Complexity Triage
 
@@ -26,7 +26,7 @@ Loaded on demand from `SKILL.md`. Tool names are Antigravity vocabulary; transla
 
 ### Phase 5: Plan-First Gate, Modularity Budgets & Persistent Memory (`AGENTS.md`)
 
-Before multi-step edits *(full contracts & templates: [`plan-contracts.md`](./plan-contracts.md))*:
+Before multi-step edits *(see [`plan-contracts.md`](./plan-contracts.md))*:
 1. **Dual-Write Implementation Plan (`RequestFeedback: true`)**:
    - Use `- [ ] **<file_path>**: <action>` checkboxes; enforce **1-Phase-Per-Turn** (Phase 1 active; Phases 2..N *Deferred to Next Turn / Milestone*).
    - Dual-write to `<appDataDir>/brain/<conversation-id>/<slug>.md` (`RequestFeedback: true`) and `<workspace>/.TODO/<slug>.md` (never `enter_plan_mode`), and register via `plan_engine.py init .TODO/<slug>.md`.
@@ -53,12 +53,13 @@ Before multi-step edits *(full contracts & templates: [`plan-contracts.md`](./pl
 6. **Milestone Advance & 4-Dimensional Retrospective**:
    - Give each milestone a `Verifier:` line with its command in backticks. Run `plan_engine.py verify` (runs that line and records the result), then `plan_engine.py advance` (the commit states the recorded result, or `not run`; refuses after a failed `verify`; a leak withholds only the message; patches `[ ]` $\rightarrow$ `[x]`, records SHA or `pending:<base_sha>`, auto-advances completed child plan's parent milestone unless `--no-sync-parent`; **Smart Commit Hint Gate** omits commit on verification-only milestones). Fix the Checks findings it prints before committing (tiers: `AGENTS.md` §4). Then follow the commit contract (`AGENTS.md` §5); never `git add`/`git commit`.
    - **Backlog / Unregistered-Work Rule**: if the work targets a `.TODO/*.md` with 0 milestones (a backlog table) or no plan at all, register it first (`init --backlog --verify "<cmd>"`, or write milestones, then `init`); never hand-write a `## Status` block with `[x]`. If code changed and no `advance` ran, still run `commit-hint` (AGENTS.md §5). OBS logged on another host stay "resolve-on-host" and are never claimed resolved locally.
+   - **Deliverable Handoff Rule**: creative/feature milestones must surface a user-visible deliverable (preview/render path) and run check/smoke output before sign-off.
    - Run `diagnose.py scan --path <modified_paths>` *before* `plan_engine.py retrospective` sequentially after `advance` (never in parallel; **always pass** `--grade`, `--tri "5,5,5,5"`; `--cid`, `--retries`, `--steps` only when the tool cannot find the session itself; plus `--hypotheses`, `--went-well`, `--went-wrong` with `--better` (or an explicit `none`), `--learn`, `--skill-learn`, `--tool-gap`, `--escalate`; auto-refreshes `LEARNING_SCAFFOLD.md`). After follow-up `/app-debugger` sessions, `diagnose.py debug-retro --plan <slug> --cid <cid>` auto-records `followup_cids` and backfills `LEARNING_SCAFFOLD.md` (manual merge via `plan_engine.py digest <slug> --cids <all_cids> --backfill --write-scaffold`). For `>60`-step/subagent runs, run `transcript-audit --latest 1` last.
    - Emit `### Continuous Learning & Introspective Options` (`transcript-audit`, `digest`, `/learn`) once at verified completion (never on unconfirmed intermediate patches), and **STOP** after an intermediate milestone—even on small 2-milestone child plans (1-milestone-per-session)—prompting `/frontier-architect continue <slug>`. `changelog add` at most once per milestone, at closeout.
 7. **Final Plan Sign-Off**: Before closing a Master Step or plan at 100%, enforce **Non-Mocked Branch Gate** (`diagnose.py scan --path .` + unmocked empty/fallback branches), close every `OBS-NNN` addressed by the milestone/plan via `diagnose.py observations resolve --id <ID> --resolution "..." --commit <sha> --path .` (linked: pass `--path <store>` to `resolve`/`observations list`, or omit `--path` on `list` to follow `.diagnostics/observation_store`), run `plan_engine.py digest <slug> --backfill --write-scaffold` (`--all` for `.frontier/LEARN_QUEUE.md`), Full tier unless `advance` passed, check zero `file:///`/secrets and budgets (never dismiss file-budget or test regressions from earlier milestones of this plan as "pre-existing"), run `diagnose.py changelog add --plan <slug> --no-commit-hint --title "<imperative>"`, PR summary: `diagnose.py changelog pr-description --base main --plan <slug> --recent 5`, show `advance`'s commit hint (§5), surface `git diff main...plan/<slug>`, `LEARNING_SCAFFOLD.md`, Introspective Options, and advise **New Conversation (+)** or `/compact`.
 
-**Final-step echo rule** (recurring defect `commit-hint-not-echoed`): the last tool call of any turn that changed code and ran no `advance` is `diagnose.py commit-hint` (zero arguments; `--title` without a plan); the closing reply follows `AGENTS.md` §5 (message, ask, no heredoc) even under brevity pressure.
+**Final-step echo rule** (`commit-hint-not-echoed`): after code edits without `advance`, run `diagnose.py commit-hint` last (no args; `--title` if planless) and follow `AGENTS.md` §5 (message, ask, no heredoc).
 
 **Retrospective mode**: [`retrospective-recipe.md`](./retrospective-recipe.md).
 
-**Audit mode** (`/frontier-architect audit <app>`): turns HUD observations and `diagnose.py brief` into findings, ideas, a P0 to P2 matrix and plans; steps in [`audit-recipe.md`](./audit-recipe.md), connector rules in [`connector-integration.md`](./connector-integration.md).
+**Audit mode**: HUD observations + `diagnose.py brief` → P0–P2 matrix/plans ([`audit-recipe.md`](./audit-recipe.md), [`connector-integration.md`](./connector-integration.md)).

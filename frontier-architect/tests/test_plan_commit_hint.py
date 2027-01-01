@@ -229,5 +229,65 @@ class TestCommitContractAndRetroRefresh(unittest.TestCase):
             self.assertIn("Plan-Milestone: demo#1", body)
 
 
+class TestObsResolveReminder(unittest.TestCase):
+    def test_extract_and_format_obs_resolve_hints(self) -> None:
+        self.assertEqual(plan_cli_output.extract_obs_ids("Fix obs-009 and OBS-002", "re: OBS-009"), ("OBS-002", "OBS-009"))
+        self.assertEqual(plan_cli_output.format_obs_resolve_hints((), "demo", 1), [])
+        lines = plan_cli_output.format_obs_resolve_hints(("OBS-002", "OBS-009"), "demo", 2)
+        self.assertIn("OBS resolve reminder (OBS-002, OBS-009)", lines[0])
+        self.assertIn('diagnose.py observations resolve OBS-002 --resolution "<summary>" --plan demo --milestone M2', lines[1])
+        self.assertIn("OBS-009", lines[2])
+        many = tuple(f"OBS-{i:03d}" for i in range(1, 8))
+        capped = plan_cli_output.format_obs_resolve_hints(many, "demo", 1)
+        self.assertEqual(len(capped), 7)
+        self.assertIn("2 more", capped[-1])
+
+    def test_advance_prints_obs_resolve_hint_for_milestone_and_note(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / ".TODO").mkdir()
+            (root / ".TODO" / "demo.md").write_text(
+                "# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: Fix OBS-011\n- [ ] Task\n",
+                encoding="utf-8",
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(plan_engine.main(["init", ".TODO/demo.md"], root=root), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = plan_engine.main(["advance", "demo", "--milestone", "1", "--note", "Also covers obs-042"], root=root)
+            self.assertEqual(rc, 0)
+            text = out.getvalue()
+            self.assertIn("OBS resolve reminder (OBS-011, OBS-042):", text)
+            self.assertIn("observations resolve OBS-011", text)
+            self.assertIn("observations resolve OBS-042", text)
+            self.assertNotIn("OBSERVATION WARNING", text)
+
+    def test_advance_skips_resolved_and_warned_ids_from_reminder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / ".TODO").mkdir()
+            (root / ".diagnostics").mkdir()
+            (root / ".diagnostics" / "observation_catalog.json").write_text(
+                json.dumps({"observations": [{"id": "OBS-001", "status": "open"}, {"id": "OBS-003", "status": "resolved"}]}),
+                encoding="utf-8",
+            )
+            (root / ".TODO" / "demo.md").write_text(
+                "# Demo\n\nTests: `pytest tests/`\n\n## Milestone 1: Fix OBS-001 and OBS-003\n- [ ] Task\n",
+                encoding="utf-8",
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(plan_engine.main(["init", ".TODO/demo.md"], root=root), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = plan_engine.main(["advance", "demo", "--milestone", "1", "--note", "Also ref OBS-099"], root=root)
+            self.assertEqual(rc, 0)
+            text = out.getvalue()
+            summary = text.split("[plan_engine] Suggested Commit")[0]
+            self.assertIn("OBSERVATION WARNING", summary)
+            self.assertIn("OBS resolve reminder (OBS-099):", summary)
+            self.assertNotIn("OBS-003", summary)
+            self.assertNotIn("OBS resolve reminder (OBS-001", summary)
+
+
 if __name__ == "__main__":
     unittest.main()

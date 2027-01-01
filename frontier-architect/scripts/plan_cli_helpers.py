@@ -23,7 +23,7 @@ class PlanEngineParser(argparse.ArgumentParser):
 
 
 from plan_commit_hint import build_commit_suggestion, is_message, leak_refusal, verify_refusal, with_trailers
-from plan_cli_output import print_commit_block
+from plan_cli_output import print_commit_block, print_obs_resolve_hints
 from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
@@ -315,6 +315,8 @@ def print_advance_summary(
     shown = "(printed last: the message, its files and the commit line)" if is_message(block) else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     print_observation_gate(obs_gate, ps["slug"], target_idx)
+    if obs_gate:
+        print_obs_resolve_hints(obs_gate.hint_ids, ps["slug"], target_idx, obs_gate.command)
     _print_missing_prior_retros(ps, missing_prior_retro)
     if ps["status"] == "completed":
         print(f"[plan_engine] MANDATORY BEFORE SIGN-OFF: Log Milestone {target_idx} telemetry via `plan_engine.py retrospective {ps['slug']} --milestone {target_idx}{cid_arg()} --tri \"5,5,5,5\" ...`.")

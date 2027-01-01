@@ -52,9 +52,9 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-di
 
 ## Milestone 4: Deliverable handoff rule, OBS closeout hint, and retrospective recipe evolutions
 
-- [ ] **frontier-architect/references/phase-protocols.md**: Add the Deliverable Handoff Rule requiring creative/feature milestones to surface a user-visible deliverable (or preview/render path) and run check/smoke output before sign-off.
-- [ ] **frontier-architect/scripts/plan_cli_output.py**: When a milestone text/note references `OBS-NNN`, print a copy-pasteable `diagnose.py observations resolve OBS-NNN` reminder hint alongside the advance summary.
-- [ ] **frontier-architect/references/retrospective-recipe.md**: Add sibling `rules/.git` dirty-status check and `plan_ledger_export.py --check` staleness check to Part 1/Part 3 (trimming redundant wording as needed to stay within token baselines).
-- [ ] **frontier-architect/tests/test_plan_commit_hint.py** and **system-diagnostics/tests/test_token_baseline.py**: Add unit test for `OBS-NNN` resolve hint and verify token/doc baselines remain green.
+- [x] **frontier-architect/references/phase-protocols.md**: Add the Deliverable Handoff Rule requiring creative/feature milestones to surface a user-visible deliverable (or preview/render path) and run check/smoke output before sign-off.
+- [x] **frontier-architect/scripts/plan_cli_output.py**: When a milestone text/note references `OBS-NNN`, print a copy-pasteable `diagnose.py observations resolve OBS-NNN` reminder hint alongside the advance summary.
+- [x] **frontier-architect/references/retrospective-recipe.md**: Add sibling `rules/.git` dirty-status check and `plan_ledger_export.py --check` staleness check to Part 1/Part 3 (trimming redundant wording as needed to stay within token baselines).
+- [x] **frontier-architect/tests/test_plan_commit_hint.py** and **system-diagnostics/tests/test_token_baseline.py**: Add unit test for `OBS-NNN` resolve hint and verify token/doc baselines remain green.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`

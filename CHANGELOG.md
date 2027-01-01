@@ -1,5 +1,18 @@
 # Changelog
 
+## [2027-01-01] refactor: Deliverable Handoff Rule, OBS-NNN resolve hints, and retrospective recipe checks
+- **Type**: refactor
+- **Files** (10):
+  - `.TODO/ledger/retro_84sess_1231_tooling_backlog.json`
+  - `.TODO/retro_84sess_1231_tooling_backlog.md`
+  - `ARCHITECTURE.md`
+  - `frontier-architect/references/phase-protocols.md`
+  - `frontier-architect/references/retrospective-recipe.md`
+  - `frontier-architect/scripts/plan_cli_helpers.py`
+  - `frontier-architect/scripts/plan_cli_output.py`
+  - `frontier-architect/scripts/plan_engine.py`
+  - ... (+2 more)
+
 ## [2026-12-31] refactor: Add picked-canvas compositing and manual image/file attachments
 - **Type**: refactor
 - **Files** (15):
@@ -134,12 +147,3 @@
   - `frontier-architect/tests/test_plan_queue_dedup.py`
   - ... (+10 more)
 - **Verification**: diagnose.py ci --root . --fast (exit 0)
-
-## [2026-12-20] feat: Add Django connector adapter, 8 MiB screenshot cap, and observations install UX
-- **Type**: feat
-- **Summary**: Added first-class Django observation adapter (@csrf_exempt, loopback-gated reads, no trailing slash), route-aware 8 MiB (+1) screenshot body cap, guided diagnose.py observations install with framework auto-detection, and synced contract/workflow docs.
-- **Files** (3):
-  - `system-diagnostics/SKILL.md`
-  - `system-diagnostics/references/observation-connector-contract.md`
-  - `system-diagnostics/references/observations.md`
-- **Verification**: python -m unittest discover -s system-diagnostics/tests -p test_*.py (1348 ok, 3 skipped)

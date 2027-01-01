@@ -268,7 +268,7 @@ def cmd_advance(root: Path, args: argparse.Namespace) -> int:
     print_tier_notes(root, checks, ps["status"] == "completed", code_changes, ps["slug"], target_idx)
     print_matching_gaps(root, code_changes, sha)
     commit_ctx = advance_commit_context(root, ps["slug"], target_idx, getattr(args, "note", None), warn=True)
-    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed"))
+    print_advance_summary(ps, target_idx, sha, commit_hint, has_code_diff, patched, missing_prior_retro, scaffold_rel=scaffold_rel, parent_synced=parent_synced, commit_ctx=commit_ctx, obs_gate=find_unresolved_observations(root, plan_p, target_idx, ps["status"] == "completed", note=getattr(args, "note", None)))
     return 0
 
 

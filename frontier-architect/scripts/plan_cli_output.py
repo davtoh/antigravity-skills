@@ -56,3 +56,34 @@ def print_commit_block(block: str, root: Path | None = None, slug: str = "plan")
         print(f"[plan_engine] Suggested Commit {block}" if block.startswith("REFUSED") else f"[plan_engine] Suggested Commit: {block}")
         return
     print(f"{HEADER}\n{commit_lines(root, block, slug)}")
+
+
+_MAX_OBS_HINTS = 5
+
+
+def extract_obs_ids(*texts: str | None) -> tuple[str, ...]:
+    """Return sorted unique uppercase ``OBS-NNN`` identifiers mentioned across *texts*."""
+    from plan_observations import OBS_ID_RE
+    return tuple(sorted({m.upper() for t in texts if t for m in OBS_ID_RE.findall(t)}))
+
+
+def format_obs_resolve_hints(
+    obs_ids: tuple[str, ...] | list[str], slug: str, target_idx: int, command: str = "diagnose.py",
+) -> list[str]:
+    """Build copy-pasteable ``observations resolve OBS-NNN`` reminder lines for cited IDs."""
+    if not obs_ids:
+        return []
+    lines = [f"[plan_engine] OBS resolve reminder ({', '.join(obs_ids)}):"]
+    for obs_id in obs_ids[:_MAX_OBS_HINTS]:
+        lines.append(f'  {command} observations resolve {obs_id} --resolution "<summary>" --plan {slug} --milestone M{target_idx}')
+    if (extra := len(obs_ids) - _MAX_OBS_HINTS) > 0:
+        lines.append(f"  ... and {extra} more (run `{command} observations list`).")
+    return lines
+
+
+def print_obs_resolve_hints(
+    obs_ids: tuple[str, ...] | list[str], slug: str, target_idx: int, command: str = "diagnose.py",
+) -> None:
+    """Print copy-pasteable resolve reminders when milestone text or note cites ``OBS-NNN``."""
+    for line in format_obs_resolve_hints(obs_ids, slug, target_idx, command):
+        print(line)

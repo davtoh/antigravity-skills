@@ -9,7 +9,7 @@
       "retries": 0,
       "root_causes_escalated": [],
       "skill_learn_candidates": [],
-      "steps": 77,
+      "steps": 83,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -38,7 +38,7 @@
       "skill_learn_candidates": [
         "Transcript audit: 1 parallel same-file edit(s) (plan_state_io.py)"
       ],
-      "steps": 74,
+      "steps": 80,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -67,7 +67,7 @@
       "skill_learn_candidates": [
         "Transcript audit: repeated file reads (>=3x): test_transcript_auditor.py (5x), transcript_checks.py (3x)"
       ],
-      "steps": 94,
+      "steps": 100,
       "token_efficiency_grade": "B",
       "tool_gaps": [],
       "tool_reliability_scores": {
@@ -82,6 +82,32 @@
       ],
       "went_wrong": [
         "Initial _COMPLAINT_Q_SRC omitted optional pronoun between didn't and verb (didn't I get) and transcript_checks.py briefly hit 351 lines before tightening is_plain_question to 349 lines. | Better: Check line-budget headroom on near-350L files and include subject-pronoun forms when testing interrogative complaints."
+      ]
+    },
+    "retro_84sess_1231_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When adding text to load-set reference docs, check test_token_baseline.py headroom first and trim redundant wording in the same edit."
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 95,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "git": 5,
+        "plan_engine": 5,
+        "unittest": 5
+      },
+      "went_well": [
+        "Full Mini-CI passed (2726 tests, 0 failed) while shrinking retro (-190B) and continue (-160B) token load sets and keeping all Python files strictly under 350 lines"
+      ],
+      "went_wrong": [
+        "One new test assertion checked OBS-003 against full stdout including the commit message echo rather than slicing before Suggested Commit | Better: Slice stdout before [plan_engine] Suggested Commit when asserting summary/gate output excludes resolved OBS IDs"
       ]
     }
   },
