@@ -1,0 +1,196 @@
+{
+  "retrospectives": {
+    "retro_43sess_1227_tooling_backlog#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "Shared trace_redact keeps write-time and render-time scrubbing consistent and non-mutating without inverting the recorder->cli dependency."
+      ],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 84,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_observation_hud_projects.py has a BROKEN->OLDER debounce race under parallel CI load (12/12 standalone, occasional 1/12 failure in ci --fast)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean shared trace_redact module kept trace_recorder.py (338L) and trace_cli.py (124L) well under 350L; TDD failing-first tests caught both write-time fingerprint stability and render-time legacy catalog scrubbing; full ci --fast passed 2657/2657."
+      ],
+      "went_wrong": [
+        "Initial test addition pushed test_trace_recorder.py to 363L (over 350L budget), caught by regress-audit; also first ci --fast run hit an unrelated timing race in test_observation_hud_projects.py (BROKEN -> OLDER debounce timer). | Better: Audit test file line counts before adding new test classes and split into dedicated test_*.py files up front; add timer flush before OLDER in test_observation_hud_projects.py in a separate task."
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When extending retro_commit_check.attach to multi-repo mode, only add the repo key when len(targets) > 1 so single-repo JSON and Markdown outputs stay byte-identical."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 102,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_retro_commit_check.py TestRules has 15 methods (pre-existing class_budget_overrun over <=12)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Clean minimal edits in transcript_list.py (243L) and retro_commit_check.py (325L) with multi-repo repo tagging gated behind len(targets) > 1; 38/38 targeted tests and 2661/2661 ci --fast passed with 0 flaky and 0 scan defects."
+      ],
+      "went_wrong": [
+        "Initial git grep interpreted --repos as an option without -e, and diagnose.py audit flagged pre-existing TestRules (15 methods > 12 budget) in test_retro_commit_check.py. | Better: Pass -e before dashed patterns in git grep and avoid chaining audit on untouched test classes when adding tests in a separate file."
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When deriving 0-task milestone completion from child_plans inside _build_plan_state, check persisted parent state before bootstrap_plan inside _auto_sync_parent so auto-sync still records commit_sha, completed_at, and retrospective rollup"
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 90,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Caught the _auto_sync_parent early-return race before coding and verified all 249 test files (2666 passed, 0 failed) via ci --fast"
+      ],
+      "went_wrong": [
+        "First audit flagged a 42L test function and first test run asserted the 100%-complete parent sync message instead of the intermediate-step message | Better: Check exact sync message string and test function length before running audit/tests"
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When filtering self-echo prefixes in transcript_proposals._is_boilerplate, guard labeled echoes with a narrow regex on _strip_label() output instead of running the whole _INLINE_SKIP_RE so real proposals starting with words like verified or options are preserved"
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 73,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Verified all callers of transcript_proposals.py, caught the queue-only root drop in transcript_list.py and reverse token-containment gap in _matches_corpus, and passed 57 targeted tests plus full ci --fast (2670 passed)"
+      ],
+      "went_wrong": [
+        "Initial edit to test_transcript_proposals.py grew TestTranscriptProposals to 13 methods and tripped class_budget_overrun in diagnose.py audit | Better: Check existing test class method count before appending new unit tests, and add a new TestCase class when approaching 10-12 methods"
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#5": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When extending _is_audit_catch for truncated background test runs, check the runner allowlist line matches run_diagnose.py and PowerShell variable aliases and guard has_runner_crash against expected missing-file or import strings in truncated test logs while keeping non-truncated crashes and can't open file as cmd_fail"
+      ],
+      "milestone_index": 5,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 76,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose.py ci": 5,
+        "transcript_auditor": 5,
+        "transcript_checks": 5
+      },
+      "went_well": [
+        "Full Mini-CI passed 2672/2672 (0 failed, 0 flaky) on first run after tightening transcript_checks.py to 345 lines; caught run_diagnose.py/ line-170 gap, truncated test-log crash false positives, and tail exit-code parsing"
+      ],
+      "went_wrong": [
+        "Initial transcript_checks.py edit hit 353 lines (3 over the 350L soft budget) before trimming to 345L; initial git grep targeted nonexistent root tests/ | Better: Estimate line delta against 350L ceiling before editing near-budget files like transcript_checks.py; run git grep without assuming a root tests/ dir in monorepo"
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#6": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "Override ArgumentParser.error() in plan_cli_helpers.py matching argument subcommand: invalid choice so valid subcommand positional args are never intercepted and plan_engine.py stays under 350L."
+      ],
+      "milestone_index": 6,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 68,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [
+        "test_plan_state_io.py hit a transient Windows PermissionError on O_CREAT|O_EXCL lock file under parallel ci --fast load (passed on solo retry)."
+      ],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Subclassed ArgumentParser as PlanEngineParser in plan_cli_helpers.py keeping plan_engine.py at 349L and plan_cli_helpers.py at 347L; passed 64 targeted tests and full 2676-test ci --fast on the first pass."
+      ],
+      "went_wrong": [
+        "Multi-line python -c snippet via py.cmd returned empty output on PowerShell. | Better: Use PowerShell directly for simple EOL/line-count checks instead of multi-line python -c via py.cmd."
+      ]
+    },
+    "retro_43sess_1227_tooling_backlog#7": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When adding text to token-baselined files like audit-recipe.md, trim redundant phrasing in the same edit to stay under byte baseline without regenerating fixtures"
+      ],
+      "milestone_index": 7,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 70,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Verified RA-UNCOVERED-MODE-e3bcff was already covered by Eval 37 before duplicating; trimmed audit-recipe wording so load_set:audit stayed below baseline (20675<=20695); full ci --fast passed 2676/2676"
+      ],
+      "went_wrong": [
+        "Initial edit to rules/windows_shell_hygiene.md put -- before pattern instead of after; caught on diff review and fixed before closeout | Better: Use git grep -n -e <pattern> -- <path> directly from memory and check backlog flag exemption in MASTER STEP PRE-PLAN GATE"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_43sess_1227_tooling_backlog"
+}

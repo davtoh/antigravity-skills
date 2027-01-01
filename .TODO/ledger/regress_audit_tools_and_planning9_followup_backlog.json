@@ -1,0 +1,77 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning9_followup_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 50,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5,
+        "unittest": 5
+      },
+      "went_well": [
+        "Root cause matched the plan directly; moving ExtensionCase.reload fixed test_reload_keeps_it_on_and_a_second_click_hides_it and all 23 extension tests passed on first run."
+      ],
+      "went_wrong": [
+        "plan_engine advance flagged 2 pre-existing unrelated CI check failures (plan_ledger_export stale tool gaps and plan-doctor ledger contradiction on plan_layout_and_marking_plan)."
+      ]
+    },
+    "regress_audit_tools_and_planning9_followup_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 2,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 68,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "mini_ci_parallel": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Caught existing unit test expecting base={} to default to pass-at-base wording before editing, keeping RA-NEW-FAILURE ID stable and regress_audit.py at 346L (<350L)."
+      ],
+      "went_wrong": [
+        "Milestone 2 verifier did not cover test_regress_origin.py; ran it post-advance. | Better: Note that the plan mixes 1 checkbox with 3 prose bullets (plan_engine format warning)."
+      ]
+    },
+    "regress_audit_tools_and_planning9_followup_backlog#3": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 90,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Source-of-truth verification confirmed all 3 Sweep contradictions and token baseline caught the +48 byte growth in phase-protocols.md immediately."
+      ],
+      "went_wrong": [
+        "Initial phase-protocols.md wording exceeded load_set:continue token baseline by 48 bytes; 4 pre-existing stale .frontier/ ledger gaps blocked plan_ledger_export.py --check until synced. | Better: Measure byte delta against token_baseline.json when editing files in load_set:continue before running verify."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning9_followup_backlog"
+}

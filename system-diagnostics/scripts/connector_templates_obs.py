@@ -30,16 +30,17 @@ MAX_BUNDLE_BODY_READ = 8 * 1024 * 1024 + 1  # import bundle cap (8 MiB) + 1 for 
 
 
 def _max_body_read(method, rel_path):
-    """Allow 8 MiB (+1) for screenshot uploads and imports; keep all other routes capped at 64 KB (+1)."""
+    """Allow 8 MiB (+1) for screenshot/attachment uploads and imports; keep all other routes capped at 64 KB (+1)."""
     path = "/" + str(rel_path or "").strip("/")
     if str(method or "").upper() == "POST" and path == "/observations/import":
         return MAX_BUNDLE_BODY_READ
     if str(method or "").upper() == "POST" and path.startswith("/observations/"):
         rest = path[len("/observations/"):]
-        if rest.endswith("/screenshot"):
-            obs_id = rest[:-len("/screenshot")]
-            if obs_id and "/" not in obs_id:
-                return MAX_SCREENSHOT_BODY_READ
+        for suffix in ("/screenshot", "/attachment"):
+            if rest.endswith(suffix):
+                obs_id = rest[:-len(suffix)]
+                if obs_id and "/" not in obs_id:
+                    return MAX_SCREENSHOT_BODY_READ
     return MAX_BODY_READ
 
 

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Launcher: run a script with the first Python 3.10+ found (CWD .venv, VIRTUAL_ENV, python3, python, py -3, then Homebrew paths, which a non-login shell may leave off PATH).
+# Launcher: run a script with the first Python 3.10+ found (CWD .venv, venv, VIRTUAL_ENV, python3, python, py -3, then Homebrew paths, which a non-login shell may leave off PATH).
 # Usage: sh py.sh <script.py> [args...]   (Windows PowerShell: & "<skill_dir>/scripts/py.cmd" ...)
 # Needs no Python to start, so it works where bare `python` is Python 2 or python3 is missing.
 CHK="import sys; sys.exit(sys.version_info < (3, 10))"
-for py_cand in "$PWD/.venv/bin/python" "$PWD/.venv/Scripts/python.exe"; do
+for py_cand in "$PWD/.venv/bin/python" "$PWD/.venv/Scripts/python.exe" "$PWD/venv/bin/python" "$PWD/venv/Scripts/python.exe"; do
   if [ -x "$py_cand" ] && "$py_cand" -c "$CHK" >/dev/null 2>&1; then
     exec "$py_cand" "$@"
   fi
@@ -25,5 +25,5 @@ for cand in python3 python "py -3" $PY_SH_FALLBACKS; do
     exec $cand "$@"
   fi
 done
-echo "py.sh: no Python 3.10+ found (tried .venv, VIRTUAL_ENV, python3, python, py -3, $PY_SH_FALLBACKS)" >&2
+echo "py.sh: no Python 3.10+ found (tried .venv, venv, VIRTUAL_ENV, python3, python, py -3, $PY_SH_FALLBACKS)" >&2
 exit 127

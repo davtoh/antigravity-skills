@@ -31,7 +31,7 @@ def _empty_row(cid: str) -> dict[str, Any]:
             "subagent_overlap_reads", "schedule_while_subagent", "cdp_live_fallbacks", "cdp_live_failures", "changelog_adds")
     row: dict[str, Any] = {k: 0 for k in zero}
     row.update(cid=cid, failure_samples=[], user_corrections=[], workflow_redirects=[], repeated_reads={},
-               has_debug_retro=False, has_commit_hint=False, has_learning_block=False)
+               has_debug_retro=False, has_commit_hint=False, has_commit_hint_id=False, has_learning_block=False)
     return row
 
 

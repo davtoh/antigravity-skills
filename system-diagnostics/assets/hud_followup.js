@@ -212,7 +212,7 @@ H.composerSnapshot = function () {
   };
 };
 H.saveComposerDraft = function () {
-  if (H.recordingId || H._restoringDraft) return;
+  if (H.recordingId || H._restoringDraft || !H._draftsReady) return;
   writeDraftJson(draftKey('composer_draft'), H.composerSnapshot());
 };
 H.restoreComposerDraft = function () { return H.applyComposerDraft(readDraftJson(draftKey('composer_draft'))); };
@@ -248,5 +248,7 @@ H.initDrafts = function () {
       if (e.target && e.target.getAttribute && e.target.getAttribute('data-a') === 'kind') H.saveComposerDraft();
     });
   }
-  H.restoreComposerDraft();
+  var restored = H.restoreComposerDraft();
+  H._draftsReady = true;
+  if (!restored && H.allPendingTraces && H.allPendingTraces().length) H.saveComposerDraft();
 };

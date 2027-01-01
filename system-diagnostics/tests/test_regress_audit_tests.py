@@ -8,7 +8,9 @@ import unittest
 from pathlib import Path
 
 import _regress_fixtures  # noqa: F401  (puts scripts/ on sys.path)
+import regress_audit
 import regress_profile as rp
+import regress_worktree as wt
 
 
 class TestDiscovery(unittest.TestCase):
@@ -70,6 +72,37 @@ class TestDiscovery(unittest.TestCase):
             rp.split_command('"/usr/local/bin/python 3" -m unittest', posix=True),
             ["/usr/local/bin/python 3", "-m", "unittest"],
         )
+
+
+class TestFailureClassification(unittest.TestCase):
+    def test_classify_delta_distinguishes_new_and_same_failures(self) -> None:
+        base = {"status": "fail", "failed_tests": ["pkg.T.old"]}
+        self.assertEqual(wt.classify_delta(base, {"status": "fail", "failed_tests": ["pkg.T.new"]}), "new failure")
+        self.assertEqual(wt.classify_delta(base, {"status": "fail", "failed_tests": ["pkg.T.old", "pkg.T.new"]}), "new failure")
+        self.assertEqual(wt.classify_delta(base, {"status": "fail", "failed_tests": ["pkg.T.old"]}), "still failing")
+        self.assertEqual(
+            wt.classify_delta({"status": "fail", "failed_tests": ["pkg.T.a", "pkg.T.b"]}, {"status": "fail", "failed_tests": ["pkg.T.a"]}),
+            "still failing",
+        )
+        self.assertEqual(wt.classify_delta({"status": "fail"}, {"status": "fail"}), "still failing")
+        self.assertEqual(wt.classify_delta({"status": "fail", "failed_tests": []}, {"status": "fail", "failed_tests": []}), "still failing")
+
+    def test_test_findings_disjoint_vs_identical_failures(self) -> None:
+        base = {"status": "fail", "failed_tests": ["pkg.T.old"]}
+        head_disjoint = {"status": "fail", "failed_tests": ["pkg.T.old", "pkg.T.new"]}
+        disjoint = regress_audit._test_findings({"delta": "new failure", "weakened": False, "base": base, "head": head_disjoint}, "abc")[0]
+        self.assertEqual((disjoint["kind"], disjoint["severity"]), ("new-failure", "high"))
+        self.assertEqual(disjoint["detail"], "new test failure(s) at head: pkg.T.new")
+
+        same = regress_audit._test_findings({"delta": "still failing", "weakened": False, "base": base, "head": base}, "abc")[0]
+        self.assertEqual((same["kind"], same["severity"]), ("still-failing", "medium"))
+        self.assertEqual(same["detail"], "tests fail at both refs: pkg.T.old")
+
+        from_pass = regress_audit._test_findings(
+            {"delta": "new failure", "weakened": False, "base": {"status": "pass", "failed_tests": []}, "head": {"status": "fail", "failed_tests": ["pkg.T.new"]}},
+            "abc",
+        )[0]
+        self.assertEqual(from_pass["detail"], "tests pass at base but fail at head: pkg.T.new")
 
 
 if __name__ == "__main__":

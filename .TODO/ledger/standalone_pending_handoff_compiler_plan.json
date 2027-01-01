@@ -37,7 +37,7 @@
       "steps": 111,
       "token_efficiency_grade": "C",
       "tool_gaps": [
-        "plan_engine.py advance built-in ci --checks timeout (180s) and verify default timeout (180s/900s) are shorter than actual macOS runtimes (~223s for ci --checks, ~25m for ci --fast)."
+        "[fixed] plan_engine.py advance built-in ci --checks timeout (180s) and verify default timeout (180s/900s) are shorter than actual macOS runtimes (~223s for ci --checks, ~25m for ci --fast). (c869333)"
       ],
       "tool_reliability_scores": {
         "architectural_defense": 5,

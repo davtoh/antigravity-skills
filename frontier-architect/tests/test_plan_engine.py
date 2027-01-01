@@ -170,6 +170,60 @@ class TestPlanState(unittest.TestCase):
             self.assertTrue((fdir / ".gitignore").exists())
             self.assertIn("*", (fdir / ".gitignore").read_text(encoding="utf-8"))
 
+    def test_repo_root_prefers_skills_child_with_sibling_rules_repo(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent = Path(td).resolve()
+            skills = parent / "skills"
+            rules = parent / "rules"
+            (skills / ".git").mkdir(parents=True)
+            (rules / ".git").mkdir(parents=True)
+            (parent / ".frontier").mkdir()
+            with patch("sys.stderr", io.StringIO()):
+                self.assertEqual(get_repo_root(parent), skills)
+            self.assertEqual(get_repo_root(rules), rules)
+
+    def test_launchers_check_venv_between_dot_venv_and_virtual_env(self):
+        repo_root = SKILL_DIR.parent
+        for skill in ("frontier-architect", "system-diagnostics"):
+            sh_text = (repo_root / skill / "scripts" / "py.sh").read_text(encoding="utf-8")
+            sh_tokens = (
+                '"$PWD/.venv/bin/python"',
+                '"$PWD/.venv/Scripts/python.exe"',
+                '"$PWD/venv/bin/python"',
+                '"$PWD/venv/Scripts/python.exe"',
+                '"$VIRTUAL_ENV/bin/python"',
+                '"$VIRTUAL_ENV/Scripts/python.exe"',
+            )
+            sh_pos = [sh_text.index(tok) for tok in sh_tokens]
+            self.assertEqual(sh_pos, sorted(sh_pos), f"{skill}/scripts/py.sh venv order mismatch")
+
+            cmd_text = (repo_root / skill / "scripts" / "py.cmd").read_text(encoding="utf-8")
+            self.assertIn(r"%CD%\venv\Scripts\python.exe", cmd_text)
+            self.assertLess(cmd_text.index(r"%CD%\.venv\Scripts\python.exe"), cmd_text.index(r"%CD%\venv\Scripts\python.exe"))
+            self.assertLess(cmd_text.index(r"%CD%\venv\Scripts\python.exe"), cmd_text.index("%VIRTUAL_ENV%"))
+
+        if os.name == "nt":
+            import venv
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td).resolve()
+                ws = root / "ws"
+                ws.mkdir()
+                ws_venv = ws / "venv"
+                other_venv = root / "other_venv"
+                venv.EnvBuilder(with_pip=False).create(ws_venv)
+                venv.EnvBuilder(with_pip=False).create(other_venv)
+                probe = ws / "which_py.py"
+                probe.write_text("import sys; print(sys.executable)\n", encoding="utf-8")
+                env = {k: v for k, v in os.environ.items() if k.upper() != "VIRTUAL_ENV"}
+                env["VIRTUAL_ENV"] = str(other_venv)
+                cmd_launcher = repo_root / "frontier-architect" / "scripts" / "py.cmd"
+                proc = subprocess.run(
+                    ["cmd.exe", "/c", str(cmd_launcher), str(probe)],
+                    cwd=ws, env=env, capture_output=True, text=True, timeout=30,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(Path(proc.stdout.strip()).resolve(), (ws_venv / "Scripts" / "python.exe").resolve())
+
     def test_load_and_atomic_save_json(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "sub" / "data.json"

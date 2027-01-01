@@ -325,6 +325,9 @@ def cmd_retrospective(root: Path, args: argparse.Namespace) -> int:
     record_session(root, ps["slug"], milestone_idx, "retrospective", session_id=cid, inferred=bool(cid and not raw_cid and cid != current_session()[1]))
     scaffold_rel = _refresh_records(root, ps, getattr(args, "brain_dir", None))
     print_retrospective_summary(entry, ps["slug"], scaffold_rel)
+    from plan_commit_hint import refresh_plan_commit
+    if refreshed := refresh_plan_commit(root, ps["slug"]):
+        print(refreshed)
     return 0
 
 

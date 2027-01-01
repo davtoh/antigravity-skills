@@ -80,6 +80,23 @@ class TestCmdTests(unittest.TestCase):
             rc = diagnose.cmd_tests(argparse.Namespace(path=str(root / "tests"), args=[], timeout=30.0))
             self.assertEqual(rc, 0)
 
+    def test_cmd_tests_adds_parent_dir_to_pythonpath_for_multiple_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir).resolve()
+            tdir = root / "pkg" / "tests"
+            tdir.mkdir(parents=True)
+            (tdir / "_helper.py").write_text("VALUE = 7\n", encoding="utf-8")
+            (tdir / "test_a.py").write_text(
+                "import unittest\nfrom _helper import VALUE\nclass A(unittest.TestCase):\n    def test_a(self): self.assertEqual(VALUE, 7)\n",
+                encoding="utf-8",
+            )
+            (tdir / "test_b.py").write_text(
+                "import unittest\nclass B(unittest.TestCase):\n    def test_b(self): self.assertTrue(True)\n",
+                encoding="utf-8",
+            )
+            rc = diagnose.cmd_tests(argparse.Namespace(path=str(root), args=["pkg/tests/test_a.py", "pkg/tests/test_b.py"], timeout=30.0))
+            self.assertEqual(rc, 0)
+
 
 class TestCmdScan(unittest.TestCase):
     """cmd_scan / cmd_scaffold_defect execution and catalog persistence."""

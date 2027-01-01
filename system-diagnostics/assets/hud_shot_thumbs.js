@@ -20,7 +20,7 @@ function thumbLoad(id, n) {
   H.req(H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot/' + encodeURIComponent(String(n)), 'GET').then(function (r) {
     if (thumbAsked[key] !== mark) return; /* deleted meanwhile */
     if (r.http !== 200) { if (r.http !== 404) delete thumbAsked[key]; return; } /* 404: no such file, asking again will not help */
-    if (!/^image\/[a-z]+$/.test(r.type) || !r.data) return;
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(r.type) || !r.data) return;
     var mine = H.capThumbs[id] = H.capThumbs[id] || {};
     if (!mine[n]) mine[n] = 'data:' + r.type + ';base64,' + r.data;
     thumbShow(id, n, mine[n]);

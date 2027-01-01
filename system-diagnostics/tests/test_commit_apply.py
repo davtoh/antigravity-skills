@@ -137,6 +137,32 @@ class Refusals(ApplyCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(commit_apply.apply(self.root, "fix(s): t", [], False), 5)
 
+    def test_staging_identical_changes_after_hint_warns_and_commits(self) -> None:
+        write(self.root, "s/new.py", "c = 1\n")
+        (self.root / "s" / "gone.py").unlink()
+        old = self.shown_id()
+        git(self.root, "add", "-A", "--", "s/new.py", "s/gone.py")
+        ns = argparse.Namespace(root=str(self.root), plan=None, title="t", verify="v", json=False,
+                                no_regress=True, for_audience="agent", commit=old)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, QUIET), redirect_stdout(out), redirect_stderr(err), \
+                mock.patch.object(commit_hint, "push_status", return_value={}), mock.patch.object(commit_hint, "render", return_value=[]):
+            code = commit_hint.cmd_commit_hint(ns)
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("WARNING: files were staged after hint", err.getvalue())
+        self.assertIn("[commit-hint] committed", out.getvalue())
+        self.assertEqual(self.status(), "")
+
+    def test_staging_stale_content_after_hint_still_refuses(self) -> None:
+        write(self.root, "s/keep.py", "a = 2\n")
+        old = self.shown_id()
+        write(self.root, "s/keep.py", "a = 3\n")
+        git(self.root, "add", "s/keep.py")
+        write(self.root, "s/keep.py", "a = 2\n")
+        code, out = self.hint(commit=old, title=None, verify=None)
+        self.assertEqual(code, 4)
+        self.assertIn(f"id {old} no longer matches", out)
+
     def test_failing_pre_commit_hook_passes_through_and_unstages(self) -> None:
         hook = self.root / ".git" / "hooks" / "pre-commit"
         hook.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +174,65 @@ class Refusals(ApplyCase):
         self.assertIn("hook said no", out)
         self.assertEqual(self.status(), "?? s/new.py")
         self.assertEqual(git(self.root, "log", "--format=%s"), "base")
+
+
+@needs_git
+class MultiHintRingBuffer(ApplyCase):
+    def test_ring_buffer_keeps_last_10_hints_and_legacy_lookup(self) -> None:
+        import json
+        ids = []
+        for i in range(12):
+            write(self.root, "s/keep.py", f"a = {i + 2}\n")
+            ids.append(self.shown_id())
+        stored = commit_apply.load(self.root)
+        self.assertEqual((stored["id"], len(stored["hints"])), (ids[-1], 10))
+        self.assertEqual(commit_apply.lookup(self.root, ids[0]), {})
+        self.assertEqual(commit_apply.lookup(self.root, ids[1]), {})
+        self.assertEqual(commit_apply.lookup(self.root, ids[2])["id"], ids[2])
+        legacy = {"id": "deadbeef1234", "message": "fix(s): old\n\nVerification: v", "paths": ["s/keep.py"], "staged": False}
+        (self.root / ".frontier" / "last_commit.json").write_text(json.dumps(legacy), encoding="utf-8")
+        self.assertEqual(commit_apply.lookup(self.root, "deadbeef1234")["id"], "deadbeef1234")
+
+    def test_path_scoped_commit_survives_second_hint_and_unrelated_edit(self) -> None:
+        write(self.root, "s/keep.py", "a = 2\n")
+        id_a = self.shown_id()
+        write(self.root, "s/other.py", "d = 1\n")
+        self.assertNotEqual(self.shown_id(), id_a)
+        code, out = self.hint(commit=id_a, title=None, verify=None)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.root, "show", "--name-only", "--format=", "HEAD"), "s/keep.py")
+        self.assertEqual(self.status(), "?? s/other.py")
+
+    def test_path_scoped_commit_leaves_unrelated_staged_file_staged(self) -> None:
+        write(self.root, "s/keep.py", "a = 2\n")
+        id_a = self.shown_id()
+        write(self.root, "s/other.py", "d = 1\n")
+        git(self.root, "add", "s/other.py")
+        code, out = self.hint(commit=id_a, title=None, verify=None)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.root, "show", "--name-only", "--format=", "HEAD"), "s/keep.py")
+        self.assertEqual(self.status(), "A  s/other.py")
+
+    def test_path_scoped_commit_refuses_when_hint_own_path_changed(self) -> None:
+        write(self.root, "s/keep.py", "a = 2\n")
+        id_a = self.shown_id()
+        write(self.root, "s/other.py", "d = 1\n")
+        self.shown_id()
+        write(self.root, "s/keep.py", "a = 3\n")
+        code, out = self.hint(commit=id_a, title=None, verify=None)
+        self.assertEqual(code, 4, out)
+        self.assertIn(f"id {id_a} no longer matches", out)
+
+    def test_staged_hint_commits_only_its_paths_when_unrelated_file_staged(self) -> None:
+        write(self.root, "s/keep.py", "a = 2\n")
+        git(self.root, "add", "s/keep.py")
+        id_a = self.shown_id()
+        write(self.root, "s/other.py", "d = 1\n")
+        git(self.root, "add", "s/other.py")
+        code, out = self.hint(commit=id_a, title=None, verify=None)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.root, "show", "--name-only", "--format=", "HEAD"), "s/keep.py")
+        self.assertEqual(self.status(), "A  s/other.py")
 
 
 if __name__ == "__main__":

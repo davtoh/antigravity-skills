@@ -17,6 +17,7 @@ import time
 
 LOCK_TIMEOUT_S = 10.0
 STALE_LOCK_S = 30.0
+PERM_RETRY_LIMIT = 5
 
 
 def quarantine_corrupt(path: Path) -> Path | None:
@@ -64,6 +65,7 @@ def ledger_lock(path: Path, timeout: float = LOCK_TIMEOUT_S) -> Iterator[None]:
     lock = path.with_name(f".{path.name}.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + timeout
+    perm_retries = 0
     while True:
         try:
             os.close(os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
@@ -74,6 +76,11 @@ def ledger_lock(path: Path, timeout: float = LOCK_TIMEOUT_S) -> Iterator[None]:
             if time.monotonic() > deadline:
                 raise TimeoutError(f"ledger lock busy: {lock.name}")
             time.sleep(0.01)
+        except PermissionError:
+            perm_retries += 1
+            if perm_retries >= PERM_RETRY_LIMIT or time.monotonic() > deadline:
+                raise
+            time.sleep(0.02 * perm_retries)
     try:
         yield
     finally:

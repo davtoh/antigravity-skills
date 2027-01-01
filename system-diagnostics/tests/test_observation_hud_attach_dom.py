@@ -76,7 +76,7 @@ class HudAttachDom(unittest.TestCase):
 
     def test_dialog_row_is_flat_and_history_is_gone(self):
         # The only menu in the dialog row is the approved Record options menu (OBS-020); no Attach menu there (D6).
-        self.assertEqual(self.out["row"], ["pick", "rec", "rec-menu", "att-cap", "att-full"], self.out)
+        self.assertEqual(self.out["row"], ["pick", "rec", "rec-menu", "att-cap", "att-full", "att-upload"], self.out)
         self.assertEqual((self.out["menus"], self.out["history"]), (0, False), self.out)
 
     def test_toggle_says_close_while_the_dialog_is_open(self):

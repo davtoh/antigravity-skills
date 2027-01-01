@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import observation_assets
+import observation_attachments
 import observation_extension
 import observation_fetch
 import observation_import
@@ -49,6 +50,9 @@ ROUTES = (
     "GET /observations/{id_or_fingerprint}/screenshot/{n}",
     "DELETE /observations/{id_or_fingerprint}/screenshot/{n}",
     "POST /observations/{id_or_fingerprint}/screenshot/{n}/open",
+    "POST /observations/{id_or_fingerprint}/attachment",
+    "GET /observations/{id_or_fingerprint}/attachment/{n}",
+    "DELETE /observations/{id_or_fingerprint}/attachment/{n}",
 ) + observation_requests.ROUTES + (
     "GET /hud.js",
 )
@@ -59,7 +63,7 @@ LIST_FIELDS = (
     "id", "uid", "revisions", "same_wording", "wording_key", "fingerprint", "status", "kind", "site", "project", "page_path", "selector", "elements",
     "related_ids", "message", "original_message", "followups", "occurrence_count", "last_seen", "updated_at", "recording_id", "window",
     "resolution", "linked_plan", "linked_commit", "resolved_plan", "resolved_milestone", "resolved_task",
-    "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "screenshots",
+    "base_commit", "commit_repo", "confirmed_at", "confirmed_note", "screenshots", "attachments",
 )
 
 
@@ -232,6 +236,20 @@ def _screenshot_route(method: str, path: str, body: bytes, hdrs: dict[str, str],
     return _json(*shot, {"Cache-Control": "no-store"})  # a freed shot number can be used again
 
 
+def _attachment_route(method: str, path: str, body: bytes, hdrs: dict[str, str], ws: Path) -> Response | None:
+    """`POST .../attachment` (upload), `GET` and `DELETE .../attachment/{n}`; `None` for some other route."""
+    if not path.startswith("/observations/"):
+        return None
+    rest = path[len("/observations/"):]
+    if method == "POST" and rest.endswith("/attachment"):
+        obs_id = rest[:-len("/attachment")]
+        if obs_id and "/" not in obs_id:
+            return _json(*observation_attachments.upload(ws, obs_id, body, hdrs))
+        return None
+    att = observation_attachments.attachment_route(method, ws, rest)
+    return _json(*att, {"Cache-Control": "no-store"}) if att is not None else None
+
+
 def handle(
     method: str,
     rel_path: str,
@@ -286,6 +304,9 @@ def _route(method: str, path: str, qs: dict[str, list[str]], hdrs: dict[str, str
     shot = _screenshot_route(method, path, body, hdrs, ws, env)
     if shot is not None:
         return shot
+    att = _attachment_route(method, path, body, hdrs, ws)
+    if att is not None:
+        return att
     if path.startswith("/observations/"):
         return _dispatch_one(method, path[len("/observations/"):], body, hdrs, ws)
     if method == "GET" and path == "/hud.js":

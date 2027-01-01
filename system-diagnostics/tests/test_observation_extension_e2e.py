@@ -42,8 +42,9 @@ class ExtensionHudTests(fixture.ExtensionCase):
         except RuntimeError as exc:
             self.skipTest(f"this browser cannot click a toolbar icon over CDP: {exc}")
         wait_for(lambda: self.browser.js(page, f"!!{HUD}"))
+        self.browser.js(page, "window.beforeReload = true")
         self.browser.send("Page.reload", session=page)
-        wait_for(lambda: self.browser.js(page, f"document.readyState === 'complete' && !!{HUD}"))
+        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
         self.browser.send("Page.navigate", {"url": f"http://two.test:{port}/strict"}, page)
         wait_for(lambda: self.sw("chrome.tabs.query({active: true}).then(ts => Promise.all(ts.map(t => chrome.action.getBadgeText({tabId: t.id}))))"
                                  ".then(texts => texts.includes('!'))"))
@@ -69,16 +70,15 @@ class ExtensionHudTests(fixture.ExtensionCase):
 
     def test_reload_keeps_it_on_and_a_second_click_hides_it(self):
         page, tab = self.open_with_hud()
-        self.browser.send("Page.reload", session=page)
-        wait_for(lambda: self.browser.js(page, f"!!{HUD}"))
-        wait_for(lambda: self.badge(tab)[0] == "on")
+        self.reload(page, tab)
         self.sw(f"toggle({tab})")
         self.assertEqual(self.browser.js(page, f"{HUD}.style.display"), "none")
         self.sw(f"toggle({tab})")
         self.assertEqual(self.browser.js(page, f"[{HUD}.style.display, document.querySelectorAll('#__frontier_hud__').length]"), ["", 1])
         self.sw(f"toggle({tab})")
+        self.browser.js(page, "window.beforeReload = true")
         self.browser.send("Page.reload", session=page)
-        wait_for(lambda: self.browser.js(page, "document.readyState === 'complete'"))
+        wait_for(lambda: self.browser.js(page, "!window.beforeReload && document.readyState === 'complete'"))
         self.browser.js(page, "new Promise(r => setTimeout(r, 500))")
         self.assertFalse(self.browser.js(page, f"!!{HUD}"), "off stays off after a reload")
 
@@ -210,12 +210,6 @@ class ExtensionShotTests(fixture.ExtensionCase):
         shot = self.hud(page, "return H.capture(document.getElementById('words'), {});")
         self.assertEqual((shot["tier"], shot["failures"]), (1, []))
         self.assertEqual(_lines(_rows(shot)), 1, "text wrapped: the web font was not used")
-
-    def reload(self, page, tab):
-        self.browser.js(page, "window.beforeReload = true")
-        self.browser.send("Page.reload", session=page)
-        wait_for(lambda: self.browser.js(page, f"!window.beforeReload && document.readyState === 'complete' && !!{HUD}"))
-        wait_for(lambda: self.badge(tab)[0] == "on")
 
     def test_previews_come_back_after_a_reload(self):
         """OBS-037: in the drawer card and in the dialog, byte for byte, without losing what is being typed."""

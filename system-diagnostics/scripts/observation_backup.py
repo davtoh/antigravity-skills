@@ -17,6 +17,7 @@ import tempfile
 from typing import Any
 
 import defect_catalog
+import observation_attachments as attachments
 import observation_projects as projects
 import observation_relink as relink
 import observation_screenshots as screenshots
@@ -26,19 +27,21 @@ MANIFEST = "manifest.json"
 KIND, SCHEMA = "observation-backup", 1
 DIAG = ".diagnostics"
 STORE_FILES = (store.RAW_NAME, store.BACKUP_NAME, projects.RULES_NAME, relink.UNDO_NAME, store.CATALOG_NAME)
-_IMAGE = re.compile(rf"{screenshots.SHOT_DIR}/OBS-[0-9]+-[0-9]+\.(?:png|jpg|gif|webp)")
+_IMAGE = re.compile(rf"{screenshots.SHOT_DIR}/OBS-[0-9]+-[0-9]+\.(?:png|jpg|jpeg|gif|webp)")
+_ATTACHMENT = re.compile(rf"{attachments.ATTACH_DIR}/OBS-[0-9]+-[0-9]+\.(?:txt|log|json|csv|png|jpg|jpeg|webp|gif)")
 Found = dict[str, Any]
 
 
 def allowed(name: Any) -> bool:
     """True for a path that a backup may hold, relative to `.diagnostics/`."""
-    return isinstance(name, str) and (name in STORE_FILES or _IMAGE.fullmatch(name) is not None)
+    return isinstance(name, str) and (name in STORE_FILES or _IMAGE.fullmatch(name) is not None or _ATTACHMENT.fullmatch(name) is not None)
 
 
 def _names(folder: Path) -> list[str]:
     """The store files present in *folder*."""
     shots = sorted(f"{screenshots.SHOT_DIR}/{p.name}" for p in (folder / screenshots.SHOT_DIR).glob("*"))
-    return [n for n in (*STORE_FILES, *shots) if allowed(n) and _plain_file(folder, n)]
+    atts = sorted(f"{attachments.ATTACH_DIR}/{p.name}" for p in (folder / attachments.ATTACH_DIR).glob("*"))
+    return [n for n in (*STORE_FILES, *shots, *atts) if allowed(n) and _plain_file(folder, n)]
 
 
 def _plain_file(folder: Path, name: str) -> bool:
@@ -80,7 +83,11 @@ def _missing_images(entries: list[Found], names: list[str]) -> list[str]:
 
 
 def _image_count(names: list[str]) -> int:
-    return sum(name not in STORE_FILES for name in names)
+    return sum(_IMAGE.fullmatch(name) is not None for name in names)
+
+
+def _attachment_count(names: list[str]) -> int:
+    return sum(_ATTACHMENT.fullmatch(name) is not None for name in names)
 
 
 def _check_out(diag: Path, out: Path) -> None:
@@ -114,6 +121,7 @@ def create(workspace: Path, out: Path) -> Found:
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     return {"folder": out.as_posix(), "observations": len(entries), "images": _image_count(names),
+            "attachments": _attachment_count(names),
             "bytes": sum(f["bytes"] for f in files), "missing_images": _missing_images(entries, names)}
 
 
@@ -160,7 +168,8 @@ def preview(workspace: Path, folder: Path) -> Found:
     created, hashes = _read_manifest(folder)
     _check_files(folder, hashes)
     saved, held = _entries(folder), _names(diag)
-    info: Found = {"created_at": created, "observations": len(saved), "images": _image_count(list(hashes)), "damaged": ""}
+    info: Found = {"created_at": created, "observations": len(saved), "images": _image_count(list(hashes)),
+                   "attachments": _attachment_count(list(hashes)), "damaged": ""}
     try:
         current = _entries(diag)
     except ValueError as exc:

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from transcript_checks import (
-    classify_result, failure_snippet, has_commit_hint_marker, is_cli_usage_error, is_debug_retro_cmd,
+    classify_result, failure_snippet, has_commit_hint_id, has_commit_hint_marker, is_cli_usage_error, is_debug_retro_cmd,
     is_exempt_exit, is_hook_block_text, is_user_rejected,
 )
 from transcript_proposals import extract_proposals_from_text
@@ -154,6 +154,8 @@ def _result_markers(tool: str, cmd: str, text: str, fail: str | None, is_bg: boo
         marks.append("masked_failure")
     if tool == "run_command" and "plan_engine.py" in cmd and "<<" not in cmd and "Suggested Commit" in text:
         marks.append("commit_hint_tool")  # advance/retrospective printed the hint (credited; echo tracked separately)
+        if has_commit_hint_id(text):
+            marks.append("commit_hint_id")
     if tool == "run_command" and not fail and "<<" not in cmd and is_debug_retro_cmd(cmd):
         marks.append("debug_retro")  # the command ran and succeeded; a rejected or failed call logged nothing
     if is_bg and not fail:
@@ -190,6 +192,8 @@ def _text_markers(role: str, raw: str) -> list[str]:
     marks: list[str] = []
     if role == "assistant" and has_commit_hint_marker(raw):
         marks.append("commit_hint")
+    if role == "assistant" and has_commit_hint_id(raw):
+        marks.append("commit_hint_id")
     if role == "assistant" and "Continuous Learning & Introspective Options" in raw:
         marks.append("learning_block")
     if role == "user" and _TYPED_DEBUGGER_RE.search(raw):

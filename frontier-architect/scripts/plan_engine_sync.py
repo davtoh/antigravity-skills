@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Any
 import subprocess
 
-from plan_parser import patch_milestone_checkboxes
-from plan_state import bootstrap_plan, get_frontier_dir, record_milestone_advance, resolve_plan_path
+from plan_parser import patch_milestone_checkboxes, slugify
+from plan_state import bootstrap_plan, get_frontier_dir, load_json, record_milestone_advance, resolve_plan_path
 
 
 def _get_working_tree_code_changes(root: Path) -> tuple[list[str], bool]:
@@ -33,6 +33,11 @@ def _get_working_tree_code_changes(root: Path) -> tuple[list[str], bool]:
         return [], False
 
 
+def _parent_milestone_completed(parent_ps: dict[str, Any], idx: int) -> bool:
+    """True when parent state already records milestone ``idx`` as completed."""
+    return any(m.get("index") == idx and m.get("status") == "completed" for m in parent_ps.get("milestones", []))
+
+
 def _auto_sync_parent(root: Path, ps: dict[str, Any], sha: str | None, now_iso: str, no_sync: bool) -> tuple[str, int, bool] | None:
     """Auto-advance the linked parent Master Milestone when a child plan completes."""
     if no_sync or ps.get("status") != "completed" or not isinstance(ps.get("parent_plan"), dict):
@@ -42,17 +47,22 @@ def _auto_sync_parent(root: Path, ps: dict[str, Any], sha: str | None, now_iso: 
     p_idx = p.get("milestone")
     if not parent_p or p_idx is None:
         return None
-    _ws, parent_ps = bootstrap_plan(root, parent_p)
-    if any(m.get("index") == p_idx and m.get("status") == "completed" for m in parent_ps.get("milestones", [])):
+    idx, fdir = int(p_idx), get_frontier_dir(root)
+    # Check persisted state before bootstrap_plan so a newly completed 0-task child still triggers sync & rollup.
+    prev_parent = load_json(fdir / "plans" / slugify(parent_p.stem) / "state.json", {})
+    if _parent_milestone_completed(prev_parent, idx):
         return None
-    patch_milestone_checkboxes(parent_p, int(p_idx))
-    parent_ps = record_milestone_advance(get_frontier_dir(root), parent_ps, int(p_idx), sha or "", now_iso)
+    _ws, parent_ps = bootstrap_plan(root, parent_p)
+    if not prev_parent and _parent_milestone_completed(parent_ps, idx):
+        return None
+    patch_milestone_checkboxes(parent_p, idx)
+    parent_ps = record_milestone_advance(fdir, parent_ps, idx, sha or "", now_iso)
     from plan_digest import write_learning_scaffold
     from plan_telemetry import rollup_child_retrospective
-    rollup_child_retrospective(root, parent_ps, int(p_idx), refresh=True)
+    rollup_child_retrospective(root, parent_ps, idx, refresh=True)
     parent_completed = parent_ps.get("status") == "completed"
     write_learning_scaffold(root, parent_ps["slug"], backfill=parent_completed)
     if parent_completed:
         from plan_digest import build_workspace_digest, write_workspace_scaffold
         write_workspace_scaffold(root, build_workspace_digest(root, backfill=False))
-    return parent_ps["slug"], int(p_idx), parent_completed
+    return parent_ps["slug"], idx, parent_completed

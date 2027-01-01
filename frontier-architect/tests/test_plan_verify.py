@@ -58,6 +58,15 @@ class TestNormalizeVerifyWindows(unittest.TestCase):
             r'"frontier-architect\scripts\py.cmd" -m unittest discover -s frontier-architect/tests',
         )
 
+    def test_expands_home_in_sh_py_sh_on_windows(self) -> None:
+        cmd = 'sh "$HOME/.gemini/config/skills/frontier-architect/scripts/py.sh" -m unittest discover -s tests'
+        with mock.patch.object(plan_verify.os, "name", "nt"), mock.patch.dict(plan_verify.os.environ, {"HOME": r"C:\Users\Test"}):
+            got = plan_verify._normalize_verify_cmd(cmd, self.root)
+        self.assertEqual(
+            got,
+            r'"C:\Users\Test\.gemini\config\skills\frontier-architect\scripts\py.cmd" -m unittest discover -s tests',
+        )
+
     def test_leaves_non_py_sh_and_posix_unchanged(self) -> None:
         other = "sh scripts/other.sh --flag"
         py_cmd = "sh frontier-architect/scripts/py.sh -m unittest"

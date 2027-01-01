@@ -1,5 +1,5 @@
 /* Frontier debug HUD, part 3 of 4: Record / Stop, request tagging, timeline. */
-var rec = { on: false, origFetch: null, origOpen: null, origSend: null, origErr: null, origWarn: null, origLog: null, origPush: null, origReplace: null };
+var rec = { on: false, origFetch: null, wrappedFetch: null, origOpen: null, origSend: null, wrappedOpen: null, wrappedSend: null, origErr: null, origWarn: null, origLog: null, origPush: null, origReplace: null };
 /* OBS-020: network events add `method` and, when the request never got an answer, `reason` (abort / timeout / network); never bodies. */
 function failReason(err) { var n = err && err.name; return n === 'AbortError' ? 'abort' : (n === 'TimeoutError' ? 'timeout' : 'network'); }
 function netExtra(method, status, started, reason) {
@@ -19,7 +19,7 @@ function rejectLog(e) { H.log('error', 'Uncaught (in promise) ' + argText(e && e
 function wrapFetch() {
   rec.origFetch = win.fetch;
   H.rawFetch = rec.origFetch;
-  win.fetch = function (input, init) {
+  rec.wrappedFetch = function (input, init) {
     var url = (input && input.url) || input, started = Date.now(), headers, opts = init || {}, method = opts.method || (input && input.method) || 'GET';
     if (String(url).indexOf(H.endpoint) !== 0 && String(url).indexOf(H.baseEndpoint + '/observations') !== 0 && H.recordingId && H.sameOrigin(url)) {
       headers = new win.Headers(opts.headers || (input && input.headers) || undefined);
@@ -30,13 +30,20 @@ function wrapFetch() {
       H.log('fetch', H.urlTarget(url), netExtra(method, r.status, started)); return r;
     }, function (err) { H.log('fetch', H.urlTarget(url), netExtra(method, 0, started, failReason(err))); throw err; });
   };
+  win.fetch = rec.wrappedFetch;
 }
+H.rewireRecFetch = function (orig) { if (rec.on) rec.origFetch = orig; };
+H.rewireRecXhr = function (origOpen, origSend) {
+  if (!rec.on) return;
+  if (typeof origOpen === 'function') rec.origOpen = origOpen;
+  if (typeof origSend === 'function') rec.origSend = origSend;
+};
 function wrapXhr() {
   var proto = win.XMLHttpRequest && win.XMLHttpRequest.prototype;
   if (!proto) return;
   rec.origOpen = proto.open; rec.origSend = proto.send;
-  proto.open = function () { this.__fhud_method = arguments[0]; this.__fhud_url = arguments[1]; return rec.origOpen.apply(this, arguments); };
-  proto.send = function () {
+  rec.wrappedOpen = function () { this.__fhud_method = arguments[0]; this.__fhud_url = arguments[1]; return rec.origOpen.apply(this, arguments); };
+  rec.wrappedSend = function () {
     var x = this, started = Date.now(), why = 'network';
     if (x.__fhud_url && H.sameOrigin(x.__fhud_url)) { try { x.setRequestHeader('X-Debug-Recording-Id', H.recordingId); } catch (e) { /* ignore */ } }
     if (x.__fhud_url) {
@@ -46,6 +53,8 @@ function wrapXhr() {
     }
     return rec.origSend.apply(this, arguments);
   };
+  proto.open = rec.wrappedOpen;
+  proto.send = rec.wrappedSend;
 }
 function argText(a) { try { return typeof a === 'string' ? a : String(a); } catch (e) { return '[' + typeof a + ']'; } }
 // Never throws into the page: a Symbol or a null-prototype object cannot be joined, so each argument is turned to text on its own.
@@ -76,19 +85,52 @@ function wrapHistory() {
 }
 H.onRecordRoot = function (r) { if (rec.on) r.addEventListener('click', clickLog, true); };
 
+function beginCapture() {
+  H.attachFrames();
+  H.roots.forEach(function (r) { r.addEventListener('click', clickLog, true); });
+  win.addEventListener('error', errLog); win.addEventListener('unhandledrejection', rejectLog);
+  win.addEventListener('popstate', navLog); win.addEventListener('hashchange', navLog);
+  wrapFetch(); wrapXhr(); wrapConsole(); wrapHistory();
+}
+H.persistRecording = function () {
+  if (!H.saveSessionRecord) return false;
+  if (!rec.on || !H.recordingId) return H.clearSessionRecord ? H.clearSessionRecord() : false;
+  var snap = H.recSnap || null;
+  return H.saveSessionRecord({
+    active: true, id: H.recordingId, t0: H.t0, window: H.window || {},
+    timeline: H.timeline || [], parts: Array.isArray(H.recParts) ? H.recParts : [],
+    recSnap: snap, clickTiming: !!(snap && snap.click && snap.perf),
+    lastPath: H.pagePath ? H.pagePath() : ''
+  });
+};
 H.record = function () {
   if (rec.on) return H.recordingId;
   rec.on = true;
   H.recordingId = 'rec-' + H.hex(3);
   H.timeline = []; H.t0 = Date.now();
   H.window = { started_at: new Date().toISOString() };
-  H.attachFrames();
-  H.roots.forEach(function (r) { r.addEventListener('click', clickLog, true); });
-  win.addEventListener('error', errLog); win.addEventListener('unhandledrejection', rejectLog);
-  win.addEventListener('popstate', navLog); win.addEventListener('hashchange', navLog);
-  wrapFetch(); wrapXhr(); wrapConsole(); wrapHistory();
+  beginCapture();
+  H.persistRecording();
   if (H.updateUi) H.updateUi('Recording ' + H.recordingId + '...');
   return H.recordingId;
+};
+H.hydrateRecording = function () {
+  var saved = H.loadSessionRecord ? H.loadSessionRecord() : null;
+  if (rec.on || !saved || saved.active !== true || !saved.id) return false;
+  rec.on = true;
+  H.recordingId = saved.id; H.t0 = saved.t0; H.window = saved.window || {};
+  H.timeline = Array.isArray(saved.timeline) ? saved.timeline : [];
+  H.recParts = Array.isArray(saved.parts) ? saved.parts : [];
+  H.recSnap = saved.recSnap || (H.recOpts ? Object.assign({}, H.recOpts) : null);
+  beginCapture();
+  if (saved.clickTiming && H.startClickTiming) H.startClickTiming();
+  if (saved.lastPath && H.pagePath && H.pagePath() !== saved.lastPath) navLog();
+  if (!rec.on) return false;
+  if (H.markSessionResumed) H.markSessionResumed('record', saved.lastPath || '');
+  H.persistRecording();
+  if (H.panelEl && H.syncRecMenu) H.syncRecMenu(H.panelEl);
+  if (H.updateUi) H.updateUi('Resumed recording ' + H.recordingId + ' (' + (H.recCount ? H.recCount() : H.timeline.length) + ')');
+  return true;
 };
 H.stop = function () {
   if (!rec.on) return null;
@@ -101,11 +143,24 @@ H.stop = function () {
   H.roots.forEach(function (r) { r.removeEventListener('click', clickLog, true); });
   win.removeEventListener('error', errLog); win.removeEventListener('unhandledrejection', rejectLog);
   win.removeEventListener('popstate', navLog); win.removeEventListener('hashchange', navLog);
-  win.fetch = rec.origFetch; unwrapConsole();
+  if (win.fetch === rec.wrappedFetch) win.fetch = rec.origFetch;
+  else if (H.rewirePerfFetch) H.rewirePerfFetch(rec.origFetch);
+  rec.wrappedFetch = null;
+  unwrapConsole();
   win.history.pushState = rec.origPush; win.history.replaceState = rec.origReplace;
-  if (win.XMLHttpRequest) { win.XMLHttpRequest.prototype.open = rec.origOpen; win.XMLHttpRequest.prototype.send = rec.origSend; }
+  var xp = win.XMLHttpRequest && win.XMLHttpRequest.prototype;
+  if (xp && rec.wrappedOpen) {
+    if (xp.open === rec.wrappedOpen) xp.open = rec.origOpen;
+    else if (H.rewirePerfXhr) H.rewirePerfXhr(rec.origOpen, null);
+  }
+  if (xp && rec.wrappedSend) {
+    if (xp.send === rec.wrappedSend) xp.send = rec.origSend;
+    else if (H.rewirePerfXhr) H.rewirePerfXhr(null, rec.origSend);
+  }
+  rec.wrappedOpen = null; rec.wrappedSend = null; rec.origOpen = null; rec.origSend = null;
   var id = H.recordingId;
   H.recordingId = null;
+  if (H.clearSessionRecord) H.clearSessionRecord();
   if (H.updateUi) H.updateUi('Stopped ' + id + ' (' + H.partsText(parts) + ')' + (full ? ': the recording is full. Log it, then Record again to go on' : ''), full);
   return id;
 };
@@ -122,7 +177,7 @@ H.removePendingTrace = function (rid) {
     H.finished = (H.pendingTraces && H.pendingTraces.length) ? H.pendingTraces[H.pendingTraces.length - 1] : null;
   }
 };
-H.clearPendingTraces = function () { H.pendingTraces = []; H.finished = null; };
+H.clearPendingTraces = function () { H.pendingTraces = []; H.finished = null; if (!rec.on && H.clearSessionRecord) H.clearSessionRecord(); };
 H.clearTraceAction = function (rid) {
   if (rid) H.removePendingTrace(rid); else H.clearPendingTraces();
   if (H.editingId && !H.allPendingTraces().length && !H.editTraces.length) H.traceCleared = true;

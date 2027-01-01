@@ -13,20 +13,12 @@ var perfState = {
   longTasks: 0, ltTotalMs: 0, ltMaxMs: 0,
   fetchLat: [], fetchCount: 0, xhrLat: [], xhrCount: 0,
   wsCount: 0, wsHits: [], server: null,
-  origFetch: null, origXhrOpen: null, origXhrSend: null, origWs: null,
+  origFetch: null, wrappedFetch: null, origXhrOpen: null, wrappedXhrOpen: null, origXhrSend: null, wrappedXhrSend: null, origWs: null,
   panelEl: null
 };
-function perfNow() {
-  return (win.performance && typeof win.performance.now === 'function') ? win.performance.now() : Date.now();
-}
-function perfIsDiag(url) {
-  var u = String(url || '');
-  return u.indexOf('/api/diagnostics/') !== -1 || (H.baseEndpoint && u.indexOf(H.baseEndpoint) === 0);
-}
-function perfPush(arr, val, cap) {
-  arr.push(val);
-  if (arr.length > cap) arr.splice(0, arr.length - cap);
-}
+function perfNow() { return (win.performance && typeof win.performance.now === 'function') ? win.performance.now() : Date.now(); }
+function perfIsDiag(url) { var u = String(url || ''); return u.indexOf('/api/diagnostics/') !== -1 || (H.baseEndpoint && u.indexOf(H.baseEndpoint) === 0); }
+function perfPush(arr, val, cap) { arr.push(val); if (arr.length > cap) arr.splice(0, arr.length - cap); }
 function perfP95(arr) {
   if (!arr.length) return null;
   var copy = arr.slice().sort(function (a, b) { return a - b; });
@@ -79,7 +71,7 @@ function perfStartObserver() {
 function perfWrapNet() {
   if (typeof win.fetch === 'function' && !perfState.origFetch) {
     perfState.origFetch = win.fetch;
-    win.fetch = function (input, init) {
+    perfState.wrappedFetch = function (input, init) {
       var url = typeof input === 'string' ? input : (input && input.url) || '';
       var skip = perfIsDiag(url), t0 = skip ? 0 : perfNow();
       var res = perfState.origFetch.apply(this, arguments);
@@ -92,16 +84,17 @@ function perfWrapNet() {
       }
       return res;
     };
+    win.fetch = perfState.wrappedFetch;
   }
   var Xhr = win.XMLHttpRequest;
   if (Xhr && Xhr.prototype && !perfState.origXhrOpen && !perfState.origXhrSend) {
     perfState.origXhrOpen = Xhr.prototype.open;
     perfState.origXhrSend = Xhr.prototype.send;
-    Xhr.prototype.open = function (_m, url) {
+    perfState.wrappedXhrOpen = function (_m, url) {
       this.__fhPerfUrl = String(url || '');
       return perfState.origXhrOpen.apply(this, arguments);
     };
-    Xhr.prototype.send = function () {
+    perfState.wrappedXhrSend = function () {
       var self = this;
       if (!perfIsDiag(self.__fhPerfUrl) && typeof self.addEventListener === 'function') {
         var t0 = perfNow();
@@ -113,6 +106,8 @@ function perfWrapNet() {
       }
       return perfState.origXhrSend.apply(this, arguments);
     };
+    Xhr.prototype.open = perfState.wrappedXhrOpen;
+    Xhr.prototype.send = perfState.wrappedXhrSend;
   }
   if (typeof win.WebSocket === 'function' && !perfState.origWs) {
     perfState.origWs = win.WebSocket;
@@ -128,21 +123,25 @@ function perfWrapNet() {
       return ws;
     };
     WrappedWs.prototype = OrigWs.prototype;
-    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) {
-      if (k in OrigWs) WrappedWs[k] = OrigWs[k];
-    });
+    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { if (k in OrigWs) WrappedWs[k] = OrigWs[k]; });
     win.WebSocket = WrappedWs;
   }
 }
 function perfUnwrapNet() {
-  if (perfState.origFetch) { win.fetch = perfState.origFetch; perfState.origFetch = null; }
+  if (perfState.origFetch) {
+    if (win.fetch === perfState.wrappedFetch) win.fetch = perfState.origFetch;
+    else if (H.rewireRecFetch) H.rewireRecFetch(perfState.origFetch);
+    perfState.origFetch = null; perfState.wrappedFetch = null;
+  }
   var Xhr = win.XMLHttpRequest;
   if (Xhr && Xhr.prototype) {
-    if (perfState.origXhrOpen) { Xhr.prototype.open = perfState.origXhrOpen; perfState.origXhrOpen = null; }
-    if (perfState.origXhrSend) { Xhr.prototype.send = perfState.origXhrSend; perfState.origXhrSend = null; }
+    if (perfState.origXhrOpen) { if (Xhr.prototype.open === perfState.wrappedXhrOpen) Xhr.prototype.open = perfState.origXhrOpen; else if (H.rewireRecXhr) H.rewireRecXhr(perfState.origXhrOpen, null); perfState.origXhrOpen = null; perfState.wrappedXhrOpen = null; }
+    if (perfState.origXhrSend) { if (Xhr.prototype.send === perfState.wrappedXhrSend) Xhr.prototype.send = perfState.origXhrSend; else if (H.rewireRecXhr) H.rewireRecXhr(null, perfState.origXhrSend); perfState.origXhrSend = null; perfState.wrappedXhrSend = null; }
   }
   if (perfState.origWs) { win.WebSocket = perfState.origWs; perfState.origWs = null; }
 }
+H.rewirePerfFetch = function (orig) { if (perfState.on) perfState.origFetch = orig; };
+H.rewirePerfXhr = function (o, s) { if (!perfState.on) return; if (typeof o === 'function') perfState.origXhrOpen = o; if (typeof s === 'function') perfState.origXhrSend = s; };
 H.perfEnabled = function () { return !!perfState.on; };
 H.perfSnapshot = function () {
   var fps = null, fpsAvg = null, fpsMin = null, sum = 0, i;
@@ -199,16 +198,12 @@ H.applyPerfToRecord = function (rec) {
 H.sampleServerPerf = function () {
   if (!H.req) return Promise.resolve(null);
   return H.req((H.baseEndpoint || '/api/diagnostics') + '/perf', 'GET').then(function (res) {
+    var copy = {}, k;
     if (res && res.http === 200) {
-      var copy = {}, k;
       for (k in res) if (Object.prototype.hasOwnProperty.call(res, k) && k !== 'http') copy[k] = res[k];
-      perfState.server = copy;
-      perfRenderBar();
-      return copy;
+      perfState.server = copy; perfPersist(); perfRenderBar(); return copy;
     }
-    perfState.server = null;
-    perfRenderBar();
-    return null;
+    perfState.server = null; perfRenderBar(); return null;
   }, function () { perfState.server = null; return null; });
 };
 H.attachPerfTo = function (d, id) {
@@ -234,29 +229,33 @@ function perfRenderBar() {
   if (bar) bar.hidden = !perfState.on;
   if (readout && perfState.on) readout.textContent = perfSummaryText(H.perfSnapshot());
 }
+function perfPersist() {
+  if (!H.saveSessionPerf) return;
+  if (perfState.on && H.capturePerfSession) H.saveSessionPerf(H.capturePerfSession(perfState, perfNow(), PERF_FPS_FRAMES, PERF_MAX_SAMPLES));
+  else if (H.clearSessionPerf) H.clearSessionPerf();
+}
+function perfStartCollectors() {
+  perfStartObserver(); perfWrapNet();
+  if (perfState.rafId === null && typeof win.requestAnimationFrame === 'function') perfState.rafId = win.requestAnimationFrame(perfTickRaf);
+  if (perfState.timerId === null && typeof win.setInterval === 'function') perfState.timerId = win.setInterval(perfRenderBar, 1000);
+}
+function perfHydrateSession() {
+  var saved = H.loadSessionPerf ? H.loadSessionPerf() : null;
+  if (perfState.on || !H.restorePerfSession || !H.restorePerfSession(perfState, saved, perfNow())) return false;
+  perfStartCollectors(); perfRenderBar();
+  return true;
+}
 H.togglePerf = function (forceOn) {
   var next = forceOn === undefined ? !perfState.on : !!forceOn;
   if (next === perfState.on) { perfRenderBar(); return perfState.on; }
   perfState.on = next;
-  if (next) {
-    perfReset();
-    perfStartObserver();
-    perfWrapNet();
-    if (typeof win.requestAnimationFrame === 'function') perfState.rafId = win.requestAnimationFrame(perfTickRaf);
-    if (typeof win.setInterval === 'function') perfState.timerId = win.setInterval(perfRenderBar, 1000);
-  } else {
-    if (perfState.rafId !== null && typeof win.cancelAnimationFrame === 'function') {
-      win.cancelAnimationFrame(perfState.rafId); perfState.rafId = null;
-    }
-    if (perfState.timerId !== null && typeof win.clearInterval === 'function') {
-      win.clearInterval(perfState.timerId); perfState.timerId = null;
-    }
-    if (perfState.obs && typeof perfState.obs.disconnect === 'function') {
-      perfState.obs.disconnect(); perfState.obs = null;
-    }
+  if (next) { perfReset(); perfStartCollectors(); } else {
+    if (perfState.rafId !== null && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(perfState.rafId); perfState.rafId = null; }
+    if (perfState.timerId !== null && typeof win.clearInterval === 'function') { win.clearInterval(perfState.timerId); perfState.timerId = null; }
+    if (perfState.obs && typeof perfState.obs.disconnect === 'function') { perfState.obs.disconnect(); perfState.obs = null; }
     perfUnwrapNet();
   }
-  perfRenderBar();
+  perfPersist(); perfRenderBar();
   return perfState.on;
 };
 function perfWire(p) {
@@ -267,27 +266,20 @@ function perfWire(p) {
   p.appendChild(style);
   var actRow = p.querySelector ? p.querySelector('[data-a=chips]') : null;
   if (actRow && actRow.insertAdjacentHTML) {
-    actRow.insertAdjacentHTML(
-      'beforebegin',
-      '<div class="fh-perf-bar" data-a="perf-bar" hidden>' +
-      '<span data-a="perf-readout">FPS -- | LT 0</span>' +
-      '<button type="button" class="fh-btn" style="padding:1px 6px" data-a="perf-server" title="Fetch optional GET /api/diagnostics/perf">Server</button>' +
-      '</div>'
-    );
+    actRow.insertAdjacentHTML('beforebegin', '<div class="fh-perf-bar" data-a="perf-bar" hidden><span data-a="perf-readout">FPS -- | LT 0</span>' +
+      '<button type="button" class="fh-btn" style="padding:1px 6px" data-a="perf-server" title="Fetch optional GET /api/diagnostics/perf">Server</button></div>');
   }
   var drawerBtn = p.querySelector ? p.querySelector('[data-a=drawer-quick]') : null;
   if (drawerBtn && drawerBtn.insertAdjacentHTML) {
-    drawerBtn.insertAdjacentHTML(
-      'afterend',
-      ' <button type="button" class="fh-btn" data-a="perf-toggle" title="Toggle opt-in Perf Monitor (zero overhead when off)">Perf</button>'
-    );
+    drawerBtn.insertAdjacentHTML('afterend', ' <button type="button" class="fh-btn" data-a="perf-toggle" title="Toggle opt-in Perf Monitor (zero overhead when off)">Perf</button>');
   }
   p.addEventListener('click', function (e) {
     var target = e.target, btn = target && target.closest ? target.closest('[data-a]') : target;
     var a = btn && btn.getAttribute ? btn.getAttribute('data-a') : null;
-    if (a === 'perf-toggle') H.togglePerf();
-    else if (a === 'perf-server') H.sampleServerPerf();
+    if (a === 'perf-toggle') H.togglePerf(); else if (a === 'perf-server') H.sampleServerPerf();
   });
+  if (H.registerSessionFlusher) H.registerSessionFlusher('perf', perfPersist);
+  perfHydrateSession();
 }
 var perfBaseBuild = H.buildPanel;
 H.buildPanel = function () { var p = perfBaseBuild(); perfWire(p); return p; };

@@ -19,6 +19,7 @@ MAX_PROPOSALS_PER_SESSION = 15
 MAX_PROPOSAL_LEN = 220
 
 _INTROSPECTIVE_HEAD_RE = re.compile(r"^\s*#{2,3}\s+Continuous Learning\s*&\s*Introspective Options\b", re.I)
+_NEXT_MILESTONE_HEAD_RE = re.compile(r"^\s*(?:#{1,4}\s+)?(?:\*\*)?next\s+milestones?\b", re.I)
 _ANY_HEAD_RE = re.compile(r"^\s*#{1,3}\s+\S")
 _FENCE_RE = re.compile(r"^\s*```")
 _BULLET_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+(.+)$")
@@ -31,16 +32,19 @@ _EXPLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 _INLINE_SKIP_RE = re.compile(
     r"^(?:none|n/a|null|commit\s+reminder|introspective\s+options|suggested\s+commit|ready\s+prompt|"
-    r"retrospective\s+logged|next\s+steps?|"
-    r"(?:(?:a\s+)?better(?:\s+approach)?|options)(?=\s*[:\u2014-])|"
+    r"retrospective\s+logged|next\s+(?:steps?|milestones?)|"
+    r"(?:(?:a\s+)?better(?:\s+approach)?|options|transcript\s+audit|retrospective|root\s+cause\s+logged|tool\s+gap\s+logged)(?=\s*[:\u2014-])|"
     r"review\s+`?\.frontier/|verified|not\s+verified|(?:what\s+)?went\s+(?:well|wrong)|token\s+(?:efficiency\s+)?grade|tri)\b",
     re.I,
 )
+_SELF_ECHO_RE = re.compile(r"^(?:transcript\s+audit|retrospective|root\s+cause\s+logged|tool\s+gap\s+logged)\s*[:\u2014-]", re.I)
+_MD_LABEL_PREFIX_RE = re.compile(r"^(?:[a-z0-9 /_-]{1,35})\s*[:\u2014-]\s*", re.I)
 _REGISTERED_RE = re.compile(r"^backlog(?:\s+item)?\s*[:\u2014-]\s*\S+\s+(?:is|was)\s+(?:now\s+|already\s+)?registered\b")  # "<slug> is registered": a status
 _BOILERPLATE_PHRASES = (
     "commit reminder", "paste the `suggested commit`", "never run `git commit`",
     "review `.frontier/plans/", "continuous learning & introspective options",
 )
+_CLOSING_HYGIENE_RE = re.compile(r"\bnew\s+conversation\s*\(\+\)|(?:^|[\s(*])/compact\b", re.I)
 _STOP_WORDS = frozenset(
     "the and for with from that this when into only must never always before after instead rather than also "
     "keep stay under files file will should could would have has are was were not but can may your our all any "
@@ -78,8 +82,14 @@ def _extract_ids(text: str) -> set[str]:
 
 
 def _is_boilerplate(cleaned: str) -> bool:
-    low = re.sub(r"[*`]+", "", cleaned).strip().lower()
-    if len(low) < 12 or _INLINE_SKIP_RE.match(low) or _REGISTERED_RE.match(low):
+    low = re.sub(r"[*_`]+", "", cleaned).strip().lower()
+    unlabeled = re.sub(r"[*_`]+", "", _strip_label(cleaned)).strip().lower()
+    stripped_prefix = _MD_LABEL_PREFIX_RE.sub("", low).strip()
+    if (
+        len(low) < 12 or _INLINE_SKIP_RE.match(low)
+        or _SELF_ECHO_RE.match(low) or _SELF_ECHO_RE.match(unlabeled) or _SELF_ECHO_RE.match(stripped_prefix)
+        or _REGISTERED_RE.match(low) or _CLOSING_HYGIENE_RE.search(low)
+    ):
         return True
     raw_low = cleaned.lower()
     return any(p in raw_low for p in _BOILERPLATE_PHRASES)
@@ -109,7 +119,7 @@ def extract_proposals_from_text(text: str, step_idx: int = 0) -> list[dict[str, 
             continue
         if _INTROSPECTIVE_HEAD_RE.match(raw_line):
             in_introspective = True; continue
-        if in_introspective and _ANY_HEAD_RE.match(raw_line):
+        if in_introspective and (_ANY_HEAD_RE.match(raw_line) or _NEXT_MILESTONE_HEAD_RE.match(raw_line)):
             in_introspective = False
         bullet_m = _BULLET_RE.match(raw_line)
         if in_introspective and bullet_m:
@@ -182,6 +192,8 @@ def _matches_corpus(text: str, corpus: list[tuple[str, set[str], set[str]]]) -> 
         if toks:
             shared = len(toks & line_toks)
             if (len(toks) >= 3 and shared >= 3 and shared * 5 >= len(toks) * 3) or (len(toks) <= 2 and shared == len(toks)):
+                return True
+            if len(line_toks) >= 5 and shared >= 4 and shared * 4 >= len(line_toks) * 3:
                 return True
     return False
 

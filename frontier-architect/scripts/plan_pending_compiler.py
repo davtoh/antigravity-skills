@@ -28,10 +28,11 @@ _QUEUE_SECTIONS = {
 _USER_PATH_RE = re.compile(r"(?:file:///)?(?:/Users/[^/\s]+|/home/[^/\s]+|[A-Za-z]:[/\\]Users[/\\][^/\\\s]+)")
 _WIN_SCRIPTS_RE = re.compile(r"\.venv[/\\]Scripts[/\\]python(?:\.exe)?", re.IGNORECASE)
 _PLACEHOLDER_RE = re.compile(r"^(?:none|\.\.\.\s*\(\+\d+\s+more.*)$", re.IGNORECASE)
+_URI_CRED_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^@\s'\"<>]+@")
 
 
 def _sanitize_portable(root: Path, text: str) -> str:
-    """Strip machine-local paths, file:/// URIs, and Windows venv paths for portable output."""
+    """Strip machine-local paths, file:/// URIs, credentials, and Windows venv paths for portable output."""
     cleaned = " ".join(str(text or "").split()).strip()
     if not cleaned:
         return ""
@@ -43,6 +44,7 @@ def _sanitize_portable(root: Path, text: str) -> str:
             if prefix and prefix in cleaned:
                 cleaned = cleaned.replace(prefix, "").lstrip("/\\")
     cleaned = _USER_PATH_RE.sub("<local>", cleaned).replace("file:///", "")
+    cleaned = _URI_CRED_RE.sub(r"\1<redacted>@", cleaned)
     return _WIN_SCRIPTS_RE.sub(".venv/bin/python", cleaned).replace("\\", "/")
 
 
@@ -118,7 +120,7 @@ def _collect_reconcile_drift(root: Path) -> list[dict[str, Any]]:
     ]
 
 
-def _collect_retro_integrity(root: Path) -> list[str]:
+def _collect_retro_integrity(root: Path, include_historical: bool = False) -> list[str]:
     """Collect missing or malformed retrospective warnings across .frontier/plans/*/."""
     plans_dir = get_frontier_dir(root) / "plans"
     if not plans_dir.is_dir():
@@ -127,6 +129,8 @@ def _collect_retro_integrity(root: Path) -> list[str]:
     for sp in sorted(plans_dir.glob("*/state.json")):
         ps = load_json(sp, {})
         if not isinstance(ps, dict) or ps.get("child_plans"):
+            continue
+        if not include_historical and str(ps.get("status") or "").lower() == "completed":
             continue
         slug = str(ps.get("slug") or sp.parent.name)
         done = sum(1 for m in (ps.get("milestones") or []) if isinstance(m, dict) and m.get("status") == "completed")
@@ -139,14 +143,18 @@ def _collect_retro_integrity(root: Path) -> list[str]:
     return warnings
 
 
-def collect_pending_state(root: Path, exclude_defects: set[str] | None = None) -> dict[str, Any]:
+def collect_pending_state(
+    root: Path,
+    exclude_defects: set[str] | None = None,
+    include_historical: bool = False,
+) -> dict[str, Any]:
     """Gather all gitignored local pending items for ``root`` into a portable summary dict."""
     excluded_ids = {d.strip().upper() for d in (exclude_defects or set()) if d.strip()}
     queue = _collect_learn_queue(root)
     traces = _collect_traces(root)
     active_defects, excluded_defects = _collect_defects(root, excluded_ids)
     drift = _collect_reconcile_drift(root)
-    retro_warnings = _collect_retro_integrity(root)
+    retro_warnings = _collect_retro_integrity(root, include_historical=include_historical)
     unpushed, git_state = count_unpushed_commits(root)
     total = sum(len(v) for v in queue.values()) + len(traces) + len(active_defects) + len(drift) + len(retro_warnings)
     return {
@@ -243,6 +251,7 @@ def summarize_repos(
     root: Path,
     repo_args: list[str],
     exclude_defects: set[str] | None = None,
+    include_historical: bool = False,
 ) -> dict[str, Any]:
     """Summarize unpushed commits and gitignored pending counts across repositories."""
     excluded_ids = {d.strip().upper() for d in (exclude_defects or set()) if d.strip()}
@@ -257,7 +266,7 @@ def summarize_repos(
                 "counts": {}, "compile_command": None,
             })
             continue
-        st = collect_pending_state(repo_path, excluded_ids)
+        st = collect_pending_state(repo_path, excluded_ids, include_historical=include_historical)
         counts = {k: len(st.get(k) or []) for k in (
             "learn_project", "learn_skill", "tool_gaps", "proposals", "escalations",
             "active_traces", "active_defects", "excluded_defects", "reconcile_drift", "retro_integrity",
@@ -287,43 +296,41 @@ def _emit_multi_repo_summary(summary: dict[str, Any]) -> None:
             print(f"    Next: {entry['compile_command']}")
 
 
+def _write_and_init_plan(root: Path, slug: str, rendered: str, do_init: bool) -> tuple[bool, bool]:
+    """Write ``.TODO/<slug>.md`` and optionally initialize and export its ledger."""
+    target = root / ".TODO" / f"{slug}.md"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(rendered, encoding="utf-8", newline="\n")
+    if not do_init:
+        return True, False
+    bootstrap_plan(root, target)
+    return True, export_plan(root, slug)
+
+
 def cmd_compile_pending(root: Path, args: argparse.Namespace) -> int:
     """CLI handler for ``plan_engine.py compile-pending``."""
-    do_write = bool(getattr(args, "write", False))
-    do_init = bool(getattr(args, "init", False))
+    do_write, do_init = bool(getattr(args, "write", False)), bool(getattr(args, "init", False))
     repos = list(getattr(args, "repos", None) or [])
     exclude_set = set(getattr(args, "exclude_defect", None) or [])
+    include_hist = bool(getattr(args, "include_historical", False))
     if repos:
         if do_write or do_init:
             print("[plan_engine] Error: --repos is summary-only and cannot be combined with --write or --init.")
             return 1
-        summary = summarize_repos(root, repos, exclude_set)
-        if getattr(args, "json", False):
-            print(json.dumps(summary, indent=2))
-        else:
-            _emit_multi_repo_summary(summary)
+        summary = summarize_repos(root, repos, exclude_set, include_historical=include_hist)
+        print(json.dumps(summary, indent=2)) if getattr(args, "json", False) else _emit_multi_repo_summary(summary)
         return 0
     if do_init and not do_write:
         print("[plan_engine] Error: --init requires --write (dry-run does not modify workspace state).")
         return 1
-    day = datetime.now(timezone.utc).strftime("%Y%m%d")
-    slug = slugify(getattr(args, "slug", None) or f"pending_handoff_{day}")
-    state = collect_pending_state(root, exclude_set)
+    slug = slugify(getattr(args, "slug", None) or f"pending_handoff_{datetime.now(timezone.utc).strftime('%Y%m%d')}")
+    state = collect_pending_state(root, exclude_set, include_historical=include_hist)
     plan_rel = f".TODO/{slug}.md"
     rendered = render_pending_plan(root, state, slug) if state["total_pending"] > 0 else ""
-    wrote = inited = False
-    if do_write and state["total_pending"] > 0:
-        target = root / ".TODO" / f"{slug}.md"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(rendered, encoding="utf-8", newline="\n")
-        wrote = True
-        if do_init:
-            bootstrap_plan(root, target)
-            exported = export_plan(root, slug)
-            inited = True
+    wrote, exported = _write_and_init_plan(root, slug, rendered, do_init) if do_write and state["total_pending"] > 0 else (False, False)
+    inited = wrote and do_init
     if getattr(args, "json", False):
-        payload = {**state, "slug": slug, "plan_path": plan_rel if wrote or state["total_pending"] > 0 else None, "wrote": wrote, "initialized": inited, "exported": exported if inited else False}
-        print(json.dumps(payload, indent=2))
+        print(json.dumps({**state, "slug": slug, "plan_path": plan_rel if wrote or state["total_pending"] > 0 else None, "wrote": wrote, "initialized": inited, "exported": exported}, indent=2))
         return 0
     _emit_summary(state, slug, plan_rel, rendered, wrote, inited)
     return 0

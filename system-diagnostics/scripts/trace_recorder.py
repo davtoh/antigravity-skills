@@ -27,6 +27,11 @@ except ImportError:
     DiagnosticTraceMiddleware = None  # type: ignore
     DiagnosticWSGIMiddleware = None  # type: ignore
 
+try:
+    import trace_redact
+except ImportError:
+    from . import trace_redact
+
 # Global singleton state
 _INSTALLED = False
 _WORKSPACE_ROOT: Path | None = None
@@ -133,7 +138,7 @@ def extract_trace_event(
 ) -> dict[str, Any]:
     """Extract structured, machine-readable trace event from an exception."""
     type_name = exc_type.__name__ if isinstance(exc_type, type) else str(exc_type)
-    msg_str = str(exc_value) if exc_value is not None else ""
+    msg_str = trace_redact.redact_text(str(exc_value) if exc_value is not None else "")
     frames, culprit_file, culprit_line, culprit_func = _extract_tb_frames(exc_tb, msg_str, workspace_root)
     if culprit_file == "unknown" and isinstance(context, dict):
         if ctx_path := context.get("pathname"):
@@ -145,6 +150,8 @@ def extract_trace_event(
                 pass
         if culprit_func == "unknown" and (ctx_fn := context.get("funcName") or context.get("logger")):
             culprit_func = str(ctx_fn)
+    culprit_file = trace_redact.redact_text(culprit_file)
+    culprit_func = trace_redact.redact_text(culprit_func)
     return {
         "fingerprint": generate_trace_fingerprint(type_name, culprit_file, culprit_func, msg_str),
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -155,9 +162,9 @@ def extract_trace_event(
         "culprit_file": culprit_file,
         "culprit_line": culprit_line,
         "culprit_func": culprit_func,
-        "traceback": frames,
+        "traceback": [trace_redact.redact_text(fr) for fr in frames],
         "environment": {"python_version": sys.version.split()[0], "platform": sys.platform, "pid": os.getpid()},
-        "context": context or {},
+        "context": trace_redact.redact_value(context or {}),
     }
 
 
@@ -229,6 +236,7 @@ class TraceCatalogManager:
 
     def record_trace(self, event: dict[str, Any]) -> dict[str, Any]:
         """Record event into daily JSONL and enrich existing issue or create new issue in catalog."""
+        event = trace_redact.redact_value(event)
         date_str = datetime.now(timezone.utc).strftime("%Y%m%d")
         with open(self.traces_dir / f"trace_{date_str}.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(event) + "\n")

@@ -1,0 +1,33 @@
+{
+  "retrospectives": {
+    "hud_picked_compositing_and_manual_attachments#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "HUD JS assets enforce a 300-line ceiling in test_observation_hud.py; test_observation_contract_doc.py asserts exact equality between R.ROUTES and observation-connector-contract.md."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 105,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "New observation_attachments.py, /attachment routes, 8 MiB connector cap, backup parity, CLI show output, and HUD JS chips/upload/delete/download all passed on first run with zero latent defects and clean leak-scan."
+      ],
+      "went_wrong": [
+        "hud_manual_attach.js initially hit 310L (over the 300L HUD bundle test limit), and test additions pushed test_observation_bridge_routes.py and test_observation_manual_attachments.py over 350L. | Better: Check <= 300L HUD JS asset test limits and split new milestone tests into a dedicated test file upfront before running the full parallel verifier."
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "hud_picked_compositing_and_manual_attachments"
+}

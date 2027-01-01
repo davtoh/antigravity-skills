@@ -56,8 +56,9 @@ SLOW = "(async () => { type('slow'); await nap(400); type('needle'); await until
 AFTER_SLOW = "(async () => { await nap(300); return [ids(), says()]; })()"
 BROKEN = "(async () => { type(''); await H.refreshDrawer(); return [ids().length, says()]; })()"
 # The same HUD on a store that ignores the filters and sends no `projects`.
-OLDER = """(async () => { const rows = [['OBS-003', '/a'], ['OBS-002', '/b'], ['OBS-001', '/a']].map(r => ({ id: r[0], page_path: r[1], kind: 'note', status: 'open', message: 'm' + r[0] }));
-  let asked = 0; H.rawFetch = async () => { asked++; return { status: 200, json: async () => ({ observations: rows, count: 3 }) }; };
+OLDER = """(async () => { if (H.stopRequestPolling) H.stopRequestPolling();
+  const rows = [['OBS-003', '/a'], ['OBS-002', '/b'], ['OBS-001', '/a']].map(r => ({ id: r[0], page_path: r[1], kind: 'note', status: 'open', message: 'm' + r[0] }));
+  let asked = 0; H.rawFetch = async u => { if (String(u).includes('/observations?')) asked++; return { status: 200, json: async () => ({ observations: rows, count: 3 }) }; };
   await H.refreshDrawer(); const row = q('[data-da=project-row]').getBoundingClientRect().height, before = asked;
   type('obs-002'); const found = [ids(), says()]; type(''); choose('page', '/a'); await nap(350); return [row, found, ids(), says(), asked - before]; })()"""
 

@@ -4,6 +4,7 @@
 import argparse
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,11 @@ TESTS_DIR = str(Path(__file__).resolve().parent)
 if TESTS_DIR not in sys.path:
     sys.path.insert(0, TESTS_DIR)
 from _regress_fixtures import RepoCase, commit, git, needs_git, write  # noqa: E402
+
+
+class _Tty(io.StringIO):
+    def isatty(self) -> bool:
+        return True
 
 
 def _git(root: Path, *args: str) -> None:
@@ -194,6 +200,44 @@ class TestCliWithGit(unittest.TestCase):
         self.assertIn("no plan covers this work", ch.next_step("n/a"))
         self.assertIn("retrospective", ch.next_step("n/a"))
 
+    def test_pty_agent_matrix_never_prompts_and_human_tty_prompts(self) -> None:
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg" / "m.py").write_text("x = 1\n", encoding="utf-8")
+        agent_envs = (
+            {"ANTIGRAVITY_AGENT": "1"},
+            {"ANTIGRAVITY_CONVERSATION_ID": "conv-123"},
+            {"CURSOR_AGENT": "1"},
+            {"CODEX_CI": "1"},
+            {"CLAUDECODE": "1"},
+            {"FRONTIER_AGENT": "1"},
+        )
+        # Preserve PATH/SystemRoot so Windows subprocesses can locate git.exe.
+        base_env = {k: v for k, v in os.environ.items() if k not in (*audience._AGENT_ENV_VARS, "FRONTIER_AGENT")}
+        ns = argparse.Namespace(root=str(self.root), plan=None, title="t", verify=None, json=False, no_regress=True, for_audience=None)
+        for env in agent_envs:
+            out, err = _Tty(), io.StringIO()
+            with self.subTest(env=env), mock.patch.dict(os.environ, {**base_env, **env}, clear=True), \
+                    mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stdin", _Tty()), \
+                    redirect_stderr(err), mock.patch("builtins.input", side_effect=AssertionError("agent must not prompt")), \
+                    mock.patch.object(ch, "push_status", return_value={}), mock.patch.object(ch, "render", return_value=[]):
+                self.assertEqual(audience.detect(ns), "agent")
+                code = ch.cmd_commit_hint(ns)
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("files:", text)
+            self.assertRegex(text, r"commit: (?:diagnose\.py )?commit-hint --commit [0-9a-f]{12}")
+            self.assertNotIn("[y/e/N]", text)
+        out, prompts = _Tty(), []
+        with mock.patch.dict(os.environ, base_env, clear=True), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stdin", _Tty()), \
+                redirect_stderr(io.StringIO()), mock.patch("builtins.input", lambda p: prompts.append(p) or "n"), \
+                mock.patch.object(ch, "push_status", return_value={}), mock.patch.object(ch, "render", return_value=[]):
+            self.assertEqual(audience.detect(ns), "human")
+            code = ch.cmd_commit_hint(ns)
+        self.assertEqual(code, 0)
+        self.assertTrue(prompts and "[y/e/N]" in prompts[0], prompts)
+        self.assertIn("Not committed", out.getvalue())
+
     def test_not_a_repo_returns_2(self) -> None:
         other = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(lambda: other.rmdir())
@@ -268,6 +312,19 @@ class TestSavedPlanMessage(RepoCase):
         self.assertEqual(code, 0, out.getvalue())
         self.assertIn("WARNING", err.getvalue())
         self.assertIn("Verification: not run", err.getvalue())
+
+    def test_multi_hint_path_scoped_commit_survives_second_hint(self) -> None:
+        git(self.root, "config", "core.hooksPath", str(self.root / ".git" / "hooks"))
+        id_a = ch.commit_apply.load(self.root)["id"]
+        write(self.root, "s/b.py", "b = 2\n")
+        git(self.root, "add", "s/b.py")
+        ns = argparse.Namespace(root=str(self.root), plan=None, title=None, verify=None, json=False,
+                                commit=id_a, trailer=[], no_regress=True)
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            code = ch.cmd_commit_hint(ns)
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertEqual(git(self.root, "show", "--name-only", "--format=", "HEAD"), "s/a.py")
+        self.assertEqual(git(self.root, "status", "--porcelain", "--", "s"), "A  s/b.py")
 
 
 if __name__ == "__main__":

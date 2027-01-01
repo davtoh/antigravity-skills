@@ -301,18 +301,23 @@ def _commit_by_id(root: Path, args: argparse.Namespace) -> int:
     if found is None:
         print("[commit-hint] Not a git repository (or git unavailable).")
         return 2
-    (changes, staged), stored = found, commit_apply.load(root)
-    paths = [p for _, p in changes]
+    (changes, staged), stored = found, commit_apply.lookup(root, args.commit)
     if not changes:
         print("[commit-hint] Working tree clean; nothing to commit.")
         return 1
-    same = stored.get("id") == args.commit and stored.get("paths") == paths and stored.get("staged") == staged
-    if same and commit_apply.fingerprint(root, str(stored.get("message")), paths, staged) == args.commit:
-        msg = str(stored["message"])
+    mode, warnings = commit_apply.match_hint(root, stored, changes, staged, args.commit)
+    if mode:
+        msg = str(stored.get("message") or "")
+        for warn in warnings:
+            print(warn, file=sys.stderr)
         if "Plan-Milestone:" in msg and f"Verification: {_NOT_RUN}" in msg:
             print("[commit-hint] WARNING: committing a Plan-Milestone with 'Verification: not run'. "
                   "Run `plan_engine.py verify` or pass --verify '<cmd>' to record verification.", file=sys.stderr)
-        return commit_apply.apply(root, msg, paths, staged, list(getattr(args, "trailer", None) or []))
+        rec_paths = list(stored.get("paths") or [])
+        rec_staged = bool(stored.get("staged")) if mode == "scoped" else staged
+        return commit_apply.apply(root, msg, rec_paths, rec_staged, list(getattr(args, "trailer", None) or []),
+                                  only_paths=(mode == "scoped"))
+    stored = stored or commit_apply.load(root)
     print(f"[commit-hint] REFUSED: id {args.commit} no longer matches the changes or the message; nothing committed. Fresh hint:")
     ctx = _draft(root, _carried(stored, args))
     if isinstance(ctx, int):

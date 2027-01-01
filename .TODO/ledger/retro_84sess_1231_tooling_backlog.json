@@ -1,0 +1,116 @@
+{
+  "retrospectives": {
+    "retro_84sess_1231_tooling_backlog#1": {
+      "hypotheses_tested": 3,
+      "hypotheses_text": "H1: PLAN_SOURCE guard preserves stale ledger safety; H2: _all_changes finds unstaged hint paths when unrelated files are staged; H3: ring-buffer tests belong in test_commit_apply.py to stay under 350L",
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 83,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Red-first tests reproduced all 7 gaps immediately; ci --checks caught test budget-delta issues before commit; auto-refresh wired cleanly in cmd_retrospective"
+      ],
+      "went_wrong": [
+        "Initial match_hint only checked change_set (which drops unstaged paths when an unrelated file is staged) and let PLAN_SOURCE skip unstaged ledger files; initial test additions tripped 350L/40L budgets | Better: Inspect _all_changes for unstaged hint matching, guard PLAN_SOURCE when not other_staged, and place ring-buffer tests inside existing ApplyCase harness"
+      ]
+    },
+    "retro_84sess_1231_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When modifying py.cmd on Windows, never invoke the script through py.cmd itself because cmd.exe reads batch files by byte offset."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: 1 parallel same-file edit(s) (plan_state_io.py)"
+      ],
+      "steps": 80,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Running the 6 cross-referenced test files caught the stale sibling-repo assertion in test_plan_engine_fixes.py; synced py.cmd/py.sh across all four skills to satisfy test_all_four_skills_ship_the_same_launchers."
+      ],
+      "went_wrong": [
+        "Editing py.cmd while cmd.exe was executing it produced a harmless trailing batch-offset error line ('ied' not recognized) after all writes completed. | Better: Copy/write updated .cmd launchers via direct Python interpreter (not via py.cmd itself) when patching py.cmd on Windows."
+      ]
+    },
+    "retro_84sess_1231_tooling_backlog#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When exempting English complaint questions from is_plain_question, allow optional pronouns between didn't and the verb so 'Why didn't I get ...?' is caught."
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: repeated file reads (>=3x): test_transcript_auditor.py (5x), transcript_checks.py (3x)"
+      ],
+      "steps": 100,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Implemented all 5 Milestone 3 tasks with Claude cue/overlap parity and passed 186/186 transcript tests, 42/42 contract/baseline tests, and 22/22 legacy matching tests."
+      ],
+      "went_wrong": [
+        "Initial _COMPLAINT_Q_SRC omitted optional pronoun between didn't and verb (didn't I get) and transcript_checks.py briefly hit 351 lines before tightening is_plain_question to 349 lines. | Better: Check line-budget headroom on near-350L files and include subject-pronoun forms when testing interrogative complaints."
+      ]
+    },
+    "retro_84sess_1231_tooling_backlog#4": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [
+        "When adding text to load-set reference docs, check test_token_baseline.py headroom first and trim redundant wording in the same edit."
+      ],
+      "milestone_index": 4,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 95,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "git": 5,
+        "plan_engine": 5,
+        "unittest": 5
+      },
+      "went_well": [
+        "Full Mini-CI passed (2726 tests, 0 failed) while shrinking retro (-190B) and continue (-160B) token load sets and keeping all Python files strictly under 350 lines"
+      ],
+      "went_wrong": [
+        "One new test assertion checked OBS-003 against full stdout including the commit message echo rather than slicing before Suggested Commit | Better: Slice stdout before [plan_engine] Suggested Commit when asserting summary/gate output excludes resolved OBS IDs"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "retro_84sess_1231_tooling_backlog"
+}

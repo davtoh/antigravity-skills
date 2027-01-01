@@ -8,6 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
+from unittest.mock import patch
+
 from plan_state import load_json, save_json  # noqa: E402
 from plan_state_io import ledger_lock, locked_update, patch_plan_state  # noqa: E402
 
@@ -80,6 +82,32 @@ class LedgerIoTests(unittest.TestCase):
         self.assertEqual(cur["status"], "completed")
         self.assertEqual(cur["followup_cids"], ["abc"])
         self.assertEqual(cur["milestones"][0]["commit_sha"], "deadbeef")
+
+    def test_ledger_lock_retries_transient_permission_error(self) -> None:
+        import os
+        real_open = os.open
+        calls = 0
+
+        def flaky_open(path_str: str, flags: int, *args):
+            nonlocal calls
+            calls += 1
+            if calls <= 2:
+                raise PermissionError(13, "Access denied")
+            return real_open(path_str, flags, *args)
+
+        with patch("plan_state_io.os.open", side_effect=flaky_open):
+            with ledger_lock(self.p, timeout=2.0):
+                pass
+        self.assertEqual(calls, 3)
+        self.assertFalse((self.dir / ".retrospectives.json.lock").exists())
+
+    def test_ledger_lock_reraises_persistent_permission_error(self) -> None:
+        with patch("plan_state_io.os.open", side_effect=PermissionError(13, "Read-only")) as mock_open:
+            with self.assertRaises(PermissionError):
+                with ledger_lock(self.p, timeout=5.0):
+                    pass
+        self.assertLessEqual(mock_open.call_count, 6)
+        self.assertGreaterEqual(mock_open.call_count, 2)
 
 
 if __name__ == "__main__":

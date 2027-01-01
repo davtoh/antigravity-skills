@@ -19,20 +19,22 @@ from plan_milestone_verify import diagnose_command
 STORE_ENV = "FRONTIER_OBS_STORE"
 STORE_LINK = Path(".diagnostics") / "observation_store"
 _CATALOG = Path(".diagnostics") / "observation_catalog.json"
-_OBS_ID_RE = re.compile(r"\bOBS-\d+\b", re.IGNORECASE)
+OBS_ID_RE = re.compile(r"\bOBS-\d+\b", re.IGNORECASE)
+_OBS_ID_RE = OBS_ID_RE
 _ACTIVE_STATUSES = ("open", "triaged", "in_progress")
 _MILESTONE_HDR_RE = re.compile(r"^#{2,4}\s+(?:Milestone|Phase|Step)\s+(\d+)\b", re.IGNORECASE)
 _MAX_COMMANDS = 5
 
 
 class ObservationGate(NamedTuple):
-    """Cited IDs still active in the store, or the cited IDs nobody could check and why (``problem``)."""
+    """Cited IDs still active in the store, unverified hint IDs, or why the store could not be read."""
 
     unresolved: tuple[str, ...] = ()
     store: str = "."  # as typed after --path from the repository root
     command: str = "diagnose.py"
     unchecked: tuple[str, ...] = ()
     problem: str = ""
+    hint_ids: tuple[str, ...] = ()
 
 
 def _read_store_link(link: Path) -> str:
@@ -84,27 +86,32 @@ def _statuses(store: Path) -> dict[str, Any]:
 
 
 def find_unresolved_observations(
-    root: Path, plan_path: Path, target_idx: int, is_plan_completed: bool = False,
+    root: Path, plan_path: Path, target_idx: int, is_plan_completed: bool = False, note: str | None = None,
 ) -> ObservationGate:
-    """Check the observations cited by the milestone (by the whole plan once it is completed) against the linked store."""
-    cited = _cited_ids(plan_path, target_idx, is_plan_completed)
+    """Check the observations cited by the milestone/note (whole plan when completed) against the linked store."""
+    plan_cited = _cited_ids(plan_path, target_idx, is_plan_completed)
+    note_cited = {m.upper() for m in OBS_ID_RE.findall(note or "")}
+    cited = plan_cited | note_cited
     if not cited:
         return ObservationGate()
+    cmd = diagnose_command(root)
     shown = STORE_LINK.as_posix()
     try:
         store, source = resolve_store(root)
         if not source and not (store / _CATALOG).is_file():
-            return ObservationGate()  # this repository keeps no observations and links to none
+            return ObservationGate(command=cmd, hint_ids=tuple(sorted(cited)))
         shown = f"{store.as_posix()} (from {source})" if source else "this repository"
         statuses = _statuses(store)
-        if source and not cited & statuses.keys():
+        if source and plan_cited and not plan_cited & statuses.keys():
             raise ValueError("none of the cited observations is in it, so it may be the wrong store")
     except FileNotFoundError:
-        return ObservationGate(unchecked=tuple(sorted(cited)), problem=f"{shown} has no {_CATALOG.as_posix()}")
+        return ObservationGate(command=cmd, unchecked=tuple(sorted(cited)), problem=f"{shown} has no {_CATALOG.as_posix()}")
     except (OSError, ValueError) as exc:
-        return ObservationGate(unchecked=tuple(sorted(cited)), problem=f"{shown}: {exc}")
+        return ObservationGate(command=cmd, unchecked=tuple(sorted(cited)), problem=f"{shown}: {exc}")
     path = shlex.quote(store.as_posix()) if source else "."
-    return ObservationGate(tuple(sorted(i for i in cited if statuses.get(i) in _ACTIVE_STATUSES)), path, diagnose_command(root))
+    unresolved = tuple(sorted(i for i in cited if statuses.get(i) in _ACTIVE_STATUSES))
+    hint_ids = tuple(sorted(i for i in cited if i not in statuses))
+    return ObservationGate(unresolved, path, cmd, hint_ids=hint_ids)
 
 
 def print_observation_gate(gate: ObservationGate | None, slug: str, target_idx: int) -> None:

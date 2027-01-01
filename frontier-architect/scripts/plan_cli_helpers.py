@@ -2,7 +2,7 @@
 """Console rendering and parser helpers extracted from plan_engine (keeps plan_engine within budget)."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 import argparse
 import re
 import sys
@@ -10,10 +10,20 @@ import sys
 _TASK_PATH_RE = re.compile(r"(?:\*\*|`)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?:\*\*|`)")
 _WRAPPER_DIRS = frozenset({"src", "apps", "packages", "libs", "skills"})
 _NON_SUBSYSTEM_DIRS = frozenset({"tests", "test", "docs", ".todo", ".frontier", ".diagnostics"})
+_SUBCOMMAND_REDIRECTS = {"commit-hint": "diagnose.py commit-hint"}
+
+
+class PlanEngineParser(argparse.ArgumentParser):
+    """ArgumentParser that prints concise redirects for misplaced subcommands."""
+
+    def error(self, message: str) -> NoReturn:
+        if (m := re.search(r"argument subcommand: invalid choice: '([^']+)'", message)) and (dest := _SUBCOMMAND_REDIRECTS.get(m.group(1))):
+            self.exit(2, f"{self.prog}: error: '{m.group(1)}' is not a plan_engine.py subcommand; use {dest}.\n")
+        super().error(message)
 
 
 from plan_commit_hint import build_commit_suggestion, is_message, leak_refusal, verify_refusal, with_trailers
-from plan_cli_output import print_commit_block
+from plan_cli_output import print_commit_block, print_obs_resolve_hints
 from plan_observations import ObservationGate, print_observation_gate
 from plan_cli_retro import _parse_hypotheses_arg, add_retrospective_parser, print_retrospective_summary  # noqa: F401
 
@@ -305,6 +315,8 @@ def print_advance_summary(
     shown = "(printed last: the message, its files and the commit line)" if is_message(block) else block
     print(f"  Commit: {sha or 'N/A'} | Status: {ps['status']}\n  Suggested Commit: {shown}")
     print_observation_gate(obs_gate, ps["slug"], target_idx)
+    if obs_gate:
+        print_obs_resolve_hints(obs_gate.hint_ids, ps["slug"], target_idx, obs_gate.command)
     _print_missing_prior_retros(ps, missing_prior_retro)
     if ps["status"] == "completed":
         print(f"[plan_engine] MANDATORY BEFORE SIGN-OFF: Log Milestone {target_idx} telemetry via `plan_engine.py retrospective {ps['slug']} --milestone {target_idx}{cid_arg()} --tri \"5,5,5,5\" ...`.")

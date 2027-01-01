@@ -115,6 +115,21 @@ class TestUnreachableSha(_GitRepo):
         self.assertEqual(self.shas(sp), [old1, old2])
         self.assertIn("unreachable_sha:1,2", self.drift())
 
+    def test_explicit_sha_waiver_clears_drift_and_keeps_original_sha(self) -> None:
+        old1, old2 = self.commit("feat(demo): [M1/2] a"), self.commit("feat(demo): [M2/2] b")
+        _git(self.root, "reset", "-q", "--soft", self.base)
+        _git(self.root, "commit", "-q", "-m", "feat: squashed work")
+        sp = self.ledger([old1, old2])
+        ps = json.loads(sp.read_text(encoding="utf-8"))
+        ps["milestones"][0]["sha_waived"] = "squashed in PR #9 (abc1234)"
+        sp.write_text(json.dumps(ps), encoding="utf-8")
+        self.assertEqual(self.drift(), ["unreachable_sha:2"])
+        self.assertEqual(self.shas(sp), [old1, old2])
+        ps["milestones"][1]["sha_waived"] = "squashed in PR #9 (abc1234)"
+        sp.write_text(json.dumps(ps), encoding="utf-8")
+        self.assertEqual(self.drift(), [])
+        self.assertEqual(self.shas(sp), [old1, old2])
+
     def test_numbered_scope_is_not_a_legacy_step_match(self) -> None:
         m1 = self.commit("feat(step-1-demo): [M1/2] a")
         self.commit("feat(step-1-demo): [M3/3] c")

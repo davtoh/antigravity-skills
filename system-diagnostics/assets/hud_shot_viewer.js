@@ -49,7 +49,7 @@ function svLoad() {
     if (!current()) return;
     if (r.http === 404) { svClose(); svTell('Shot ' + s.n + ' of ' + mine.id + ' has no picture in the store any more'); return; }
     if (r.http !== 200) { svSay('Loading failed (' + r.http + '): ' + (r.message || 'error')); return; }
-    if (!/^image\/[a-z]+$/.test(r.type) || !r.data) { svSay('Loading failed: the store did not send a picture'); return; }
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(r.type) || !r.data) { svSay('Loading failed: the store did not send a picture'); return; }
     mine.got[s.n] = { url: 'data:' + r.type + ';base64,' + r.data, blob: svBlob(r.type, r.data), file: r.file };
     mine.mayOpen = r.open === true;
     svDraw();

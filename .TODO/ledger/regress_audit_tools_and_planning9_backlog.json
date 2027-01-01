@@ -1,0 +1,68 @@
+{
+  "retrospectives": {
+    "regress_audit_tools_and_planning9_backlog#1": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 31,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Verified S3 and S4 directly against hud_session_state.js, hud_core.js, hud_followup.js, and registerSessionFlusher grep before editing observations.md; all 9 CI checks passed on first run."
+      ],
+      "went_wrong": []
+    },
+    "regress_audit_tools_and_planning9_backlog#2": {
+      "hypotheses_tested": 1,
+      "learn_candidates": [],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 50,
+      "token_efficiency_grade": "A",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5,
+        "unittest": 5
+      },
+      "went_well": [
+        "Mirrored existing fetch rewiring pattern for XHR open/send cleanly; all 4 overlap orderings plus MPA hydration order covered in one driver pass."
+      ],
+      "went_wrong": [
+        "Initial driver edit hit 501 lines (1 line over 500 hard ceiling) and required compacting checkXhrOrder to 488 lines; first gh run view ran from parent dir instead of skills repo. | Better: Check fixture driver line count before editing and cd into repo root before gh calls."
+      ]
+    },
+    "regress_audit_tools_and_planning9_backlog#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 131,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "New reload test caught the secondary buildPanel saveComposerDraft/initDrafts race that stomped the full-recording status"
+      ],
+      "went_wrong": []
+    }
+  },
+  "schema": 2,
+  "slug": "regress_audit_tools_and_planning9_backlog"
+}

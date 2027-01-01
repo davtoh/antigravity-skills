@@ -127,7 +127,7 @@ function capPlaceholder(el, rect, dpr, failures) {
 }
 function capAttempt(el, rect, full, opts, allowCors) {
   var acc = { tier: 1, failures: [], tainted: false, rootEl: el }, dpr = win.devicePixelRatio || 1;
-  var anc = !full && el ? capOverlayAncestor(el, rect) : null, isMedia = !full && el && CAP_MEDIA.test(el.tagName);
+  var anc = !full && el ? capOverlayAncestor(el, rect, true) : null, isMedia = !full && el && CAP_MEDIA.test(el.tagName);
   function mediaOnly() {
     return capMedia(el, dpr, allowCors).then(function (res) {
       return { png: res.url, tier: res.tier, size: { w: Math.ceil(rect.width * dpr), h: Math.ceil(rect.height * dpr) }, acc: acc };
@@ -214,6 +214,8 @@ function capUpload(id, res) {
   var body = { tier: res.tier, size: res.size, dpr: res.dpr, failures: res.failures, tag: res.tag, rect: res.rect, selector: res.selector || undefined },
       url = H.baseEndpoint + '/observations/' + encodeURIComponent(id) + '/screenshot';
   if (res.png) body.png = res.png;
+  if (res.origin) body.origin = res.origin;
+  if (res.filename) body.filename = res.filename;
   if (res.capture_failed) body.capture_failed = res.capture_failed;
   if (res.no_evict) body.no_evict = true; /* agent captures (hud_requests.js): the store answers 409 shot_cap instead of dropping the oldest */
   function send(b) {

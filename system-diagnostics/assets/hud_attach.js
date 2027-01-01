@@ -6,7 +6,8 @@ H.upShots = {}; H.loggedId = null; /* upShots[id] = [{shot, state: 'uploading'|'
 H.BIG_PICK = 1000; /* capture costs about 0.7 ms per node (Chrome, 2026-12-16), so this is close to a second */
 var ATT_CSS = '.fh-menu{position:relative;display:inline-block;}.fh-menu>summary{list-style:none;}.fh-menu>summary::-webkit-details-marker{display:none;}' +
   '.fh-menu-list{position:absolute;z-index:2;left:0;top:100%;margin-top:2px;background:#111827;border:1px solid #f59e0b;border-radius:6px;padding:4px;display:flex;flex-direction:column;gap:4px;min-width:140px;}' +
-  '.fh-card .fh-menu-list{top:auto;bottom:100%;margin:0 0 2px 0;}.fh-menu-list .fh-btn{text-align:left;}.fh-chip.fh-chip-err{border-color:#ef4444;color:#fca5a5;}';
+  '.fh-card .fh-menu-list{top:auto;bottom:100%;margin:0 0 2px 0;}.fh-menu-list .fh-btn{text-align:left;}.fh-chip.fh-chip-err{border-color:#ef4444;color:#fca5a5;}' +
+  '.fh-cont-badge{border-color:#38bdf8;color:#bae6fd;background:#0c4a6e;align-self:flex-start;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}';
 
 // attr is 'da' (drawer card) or 'a' (dialog); items are [action, label, title].
 H.attachMenuHtml = function (attr, id, items) {
@@ -21,12 +22,13 @@ H.cardAttachMenu = function (id) {
     ['attach-pick', H.activePicks().length ? 'Attach Pick' : 'Pick element', 'Attach the element you picked, or pick one now'],
     ['capture', 'Capture picked', 'Screenshot the elements attached to ' + id],
     ['capture-full', 'Full page', 'Screenshot the whole visible page'],
+    ['attach-file', 'Upload file', 'Attach an image file (PNG, JPEG, WebP, GIF) to ' + id],
     ['attach-trace', 'Trace', 'Attach what you recorded with Record in the dialog']]);
 };
 
 function attSay(text, isErr) { if (H.updateUi) H.updateUi(text, isErr); }
 // Show an upload's result in an open drawer, else only refresh the counters.
-function attRefresh() { if (H.drawerState.open) H.refreshDrawer(true); else H.refreshCounts(); }
+function attRefresh() { if (H.drawerState && H.drawerState.open) H.refreshDrawer(true); else H.refreshCounts(); }
 function attTiers(results) { return results.map(function (r) { return r.tier; }).join(','); }
 // Dialog capture: upload to the observation being edited, or queue until Log creates one. Resolves the status text.
 // OBS-032: Shot picked skips picks that already have a shot (stored, uploading, or queued for a new observation) and says how many.
@@ -65,7 +67,8 @@ H.dialogCapture = function (full) {
 };
 // One chip for a shot that is not stored yet: `attrs` marks the chip, `drop` the x button ('' for no button).
 function shotChip(s, attrs, label, title, isErr, drop) {
-  return '<span class="fh-chip' + (isErr ? ' fh-chip-err' : '') + '" ' + attrs + ' title="' + H.htmlEsc(title) + '"><span class="fh-chip" style="padding:0 4px;flex-shrink:0">T' + H.htmlEsc(String(s.tier)) + '</span>' +
+  var badge = s.origin === 'manual' ? 'IMG' : 'T' + String(s.tier);
+  return '<span class="fh-chip' + (isErr ? ' fh-chip-err' : '') + '" ' + attrs + ' title="' + H.htmlEsc(title) + '"><span class="fh-chip" style="padding:0 4px;flex-shrink:0">' + H.htmlEsc(badge) + '</span>' +
     (s.png ? '<img alt="" src="' + H.htmlEsc(s.png) + '" style="max-height:32px;max-width:64px;border:1px solid #475569;border-radius:3px">' : '') +
     '<span class="fh-chip-label">' + H.htmlEsc(label) + '</span>' +
     (drop ? '<button type="button" class="fh-btn" style="padding:0 4px;flex-shrink:0" title="Remove this shot" ' + drop + '>x</button>' : '') + '</span>';
@@ -73,7 +76,8 @@ function shotChip(s, attrs, label, title, isErr, drop) {
 H.pendingShotChips = function () {
   return H.pendingShots.map(function (s, i) {
     var failed = !s.png && !s.fetch_url; /* with a fetch_url the store still gets to download the image */
-    return shotChip(s, 'data-a="pending-shot"', failed ? 'No image: ' + (s.capture_failed || 'unknown') : 'Shot (pending)',
+    var label = failed ? 'No image: ' + (s.capture_failed || 'unknown') : (s.origin === 'manual' ? (s.filename || 'Image') + ' (manual)' : 'Shot (pending)');
+    return shotChip(s, 'data-a="pending-shot"', label,
       failed ? 'Capture failed: ' + (s.failures || []).join('; ') + '. Only this note uploads when you Log' : 'Uploads when you Log', failed, 'data-a="att-drop" data-idx="' + i + '"');
   }).join('');
 };
@@ -136,7 +140,7 @@ H.logObservation = function (kind, message) {
   if (creating && n && bare && !H.activePicks().length && !(H.allPendingTraces && H.allPendingTraces().length)) message = '[shots] ' + n + ' screenshot' + (n === 1 ? '' : 's');
   return attBaseLog(kind, message).then(function (res) {
     var shots = H.pendingShots, id = res && res.id, ok = res && res.http >= 200 && res.http < 300;
-    if (ok) { H.attGen++; if (creating && id) H.loggedId = id; H.renderSavedShots(); H.renderPendingShots(); }
+    if (ok) { H.attGen++; if (creating && id) H.loggedId = id; H.renderSavedShots(); H.renderPendingShots(); if (H.syncSessionIndicator) H.syncSessionIndicator(); }
     if (!creating || !shots.length || !id || !ok) return res;
     H.pendingShots = []; H.renderPendingShots();
     return H.uploadShots(id, shots).then(function (r) {
@@ -215,11 +219,28 @@ function closeMenus(p, keep) {
   for (i = 0; i < open.length; i++) if (!keep || !open[i].contains(keep)) { open[i].open = false; first = first || open[i]; }
   return first;
 }
+H.syncSessionIndicator = function () {
+  var badge = H.panelEl && H.panelEl.querySelector ? H.panelEl.querySelector('[data-a=session-cont]') : null;
+  if (!badge) return '';
+  var text = H.sessionResumedText ? H.sessionResumedText() : '';
+  badge.hidden = !text;
+  badge.textContent = text;
+  if (text) badge.title = text + ' (active across page loads until stopped or saved)';
+  else badge.title = '';
+  return text;
+};
 function attWire(p) {
   var style = doc.createElement('style'), chips = p.querySelector && p.querySelector('[data-a=chips]');
   style.textContent = H.scopeCss(ATT_CSS);
   if (p.appendChild) p.appendChild(style);
-  if (chips && chips.insertAdjacentHTML) chips.insertAdjacentHTML('afterend', '<div data-a="saved-shots"></div><div class="fh-chips" data-a="pending-shots"></div><div class="fh-muted" data-a="shot-advice" hidden></div>');
+  if (chips && chips.insertAdjacentHTML) {
+    chips.insertAdjacentHTML('beforebegin', '<div class="fh-chip fh-cont-badge" data-a="session-cont" role="status" aria-live="polite" hidden></div>');
+    chips.insertAdjacentHTML('afterend', '<div data-a="saved-shots"></div><div class="fh-chips" data-a="pending-shots"></div><div class="fh-muted" data-a="shot-advice" hidden></div>');
+  }
+  if (typeof H.updateUi === 'function') {
+    var attBaseUi = H.updateUi;
+    H.updateUi = function () { var r = attBaseUi.apply(this, arguments); H.syncSessionIndicator(); return r; };
+  }
   doc.addEventListener('click', function (e) { closeMenus(p, e.target); }, true);
   p.addEventListener('keydown', function (e) {
     var menu = e.key === 'Escape' ? closeMenus(p, null) : null;
@@ -232,6 +253,7 @@ function attWire(p) {
     if (menu && btn.tagName !== 'SUMMARY') menu.open = false;
     var a = btn.getAttribute('data-a');
     if (a === 'att-cap' || a === 'att-full') H.dialogCapture(a === 'att-full');
+    else if (a === 'att-upload' && H.openManualPicker) H.openManualPicker(H.editingId || null);
     else if (a === 'shot-link') H.logAndLink();
     else if (a === 'att-drop') { H.pendingShots.splice(parseInt(btn.getAttribute('data-idx'), 10), 1); H.renderPendingShots(); attSay('Removed pending shot'); }
     else if (btn.getAttribute('data-da') === 'up-drop') {

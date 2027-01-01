@@ -81,7 +81,9 @@ def print_retrospective_summary(entry: dict[str, Any], slug: str, scaffold_rel: 
         print(f"- **Unadopted proposal**: {prop}")
     target = scaffold_rel or f".frontier/plans/{slug}/LEARNING_SCAFFOLD.md"
     print(f"- **Introspective Options**: Review `{target}`, run `/learn`, or run `diagnose.py transcript-audit --latest 1`.")
-    print("- **Commit Reminder (MANDATORY if files changed)**: Show the `Suggested Commit` message from `plan_engine.py advance` (or `diagnose.py commit-hint`) unchanged with its `files:` line, ask, and run `commit-hint --commit <id>` only on yes; never run `git commit` yourself.")
+    from plan_cli_output import commit_hint_cli
+    cli = commit_hint_cli()
+    print(f"- **Commit Reminder (MANDATORY if files changed)**: Show the `Suggested Commit` message unchanged with its `files:` line and refreshed `commit: {cli} --commit <id>` line verbatim, ask, and run `{cli} --commit <id>` only on yes; never run `git commit` yourself.")
 
 
 def register_compile_pending_parser(sub: Any, root_parent: argparse.ArgumentParser) -> None:
@@ -95,5 +97,6 @@ def register_compile_pending_parser(sub: Any, root_parent: argparse.ArgumentPars
     p.add_argument("--init", action="store_true", help="Initialize and export the written backlog plan ledger (requires --write)")
     p.add_argument("--slug", default=None, help="Output plan slug under .TODO/<slug>.md (default: pending_handoff_<YYYYMMDD>)")
     p.add_argument("--exclude-defect", nargs="+", action="extend", default=[], help="DEFECT-* ID(s) to exclude from active checkboxes")
+    p.add_argument("--include-historical", action="store_true", help="Include retro_integrity warnings from completed historical plans")
     p.add_argument("--repos", nargs="+", default=[], help="Summarize unpushed commits and pending items across multiple repos (summary-only)")
     p.add_argument("--json", action="store_true", help="Output structured JSON summary")

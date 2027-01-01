@@ -111,6 +111,9 @@ def _rewrite_sh_py_cmd(rest: str) -> str | None:
     norm = tok.replace("\\", "/")
     if norm != "py.sh" and not norm.endswith("/py.sh"):
         return None
+    if norm.startswith(("$HOME/", "${HOME}/", "~/")):
+        home = (os.environ.get("HOME") or str(Path.home())).rstrip("\\/")
+        tok = home + norm[norm.index("/") :]
     cmd_tok = (tok[:-3] + ".cmd").replace("/", "\\")
     return f"{quote}{cmd_tok}{quote}{tail}"
 

@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+try:
+    import trace_redact
+except ImportError:
+    from . import trace_redact
+
 
 def register_parser(sub: Any) -> None:
     """Register 'traces' subparser."""
@@ -49,6 +54,7 @@ def resolve_trace_issue(mgr: Any, issue_id: str | None, note: str | None = None)
 
 def _print_trace_summary(root: Path, catalog: dict[str, Any], recent: int) -> None:
     """Print human-readable trace catalog summary."""
+    catalog = trace_redact.redact_value(catalog)
     issues = catalog.get("issues", [])
     s = catalog.get("summary", {})
     print(f"\n=== Runtime Trace Catalog ({root.name}) ===")
@@ -110,6 +116,7 @@ def cmd_traces(args: Any, mgr_cls: Any) -> int:
             print(f"[diagnose traces {getattr(args, 'action', 'list')}] Error: Issue '{issue_id}' not found in {mgr.catalog_path}.")
             return 1
         catalog = {**catalog, "issues": matched}
+    catalog = trace_redact.redact_value(catalog)
     if getattr(args, "json", False):
         print(json.dumps(catalog, indent=2))
         return 0

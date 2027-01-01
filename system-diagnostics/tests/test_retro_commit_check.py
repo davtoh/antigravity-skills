@@ -71,8 +71,7 @@ class _Repo:
         return self.git("rev-parse", "--short", "HEAD").strip()
 
 
-@unittest.skipUnless(shutil.which("git"), "git not installed")
-class TestRules(unittest.TestCase):
+class _RulesBase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -82,6 +81,9 @@ class TestRules(unittest.TestCase):
         sha = self.repo.commit(message, files)
         return sorted(f["rule"] for f in rc.check_commit(self.repo.root, sha, message))
 
+
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class TestRules(_RulesBase):
     def test_9ae2708_deleted_proposal_named_as_plan(self) -> None:
         self.repo.commit("chore: base", {".TODO/learning_proposal_ledger_overwrite.md": "# L\n"})
         rules = self._rules(MSG_9AE2708, {
@@ -117,17 +119,6 @@ class TestRules(unittest.TestCase):
         self.assertEqual(self._rules("fix(x): [a_module] stop the retry loop", {"a_module.py": "2\n"}), [])
         self.assertEqual(self._rules("fix(x): update a_module and make b_module faster", {"a_module.py": "3\n", "b_module.py": "3\n"}), ["file-list-subject"])
 
-    def test_verification_line_needs_a_recorded_run(self) -> None:
-        message = "feat: x\n\nVerification: sh py.sh diagnose.py ci --root . --fast (12 OK)"
-        sha = self.repo.commit(message, {"a.py": "1\n"})
-        rules = lambda ran: [f["rule"] for f in rc.check_commit(self.repo.root, sha, message, ran)]  # noqa: E731
-        self.assertEqual(rules("ran: sh py.sh diagnose.py ci --root . --fast"), [])
-        self.assertEqual(rules("ran: git status"), ["verification-unrecorded"])
-        self.assertEqual(rules(None), [])
-        not_run = "feat: y\n\nVerification: not run"
-        sha = self.repo.commit(not_run, {"a.py": "2\n"})
-        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, not_run, "ran: git status")], [])
-
     def test_file_list_subject_and_deleted_proposal_in_temp_repo(self) -> None:
         self.repo.commit("chore: base", {".TODO/learning_proposal_ledger_overwrite.md": "# L\n"})
         msg = (
@@ -150,15 +141,29 @@ class TestRules(unittest.TestCase):
         })
         self.assertEqual(set(rules), {"file-list-body", "file-list-subject", "ledger-redundant", "plan-missing", "todo-deleted"})
 
+    def test_single_filename_in_subject_is_not_double_counted(self) -> None:
+        self.assertEqual(self._rules("fix: handle flag in diagnose.py", {"system-diagnostics/scripts/diagnose.py": "1\n"}), [])
+        self.assertEqual(self._rules("fix(dx): [diagnose] update diagnose.py parser", {"diagnose.py": "2\n"}), [])
+
+
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class TestVerificationAndTrailerRules(_RulesBase):
+    def test_verification_line_needs_a_recorded_run(self) -> None:
+        message = "feat: x\n\nVerification: sh py.sh diagnose.py ci --root . --fast (12 OK)"
+        sha = self.repo.commit(message, {"a.py": "1\n"})
+        rules = lambda ran: [f["rule"] for f in rc.check_commit(self.repo.root, sha, message, ran)]  # noqa: E731
+        self.assertEqual(rules("ran: sh py.sh diagnose.py ci --root . --fast"), [])
+        self.assertEqual(rules("ran: git status"), ["verification-unrecorded"])
+        self.assertEqual(rules(None), [])
+        not_run = "feat: y\n\nVerification: not run"
+        sha = self.repo.commit(not_run, {"a.py": "2\n"})
+        self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, not_run, "ran: git status")], [])
+
     def test_failed_verification_trailer_is_flagged_with_or_without_log(self) -> None:
         message = "feat: x\n\nVerification: FAILED (exit 1): sh py.sh diagnose.py ci --root . --fast"
         sha = self.repo.commit(message, {"a.py": "3\n"})
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, None)], ["verification-failed"])
         self.assertEqual([f["rule"] for f in rc.check_commit(self.repo.root, sha, message, message)], ["verification-failed"])
-
-    def test_single_filename_in_subject_is_not_double_counted(self) -> None:
-        self.assertEqual(self._rules("fix: handle flag in diagnose.py", {"system-diagnostics/scripts/diagnose.py": "1\n"}), [])
-        self.assertEqual(self._rules("fix(dx): [diagnose] update diagnose.py parser", {"diagnose.py": "2\n"}), [])
 
     def test_windows_backslash_and_plan_engine_verify_satisfy_verification(self) -> None:
         msg_win = r"feat: x" + "\n\n" + r"Verification: skills\frontier-architect\scripts\py.cmd skills\system-diagnostics\scripts\diagnose.py tests"
@@ -291,12 +296,12 @@ class TestSessionWiring(_Base):
         row = json.loads(out.getvalue())[0]
         self.assertEqual((row["commit_check"]["checked"], row["commit_check"]["findings"][0]["sha"]), (1, sha))
 
-        # Multiple git children in parent must not be guessed.
-        _Repo(parent / "other")
+        # Sibling git repo alongside skills/ still prefers skills/ with warning.
+        _Repo(parent / "rules")
         err2 = io.StringIO()
         with contextlib.redirect_stderr(err2):
-            self.assertEqual(tl._resolve_git_root(parent), parent)
-        self.assertEqual(err2.getvalue(), "")
+            self.assertEqual(tl._resolve_git_root(parent), skills_repo.root)
+        self.assertIn("not a git repo", err2.getvalue())
 
     def test_antigravity_skill_ref_does_not_claim_repo_commit(self) -> None:
         ext_root = (self.brain.parent / "external_repo").resolve()

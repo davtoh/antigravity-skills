@@ -45,12 +45,18 @@ class ObservationTemplateTests(unittest.TestCase):
         default_cap = 65537
         self.assertEqual(fn("POST", "/observations/OBS-001/screenshot"), shot_cap)
         self.assertEqual(fn("post", "observations/OBS-001/screenshot/"), shot_cap)
+        self.assertEqual(fn("POST", "/observations/OBS-001/attachment"), shot_cap)
+        self.assertEqual(fn("post", "observations/OBS-001/attachment/"), shot_cap)
         self.assertEqual(fn("GET", "/observations/OBS-001/screenshot"), default_cap)
+        self.assertEqual(fn("GET", "/observations/OBS-001/attachment"), default_cap)
         self.assertEqual(fn("POST", "/observation"), default_cap)
         self.assertEqual(fn("POST", "/observations/OBS-001"), default_cap)
         self.assertEqual(fn("POST", "/observations//screenshot"), default_cap)
+        self.assertEqual(fn("POST", "/observations//attachment"), default_cap)
         self.assertEqual(fn("POST", "/observations/a/b/screenshot"), default_cap)
+        self.assertEqual(fn("POST", "/observations/a/b/attachment"), default_cap)
         self.assertEqual(fn("POST", "/observations/screenshot"), default_cap)
+        self.assertEqual(fn("POST", "/observations/attachment"), default_cap)
 
     def test_generated_adapter_degrades_without_engine(self):
         ns: dict = {}

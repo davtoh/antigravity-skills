@@ -29,7 +29,7 @@ python skills/system-diagnostics/scripts/diagnose.py ui [OPTIONS]
 - `--stability-ms <MS>`: Early-exit layout stability window in milliseconds (default: `0`).
 - `--connect-timeout <SEC>`: Live CDP handshake timeout in seconds (default: `30.0`).
 - `--port <PORT>`: Debugging port override (in `--live` mode, connects via `http://127.0.0.1:<PORT>/json/version` instead of `DevToolsActivePort`; in `--headless` mode, binds Chrome's debugging port; `0` = OS-assigned free port).
-- `--strict`: Exits with code `1` if layout overflow warnings or runtime console/JS/network errors are detected.
+- `--strict`: Exits with code `1` if `--audit-layout` reports layout overflow warnings, layout jitter warnings, or horizontal window scroll (uncaught JS exceptions exit `3` when `--capture-runtime` or `--eval`/`--eval-file` is active).
 - `--no-fallback-headless`: Fails immediately if live Chrome is unreachable instead of falling back to headless (automatically enforced with `--live` unless `--allow-headless-fallback` is set).
 - `--allow-headless-fallback`: Permits silent fallback to headless Chrome if `--live` fails.
 - `--capture-runtime` / `--no-capture-runtime`: Captures console errors, uncaught JS exceptions, HTTP $\ge 400$ / WebSocket errors, and `localStorage` state (default ON when `--eval` or `--eval-file` is set; pass `--no-capture-runtime` to opt out).
@@ -133,12 +133,13 @@ python skills/system-diagnostics/scripts/diagnose.py changelog {add,migrate,show
 
 ### Subcommand: `transcript-audit`
 ```bash
-python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <IDs...>] [--latest <N>] [--min-steps <N>] [--brain-dir <DIR>] [--workspace <DIR>] [--vendor {auto,gemini,claude}] [--list] [--plan <SLUG>] [--json]
+python skills/system-diagnostics/scripts/diagnose.py transcript-audit [--cids <IDs...>] [--latest <N>] [--min-steps <N>] [--brain-dir <DIR>] [--workspace <DIR>] [--repos <DIR...>] [--vendor {auto,gemini,claude}] [--list] [--plan <SLUG>] [--json]
 ```
 - `--cids <IDs...>`: Full UUIDs, 8-char prefixes, or comma-separated IDs from `<appDataDir>/brain`.
 - `--latest <N>` / `--min-steps <N>`: Audits the `N` most recent substantive conversations (prefers `>= 6` steps).
 - `--brain-dir <DIR>`: Overrides brain directory (or set `AGY_BRAIN_DIR`).
-- `--workspace <DIR>`: Filters recent conversations to those matching the given workspace path.
+- `--workspace <DIR>`: Filters recent conversations to those matching the given workspace path. When `<DIR>` is a non-git parent holding `skills/.git` (even alongside sibling git repos such as `rules/.git`), commit checks resolve to `skills/` with a stderr warning.
+- `--repos <DIR...>`: Checks commits across multiple git repositories (relative paths resolve against `--workspace`), deduplicating aliases and tagging multi-repo findings with `repo` in JSON and `[<repo>]` in Markdown output.
 - `--json`: Emits structured JSON reporting `steps`, `planner_turns`, `total_failures`, `- FAIL`, `- REPEAT`, `- CORRECTION`, `- REDIRECT` workflow/model switches, `schedule_while_subagent`, `parallel_same_file_edits`, `subagent_overlap_reads`, `has_debug_retro` (detecting unescalated thrashing when `>= 4` failures accumulate without `/app-debugger` or `debug-retro`), and failure/step-based `suggested_grade_cap` matching the `plan_digest` (`plan_retro_integrity._grade_cap`) rubric (`>= 2` failures or `> 60` steps caps at `B`; `> 3` failures, `> 140` steps, or `> 100` steps with `>= 2` failures caps at `C`).
 - **Commits made during the sessions** (author date within 30 minutes after a step, or later when the session advanced its `Plan-Milestone`; run from the repo root or pass `--workspace`) are checked by `retro_commit_check.py`, read-only: `plan-missing`, `todo-deleted`, `file-list-body`, `file-list-subject`, `conventional-prefix`, `collapsed-trailer`, `verification-failed`, `verification-unrecorded`, `milestone-unfinished`, `ledger-redundant`. Shown as `- COMMITS` lines, or `commit_check` in `--json`; absent when no commit matched.
 

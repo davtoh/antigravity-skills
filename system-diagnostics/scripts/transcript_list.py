@@ -32,6 +32,7 @@ def add_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--limit", type=int, default=20, help="Max sessions for --list/--plan (default: 20)")
     p.add_argument("--export-summary", action="store_true", help="Write .diagnostics/retro/<vendor>-<id8>.json per audited session")
     p.add_argument("--no-snippet", action="store_true", help="Omit the first-prompt text from --list")
+    p.add_argument("--repos", nargs="+", default=None, help="Check commits across multiple git repo paths (default: workspace or child skills/)")
 
 
 def parse_since(value: str | None, now: datetime | None = None) -> datetime | None:
@@ -176,22 +177,34 @@ def audit_plan(args: argparse.Namespace, brain: Path, root: Path) -> list[dict[s
 
 
 def _resolve_git_root(root: Path) -> Path:
-    """Resolve a single child ``skills/`` git repo when invoked from a non-git parent dir."""
+    """Resolve child ``skills/`` git repo when invoked from a non-git parent dir (even with sibling repos)."""
     if (root / ".git").exists() or not root.is_dir():
         return root
-    try:
-        git_children = [d for d in root.iterdir() if d.is_dir() and (d / ".git").exists()]
-    except OSError:
-        return root
-    if len(git_children) == 1 and git_children[0].name == "skills":
-        child = git_children[0]
+    child = root / "skills"
+    if child.is_dir() and (child / ".git").exists():
         print(
             f"transcript-audit: warning: {root} is not a git repo; "
-            f"using child repo {child} for commit checks (pass --workspace {child} or run inside skills/).",
+            f"using child repo {child} for commit checks (pass --workspace {child} or --repos <paths>).",
             file=sys.stderr,
         )
         return child
     return root
+
+
+def _resolve_git_repos(args: argparse.Namespace, root: Path, git_root: Path) -> list[Path]:
+    """Resolve optional ``--repos`` entries relative to ``root``, deduplicated in order."""
+    raw_repos = getattr(args, "repos", None)
+    if not raw_repos:
+        return [git_root]
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for raw in raw_repos:
+        p = Path(raw)
+        resolved = (p if p.is_absolute() else root / p).resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            out.append(resolved)
+    return out
 
 
 def _merge_cids(args: argparse.Namespace) -> list[str] | None:
@@ -218,8 +231,10 @@ def run_cli(args: argparse.Namespace, brain: Path, root: Path | None = None) -> 
     claude = getattr(args, "claude_dir", None)
     claude_path = Path(claude) if claude else None
     git_root = _resolve_git_root(root)
-    retro_commit_check.attach(rows, git_root, brain, claude_path)
-    transcript_proposals.attach(rows, git_root if not (root / ".TODO").is_dir() else root, brain, claude_path)
+    git_repos = _resolve_git_repos(args, root, git_root)
+    retro_commit_check.attach(rows, git_root, brain, claude_path, repos=git_repos if getattr(args, "repos", None) else None)
+    proposals_root = root if (root / ".TODO").is_dir() or (root / ".frontier" / "LEARN_QUEUE.md").is_file() else git_root
+    transcript_proposals.attach(rows, proposals_root, brain, claude_path)
     if getattr(args, "export_summary", False):
         for r in rows:
             export_summary(root, r)

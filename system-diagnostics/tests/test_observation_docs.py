@@ -37,6 +37,10 @@ class TestObservationDocs(unittest.TestCase):
         for needle in ("never leave the machine", "--allow-remote", "FRONTIER_DEBUG_OBSERVATIONS"):
             self.assertIn(needle, DOC)
 
+    def test_mpa_session_persistence_documented(self):
+        for needle in ("sessionStorage", "frontier_hud_session_v1", "250", "200", "60", "Stop", "Save", "pagehide", "--vendor"):
+            self.assertIn(needle, DOC, f"MPA session persistence detail missing from observations.md: {needle}")
+
 
 if __name__ == "__main__":
     unittest.main()

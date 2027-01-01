@@ -16,8 +16,8 @@ from typing import Any, Iterator
 
 from transcript_checks import (
     append_row_notes, classify_result, compute_grade_cap,
-    extract_user_correction, extract_user_said, failure_snippet, has_commit_hint_marker,
-    is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_rejected,
+    extract_user_correction, extract_user_said, failure_snippet, has_commit_hint_id, has_commit_hint_marker,
+    is_cli_usage_error, is_debug_retro_cmd, is_debug_slash_prompt, is_user_cancel_text, is_user_rejected,
 )
 from transcript_proposals import append_proposal_notes, extract_proposals_from_text, tag_proposals
 
@@ -38,8 +38,8 @@ def _new_accumulators() -> dict[str, Any]:
         "post_dispatch_reads": [], "edited_paths": set(), "parallel_same_file_edits": [],
         "pending_calls": [], "bg_tasks": {}, "seen_first_user": False, "failures": Counter(),
         "audit_catches": 0, "tooling_cli_fails": 0, "failure_samples": [], "user_corrections": [], "workflow_redirects": [], "plan_mode_calls": 0,
-        "schedule_while_subagent": 0, "has_commit_hint": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
-        "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "proposals": [],
+        "schedule_while_subagent": 0, "has_commit_hint": False, "has_commit_hint_id": False, "has_learning_block": False, "last_target": "", "last_cmd": "", "last_tool": "", "awaiting_user_answer": False, "models": [],
+        "cdp_live_fallbacks": 0, "cdp_live_failures": 0, "changelog_adds": 0, "has_debug_retro": False, "is_debug_session": False, "observed_models": [], "user_rejected": 0, "user_cancelled": False, "proposals": [],
         "user_said": [], "hook_blocks": [],
     }
 
@@ -58,6 +58,7 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
             planner += 1
             if (sm := str(step.get("model") or "").strip()) and sm not in acc["observed_models"]: acc["observed_models"].append(sm)
             if has_commit_hint_marker(content): acc["has_commit_hint"] = True
+            if has_commit_hint_id(content): acc["has_commit_hint_id"] = True
             if "Continuous Learning & Introspective Options" in content: acc["has_learning_block"] = True
             if content: acc["proposals"].extend(extract_proposals_from_text(content, idx))
             _record_calls(step, idx, acc)
@@ -66,15 +67,18 @@ def audit_conversation(brain_dir: Path, cid: str, root: Path | None = None) -> d
             if is_debug_slash_prompt(content): acc["is_debug_session"] = True
             acc["models"].extend(_extract_models(content))
             extract_user_said(content, idx, acc)
+            if acc["seen_first_user"] and is_user_cancel_text(content): acc["user_cancelled"] = True
             extract_user_correction(content, idx, acc)
         else:
             _track_subagent_events(kind, content, cid, acc)
             _apply_result_step(content, step.get("status", ""), kind, idx, acc)
     sub_reads = _collect_subagent_reads(brain_dir, acc["subagent_cids"])
-    raw_overlap = sum(1 for p in acc["post_dispatch_reads"] if _matches_any(p, sub_reads) and not _matches_any(p, acc["edited_paths"]))
+    overlap_paths = [p for p in acc["post_dispatch_reads"] if _matches_any(p, sub_reads) and not _matches_any(p, acc["edited_paths"])]
+    raw_overlap = len(overlap_paths)
     doc_only = all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/", "/docs/", "/brain/", "/agents.md", "/.agents/", "/claude.md")) for ep in acc["edited_paths"])
     acc["plan_only_edits"] = bool(acc["edited_paths"]) and all(any(tok in f"/{ep}" for tok in ("/.todo/", "/.frontier/", "/brain/")) for ep in acc["edited_paths"])
     acc["overlap_reads"] = 0 if (doc_only and raw_overlap <= 8) else raw_overlap
+    acc["overlap_files"] = dict(Counter(Path(p.replace("\\", "/")).name for p in overlap_paths).most_common(5)) if acc["overlap_reads"] else {}
     acc["proposals"] = tag_proposals(acc["proposals"], root)
     return _summarize(cid, steps, planner, acc)
 
@@ -90,10 +94,11 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         "failure_samples": acc["failure_samples"], "user_corrections": acc["user_corrections"],
         "workflow_redirects": acc["workflow_redirects"], "subagents": acc["subagents"],
         "reads_after_subagent": dupes, "reads_while_pending": acc["reads_while_pending"], "subagent_overlap_reads": acc["overlap_reads"],
+        **({"subagent_overlap_files": acc["overlap_files"]} if acc.get("overlap_files") else {}),
         "repeated_reads": dict(sorted(repeats.items(), key=lambda kv: -kv[1])[:5]),
         "parallel_same_file_edits": acc["parallel_same_file_edits"], "plan_mode_calls": max(0, acc["plan_mode_calls"] - 3),
         "schedule_while_subagent": acc["schedule_while_subagent"], "has_debug_retro": acc["has_debug_retro"],
-        "has_commit_hint": acc["has_commit_hint"], "has_learning_block": acc["has_learning_block"],
+        "has_commit_hint": acc["has_commit_hint"], "has_commit_hint_id": acc["has_commit_hint_id"], "has_learning_block": acc["has_learning_block"],
         "cdp_live_fallbacks": acc["cdp_live_fallbacks"], "cdp_live_failures": acc["cdp_live_failures"], "changelog_adds": acc["changelog_adds"],
         "suggested_grade_cap": compute_grade_cap(steps, total_failures),
         **({"user_rejected": acc["user_rejected"]} if acc["user_rejected"] else {}),
@@ -103,6 +108,7 @@ def _summarize(cid: str, steps: int, planner: int, acc: dict[str, Any]) -> dict[
         **({"user_said": acc["user_said"]} if acc.get("user_said") else {}),
         **({"hook_blocks": acc["hook_blocks"]} if acc.get("hook_blocks") else {}),
         **({"awaiting_user_answer": True} if acc["awaiting_user_answer"] else {}), **({"plan_only_edits": True} if acc.get("plan_only_edits") else {}),
+        **({"user_cancelled": True} if acc["user_cancelled"] else {}),
     }
 
 

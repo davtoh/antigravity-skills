@@ -682,6 +682,169 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertIn("without commit-hint block", ta.format_markdown([row_neg]))
         self.assertNotIn("commit_hint", tc._text_markers("assistant", plain))
 
+    def test_truncated_bg_diagnose_tests_variants_are_audit_catch(self) -> None:
+        pad = "ok line\n" * 170  # >1200 chars before truncation marker
+        _write(self.brain, "diag-bg-m5", [
+            _planner(("run_command", {"CommandLine": "python system-diagnostics/scripts/run_diagnose.py tests tests/test_a.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-bg-m5/task-1", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nsender=diag-bg-m5/task-1\nThe tool's output was truncated due to being too long.\nCommand exited with code 1.\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "& $py $diag tests tests/test_b.py"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-bg-m5/task-2", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": f"<SYSTEM_MESSAGE>\nsender=diag-bg-m5/task-2\nCommand exited with code 1.\n{pad}The tool's output was truncated due to being too long.\nNo such file or directory\nModuleNotFoundError: inside fixture\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh py.sh system-diagnostics/scripts/diagnose.py tests"})),
+            {"type": "GENERIC", "content": "Tool is running as a background task with task id: diag-bg-m5/task-3", "status": "RUNNING"},
+            {"type": "SYSTEM_MESSAGE", "content": f"<SYSTEM_MESSAGE>\nsender=diag-bg-m5/task-3\nThe tool's output was truncated due to being too long.\n{'x' * 2600}\nCommand exited with code 1.\n</SYSTEM_MESSAGE>", "status": "DONE"},
+            _planner(("run_command", {"CommandLine": "sh py.sh system-diagnostics/scripts/diagnose.py tests"})),
+            {"type": "GENERIC", "content": "Command exited with code 1.\ncan't open file 'diagnose.py'\nThe tool's output was truncated due to being too long.\n", "status": "DONE"},
+        ])
+        row = ta.audit_conversation(self.brain, "diag-bg-m5")
+        self.assertEqual(row["audit_catches"], 3)
+        self.assertEqual(row["total_failures"], 1)
+
+    def test_user_cancelled_session_without_commits_skips_commit_hint_flag(self) -> None:
+        _write(self.brain, "cancel-btn", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nFix the cancel button bug\n</USER_REQUEST>"},
+            _planner(("edit_file", {"Path": "src/ui.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nStop using bare python\n</USER_REQUEST>"},
+        ])
+        row_btn = ta.audit_conversation(self.brain, "cancel-btn")
+        self.assertFalse(row_btn.get("user_cancelled", False))
+        self.assertIn("without commit-hint block", ta.format_markdown([row_btn]))
+
+        _write(self.brain, "cancel-plan", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nStart milestone\n</USER_REQUEST>"},
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nNo, cancel the plan\n</USER_REQUEST>"},
+        ])
+        row_cancel = ta.audit_conversation(self.brain, "cancel-plan")
+        self.assertTrue(row_cancel.get("user_cancelled"))
+        self.assertNotIn("without commit-hint block", ta.format_markdown([row_cancel]))
+        self.assertNotIn("without commit-hint block", ta.format_markdown([{**row_cancel, "commit_check": {"checked": 0, "findings": []}}]))
+        self.assertIn("without commit-hint block", ta.format_markdown([{**row_cancel, "commit_check": {"checked": 1, "findings": []}}]))
+
+        corr_row = {**row_btn, "user_cancelled": False, "user_corrections": ["step 3: Cancel this, never mind"]}
+        self.assertNotIn("without commit-hint block", ta.format_markdown([corr_row]))
+
+    def test_filters_new_conversation_and_compact_closing_boilerplate(self) -> None:
+        import transcript_proposals as tp
+        text = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **Context hygiene**: Open a **New Conversation (+)** before the next milestone\n"
+            "- **Suggestion**: Start a **New Conversation** (+) or run `/compact` to free context\n"
+            "- **Tip**: Run /compact after finishing this step\n"
+            "- **Suggestion**: Add compact mode toggle to table view in `table_ui.py`\n"
+        )
+        extracted = tp.extract_proposals_from_text(text, step_idx=5)
+        self.assertEqual(len(extracted), 1)
+        self.assertIn("compact mode toggle", extracted[0]["text"])
+        _write(self.brain, "boiler-1", [{"type": "PLANNER_RESPONSE", "content": text}])
+        row = ta.audit_conversation(self.brain, "boiler-1")
+        self.assertEqual(len(row["proposals"]), 1)
+        self.assertIn("table_ui.py", row["proposals"][0]["text"])
+
+    def test_interactive_hang_and_slow_task_user_correction_cues(self) -> None:
+        import transcript_cues as cues_mod
+        import transcript_checks as tc
+        phrases = (
+            "it seems stuck in interactive mode",
+            "this command does not seem to be finishing",
+            "this step is taking so much time",
+        )
+        claude_cues = cues_mod.load_cues()
+        for idx, msg in enumerate(phrases):
+            cid = f"hang-cue-{idx}"
+            _write(self.brain, cid, [
+                {"type": "USER_INPUT", "content": "<USER_REQUEST>\nContinue plan\n</USER_REQUEST>"},
+                {"type": "USER_INPUT", "content": f"<USER_REQUEST>\n{msg}\n</USER_REQUEST>"},
+            ])
+            row = ta.audit_conversation(self.brain, cid)
+            self.assertEqual(len(row["user_corrections"]), 1, msg)
+            acc: dict = {"seen_first_user": True, "user_corrections": [], "workflow_redirects": []}
+            tc.extract_user_correction(msg, 1, acc, claude_cues)
+            self.assertEqual(len(acc["user_corrections"]), 1, f"claude cue missed: {msg}")
+
+    def test_has_commit_hint_id_and_missing_hash_flag(self) -> None:
+        import transcript_checks as tc
+        for good in ("--commit deadbeef", "--commit=0123456789abcdef", "commit-hint --commit DEADBEEF"):
+            self.assertTrue(tc.has_commit_hint_id(good), good)
+        for bad in ("", "Suggested Commit: feat(x): y", "--commit <id>", "--commit deadbee", "--commit 0123456789abcdef0", "--commit deadbeefx"):
+            self.assertFalse(tc.has_commit_hint_id(bad), bad)
+
+        _write(self.brain, "hint-no-id", [
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "PLANNER_RESPONSE", "content": "Suggested Commit: feat(x): ship fix"},
+        ])
+        row_no_id = ta.audit_conversation(self.brain, "hint-no-id")
+        self.assertTrue(row_no_id["has_commit_hint"])
+        self.assertFalse(row_no_id["has_commit_hint_id"])
+        self.assertIn("FLAG hint-no-: commit-hint block omitted --commit <id> hash", ta.format_markdown([row_no_id]))
+
+        _write(self.brain, "hint-with-id", [
+            _planner(("edit_file", {"Path": "src/app.py"})),
+            {"type": "GENERIC", "content": "Made 1 replacement", "status": "DONE"},
+            {"type": "PLANNER_RESPONSE", "content": "Suggested Commit: feat(x): ship fix\ndiagnose.py commit-hint --commit deadbeef"},
+        ])
+        row_with_id = ta.audit_conversation(self.brain, "hint-with-id")
+        self.assertTrue(row_with_id["has_commit_hint"])
+        self.assertTrue(row_with_id["has_commit_hint_id"])
+        self.assertNotIn("omitted --commit <id> hash", ta.format_markdown([row_with_id]))
+
+    def test_question_terminated_complaints_counted_and_plain_questions_exempt(self) -> None:
+        import transcript_checks as tc
+        import transcript_cues as cues_mod
+        complaints = (
+            "Why didn't I get the commit hash?",
+            "I'm not getting the commit hash?",
+            "Did you forget to include the deliverable?",
+            "I didn't see the generated deliverable?",
+            "Why did the tests take so long?",
+            "Why is this taking so much time?",
+        )
+        claude_cues = cues_mod.load_cues()
+        for idx, msg in enumerate(complaints):
+            cid = f"q-comp-{idx}"
+            _write(self.brain, cid, [
+                {"type": "USER_INPUT", "content": "<USER_REQUEST>\nContinue plan\n</USER_REQUEST>"},
+                {"type": "USER_INPUT", "content": f"<USER_REQUEST>\n{msg}\n</USER_REQUEST>"},
+            ])
+            row = ta.audit_conversation(self.brain, cid)
+            self.assertEqual(len(row["user_corrections"]), 1, msg)
+            acc: dict = {"seen_first_user": True, "user_corrections": [], "workflow_redirects": []}
+            tc.extract_user_correction(msg, 1, acc, claude_cues)
+            self.assertEqual(len(acc["user_corrections"]), 1, f"claude cue missed: {msg}")
+        for ok_q in ("Can you help me check why the build failed?", "What is wrong here?"):
+            acc_ok: dict = {"seen_first_user": True, "user_corrections": [], "workflow_redirects": []}
+            tc.extract_user_correction(ok_q, 1, acc_ok, claude_cues)
+            self.assertEqual(acc_ok["user_corrections"], [], ok_q)
+
+    def test_subagent_overlap_notes_include_top_filenames(self) -> None:
+        _write(self.brain, "sub-ov", [_planner(
+            ("read_file", {"Path": "src/alpha.py"}),
+            ("read_file", {"Path": "src/beta.py"}),
+            ("read_file", {"Path": "src/gamma.py"}),
+        )])
+        _write(self.brain, "parent-ov", [
+            _planner(("invoke_subagent", {"TypeName": "research", "Model": "flash"})),
+            {"type": "GENERIC", "content": '{"conversationId": "sub-ov"}', "status": "DONE"},
+            {"type": "SYSTEM_MESSAGE", "content": "[Message] sender=sub-ov content=done", "status": "DONE"},
+            _planner(
+                ("read_file", {"Path": "src/alpha.py"}),
+                ("read_file", {"Path": "src/alpha.py"}),
+                ("read_file", {"Path": "src/beta.py"}),
+                ("read_file", {"Path": "src/beta.py"}),
+                ("read_file", {"Path": "src/gamma.py"}),
+                ("edit_file", {"Path": "src/unrelated.py", "Target": "a", "Replacement": "b"}),
+            ),
+        ])
+        row = ta.audit_conversation(self.brain, "parent-ov")
+        self.assertEqual(row["subagent_overlap_reads"], 5)
+        self.assertEqual(row["subagent_overlap_files"], {"alpha.py": 2, "beta.py": 2, "gamma.py": 1})
+        md = ta.format_markdown([row])
+        self.assertIn("5 subagent duplicate reads (0 pending + 5 unedited overlap: alpha.py (2x), beta.py (2x), gamma.py)", md)
+
 
 if __name__ == "__main__":
     unittest.main()
