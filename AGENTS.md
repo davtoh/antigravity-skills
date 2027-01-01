@@ -112,3 +112,20 @@ Plan-Milestone: <slug>#<n>      (only from `advance`)
 3. on yes runs `<cli> --commit <id>`; on no, stops.
 
 Never rewrite the message, never give `git add` advice (`--commit` stages the listed paths itself) and never print a `git commit -F` / `<<'EOF'` wrapper. If `--commit` refuses because something changed, show the new hint and ask again. `regress-audit` (so `ci --checks`, `commit-hint` and `advance`) flags an unpushed commit whose message holds that wrapper (`RA-HEREDOC-IN-MESSAGE-*`). `commit-hint` also prints a `Next:` line on stderr (`/frontier-architect continue <slug>` for plan work, a register/retro nudge otherwise).
+
+---
+
+## 6. Repo-Specific Implementation Gotchas
+
+- **Windows `py.cmd` self-edit:** When modifying `py.cmd` on Windows, never invoke the script through `py.cmd` itself because `cmd.exe` reads batch files by byte offset.
+- **Complaint-question exemption:** In `transcript_checks.is_plain_question`, allow optional pronouns between `didn't` and the verb so `"Why didn't I get ...?"` is caught.
+- **Token-baselined docs:** When adding text to load-set or token-baselined reference docs (e.g., `audit-recipe.md`), check `test_token_baseline.py` headroom first and trim redundant wording in the same edit to stay under the byte baseline without regenerating fixtures.
+- **HUD assets & contract parity:** All `assets/hud_*.js` files must stay <=300 lines (`test_observation_hud.py`); `test_observation_contract_doc.py` asserts exact equality between `R.ROUTES` and `observation-connector-contract.md`; Chrome tests sharing a `file://` URL must clear `sessionStorage` alongside `localStorage`.
+- **`hud_capture.js` ES5 helpers:** `hud_capture.js` enforces strict ES5 token checks and <=300 lines; add capture helpers as `hud_capture_*.js` in `observation_assets.py` before `hud_capture.js`.
+- **Headless Chrome E2E evals:** Define `_PAGE_*_JS` constants at module scope for inline JS eval blocks so `_probe` stays under the 40-line function budget.
+- **Trace redaction dependency:** Shared `trace_redact` keeps write-time and render-time scrubbing consistent and non-mutating without inverting the `recorder->cli` dependency.
+- **Multi-repo `retro_commit_check.attach`:** Only add the `repo` key when `len(targets) > 1` so single-repo JSON and Markdown outputs stay byte-identical.
+- **Parent auto-sync for 0-task milestones:** When deriving 0-task milestone completion from `child_plans` inside `_build_plan_state`, check persisted parent state before `bootstrap_plan` inside `_auto_sync_parent` so auto-sync still records `commit_sha`, `completed_at`, and retrospective rollup.
+- **Proposal self-echo filtering:** In `transcript_proposals._is_boilerplate`, guard labeled echoes with a narrow regex on `_strip_label()` output instead of running the whole `_INLINE_SKIP_RE` so real proposals starting with words like `verified` or `options` are preserved.
+- **Truncated test-run audit catches:** When extending `_is_audit_catch` for truncated background test runs, ensure the runner allowlist line matches `run_diagnose.py` and PowerShell variable aliases, and guard `has_runner_crash` against expected missing-file or import strings in truncated test logs while keeping non-truncated crashes and `can't open file` as `cmd_fail`.
+- **`PlanEngineParser.error()` redirects:** Override `ArgumentParser.error()` in `plan_cli_helpers.py` matching `argument subcommand: invalid choice` so valid subcommand positional args are never intercepted and `plan_engine.py` stays under 350 lines.

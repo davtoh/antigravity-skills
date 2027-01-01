@@ -1,0 +1,31 @@
+{
+  "retrospectives": {
+    "pending_skills_triage_20270101#1": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [],
+      "milestone_index": 1,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 78,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Folded all 12 queued items (plus duplicate #13 and newly surfaced hud_capture.js ES5 helper rule) into AGENTS.md section 6 at 16,872 bytes; ci --checks passed 9/9 and scan reported 0 active defects"
+      ],
+      "went_wrong": [
+        "Initial inline python -c call guessed digest_all and PowerShell here-string produced empty output before switching to a scratch script | Better: Use plan_engine.py digest --all --json via a scratch script directly instead of inline python -c"
+      ]
+    }
+  },
+  "schema": 2,
+  "slug": "pending_skills_triage_20270101"
+}

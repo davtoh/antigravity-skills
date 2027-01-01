@@ -7,18 +7,18 @@ Compiled from gitignored `.frontier/` state and triaged into cohesive milestones
 
 Review each queued project `/learn` candidate below, merge duplicates, drop anything already covered or stale, and fold durable rules into `AGENTS.md` (keeping well under the 24,000-byte cap).
 
-- [ ] **AGENTS.md**: When modifying `py.cmd` on Windows, never invoke the script through `py.cmd` itself because `cmd.exe` reads batch files by byte offset.
-- [ ] **AGENTS.md**: When exempting English complaint questions from `is_plain_question`, allow optional pronouns between `didn't` and the verb so `'Why didn't I get ...?'` is caught.
-- [ ] **AGENTS.md**: When adding text to load-set reference docs, check `test_token_baseline.py` headroom first and trim redundant wording in the same edit.
-- [ ] **AGENTS.md**: Merge duplicate `assets/hud_*.js` 300-line ceiling entries (`test_observation_hud.py`): include `test_observation_contract_doc.py` exact equality between `R.ROUTES` and `observation-connector-contract.md`, and clearing `sessionStorage` alongside `localStorage` for Chrome tests sharing a `file://` URL.
-- [ ] **AGENTS.md**: When writing headless Chrome E2E tests with inline JS eval blocks, define `_PAGE_*_JS` constants at module scope so `_probe` stays under the 40L function budget.
-- [ ] **AGENTS.md**: Shared `trace_redact` keeps write-time and render-time scrubbing consistent and non-mutating without inverting the `recorder->cli` dependency.
-- [ ] **AGENTS.md**: When extending `retro_commit_check.attach` to multi-repo mode, only add the `repo` key when `len(targets) > 1` so single-repo JSON and Markdown outputs stay byte-identical.
-- [ ] **AGENTS.md**: When deriving 0-task milestone completion from `child_plans` inside `_build_plan_state`, check persisted parent state before `bootstrap_plan` inside `_auto_sync_parent` so auto-sync still records `commit_sha`, `completed_at`, and retrospective rollup.
-- [ ] **AGENTS.md**: When filtering self-echo prefixes in `transcript_proposals._is_boilerplate`, guard labeled echoes with a narrow regex on `_strip_label()` output instead of running the whole `_INLINE_SKIP_RE` so real proposals starting with words like `verified` or `options` are preserved.
-- [ ] **AGENTS.md**: When extending `_is_audit_catch` for truncated background test runs, check the runner allowlist line matches `run_diagnose.py` and PowerShell variable aliases and guard `has_runner_crash` against expected missing-file or import strings in truncated test logs while keeping non-truncated crashes and `can't open file` as `cmd_fail`.
-- [ ] **AGENTS.md**: Override `ArgumentParser.error()` in `plan_cli_helpers.py` matching `argument subcommand: invalid choice` so valid subcommand positional args are never intercepted and `plan_engine.py` stays under 350L.
-- [ ] **Scaffold & Verify**: Refresh workspace scaffold via `plan_engine.py digest --all --write-scaffold` and verify `AGENTS.md` stays under 24,000 bytes with all contract checks green.
+- [x] **AGENTS.md**: When modifying `py.cmd` on Windows, never invoke the script through `py.cmd` itself because `cmd.exe` reads batch files by byte offset.
+- [x] **AGENTS.md**: When exempting English complaint questions from `is_plain_question`, allow optional pronouns between `didn't` and the verb so `'Why didn't I get ...?'` is caught.
+- [x] **AGENTS.md**: When adding text to load-set reference docs, check `test_token_baseline.py` headroom first and trim redundant wording in the same edit.
+- [x] **AGENTS.md**: Merge duplicate `assets/hud_*.js` 300-line ceiling entries (`test_observation_hud.py`): include `test_observation_contract_doc.py` exact equality between `R.ROUTES` and `observation-connector-contract.md`, and clearing `sessionStorage` alongside `localStorage` for Chrome tests sharing a `file://` URL.
+- [x] **AGENTS.md**: When writing headless Chrome E2E tests with inline JS eval blocks, define `_PAGE_*_JS` constants at module scope so `_probe` stays under the 40L function budget.
+- [x] **AGENTS.md**: Shared `trace_redact` keeps write-time and render-time scrubbing consistent and non-mutating without inverting the `recorder->cli` dependency.
+- [x] **AGENTS.md**: When extending `retro_commit_check.attach` to multi-repo mode, only add the `repo` key when `len(targets) > 1` so single-repo JSON and Markdown outputs stay byte-identical.
+- [x] **AGENTS.md**: When deriving 0-task milestone completion from `child_plans` inside `_build_plan_state`, check persisted parent state before `bootstrap_plan` inside `_auto_sync_parent` so auto-sync still records `commit_sha`, `completed_at`, and retrospective rollup.
+- [x] **AGENTS.md**: When filtering self-echo prefixes in `transcript_proposals._is_boilerplate`, guard labeled echoes with a narrow regex on `_strip_label()` output instead of running the whole `_INLINE_SKIP_RE` so real proposals starting with words like `verified` or `options` are preserved.
+- [x] **AGENTS.md**: When extending `_is_audit_catch` for truncated background test runs, check the runner allowlist line matches `run_diagnose.py` and PowerShell variable aliases and guard `has_runner_crash` against expected missing-file or import strings in truncated test logs while keeping non-truncated crashes and `can't open file` as `cmd_fail`.
+- [x] **AGENTS.md**: Override `ArgumentParser.error()` in `plan_cli_helpers.py` matching `argument subcommand: invalid choice` so valid subcommand positional args are never intercepted and `plan_engine.py` stays under 350L.
+- [x] **Scaffold & Verify**: Refresh workspace scaffold via `plan_engine.py digest --all --write-scaffold` and verify `AGENTS.md` stays under 24,000 bytes with all contract checks green.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --checks`
 
