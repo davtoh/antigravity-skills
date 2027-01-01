@@ -7,7 +7,11 @@ from typing import Any
 
 _EXIT_RE = re.compile(r"(?:^|\n)Command exited with code (-?\d+)")
 _USER_REQ_RE = re.compile(r"<USER_REQUEST>(.*?)</USER_REQUEST>", re.DOTALL)
-_CORRECTION_RE = re.compile(r"\b(no|instead|wrong|failed|don't|do not|stop|worthless|why did you|in interactive|not seem to be finishing|taking so much time)\b", re.I)
+_COMPLAINT_Q_SRC = (
+    r"didn['’]?t\s+(?:(?:i|we|you|it|they)\s+)?(?:get|see|find|receive|work|give|show|print|include|output|generate|produce|create|save|write|commit)|did\s+not\s+(?:get|see|find|work)"
+    r"|not\s+getting|still\s+not|not\s+working|doesn['’]?t\s+work|does\s+not\s+work|forgot(?:ten)?|did\s+you\s+forget|not\s+seem\s+to\s+be\s+finishing|tak(?:e|es|ing)\s+so\s+(?:long|much\s+time)|took\s+so\s+long|never\s+(?:got|saw)"
+)
+_CORRECTION_RE = re.compile(rf"\b(no|instead|wrong|failed|don['’]?t|do not|stop|worthless|why did you|in interactive|{_COMPLAINT_Q_SRC})\b", re.I)
 _BUG_SYMPTOM_RE = re.compile(r"\b(bug|broken|error|fail(?:ed|ing)?|crash(?:ed|ing)?|exception|overflow|black|blank|stuck|regression|/app-debugger)\b", re.I)
 _WORKFLOW_REDIRECT_RE = re.compile(r"\b(agent|model|hydrogen|neon|opus|sonnet|flash|plan\s+mode|swarm|unchecked|cleanup|housekeeping)\b", re.I)
 _REDIRECT_VERB_RE = re.compile(r"\b(switch|change\s+to)\b", re.I)
@@ -15,7 +19,7 @@ _FIRST_OVERRIDE_RE = re.compile(r"^(?:no\b|stop\b|wrong\b|don't\b|do not\b|actua
 _QUESTION_OPEN_RE = re.compile(
     r"^(?:can|could|would|will|is|are|do|does|did|how|what|which|where|when|should|help|ayuda|puedes|podr[ií]as|podr[ií]a|"
     r"es\s+verdad|c[oó]mo|qu[eé]|cu[aá]l|d[oó]nde|cu[aá]ndo|deber[ií]a)\b", re.I)
-_BLAME_QUESTION_RE = re.compile(r"\bwhy\s+did\s+you\b|\bpor\s+qu[eé]\s+hiciste\b", re.I)
+_BLAME_QUESTION_RE = re.compile(rf"\b(?:why\s+did\s+you|por\s+qu[eé]\s+hiciste|{_COMPLAINT_Q_SRC})\b", re.I)
 _REGRESS_PROMPT_RE = re.compile(
     r"\b(?:check|compare|diff|audit)\b[^.\n]{0,60}\b(?:head|branch|pr\s*#?\d+)\b[^.\n]{0,40}\b(?:against|vs\.?|versus|to)\b[^.\n]{0,40}"
     r"\b(?:main|master|base|pr\s*#?\d+)\b[^.\n]{0,120}\b(?:regressions?|edge\s+cases?|evals?|tests?)\b", re.I)
@@ -246,10 +250,8 @@ def detect_manual_regress_prompt(text: str) -> bool:
 
 
 def is_plain_question(text: str) -> bool:
-    """True for genuine questions ("can you help me ...?"); blame/override openers still count as corrections."""
-    if _FIRST_OVERRIDE_RE.match(text) or _BLAME_QUESTION_RE.search(text):
-        return False
-    return text.rstrip().endswith("?") or bool(_QUESTION_OPEN_RE.match(text))
+    """True for genuine questions ("can you help me ...?"); blame, override, and complaint questions still count as corrections."""
+    return not (_FIRST_OVERRIDE_RE.match(text) or _BLAME_QUESTION_RE.search(text)) and (text.rstrip().endswith("?") or bool(_QUESTION_OPEN_RE.match(text)))
 
 
 def extract_user_correction(content: str, idx: int, acc: dict[str, Any], cues: dict[str, Any] | None = None) -> None:
@@ -317,7 +319,8 @@ def append_row_notes(r: dict[str, Any], cid8: str, notes: list[str]) -> None:
     if r.get("user_rejected", 0) >= 1:
         notes.append(f"- NOTE {cid8}: {r['user_rejected']} tool call(s) rejected by the user (not counted as failures)")
     if r["subagents"] and r["reads_after_subagent"] > 4:
-        notes.append(f"- FLAG {cid8}: {r['reads_after_subagent']} subagent duplicate reads ({r.get('reads_while_pending', 0)} pending + {r.get('subagent_overlap_reads', 0)} unedited overlap)")
+        ov = ", ".join(f"{k} ({v}x)" if v > 1 else k for k, v in (r.get("subagent_overlap_files") or {}).items())
+        notes.append(f"- FLAG {cid8}: {r['reads_after_subagent']} subagent duplicate reads ({r.get('reads_while_pending', 0)} pending + {r.get('subagent_overlap_reads', 0)} unedited overlap{f': {ov}' if ov else ''})")
     if r.get("schedule_while_subagent", 0) >= 1:
         notes.append(f"- FLAG {cid8}: {r['schedule_while_subagent']} schedule timer(s) while subagent pending (use reactive wakeup)")
     notes += [f"- FLAG {cid8}: step {e['step']} issued {e['calls']} parallel edits on {Path(e['path']).name}" for e in r["parallel_same_file_edits"]]

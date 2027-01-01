@@ -42,11 +42,11 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest frontier-architect/te
 
 ## Milestone 3: Auditor complaint detection, proposal self-echo filtering, and subagent-overlap guidance
 
-- [ ] **system-diagnostics/scripts/transcript_checks.py**: Exempt missing/forgotten/failure complaint questions (e.g., `didn't get`, `not getting`, `forgot`, `take so long`, `didn't see`) from `is_plain_question()` and extend `_CORRECTION_RE` so `?`-terminated complaints are counted.
-- [ ] **system-diagnostics/scripts/transcript_proposals.py**: Strip markdown label prefixes before matching `Transcript audit:` and filter `Retrospective:`, `Root Cause Logged:`, and `Tool gap logged:` meta lines.
-- [ ] **system-diagnostics/scripts/transcript_auditor.py**: Include top overlapped filenames in subagent-overlap notes so retros immediately surface which files caused re-reads.
-- [ ] **frontier-architect/references/regress-audit-recipe.md**: Tighten subagent handoff phrasing to reinforce Axiom 4 verbatim line-numbered excerpts and zero parent re-reads of unedited swept files (respecting token baselines).
-- [ ] **system-diagnostics/tests/test_transcript_auditor.py** and **system-diagnostics/tests/test_transcript_proposals.py**: Add regression tests for `?`-terminated missing-hash / deliverable / slow-test complaints, `Transcript audit:` / `Retrospective:` / `Root Cause Logged:` / `Tool gap logged:` filtering, and overlapped-filename reporting.
+- [x] **system-diagnostics/scripts/transcript_checks.py**: Exempt missing/forgotten/failure complaint questions (e.g., `didn't get`, `not getting`, `forgot`, `take so long`, `didn't see`) from `is_plain_question()` and extend `_CORRECTION_RE` so `?`-terminated complaints are counted.
+- [x] **system-diagnostics/scripts/transcript_proposals.py**: Strip markdown label prefixes before matching `Transcript audit:` and filter `Retrospective:`, `Root Cause Logged:`, and `Tool gap logged:` meta lines.
+- [x] **system-diagnostics/scripts/transcript_auditor.py**: Include top overlapped filenames in subagent-overlap notes so retros immediately surface which files caused re-reads.
+- [x] **frontier-architect/references/regress-audit-recipe.md**: Tighten subagent handoff phrasing to reinforce Axiom 4 verbatim line-numbered excerpts and zero parent re-reads of unedited swept files (respecting token baselines).
+- [x] **system-diagnostics/tests/test_transcript_auditor.py** and **system-diagnostics/tests/test_transcript_proposals.py**: Add regression tests for `?`-terminated missing-hash / deliverable / slow-test complaints, `Transcript audit:` / `Retrospective:` / `Root Cause Logged:` / `Tool gap logged:` filtering, and overlapped-filename reporting.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest discover -s system-diagnostics/tests -p "test_transcript_*.py"`
 

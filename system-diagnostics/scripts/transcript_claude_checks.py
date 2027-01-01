@@ -13,6 +13,7 @@ user ``<task-notification>`` arrives (one notification retires one agent). Subag
 
 import re
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 from transcript_auditor import _matches_any, _norm_path
@@ -101,11 +102,14 @@ def subagent_metrics(steps: list[dict[str, Any]]) -> dict[str, Any]:
     while_pending, scheduled, after = _walk_pending(main)
     sub_reads = {_norm_path(p) for s in steps if s["agent_id"] is not None and (p := _read_path(s))}
     edited = {_norm_path(s["args"]["path"]) for s in main if s["kind"] == "tool_call" and s["tool"] == "edit_file" and s["args"]["path"]}
-    overlap = sum(1 for p in after if _matches_any(p, sub_reads) and not _matches_any(p, edited))
+    overlap_paths = [p for p in after if _matches_any(p, sub_reads) and not _matches_any(p, edited)]
+    overlap = len(overlap_paths)
     doc_only = all(any(tok in f"/{ep}" for tok in _DOC_TOKENS) for ep in edited)
     overlap = 0 if (doc_only and overlap <= 8) else overlap
+    files = dict(Counter(Path(p.replace("\\", "/")).name for p in overlap_paths).most_common(5)) if overlap else {}
     return {"reads_after_subagent": while_pending + overlap, "reads_while_pending": while_pending,
-            "subagent_overlap_reads": overlap, "schedule_while_subagent": scheduled}
+            "subagent_overlap_reads": overlap, "schedule_while_subagent": scheduled,
+            **({"subagent_overlap_files": files} if files else {})}
 
 
 def marker_metrics(main: list[dict[str, Any]]) -> dict[str, Any]:

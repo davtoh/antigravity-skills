@@ -33,11 +33,12 @@ _EXPLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _INLINE_SKIP_RE = re.compile(
     r"^(?:none|n/a|null|commit\s+reminder|introspective\s+options|suggested\s+commit|ready\s+prompt|"
     r"retrospective\s+logged|next\s+(?:steps?|milestones?)|"
-    r"(?:(?:a\s+)?better(?:\s+approach)?|options|transcript\s+audit)(?=\s*[:\u2014-])|"
+    r"(?:(?:a\s+)?better(?:\s+approach)?|options|transcript\s+audit|retrospective|root\s+cause\s+logged|tool\s+gap\s+logged)(?=\s*[:\u2014-])|"
     r"review\s+`?\.frontier/|verified|not\s+verified|(?:what\s+)?went\s+(?:well|wrong)|token\s+(?:efficiency\s+)?grade|tri)\b",
     re.I,
 )
-_SELF_ECHO_RE = re.compile(r"^transcript\s+audit\s*[:\u2014-]", re.I)
+_SELF_ECHO_RE = re.compile(r"^(?:transcript\s+audit|retrospective|root\s+cause\s+logged|tool\s+gap\s+logged)\s*[:\u2014-]", re.I)
+_MD_LABEL_PREFIX_RE = re.compile(r"^(?:[a-z0-9 /_-]{1,35})\s*[:\u2014-]\s*", re.I)
 _REGISTERED_RE = re.compile(r"^backlog(?:\s+item)?\s*[:\u2014-]\s*\S+\s+(?:is|was)\s+(?:now\s+|already\s+)?registered\b")  # "<slug> is registered": a status
 _BOILERPLATE_PHRASES = (
     "commit reminder", "paste the `suggested commit`", "never run `git commit`",
@@ -81,9 +82,14 @@ def _extract_ids(text: str) -> set[str]:
 
 
 def _is_boilerplate(cleaned: str) -> bool:
-    low = re.sub(r"[*`]+", "", cleaned).strip().lower()
-    unlabeled = re.sub(r"[*`]+", "", _strip_label(cleaned)).strip().lower()
-    if len(low) < 12 or _INLINE_SKIP_RE.match(low) or _SELF_ECHO_RE.match(unlabeled) or _REGISTERED_RE.match(low) or _CLOSING_HYGIENE_RE.search(low):
+    low = re.sub(r"[*_`]+", "", cleaned).strip().lower()
+    unlabeled = re.sub(r"[*_`]+", "", _strip_label(cleaned)).strip().lower()
+    stripped_prefix = _MD_LABEL_PREFIX_RE.sub("", low).strip()
+    if (
+        len(low) < 12 or _INLINE_SKIP_RE.match(low)
+        or _SELF_ECHO_RE.match(low) or _SELF_ECHO_RE.match(unlabeled) or _SELF_ECHO_RE.match(stripped_prefix)
+        or _REGISTERED_RE.match(low) or _CLOSING_HYGIENE_RE.search(low)
+    ):
         return True
     raw_low = cleaned.lower()
     return any(p in raw_low for p in _BOILERPLATE_PHRASES)

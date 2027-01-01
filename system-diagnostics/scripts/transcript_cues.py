@@ -20,10 +20,11 @@ CUE_FILE = Path(".diagnostics") / "retro_cues.json"
 _EN = {
     "correction": ["no", "instead", "wrong", "failed", "don't", "do not", "stop", "worthless", "why did you",
                    # something expected did not happen
-                   "we didn't", "you didn't", "i didn't see", "i didn't find", "i didn't get", "still don't", "still doesn't",
+                   "we didn't", "you didn't", "i didn't see", "i didn't find", "i didn't get", "didn't get", "didn't i get", "didn't we get",
+                   "didn't see", "didn't i see", "didn't we see", "not getting", "forgot", "forgotten", "did you forget", "still don't", "still doesn't",
                    "still not", "didn't work", "doesn't work", "does not work", "not working", "doesn't load", "does not load",
                    "anymore", "not the one", "not captured",
-                   "in interactive", "not seem to be finishing", "taking so much time"],
+                   "in interactive", "not seem to be finishing", "take so long", "taking so long", "took so long", "taking so much time"],
     "bug_symptom": ["bug", "broken", "error", "fail", "failed", "failing", "crash", "crashed", "crashing", "exception",
                     "overflow", "black", "blank", "stuck", "regression", "/app-debugger"],
     "workflow_redirect": ["agent", "model", "hydrogen", "neon", "opus", "sonnet", "flash", "plan mode", "swarm",

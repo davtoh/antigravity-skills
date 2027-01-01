@@ -72,6 +72,23 @@ class TestRetroNotes(unittest.TestCase):
         self.assertEqual(len(extracted), 1)
         self.assertIn("transcript audit parser", extracted[0]["text"])
 
+    def test_filters_markdown_prefixed_self_echoes_and_retro_meta_lines(self) -> None:
+        text = (
+            "### Continuous Learning & Introspective Options\n"
+            "- **Transcript audit:** ab12cd34 had 3 repeated reads\n"
+            "- **Summary**: **Transcript audit:** cd56ef78 flagged 2 failures\n"
+            "- **Tool gap:** *Transcript audit:* ef90ab12 missed commit hint\n"
+            "- __Audit__: __Transcript audit:__ 1234abcd had overlap reads\n"
+            "- **Retrospective:** Milestone 3 complete, grade A, TRI 5/5/5/5\n"
+            "- **Root Cause Logged:** Fixed regex exemption in `transcript_checks.py`\n"
+            "- **Tool gap logged:** Recorded overlap filename gap in ledger\n"
+            "- **Suggestion**: Add CLI flag for exporting retrospective summaries\n"
+        )
+        extracted = tp.extract_proposals_from_text(text, step_idx=12)
+        self.assertEqual(len(extracted), 1)
+        self.assertEqual(extracted[0]["kind"], "suggestion")
+        self.assertIn("exporting retrospective summaries", extracted[0]["text"])
+
 
 class TestTranscriptProposals(unittest.TestCase):
     def setUp(self) -> None:

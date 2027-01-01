@@ -54,6 +54,35 @@
       "went_wrong": [
         "Editing py.cmd while cmd.exe was executing it produced a harmless trailing batch-offset error line ('ied' not recognized) after all writes completed. | Better: Copy/write updated .cmd launchers via direct Python interpreter (not via py.cmd itself) when patching py.cmd on Windows."
       ]
+    },
+    "retro_84sess_1231_tooling_backlog#3": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When exempting English complaint questions from is_plain_question, allow optional pronouns between didn't and the verb so 'Why didn't I get ...?' is caught."
+      ],
+      "milestone_index": 3,
+      "proposals": [],
+      "retries": 0,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: repeated file reads (>=3x): test_transcript_auditor.py (5x), transcript_checks.py (3x)"
+      ],
+      "steps": 94,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.5,
+        "token_efficiency": 4,
+        "tool_reliability": 5
+      },
+      "went_well": [
+        "Implemented all 5 Milestone 3 tasks with Claude cue/overlap parity and passed 186/186 transcript tests, 42/42 contract/baseline tests, and 22/22 legacy matching tests."
+      ],
+      "went_wrong": [
+        "Initial _COMPLAINT_Q_SRC omitted optional pronoun between didn't and verb (didn't I get) and transcript_checks.py briefly hit 351 lines before tightening is_plain_question to 349 lines. | Better: Check line-budget headroom on near-350L files and include subject-pronoun forms when testing interrogative complaints."
+      ]
     }
   },
   "schema": 2,

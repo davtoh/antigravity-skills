@@ -792,6 +792,59 @@ class TestTranscriptAuditorSignals(_TranscriptTestBase):
         self.assertTrue(row_with_id["has_commit_hint_id"])
         self.assertNotIn("omitted --commit <id> hash", ta.format_markdown([row_with_id]))
 
+    def test_question_terminated_complaints_counted_and_plain_questions_exempt(self) -> None:
+        import transcript_checks as tc
+        import transcript_cues as cues_mod
+        complaints = (
+            "Why didn't I get the commit hash?",
+            "I'm not getting the commit hash?",
+            "Did you forget to include the deliverable?",
+            "I didn't see the generated deliverable?",
+            "Why did the tests take so long?",
+            "Why is this taking so much time?",
+        )
+        claude_cues = cues_mod.load_cues()
+        for idx, msg in enumerate(complaints):
+            cid = f"q-comp-{idx}"
+            _write(self.brain, cid, [
+                {"type": "USER_INPUT", "content": "<USER_REQUEST>\nContinue plan\n</USER_REQUEST>"},
+                {"type": "USER_INPUT", "content": f"<USER_REQUEST>\n{msg}\n</USER_REQUEST>"},
+            ])
+            row = ta.audit_conversation(self.brain, cid)
+            self.assertEqual(len(row["user_corrections"]), 1, msg)
+            acc: dict = {"seen_first_user": True, "user_corrections": [], "workflow_redirects": []}
+            tc.extract_user_correction(msg, 1, acc, claude_cues)
+            self.assertEqual(len(acc["user_corrections"]), 1, f"claude cue missed: {msg}")
+        for ok_q in ("Can you help me check why the build failed?", "What is wrong here?"):
+            acc_ok: dict = {"seen_first_user": True, "user_corrections": [], "workflow_redirects": []}
+            tc.extract_user_correction(ok_q, 1, acc_ok, claude_cues)
+            self.assertEqual(acc_ok["user_corrections"], [], ok_q)
+
+    def test_subagent_overlap_notes_include_top_filenames(self) -> None:
+        _write(self.brain, "sub-ov", [_planner(
+            ("read_file", {"Path": "src/alpha.py"}),
+            ("read_file", {"Path": "src/beta.py"}),
+            ("read_file", {"Path": "src/gamma.py"}),
+        )])
+        _write(self.brain, "parent-ov", [
+            _planner(("invoke_subagent", {"TypeName": "research", "Model": "flash"})),
+            {"type": "GENERIC", "content": '{"conversationId": "sub-ov"}', "status": "DONE"},
+            {"type": "SYSTEM_MESSAGE", "content": "[Message] sender=sub-ov content=done", "status": "DONE"},
+            _planner(
+                ("read_file", {"Path": "src/alpha.py"}),
+                ("read_file", {"Path": "src/alpha.py"}),
+                ("read_file", {"Path": "src/beta.py"}),
+                ("read_file", {"Path": "src/beta.py"}),
+                ("read_file", {"Path": "src/gamma.py"}),
+                ("edit_file", {"Path": "src/unrelated.py", "Target": "a", "Replacement": "b"}),
+            ),
+        ])
+        row = ta.audit_conversation(self.brain, "parent-ov")
+        self.assertEqual(row["subagent_overlap_reads"], 5)
+        self.assertEqual(row["subagent_overlap_files"], {"alpha.py": 2, "beta.py": 2, "gamma.py": 1})
+        md = ta.format_markdown([row])
+        self.assertIn("5 subagent duplicate reads (0 pending + 5 unedited overlap: alpha.py (2x), beta.py (2x), gamma.py)", md)
+
 
 if __name__ == "__main__":
     unittest.main()
