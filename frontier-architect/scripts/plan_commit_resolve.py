@@ -97,7 +97,8 @@ def reachable_commits(root: Path) -> dict[str, list[str]] | None:
 def unreachable_milestones(root: Path, ps: dict[str, Any], reachable: dict[str, list[str]] | None = None) -> list[tuple[int, str]]:
     """(index, sha) of completed milestones whose recorded sha is not reachable from HEAD.
 
-    ``pending`` markers and non-hex values are skipped; so is everything when git cannot answer.
+    ``pending`` markers, explicit ``sha_waived`` historical waivers (e.g. squash merges),
+    and non-hex values are skipped; so is everything when git cannot answer.
     """
     reachable = reachable_commits(root) if reachable is None else reachable
     if not reachable:
@@ -105,7 +106,7 @@ def unreachable_milestones(root: Path, ps: dict[str, Any], reachable: dict[str, 
     out: list[tuple[int, str]] = []
     for m in ps.get("milestones", []):
         sha = str(m.get("commit_sha") or "").lower()
-        if m.get("status") != "completed" or not _HEX_SHA.fullmatch(sha):
+        if m.get("status") != "completed" or m.get("sha_waived") or not _HEX_SHA.fullmatch(sha):
             continue
         if not any(full.startswith(sha) for full in reachable.get(sha[:7], [])):
             out.append((int(m.get("index", 0)), sha))

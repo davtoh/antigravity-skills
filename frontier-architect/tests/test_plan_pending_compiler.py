@@ -174,6 +174,27 @@ class TestPlanPendingCompiler(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("--repos is summary-only", out)
 
+    def test_completed_plan_retro_warnings_hidden_unless_include_historical(self) -> None:
+        _seed_pending_repo(self.root)
+        legacy_dir = self.root / ".frontier" / "plans" / "legacy_done_plan"
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        save_json(legacy_dir / "state.json", {
+            "slug": "legacy_done_plan", "title": "Legacy Done", "status": "completed",
+            "plan_path": ".TODO/archive/legacy_done_plan.md",
+            "milestones": [{"index": 1, "title": "Ship", "status": "completed"}],
+        })
+        save_json(legacy_dir / "retrospectives.json", [])
+        rc_def, out_def = _run_cli(self.root, "compile-pending", "--json")
+        self.assertEqual(rc_def, 0)
+        warns_def = json.loads(out_def)["retro_integrity"]
+        self.assertTrue(any("demo_plan" in w for w in warns_def))
+        self.assertFalse(any("legacy_done_plan" in w for w in warns_def))
+        rc_all, out_all = _run_cli(self.root, "compile-pending", "--include-historical", "--json")
+        self.assertEqual(rc_all, 0)
+        warns_all = json.loads(out_all)["retro_integrity"]
+        self.assertTrue(any("demo_plan" in w for w in warns_all))
+        self.assertTrue(any("legacy_done_plan" in w for w in warns_all))
+
     def test_repos_summary_reports_pending_unpushed_clean_and_missing(self) -> None:
         bare = self.root / "remote.git"
         repo_a = self.root / "repo_a"
