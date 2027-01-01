@@ -26,10 +26,10 @@ Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagno
 
 Resolve each open tooling gap recorded in `.frontier/LEARN_QUEUE.md` and close it with `plan_engine.py retrospective --close-gap "<text>" --commit <sha>`.
 
-- [ ] **tooling**: Fix `diagnose.py tests` run with explicit file paths so `system-diagnostics/tests` is added to `sys.path` for sibling imports (e.g., `test_observation_record_timing.py`).
-- [ ] **tooling**: Fix `test_observation_hud_projects.py` `BROKEN->OLDER` debounce race under parallel CI load (12/12 standalone, occasional 1/12 failure in `ci --fast`).
-- [ ] **tooling**: Split `TestRules` in `system-diagnostics/tests/test_retro_commit_check.py` to satisfy the `<= 12` methods class budget (currently pre-existing `class_budget_overrun`).
-- [ ] **tooling**: Harden `frontier-architect/tests/test_plan_state_io.py` against transient Windows `PermissionError` on `O_CREAT|O_EXCL` lock file under parallel `ci --fast` load.
+- [x] **tooling**: Fix `diagnose.py tests` run with explicit file paths so `system-diagnostics/tests` is added to `sys.path` for sibling imports (e.g., `test_observation_record_timing.py`).
+- [x] **tooling**: Fix `test_observation_hud_projects.py` `BROKEN->OLDER` debounce race under parallel CI load (12/12 standalone, occasional 1/12 failure in `ci --fast`).
+- [x] **tooling**: Split `TestRules` in `system-diagnostics/tests/test_retro_commit_check.py` to satisfy the `<= 12` methods class budget (currently pre-existing `class_budget_overrun`).
+- [x] **tooling**: Harden `frontier-architect/tests/test_plan_state_io.py` against transient Windows `PermissionError` on `O_CREAT|O_EXCL` lock file under parallel `ci --fast` load.
 
 Verifier: `sh frontier-architect/scripts/py.sh system-diagnostics/scripts/diagnose.py ci --root . --fast`
 

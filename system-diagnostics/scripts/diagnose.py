@@ -182,13 +182,14 @@ def cmd_tests(args: argparse.Namespace) -> int:
         start_dir = "tests" if (target_path / "tests").is_dir() else "."
     py_bin = find_virtualenv_python(target_path)
     test_args, target_path = _resolve_unittest_args(list(args.args or []), target_path, start_dir)
+    env = diagnose_cli.unittest_pythonpath(test_args, target_path)
     cmd = [py_bin, "-m", "unittest", *test_args]
     raw_timeout = getattr(args, "timeout", 180.0)
     timeout = raw_timeout if (raw_timeout is not None and raw_timeout > 0) else None
 
     print(f"=== Diagnose Tests: Test Suite Runner (Interpreter: {py_bin}) ===")
     print(f"Command: {' '.join(cmd)}\n")
-    rc = run_native(cmd, cwd=target_path, timeout=timeout)
+    rc = run_native(cmd, cwd=target_path, env=env, timeout=timeout)
     if rc == 124:
         print(f"[TIMEOUT] Test runner exceeded {timeout}s — check for un-signaled events or blocking I/O.", file=sys.stderr)
     return rc

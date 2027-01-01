@@ -24,6 +24,31 @@
       "went_wrong": [
         "Initial inline python -c call guessed digest_all and PowerShell here-string produced empty output before switching to a scratch script | Better: Use plan_engine.py digest --all --json via a scratch script directly instead of inline python -c"
       ]
+    },
+    "pending_skills_triage_20270101#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When a HUD test counts rawFetch calls, filter for /observations? or stopRequestPolling() because hud_requests.js polls capture-requests/next every 2000ms via H.rawFetch"
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 3,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [],
+      "steps": 92,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "diagnose_audit": 5,
+        "diagnose_tests": 5,
+        "plan_engine": 5
+      },
+      "went_well": [
+        "Reproduced HudProjects OLDER flake on first run and isolated true root cause (H.pollRequests firing into unfiltered rawFetch counter instead of debounce timer); verified items 3 and 4 already resolved in a9c6c97; full CI passed 2727/2727 with 0 flaky files"
+      ],
+      "went_wrong": [
+        "Initial edit pushed diagnose.py to 329 lines, exceeding the 320-line headroom guard in test_script_line_budget.py | Better: Extract new helpers directly into diagnose_cli.py when diagnose.py is near 310 lines"
+      ]
     }
   },
   "schema": 2,

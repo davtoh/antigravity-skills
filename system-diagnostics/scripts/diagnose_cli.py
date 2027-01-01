@@ -178,3 +178,21 @@ def register_scan_parsers(subparsers: Any) -> tuple[Any, Any]:
         p.add_argument("--include-resolved", action="store_true", help="Also transition already-resolved/dismissed defects when matching by rule_id")
         p.add_argument("--json", action="store_true", help="Output JSON result")
     return p_scan, p_scaf
+
+
+def unittest_pythonpath(test_args: list[str], target_path: Path) -> dict[str, str] | None:
+    """Build env with PYTHONPATH including parent dirs of explicit .py test file args."""
+    extra: list[str] = []
+    for arg in test_args:
+        if arg.startswith("-"):
+            continue
+        cand = Path(arg) if Path(arg).is_absolute() else (target_path / arg)
+        if cand.is_file() and cand.suffix == ".py":
+            parent = str(cand.parent.resolve())
+            if parent not in extra:
+                extra.append(parent)
+    if not extra:
+        return None
+    existing = os.environ.get("PYTHONPATH", "")
+    parts = extra + ([existing] if existing else [])
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(parts)}
