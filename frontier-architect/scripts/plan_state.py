@@ -25,16 +25,11 @@ from plan_parser import STATUS_TAG_REGEX, discover_plans, parse_plan_markdown, s
 
 
 def _single_skills_repo(parent: Path) -> Path | None:
-    """Return ``parent/skills`` when ``parent`` is non-git and holds only a ``skills/`` git repo."""
+    """Return ``parent/skills`` when ``parent`` is non-git and holds a ``skills/`` git repo."""
     if (parent / ".git").exists() or not parent.is_dir():
         return None
-    try:
-        git_children = [d for d in parent.iterdir() if d.is_dir() and (d / ".git").exists()]
-    except OSError:
-        return None
-    if len(git_children) == 1 and git_children[0].name == "skills":
-        return git_children[0]
-    return None
+    child = parent / "skills"
+    return child if child.is_dir() and (child / ".git").exists() else None
 
 
 def get_repo_root(target: Path | None = None) -> Path:

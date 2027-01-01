@@ -31,12 +31,12 @@ Verifier: `sh frontier-architect/scripts/py.sh -m unittest system-diagnostics/te
 
 ## Milestone 2: Parent-CWD skills resolution, venv launcher support, Windows lock retry, and TestRules split
 
-- [ ] **frontier-architect/scripts/plan_state.py**: Update `_single_skills_repo()` to prefer `parent / "skills"` whenever `(parent / "skills" / ".git").exists()`, matching `transcript_list._resolve_git_root()`, so sibling `rules/.git` never causes a stray `.frontier/` in `config/`.
-- [ ] **frontier-architect/scripts/py.cmd** and **frontier-architect/scripts/py.sh**: Check `venv/` right after `.venv/` and before `VIRTUAL_ENV` or system Python.
-- [ ] **system-diagnostics/scripts/py.cmd** and **system-diagnostics/scripts/py.sh**: Mirror the `.venv` -> `venv` -> `VIRTUAL_ENV` lookup order to keep launchers consistent.
-- [ ] **frontier-architect/scripts/plan_state_io.py**: Add bounded retry/backoff for transient Windows `PermissionError` on `O_CREAT|O_EXCL` lock acquisition under parallel CI load.
-- [ ] **system-diagnostics/tests/test_retro_commit_check.py**: Split `TestRules` (currently 15 methods, over the `<= 12` class budget) into two cohesive `unittest.TestCase` classes.
-- [ ] **frontier-architect/tests/test_plan_state_io.py** and **frontier-architect/tests/test_plan_engine.py**: Add tests for sibling `rules/.git` + `skills/.git` resolution, `venv/` launcher fallback, and transient `PermissionError` lock retry.
+- [x] **frontier-architect/scripts/plan_state.py**: Update `_single_skills_repo()` to prefer `parent / "skills"` whenever `(parent / "skills" / ".git").exists()`, matching `transcript_list._resolve_git_root()`, so sibling `rules/.git` never causes a stray `.frontier/` in `config/`.
+- [x] **frontier-architect/scripts/py.cmd** and **frontier-architect/scripts/py.sh**: Check `venv/` right after `.venv/` and before `VIRTUAL_ENV` or system Python.
+- [x] **system-diagnostics/scripts/py.cmd** and **system-diagnostics/scripts/py.sh**: Mirror the `.venv` -> `venv` -> `VIRTUAL_ENV` lookup order to keep launchers consistent.
+- [x] **frontier-architect/scripts/plan_state_io.py**: Add bounded retry/backoff for transient Windows `PermissionError` on `O_CREAT|O_EXCL` lock acquisition under parallel CI load.
+- [x] **system-diagnostics/tests/test_retro_commit_check.py**: Split `TestRules` (currently 15 methods, over the `<= 12` class budget) into two cohesive `unittest.TestCase` classes.
+- [x] **frontier-architect/tests/test_plan_state_io.py** and **frontier-architect/tests/test_plan_engine.py**: Add tests for sibling `rules/.git` + `skills/.git` resolution, `venv/` launcher fallback, and transient `PermissionError` lock retry.
 
 Verifier: `sh frontier-architect/scripts/py.sh -m unittest frontier-architect/tests/test_plan_state_io.py frontier-architect/tests/test_plan_engine.py system-diagnostics/tests/test_retro_commit_check.py -v`
 

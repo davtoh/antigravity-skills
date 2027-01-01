@@ -322,8 +322,8 @@ class TestPlanEngineFixes(unittest.TestCase):
             (parent / "other" / ".git").mkdir(parents=True)
             err2 = io.StringIO()
             with redirect_stderr(err2):
-                self.assertEqual(get_repo_root(parent), parent)
-            self.assertEqual(err2.getvalue(), "")
+                self.assertEqual(get_repo_root(parent), skills)
+            self.assertIn("not a git repo", err2.getvalue())
 
     def test_commit_suggestion_strips_changed_filenames(self):
         from plan_commit_hint import build_commit_suggestion

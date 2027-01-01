@@ -25,6 +25,35 @@
       "went_wrong": [
         "Initial match_hint only checked change_set (which drops unstaged paths when an unrelated file is staged) and let PLAN_SOURCE skip unstaged ledger files; initial test additions tripped 350L/40L budgets | Better: Inspect _all_changes for unstaged hint matching, guard PLAN_SOURCE when not other_staged, and place ring-buffer tests inside existing ApplyCase harness"
       ]
+    },
+    "retro_84sess_1231_tooling_backlog#2": {
+      "hypotheses_tested": 2,
+      "learn_candidates": [
+        "When modifying py.cmd on Windows, never invoke the script through py.cmd itself because cmd.exe reads batch files by byte offset."
+      ],
+      "milestone_index": 2,
+      "proposals": [],
+      "retries": 1,
+      "root_causes_escalated": [],
+      "skill_learn_candidates": [
+        "Transcript audit: 1 parallel same-file edit(s) (plan_state_io.py)"
+      ],
+      "steps": 74,
+      "token_efficiency_grade": "B",
+      "tool_gaps": [],
+      "tool_reliability_scores": {
+        "architectural_defense": 5,
+        "hypothesis_accuracy": 4,
+        "overall": 4.25,
+        "token_efficiency": 4,
+        "tool_reliability": 4
+      },
+      "went_well": [
+        "Running the 6 cross-referenced test files caught the stale sibling-repo assertion in test_plan_engine_fixes.py; synced py.cmd/py.sh across all four skills to satisfy test_all_four_skills_ship_the_same_launchers."
+      ],
+      "went_wrong": [
+        "Editing py.cmd while cmd.exe was executing it produced a harmless trailing batch-offset error line ('ied' not recognized) after all writes completed. | Better: Copy/write updated .cmd launchers via direct Python interpreter (not via py.cmd itself) when patching py.cmd on Windows."
+      ]
     }
   },
   "schema": 2,
